@@ -40,3 +40,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Claude Code — local-only files (not shared)
+.claude/settings.local.json
+# Skill scripts — large, reinstallable via skill installer
+.claude/skills/
+.github/skills/
