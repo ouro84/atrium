@@ -1,0 +1,41 @@
+export type CardStatus = 'HAND' | 'DECK' | 'ARCHIVED';
+export type CardRarity = 'SR' | 'SSR' | 'UR' | 'LR';
+export type CardType = 'METAL' | 'EARTH' | 'PLANT' | 'FIRE' | 'WATER' | 'LIGHTNING';
+export type CardStage = 'base' | 'nv1' | 'nv2' | 'shiny';
+
+export interface Card {
+  id: string;
+  user_id?: string | null;
+  status: CardStatus;
+  type: CardType;
+  rarity: CardRarity;
+  hp: number;
+  image_prompt?: string | null;
+  name_base: string;
+  lore_base: string;
+  name_nv1?: string | null;
+  lore_nv1?: string | null;
+  name_nv2?: string | null;
+  lore_nv2?: string | null;
+  attack_1_name: string;
+  attack_1_dmg: number;
+  attack_2_name?: string | null;
+  attack_2_dmg?: number | null;
+}
+
+export interface Quest {
+  id: string;
+  card_id: string;
+  title: string;
+  instruction_details: string;
+  sequence_order: number;
+  is_completed: boolean;
+}
+
+export interface Material {
+  id: string;
+  card_id: string;
+  name: string;
+  quantity: string;
+  is_acquired: boolean;
+}
