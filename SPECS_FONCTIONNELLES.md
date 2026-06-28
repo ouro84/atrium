@@ -1,0 +1,169 @@
+# 📑 Spécifications Fonctionnelles — Atrium
+
+> **Statut :** Brouillon
+
+---
+
+## 🎯 Vision du Produit
+*Atrium* est un gestionnaire de projets personnels (Tech, Bricolage, Jardinage, etc.) solo, gamifié sous la forme d'un jeu de cartes à collectionner (inspiré de *Pokémon TCG Pocket*)[cite: 1]. Il fait office de recensement, de guide pédagogique (tutoriel et matériel) et de levier de motivation premium[cite: 1].
+
+## 🔄 La Core Loop (Boucle Principale)
+1. **L'Invocation :** L'utilisateur saisit un *Titre* et une *Catégorie*. Un LLM génère une fiche monstre complète, une liste de matériel requise et une To-Do list de quêtes tutorées.
+2. **La Main :** L'utilisateur gère ses projets actifs depuis sa "Main" (maximum 5 cartes simultanées).
+3. **L'Évolution :** Cocher les quêtes fait gagner de l'XP à la carte, modifiant son nom, son lore et son visuel en direct.
+4. **Le Panthéon :** À 100%, la carte devient holographique (Shiny) et rejoint définitivement le classeur des projets terminés.
+
+---
+
+## 📖 User Stories — Parcours Critiques MVP
+
+### US-01 — Création de carte
+**Given** l'utilisateur est sur l'écran Laboratoire  
+**When** il saisit un Titre et une Catégorie et valide  
+**Then** un appel Gemini Flash est déclenché côté serveur → la carte générée (nom, lore, quêtes, matériel, rareté, HP) est insérée en base avec le statut `DECK` → l'utilisateur est redirigé vers le Deck où la nouvelle carte est visible → en cas d'échec LLM après retry, un message d'erreur s'affiche et aucune carte n'est créée.
+
+### US-02 — Piocher une carte
+**Given** la Main contient moins de 5 cartes et l'utilisateur est sur l'écran Deck  
+**When** il clique sur "Piocher" sur une carte en `DECK`  
+**Then** le statut de la carte passe à `HAND` → elle disparaît du Deck → elle apparaît dans la Main → ses quêtes et son matériel sont dégelés et interactifs.
+
+### US-03 — Main pleine
+**Given** la Main contient exactement 5 cartes  
+**When** l'utilisateur tente de piocher une carte depuis le Deck  
+**Then** l'action est bloquée → un message indique que la Main est pleine et qu'il faut libérer un emplacement → les boutons "Mettre en pause" sur les cartes en Main deviennent visuellement mis en avant.
+
+### US-04 — Progression et évolution
+**Given** une carte est en `HAND` et l'utilisateur coche une quête dans l'Inspecteur de carte  
+**When** le nombre total de quêtes cochées atteint un seuil (4 ou 10)  
+**Then** le stade de la carte change (Base → Nv1 ou Nv1 → Nv2) → le nom et le lore affichés basculent vers les valeurs du nouveau stade → l'effet visuel de la carte est mis à jour → si le seuil n'est pas atteint, seule la progression s'incrémente.
+
+### US-05 — Complétion et passage au Panthéon
+**Given** une carte est en `HAND` avec N-1 quêtes cochées sur N  
+**When** l'utilisateur coche la dernière quête  
+**Then** toutes les quêtes sont cochées → le statut passe à `ARCHIVED` → l'effet Shiny/holographique est appliqué → la carte quitte la Main → elle apparaît dans l'écran Panthéon → la Main libère un emplacement.
+
+---
+
+## 🛡️ Règles de Gestion (RG)
+
+### Cycle de vie d'une carte
+
+Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d'état intermédiaire, pas d'état "abandonné".
+
+```
+[Création LLM]
+     ↓
+   DECK ──── pioche ────→ HAND ──── 100% cochées ────→ ARCHIVED (Panthéon)
+     │                     │
+  suppression          retour DECK
+  définitive           (pause)
+```
+
+### Gestion de la Main & Anti-Triche
+* **RG-01 — Limite de la Main :** L'état `HAND` ne peut contenir que 5 cartes simultanément au maximum.
+* **RG-02 — Main pleine :** Pour piocher une carte du Deck quand la Main est pleine, l'utilisateur doit d'abord libérer un emplacement en **remettant une carte en pause** (HAND → DECK) ou en **la complétant** (HAND → ARCHIVED à 100%). Il n'y a pas d'autre option — pas de suppression depuis la Main.
+* **RG-03 — Gel du Deck :** Une carte en état `DECK` a ses quêtes et son matériel gelés. Aucune interaction possible sans la piocher en Main.
+* **RG-06 — Suppression :** Une carte ne peut être supprimée définitivement **que depuis le Deck** (`DECK`). Une carte en `HAND` ou en `ARCHIVED` ne peut pas être supprimée. Cette contrainte protège contre le misclic sur un projet actif et rend le Panthéon immuable.
+
+### Génération LLM — Deux axes indépendants
+* **RG-04a — La Rareté = Difficulté Technique :** La rareté est évaluée par le LLM selon le niveau de compétence requis pour réaliser le projet, **indépendamment du nombre d'étapes**. Elle détermine le traitement visuel de la carte (bordures, effets dorés, parallaxe).
+  * `SR` — Facile, compétences courantes (ex: changer une ampoule).
+  * `SSR` — Technique, demande de l'attention ou un apprentissage (ex: poser de l'enduit, monter une cuisine IKEA).
+  * `UR` — Expert, risque d'erreur élevé ou outil spécialisé requis.
+  * `LR` — Maîtrise rare, peu de gens peuvent le faire sans professionnel.
+
+* **RG-04b — Le Nombre de Quêtes = Granularité du Projet :** Le LLM génère entre **3 et ~15 quêtes** selon le nombre d'étapes distinctes du projet, **indépendamment de sa difficulté**. Exemples : "Faire de l'enduit" → SSR mais 3 quêtes. "Monter une cuisine IKEA" → SSR mais 10–12 quêtes.
+  * Le nombre de quêtes détermine les stades d'évolution accessibles (voir RG-04 ci-dessous).
+  * Les deux axes sont orthogonaux : une carte peut être rare avec peu de quêtes, ou commune avec beaucoup.
+
+### Cycle d'Évolution
+* **RG-04 — Stades d'Évolution :** Le stade est déterminé par le **nombre absolu de quêtes cochées**, indépendamment du total :
+  * `0 à 3 quêtes cochées` : Stade **Base** (Monstre initial).
+  * `4 à 9 quêtes cochées` : Stade **Niveau 1** (Monstre intermédiaire).
+  * `10+ quêtes cochées` : Stade **Niveau 2** (Monstre final).
+  * `100% cochées` : Stade **Shiny / Holographique** — prioritaire, déclenché dès que toutes les quêtes sont cochées quel que soit le stade courant.
+
+  > **Conséquence directe :** le nombre total de quêtes plafonne les stades atteignables.
+  > - 1–3 quêtes → Base → Shiny (Nv1 et Nv2 inaccessibles)
+  > - 4–9 quêtes → Base → Nv1 → Shiny (Nv2 inaccessible)
+  > - 10+ quêtes → Base → Nv1 → Nv2 → Shiny
+
+* **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$).
+
+---
+
+## 🗄️ Modèle de Données (Database)
+
+> **Règle de calcul de la progression :** La progression d'une carte n'est **jamais stockée** en base. Elle est calculée à la volée depuis la table `quests` : `quests_completed / quests_total`. Le stade d'évolution (RG-04) est dérivé du count de `is_completed = true`. Stocker cette valeur créerait deux sources de vérité susceptibles de diverger.
+
+### 1. Table `cards`
+* `id` : UUID (Primary Key)
+* `user_id` : UUID (Scalabilité future, par défaut anonyme en v1)
+* `status` : TEXT (`'HAND'`, `'DECK'`, `'ARCHIVED'`)
+* `type` : TEXT (`'METAL'`, `'EARTH'`, `'PLANT'`, etc.)
+* `rarity` : TEXT (`'SR'`, `'SSR'`, `'UR'`, `'LR'`)
+* `hp` : INTEGER (Temps estimé * 10)
+* `image_prompt` : TEXT (Pour la future V2 Nano Banana)
+* **Contenu Évolutif (JSON ou colonnes) :**
+  * Stade Base : `name_base`, `lore_base`
+  * Stade Niveaux 1 & 2 : `name_nv1`, `lore_nv1`, `name_nv2`, `lore_nv2`
+  * Attaques : `attack_1_name`, `attack_1_dmg`, `attack_2_name`, `attack_2_dmg`
+
+### 2. Table `quests`
+* `id` : UUID (Primary Key)
+* `card_id` : UUID (Foreign Key vers `cards`)
+* `title` : TEXT (Nom de la tâche)
+* `instruction_details` : TEXT (Le tutoriel / guide textuel détaillé de l'étape)
+* `sequence_order` : INTEGER (Ordre d'exécution)
+* `is_completed` : BOOLEAN (Default: false)
+
+### 3. Table `materials`
+* `id` : UUID (Primary Key)
+* `card_id` : UUID (Foreign Key vers `cards`)
+* `name` : TEXT (Nom de l'outil ou composant)
+* `quantity` : TEXT (ex: "2", "1L", "Sacs de 25kg")
+* `is_acquired` : BOOLEAN (Default: false)
+
+---
+
+## 🤖 Génération LLM — Schéma de Sortie JSON
+
+L'API Gemini Flash est appelée en mode JSON strict (`response_mime_type: "application/json"`). Le schéma attendu en réponse est le suivant. Tout écart de format doit déclencher une erreur — aucune carte partielle n'est écrite en base.
+
+```json
+{
+  "card": {
+    "type": "METAL",
+    "rarity": "SSR",
+    "hp": 80,
+    "name_base": "Le Titan des Plans",
+    "lore_base": "Un colosse encore à l'état brut, ses boulons non serrés grincent à chaque mouvement.",
+    "name_nv1": "L'Assembleur Méthodique",
+    "lore_nv1": "Sa structure prend forme. Chaque tiroir clipse avec la précision d'un horloger.",
+    "name_nv2": "La Cuisine Forgée",
+    "lore_nv2": "Monument domestique. On dit que ses portes ne claquent jamais.",
+    "attack_1_name": "Coup de Perceuse",
+    "attack_1_dmg": 30,
+    "attack_2_name": "Serrage Final",
+    "attack_2_dmg": 50,
+    "image_prompt": "A massive metallic kitchen monster assembling itself, bolts flying, blueprint aesthetic, epic fantasy card art"
+  },
+  "quests": [
+    { "sequence_order": 1, "title": "Vider et préparer la pièce", "instruction_details": "Démonter l'ancienne cuisine si présente. Dégager 1m² minimum autour de la zone de travail." },
+    { "sequence_order": 2, "title": "Contrôler la livraison", "instruction_details": "Cocher chaque colis contre le bon de commande. Signaler tout manquant avant de signer." }
+  ],
+  "materials": [
+    { "name": "Perceuse visseuse", "quantity": "1" },
+    { "name": "Niveau à bulle", "quantity": "1" },
+    { "name": "Chevilles Molly", "quantity": "20" }
+  ]
+}
+```
+
+> **Règles de validation avant insertion en base :**
+> - `rarity` ∈ `['SR', 'SSR', 'UR', 'LR']`
+> - `type` ∈ valeurs d'éléments définis (METAL, EARTH, PLANT, etc.)
+> - `hp` > 0
+> - `quests` : entre 3 et 15 items, chacun avec `sequence_order`, `title`, `instruction_details`
+> - `materials` : au moins 1 item
+> - Si `name_nv1` / `name_nv2` sont absents (projet < 4 quêtes) → champs `null` acceptés
