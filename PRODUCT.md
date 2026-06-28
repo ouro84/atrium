@@ -6,7 +6,11 @@ brand
 
 ## Users
 
-Utilisateur solo (l'auteur lui-même), sur desktop via navigateur. Contexte d'usage : début ou fin de session de travail — choisir une carte à piocher, cocher une quête terminée, savourer une carte devenir Shiny. Pas de pression de temps. L'outil est une récompense en soi.
+Utilisateur solo (l'auteur lui-même). Contexte d'usage : début ou fin de session de travail — choisir une carte à piocher, cocher une quête terminée, savourer une carte devenir Shiny. Pas de pression de temps. L'outil est une récompense en soi.
+
+**Surfaces :**
+- **Mobile via PWA — 80% de l'usage.** Consultation rapide, cocher une quête entre deux tâches, contempler ses cartes. Interactions tactiles, une main, debout ou en déplacement.
+- **Desktop via navigateur — 20% de l'usage.** Création de carte (LLM + formulaire), inspection détaillée, session longue.
 
 ## Product Purpose
 
@@ -25,7 +29,7 @@ Vivant : l'interface répond, scintille, respire. Pas statique, pas morte.
 ## Anti-references
 
 - **SaaS dark mode générique** : fond slate-gray, accent violet/indigo, sans personnalité. L'exact look de Vercel, Linear, ou Notion dark. Atrium ne ressemble à aucun outil de prod.
-- **App mobile TCG (Clash of Clans, PTCGP mobile UI)** : interfaces surchargées, boutons qui clignotent, HUD partout. Atrium est sobre, desktop, éditorial.
+- **App mobile TCG (Clash of Clans, PTCGP mobile UI)** : interfaces surchargées, boutons qui clignotent, HUD partout. Atrium est sobre, tactile, éditorial. Mobile ne veut pas dire bruyant.
 - **Kanban / Trello / to-do list** : aucune colonne, aucune carte grise alignée. Les cartes Atrium sont des œuvres, pas des tickets.
 
 ## Design Principles
@@ -34,7 +38,7 @@ Vivant : l'interface répond, scintille, respire. Pas statique, pas morte.
 2. **Majesté sans bruit.** Grande ambition visuelle, exécution sobre. Chaque effet (holo, glow, shimmer) est justifié par l'état de la carte — rareté, stade, Shiny. Pas d'effet décoratif sans signification.
 3. **La rareté se voit, elle ne se lit pas.** SR, SSR, UR, LR doivent être immédiatement lisibles visuellement — bordure, matière, lumière. Pas besoin de lire l'étiquette.
 4. **Le vivant dans chaque état.** Loading, empty, évolution, Shiny — chaque transition est un moment. Rien ne pop sans raison, rien ne disparaît brutalement.
-5. **Desktop premium, pas d'excuse mobile.** L'interface est conçue pour grand écran. Responsive par respect du craft, pas par obligation produit.
+5. **Mobile-first, premium partout.** 80% de l'usage est tactile, une main, en déplacement. Le mobile n'est pas une réduction du desktop — c'est la surface principale. Desktop l'étend pour les tâches lourdes (création LLM, inspection). Chaque écran est conçu mobile en premier, enrichi sur grand écran.
 
 ## Accessibility & Inclusion
 
