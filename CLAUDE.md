@@ -114,8 +114,9 @@ Format : `type: description courte`
 ### Workflow Git
 - `main` = branche de production, toujours déployable
 - Une branche par feature : `feat/nom-de-la-feature`
-- Jamais de commit direct sur `main`
-- **Jamais de merge avant la CI verte.**
+- **Jamais de push direct sur `main`.** Tout changement passe par une branche + Pull Request.
+- **Jamais de merge sur `main` avant que la CI de la PR soit verte.** Zéro exception.
+- Après merge, supprimer la branche feature.
 
 ### Secrets
 - `.env.local` dans `.gitignore` — jamais commité
@@ -168,4 +169,4 @@ Détail complet dans `SPECS_FONCTIONNELLES.md`.
 
 ## URL de production
 
-À compléter après le premier déploiement Vercel.
+https://atrium-lime.vercel.app/
