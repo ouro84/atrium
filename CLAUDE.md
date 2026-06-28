@@ -120,7 +120,7 @@ Format : `type: description courte`
 ### Secrets
 - `.env.local` dans `.gitignore` — jamais commité
 - `.env.example` commité avec les noms de variables, sans valeurs
-- Variables requises : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `GEMINI_API_KEY`
+- Variables requises : `NEXT_PUBLIC_SUPABASE_URL`, `GEMINI_API_KEY`
 
 ---
 
