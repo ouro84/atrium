@@ -1,15 +1,15 @@
 /* ── Card shell ───────────────────────────────────────────────────────────── */
 
 .card {
-  --card-type-color: oklch(0.55 0.012 270); /* fallback: muted */
+  --card-type-color: oklch(0.48 0.010 278); /* fallback: muted */
 
   position: relative;
   aspect-ratio: 5 / 7;
   width: 100%;
   max-width: 320px;
   border-radius: 10px;
-  border: 1px solid oklch(0.38 0.180 278); /* primary-dim: default */
-  background-color: oklch(0.12 0.018 270); /* surface */
+  border: 2px solid oklch(0.60 0.150 278); /* primary-dim: default */
+  background-color: oklch(0.990 0.004 278); /* surface */
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -29,7 +29,9 @@
 .cardHand:hover,
 .cardHand:focus-visible {
   transform: translateY(-2px);
-  box-shadow: 0 0 20px 0 color-mix(in oklch, var(--card-type-color) 30%, transparent);
+  box-shadow:
+    0 4px 16px 0 oklch(0.15 0.012 278 / 0.10),
+    0 2px 8px 0 color-mix(in oklch, var(--card-type-color) 18%, transparent);
   outline: none;
 }
 
@@ -41,14 +43,14 @@
 /* ── Status: DECK ─────────────────────────────────────────────────────────── */
 
 .cardDeck {
-  border-color: oklch(0.38 0.180 278); /* primary-dim */
+  border-color: oklch(0.60 0.150 278); /* primary-dim */
   cursor: default;
 }
 
 /* ── Status: ARCHIVED ─────────────────────────────────────────────────────── */
 
 .cardArchived {
-  border-color: oklch(0.75 0.175 55); /* accent-gold */
+  border-color: oklch(0.55 0.180 55); /* accent-gold */
   cursor: pointer;
 }
 
@@ -59,42 +61,44 @@
 }
 
 .cardArchived:focus-visible {
-  outline: 2px solid oklch(0.75 0.175 55);
+  outline: 2px solid oklch(0.55 0.180 55);
   outline-offset: 2px;
 }
 
 /* ── Shiny state (applies on top of ARCHIVED) ─────────────────────────────── */
 
 .cardShiny {
-  border-color: oklch(0.75 0.175 55); /* accent-gold */
+  border-color: oklch(0.55 0.180 55); /* accent-gold */
   box-shadow:
-    0 0 40px 8px color-mix(in oklch, oklch(0.75 0.175 55) 25%, transparent),
-    0 0 80px 20px color-mix(in oklch, oklch(0.58 0.210 278) 15%, transparent);
+    0 6px 24px 0 color-mix(in oklch, oklch(0.55 0.180 55) 22%, transparent),
+    0 2px 8px 0 oklch(0.15 0.012 278 / 0.08);
 }
 
 .cardShiny:hover,
 .cardShiny:focus-visible {
   transform: translateY(-2px);
   box-shadow:
-    0 0 40px 8px color-mix(in oklch, oklch(0.75 0.175 55) 35%, transparent),
-    0 0 80px 20px color-mix(in oklch, oklch(0.58 0.210 278) 22%, transparent);
+    0 8px 28px 0 color-mix(in oklch, oklch(0.55 0.180 55) 30%, transparent),
+    0 4px 12px 0 oklch(0.15 0.012 278 / 0.10);
 }
 
 /* ── Rarity: LR — gold border always ─────────────────────────────────────── */
 
 .cardLr {
-  border-color: oklch(0.75 0.175 55); /* accent-gold */
+  border-color: oklch(0.55 0.180 55); /* accent-gold */
 }
 
 .cardLr.cardHand:hover,
 .cardLr.cardHand:focus-visible {
-  box-shadow: 0 0 24px 0 color-mix(in oklch, oklch(0.75 0.175 55) 40%, transparent);
+  box-shadow:
+    0 4px 16px 0 oklch(0.15 0.012 278 / 0.10),
+    0 2px 8px 0 color-mix(in oklch, oklch(0.55 0.180 55) 28%, transparent);
 }
 
 /* ── Rarity: UR — subtle resting glow ────────────────────────────────────── */
 
 .cardUr.cardHand {
-  box-shadow: 0 0 8px 0 color-mix(in oklch, var(--card-type-color) 20%, transparent);
+  box-shadow: 0 2px 10px 0 color-mix(in oklch, var(--card-type-color) 14%, transparent);
 }
 
 /* ── Reduced motion ───────────────────────────────────────────────────────── */
@@ -119,7 +123,7 @@
   }
 
   .cardHand:hover {
-    border-color: oklch(0.92 0.008 270); /* ink: visible change without glow */
+    border-color: oklch(0.45 0.210 278); /* primary: visible change without motion */
   }
 }
 
@@ -127,14 +131,14 @@
 
 .artZone {
   position: relative;
-  flex: 0 0 55%;
+  flex: 0 0 50%;
   background:
     radial-gradient(
       ellipse at 50% 35%,
-      color-mix(in oklch, var(--card-type-color) 28%, transparent) 0%,
+      color-mix(in oklch, var(--card-type-color) 16%, transparent) 0%,
       transparent 62%
     ),
-    oklch(0.12 0.018 270); /* surface */
+    oklch(0.990 0.004 278); /* surface */
   overflow: hidden;
 }
 
@@ -142,10 +146,10 @@
   background:
     radial-gradient(
       ellipse at 50% 35%,
-      color-mix(in oklch, var(--card-type-color) 38%, transparent) 0%,
+      color-mix(in oklch, var(--card-type-color) 24%, transparent) 0%,
       transparent 64%
     ),
-    oklch(0.12 0.018 270);
+    oklch(0.990 0.004 278);
 }
 
 .card[data-stage='nv2'] .artZone,
@@ -153,10 +157,10 @@
   background:
     radial-gradient(
       ellipse at 50% 35%,
-      color-mix(in oklch, var(--card-type-color) 50%, transparent) 0%,
+      color-mix(in oklch, var(--card-type-color) 32%, transparent) 0%,
       transparent 68%
     ),
-    oklch(0.12 0.018 270);
+    oklch(0.990 0.004 278);
 }
 
 /* ── Shiny shimmer overlay ────────────────────────────────────────────────── */
@@ -168,7 +172,7 @@
   background: linear-gradient(
     125deg,
     transparent 30%,
-    color-mix(in oklch, oklch(0.75 0.175 55) 20%, transparent) 50%,
+    color-mix(in oklch, oklch(0.55 0.180 55) 22%, transparent) 50%,
     transparent 70%
   );
   background-size: 300% 300%;
@@ -184,7 +188,7 @@
 @media (prefers-reduced-motion: reduce) {
   .shinyShimmer::after {
     animation: none;
-    background: color-mix(in oklch, oklch(0.75 0.175 55) 8%, transparent);
+    background: color-mix(in oklch, oklch(0.55 0.180 55) 10%, transparent);
     background-size: auto;
   }
 }
@@ -200,8 +204,8 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: oklch(0.92 0.008 270); /* ink */
-  background: oklch(0.08 0.015 270 / 0.72); /* void at 72% */
+  color: oklch(0.97 0.004 278); /* near-white */
+  background: oklch(0.15 0.012 278 / 0.82); /* ink at 82% */
   padding: 2px 5px;
   border-radius: 3px;
   backdrop-filter: blur(4px);
@@ -210,8 +214,8 @@
 }
 
 .card[data-stage='shiny'] .stageBadge {
-  color: oklch(0.75 0.175 55); /* accent-gold */
-  background: oklch(0.08 0.015 270 / 0.82);
+  color: oklch(0.55 0.180 55); /* accent-gold */
+  background: oklch(0.15 0.012 278 / 0.88);
 }
 
 /* ── Content area ─────────────────────────────────────────────────────────── */
@@ -239,7 +243,7 @@
   font-family: var(--font-mono);
   font-size: 0.625rem;
   font-weight: 400;
-  color: oklch(0.92 0.008 270); /* ink */
+  color: oklch(0.15 0.012 278); /* ink */
   line-height: 1;
   margin-right: auto;
   letter-spacing: 0;
@@ -260,17 +264,17 @@
 
 .typeBadge {
   color: var(--card-type-color);
-  background: color-mix(in oklch, var(--card-type-color) 14%, transparent);
+  background: color-mix(in oklch, var(--card-type-color) 12%, transparent);
 }
 
 .rarityBadge {
-  color: oklch(0.55 0.012 270); /* muted */
-  background: oklch(0.16 0.020 270); /* surface-raised */
+  color: oklch(0.48 0.010 278); /* muted */
+  background: oklch(0.935 0.008 278); /* surface-raised */
 }
 
 .card[data-rarity='lr'] .rarityBadge {
-  color: oklch(0.75 0.175 55); /* accent-gold */
-  background: color-mix(in oklch, oklch(0.75 0.175 55) 14%, transparent);
+  color: oklch(0.55 0.180 55); /* accent-gold */
+  background: color-mix(in oklch, oklch(0.55 0.180 55) 14%, transparent);
 }
 
 /* ── Card name ────────────────────────────────────────────────────────────── */
@@ -281,7 +285,7 @@
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.2;
-  color: oklch(0.92 0.008 270); /* ink */
+  color: oklch(0.15 0.012 278); /* ink */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -296,12 +300,12 @@
   font-size: 0.5625rem;
   font-weight: 400;
   line-height: 1.5;
-  color: oklch(0.55 0.012 270); /* muted */
+  color: oklch(0.48 0.010 278); /* muted */
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
-  flex: 1;
+  flex: none;
   min-height: 0;
   margin: 0;
   max-width: none;
@@ -311,8 +315,9 @@
 
 .divider {
   border: none;
-  border-top: 1px solid oklch(0.16 0.020 270); /* surface-raised */
+  border-top: 1px solid oklch(0.935 0.008 278); /* surface-raised */
   margin: 1px 0;
+  margin-top: auto;
   flex-shrink: 0;
 }
 
@@ -334,11 +339,11 @@
 
 .attackName {
   font-family: var(--font-display);
-  font-size: 0.4375rem;
+  font-size: 0.5625rem;
   font-weight: 500;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: oklch(0.55 0.012 270); /* muted */
+  color: oklch(0.48 0.010 278); /* muted */
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -347,9 +352,9 @@
 
 .attackDmg {
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  color: oklch(0.92 0.008 270); /* ink */
+  color: oklch(0.15 0.012 278); /* ink */
   flex-shrink: 0;
   letter-spacing: 0;
 }
@@ -362,18 +367,20 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: oklch(0.16 0.020 270); /* surface-raised */
+  background: oklch(0.935 0.008 278); /* surface-raised */
 }
 
 .progressFill {
   height: 100%;
+  width: 100%;
   background: var(--card-type-color);
-  transition: width 400ms cubic-bezier(0.16, 1, 0.3, 1);
-  max-width: 100%;
+  transform-origin: left center;
+  transform: scaleX(var(--progress-scale, 0));
+  transition: transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .progressShiny {
-  background: oklch(0.75 0.175 55); /* accent-gold */
+  background: oklch(0.55 0.180 55); /* accent-gold */
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -387,8 +394,8 @@
 .deckScrim {
   position: absolute;
   inset: 0;
-  background: oklch(0.12 0.018 270 / 0.58); /* surface at 58% */
-  border-radius: 9px; /* 1px inside card border */
+  background: oklch(0.935 0.008 278 / 0.75); /* surface-raised at 75% — milky frost */
+  border-radius: 8px; /* 2px inside card border */
   pointer-events: none;
 }
 
@@ -400,15 +407,15 @@
   width: 100%;
   max-width: 320px;
   border-radius: 10px;
-  border: 1px solid oklch(0.16 0.020 270); /* surface-raised */
-  background-color: oklch(0.12 0.018 270); /* surface */
+  border: 2px solid oklch(0.935 0.008 278); /* surface-raised */
+  background-color: oklch(0.990 0.004 278); /* surface */
   overflow: hidden;
   animation: skeletonPulse 1.5s ease-in-out infinite;
 }
 
 .skeletonArt {
-  height: 55%;
-  background: oklch(0.16 0.020 270); /* surface-raised */
+  height: 50%;
+  background: oklch(0.935 0.008 278); /* surface-raised */
 }
 
 .skeletonContent {
@@ -421,7 +428,7 @@
 .skeletonLine {
   height: 7px;
   border-radius: 3px;
-  background: oklch(0.16 0.020 270); /* surface-raised */
+  background: oklch(0.935 0.008 278); /* surface-raised */
 }
 
 @keyframes skeletonPulse {

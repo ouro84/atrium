@@ -5,12 +5,12 @@ import type { Card, CardStage, CardType } from '@/types';
 import styles from './CardBase.module.css';
 
 const TYPE_COLORS: Record<CardType, string> = {
-  METAL:     'oklch(0.72 0.018 220)',
-  EARTH:     'oklch(0.62 0.120 62)',
-  PLANT:     'oklch(0.55 0.145 145)',
-  FIRE:      'oklch(0.58 0.185 35)',
-  WATER:     'oklch(0.48 0.125 210)',
-  LIGHTNING: 'oklch(0.78 0.175 90)',
+  METAL:     'oklch(0.38 0.025 220)',
+  EARTH:     'oklch(0.40 0.135 62)',
+  PLANT:     'oklch(0.35 0.155 145)',
+  FIRE:      'oklch(0.40 0.195 35)',
+  WATER:     'oklch(0.35 0.145 210)',
+  LIGHTNING: 'oklch(0.44 0.190 90)',
 };
 
 const TYPE_LABELS: Record<CardType, string> = {
@@ -31,6 +31,7 @@ const STAGE_LABELS: Record<CardStage, string> = {
 
 interface CardStyle extends CSSProperties {
   '--card-type-color'?: string;
+  '--progress-scale'?: string;
 }
 
 export interface CardBaseProps {
@@ -82,7 +83,10 @@ export function CardBase({
   const isUr       = card.rarity === 'UR';
   const isClickable = isHand || isArchived;
 
-  const cardStyle: CardStyle = { '--card-type-color': typeColor };
+  const cardStyle: CardStyle = {
+    '--card-type-color': typeColor,
+    '--progress-scale': `${progressPercent / 100}`,
+  };
 
   const classNames = [
     styles.card,
@@ -159,7 +163,6 @@ export function CardBase({
       <div className={styles.progressTrack} role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} aria-label={`Progression : ${questsCompleted}/${questsTotal} quêtes`}>
         <div
           className={[styles.progressFill, isShiny ? styles.progressShiny : ''].filter(Boolean).join(' ')}
-          style={{ width: `${progressPercent}%` }}
         />
       </div>
 
