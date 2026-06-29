@@ -109,7 +109,7 @@ export async function deleteCard(cardId: string): Promise<{ error?: string }> {
     console.error('[deleteCard]', error);
     return { error: 'Erreur base de données' };
   }
-  if (!count || count === 0) {
+  if (count === null || count === 0) {
     return { error: 'Carte introuvable ou non supprimable depuis le Deck.' };
   }
 
