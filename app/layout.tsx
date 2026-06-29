@@ -1,40 +1,36 @@
-import type { Metadata } from "next";
-import { Chakra_Petch, Onest, Geist_Mono } from "next/font/google";
-import "./globals.css";
+import type { Metadata } from 'next';
+import { Chakra_Petch, Onest, Geist_Mono } from 'next/font/google';
+import { AppNav } from '@/components/ui/AppNav';
+import './globals.css';
 
 const chakraPetch = Chakra_Petch({
-  variable: "--font-chakra-petch",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  variable: '--font-chakra-petch',
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
 });
 
 const onest = Onest({
-  variable: "--font-onest",
-  subsets: ["latin"],
+  variable: '--font-onest',
+  subsets: ['latin'],
 });
 
 const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  variable: '--font-geist-mono',
+  subsets: ['latin'],
 });
 
 export const metadata: Metadata = {
-  title: "Atrium",
-  description:
-    "Tes projets comme des cartes à collectionner — gamifié, évolutif, vivant.",
+  title: 'Atrium',
+  description: 'Tes projets comme des cartes à collectionner — gamifié, évolutif, vivant.',
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="fr"
-      className={`${chakraPetch.variable} ${onest.variable} ${geistMono.variable}`}
-    >
-      <body>{children}</body>
+    <html lang="fr" className={`${chakraPetch.variable} ${onest.variable} ${geistMono.variable}`}>
+      <body>
+        <AppNav />
+        <main>{children}</main>
+      </body>
     </html>
   );
 }
