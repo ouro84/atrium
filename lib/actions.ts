@@ -80,8 +80,16 @@ export async function toggleQuest(
     .eq('is_completed', true);
 
   if (total !== null && done !== null && done >= total && total > 0) {
-    await supabase.from('cards').update({ status: 'ARCHIVED' }).eq('id', cardId);
+    const { error: archiveError } = await supabase
+      .from('cards')
+      .update({ status: 'ARCHIVED' })
+      .eq('id', cardId);
+    if (archiveError) {
+      console.error('[toggleQuest] archive error:', archiveError);
+      return { error: 'Erreur archivage automatique' };
+    }
     revalidatePath('/pantheon');
+    revalidatePath('/deck');
   }
 
   revalidatePath('/hand');
@@ -91,15 +99,18 @@ export async function toggleQuest(
 export async function deleteCard(cardId: string): Promise<{ error?: string }> {
   const supabase = await createClient();
 
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from('cards')
-    .delete()
+    .delete({ count: 'exact' })
     .eq('id', cardId)
     .eq('status', 'DECK'); // RG-06 : suppression DECK uniquement
 
   if (error) {
     console.error('[deleteCard]', error);
     return { error: 'Erreur base de données' };
+  }
+  if (!count || count === 0) {
+    return { error: 'Carte introuvable ou non supprimable depuis le Deck.' };
   }
 
   revalidatePath('/deck');
