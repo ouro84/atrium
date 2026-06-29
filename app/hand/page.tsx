@@ -22,10 +22,12 @@ async function getHandData(): Promise<CardFull[]> {
 
   const cardIds = cards.map(c => c.id);
 
-  const [{ data: quests }, { data: materials }] = await Promise.all([
+  const [{ data: quests, error: questsError }, { data: materials, error: materialsError }] = await Promise.all([
     supabase.from('quests').select('*').in('card_id', cardIds).order('sequence_order'),
     supabase.from('materials').select('*').in('card_id', cardIds),
   ]);
+  if (questsError) throw new Error(questsError.message);
+  if (materialsError) throw new Error(materialsError.message);
 
   return cards.map(c => ({
     ...(c as Card),
