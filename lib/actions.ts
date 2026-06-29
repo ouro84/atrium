@@ -1,0 +1,118 @@
+// lib/actions.ts
+'use server';
+
+import { createClient } from '@/lib/supabase/server';
+import { revalidatePath } from 'next/cache';
+
+export async function pickCard(cardId: string): Promise<{ error?: string }> {
+  const supabase = await createClient();
+
+  const { count } = await supabase
+    .from('cards')
+    .select('*', { count: 'exact', head: true })
+    .eq('status', 'HAND');
+
+  if ((count ?? 0) >= 5) {
+    return { error: 'Main pleine — libère un emplacement avant de piocher.' };
+  }
+
+  const { error } = await supabase
+    .from('cards')
+    .update({ status: 'HAND' })
+    .eq('id', cardId)
+    .eq('status', 'DECK');
+
+  if (error) {
+    console.error('[pickCard]', error);
+    return { error: 'Erreur base de données' };
+  }
+
+  revalidatePath('/deck');
+  revalidatePath('/hand');
+  return {};
+}
+
+export async function pauseCard(cardId: string): Promise<{ error?: string }> {
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from('cards')
+    .update({ status: 'DECK' })
+    .eq('id', cardId)
+    .eq('status', 'HAND');
+
+  if (error) {
+    console.error('[pauseCard]', error);
+    return { error: 'Erreur base de données' };
+  }
+
+  revalidatePath('/hand');
+  revalidatePath('/deck');
+  return {};
+}
+
+export async function toggleQuest(
+  questId: string,
+  cardId: string,
+  completed: boolean
+): Promise<{ error?: string }> {
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from('quests')
+    .update({ is_completed: completed })
+    .eq('id', questId);
+
+  if (error) {
+    console.error('[toggleQuest]', error);
+    return { error: 'Erreur base de données' };
+  }
+
+  const { count: total } = await supabase
+    .from('quests')
+    .select('*', { count: 'exact', head: true })
+    .eq('card_id', cardId);
+
+  const { count: done } = await supabase
+    .from('quests')
+    .select('*', { count: 'exact', head: true })
+    .eq('card_id', cardId)
+    .eq('is_completed', true);
+
+  if (total !== null && done !== null && done >= total && total > 0) {
+    const { error: archiveError } = await supabase
+      .from('cards')
+      .update({ status: 'ARCHIVED' })
+      .eq('id', cardId);
+    if (archiveError) {
+      console.error('[toggleQuest] archive error:', archiveError);
+      return { error: 'Erreur archivage automatique' };
+    }
+    revalidatePath('/pantheon');
+    revalidatePath('/deck');
+  }
+
+  revalidatePath('/hand');
+  return {};
+}
+
+export async function deleteCard(cardId: string): Promise<{ error?: string }> {
+  const supabase = await createClient();
+
+  const { error, count } = await supabase
+    .from('cards')
+    .delete({ count: 'exact' })
+    .eq('id', cardId)
+    .eq('status', 'DECK'); // RG-06 : suppression DECK uniquement
+
+  if (error) {
+    console.error('[deleteCard]', error);
+    return { error: 'Erreur base de données' };
+  }
+  if (count === null || count === 0) {
+    return { error: 'Carte introuvable ou non supprimable depuis le Deck.' };
+  }
+
+  revalidatePath('/deck');
+  return {};
+}

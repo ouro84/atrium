@@ -1,6 +1,6 @@
 # 📑 Spécifications Fonctionnelles — Atrium
 
-> **Statut :** Brouillon
+> **Statut :** MVP v1 implémenté — branch `feat/sprint-0-foundations`, déployé sur Vercel
 
 ---
 
@@ -128,7 +128,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 
 ## 🤖 Génération LLM — Schéma de Sortie JSON
 
-L'API Gemini Flash est appelée en mode JSON strict (`response_mime_type: "application/json"`). Le schéma attendu en réponse est le suivant. Tout écart de format doit déclencher une erreur — aucune carte partielle n'est écrite en base.
+L'API Gemini Flash est appelée en mode JSON strict (`response_mime_type: "application/json"` **+** `responseSchema` JSON Schema typé — les deux sont obligatoires). Le schéma attendu en réponse est le suivant. Tout écart de format doit déclencher une erreur — aucune carte partielle n'est écrite en base.
 
 ```json
 {

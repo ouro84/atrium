@@ -1,0 +1,444 @@
+/* ── Card shell ───────────────────────────────────────────────────────────── */
+
+.card {
+  --card-type-color: oklch(0.48 0.010 278); /* fallback: muted */
+
+  position: relative;
+  aspect-ratio: 5 / 7;
+  width: 100%;
+  max-width: 320px;
+  border-radius: 10px;
+  border: 2px solid oklch(0.60 0.150 278); /* primary-dim: default */
+  background-color: oklch(0.990 0.004 278); /* surface */
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ── Status: HAND ─────────────────────────────────────────────────────────── */
+
+.cardHand {
+  border-color: var(--card-type-color);
+  cursor: pointer;
+}
+
+.cardHand:hover,
+.cardHand:focus-visible {
+  transform: translateY(-2px);
+  box-shadow:
+    0 4px 16px 0 oklch(0.15 0.012 278 / 0.10),
+    0 2px 8px 0 color-mix(in oklch, var(--card-type-color) 18%, transparent);
+  outline: none;
+}
+
+.cardHand:focus-visible {
+  outline: 2px solid var(--card-type-color);
+  outline-offset: 2px;
+}
+
+/* ── Status: DECK ─────────────────────────────────────────────────────────── */
+
+.cardDeck {
+  border-color: oklch(0.60 0.150 278); /* primary-dim */
+  cursor: default;
+}
+
+/* ── Status: ARCHIVED ─────────────────────────────────────────────────────── */
+
+.cardArchived {
+  border-color: oklch(0.55 0.180 55); /* accent-gold */
+  cursor: pointer;
+}
+
+.cardArchived:hover,
+.cardArchived:focus-visible {
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.cardArchived:focus-visible {
+  outline: 2px solid oklch(0.55 0.180 55);
+  outline-offset: 2px;
+}
+
+/* ── Shiny state (applies on top of ARCHIVED) ─────────────────────────────── */
+
+.cardShiny {
+  border-color: oklch(0.55 0.180 55); /* accent-gold */
+  box-shadow:
+    0 6px 24px 0 color-mix(in oklch, oklch(0.55 0.180 55) 22%, transparent),
+    0 2px 8px 0 oklch(0.15 0.012 278 / 0.08);
+}
+
+.cardShiny:hover,
+.cardShiny:focus-visible {
+  transform: translateY(-2px);
+  box-shadow:
+    0 8px 28px 0 color-mix(in oklch, oklch(0.55 0.180 55) 30%, transparent),
+    0 4px 12px 0 oklch(0.15 0.012 278 / 0.10);
+}
+
+/* ── Rarity: LR — gold border always ─────────────────────────────────────── */
+
+.cardLr {
+  border-color: oklch(0.55 0.180 55); /* accent-gold */
+}
+
+.cardLr.cardHand:hover,
+.cardLr.cardHand:focus-visible {
+  box-shadow:
+    0 4px 16px 0 oklch(0.15 0.012 278 / 0.10),
+    0 2px 8px 0 color-mix(in oklch, oklch(0.55 0.180 55) 28%, transparent);
+}
+
+/* ── Rarity: UR — subtle resting glow ────────────────────────────────────── */
+
+.cardUr.cardHand {
+  box-shadow: 0 2px 10px 0 color-mix(in oklch, var(--card-type-color) 14%, transparent);
+}
+
+/* ── Reduced motion ───────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: border-color 150ms;
+  }
+
+  .cardHand:hover,
+  .cardHand:focus-visible,
+  .cardArchived:hover,
+  .cardArchived:focus-visible,
+  .cardShiny:hover,
+  .cardShiny:focus-visible {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .cardShiny {
+    box-shadow: none;
+  }
+
+  .cardHand:hover {
+    border-color: oklch(0.45 0.210 278); /* primary: visible change without motion */
+  }
+}
+
+/* ── Art zone ─────────────────────────────────────────────────────────────── */
+
+.artZone {
+  position: relative;
+  flex: 0 0 50%;
+  background:
+    radial-gradient(
+      ellipse at 50% 35%,
+      color-mix(in oklch, var(--card-type-color) 16%, transparent) 0%,
+      transparent 62%
+    ),
+    oklch(0.990 0.004 278); /* surface */
+  overflow: hidden;
+}
+
+.card[data-stage='nv1'] .artZone {
+  background:
+    radial-gradient(
+      ellipse at 50% 35%,
+      color-mix(in oklch, var(--card-type-color) 24%, transparent) 0%,
+      transparent 64%
+    ),
+    oklch(0.990 0.004 278);
+}
+
+.card[data-stage='nv2'] .artZone,
+.card[data-stage='shiny'] .artZone {
+  background:
+    radial-gradient(
+      ellipse at 50% 35%,
+      color-mix(in oklch, var(--card-type-color) 32%, transparent) 0%,
+      transparent 68%
+    ),
+    oklch(0.990 0.004 278);
+}
+
+/* ── Shiny shimmer overlay ────────────────────────────────────────────────── */
+
+.shinyShimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    125deg,
+    transparent 30%,
+    color-mix(in oklch, oklch(0.55 0.180 55) 22%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 300% 300%;
+  animation: shinyMove 4s ease-in-out infinite;
+}
+
+@keyframes shinyMove {
+  0%   { background-position: 150% 150%; }
+  50%  { background-position: -50% -50%; }
+  100% { background-position: 150% 150%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shinyShimmer::after {
+    animation: none;
+    background: color-mix(in oklch, oklch(0.55 0.180 55) 10%, transparent);
+    background-size: auto;
+  }
+}
+
+/* ── Stage badge ──────────────────────────────────────────────────────────── */
+
+.stageBadge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  font-family: var(--font-display);
+  font-size: 0.4375rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: oklch(0.97 0.004 278); /* near-white */
+  background: oklch(0.15 0.012 278 / 0.82); /* ink at 82% */
+  padding: 2px 5px;
+  border-radius: 3px;
+  backdrop-filter: blur(4px);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.card[data-stage='shiny'] .stageBadge {
+  color: oklch(0.55 0.180 55); /* accent-gold */
+  background: oklch(0.15 0.012 278 / 0.88);
+}
+
+/* ── Content area ─────────────────────────────────────────────────────────── */
+
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 5px 8px 6px;
+  gap: 3px;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ── Stat strip ───────────────────────────────────────────────────────────── */
+
+.statStrip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.hp {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 400;
+  color: oklch(0.15 0.012 278); /* ink */
+  line-height: 1;
+  margin-right: auto;
+  letter-spacing: 0;
+}
+
+.typeBadge,
+.rarityBadge {
+  font-family: var(--font-display);
+  font-size: 0.4375rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.typeBadge {
+  color: var(--card-type-color);
+  background: color-mix(in oklch, var(--card-type-color) 12%, transparent);
+}
+
+.rarityBadge {
+  color: oklch(0.48 0.010 278); /* muted */
+  background: oklch(0.935 0.008 278); /* surface-raised */
+}
+
+.card[data-rarity='lr'] .rarityBadge {
+  color: oklch(0.55 0.180 55); /* accent-gold */
+  background: color-mix(in oklch, oklch(0.55 0.180 55) 14%, transparent);
+}
+
+/* ── Card name ────────────────────────────────────────────────────────────── */
+
+.cardName {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: oklch(0.15 0.012 278); /* ink */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin: 0;
+}
+
+/* ── Lore ─────────────────────────────────────────────────────────────────── */
+
+.cardLore {
+  font-family: var(--font-body);
+  font-size: 0.5625rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: oklch(0.48 0.010 278); /* muted */
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  flex: none;
+  min-height: 0;
+  margin: 0;
+  max-width: none;
+}
+
+/* ── Divider ──────────────────────────────────────────────────────────────── */
+
+.divider {
+  border: none;
+  border-top: 1px solid oklch(0.935 0.008 278); /* surface-raised */
+  margin: 1px 0;
+  margin-top: auto;
+  flex-shrink: 0;
+}
+
+/* ── Attack block ─────────────────────────────────────────────────────────── */
+
+.attackBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.attack {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.attackName {
+  font-family: var(--font-display);
+  font-size: 0.5625rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: oklch(0.48 0.010 278); /* muted */
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attackDmg {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: oklch(0.15 0.012 278); /* ink */
+  flex-shrink: 0;
+  letter-spacing: 0;
+}
+
+/* ── Progress bar ─────────────────────────────────────────────────────────── */
+
+.progressTrack {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: oklch(0.935 0.008 278); /* surface-raised */
+}
+
+.progressFill {
+  height: 100%;
+  width: 100%;
+  background: var(--card-type-color);
+  transform-origin: left center;
+  transform: scaleX(var(--progress-scale, 0));
+  transition: transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.progressShiny {
+  background: oklch(0.55 0.180 55); /* accent-gold */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progressFill {
+    transition: none;
+  }
+}
+
+/* ── DECK scrim overlay ───────────────────────────────────────────────────── */
+
+.deckScrim {
+  position: absolute;
+  inset: 0;
+  background: oklch(0.935 0.008 278 / 0.75); /* surface-raised at 75% — milky frost */
+  border-radius: 8px; /* 2px inside card border */
+  pointer-events: none;
+}
+
+/* ── Skeleton ─────────────────────────────────────────────────────────────── */
+
+.skeleton {
+  position: relative;
+  aspect-ratio: 5 / 7;
+  width: 100%;
+  max-width: 320px;
+  border-radius: 10px;
+  border: 2px solid oklch(0.935 0.008 278); /* surface-raised */
+  background-color: oklch(0.990 0.004 278); /* surface */
+  overflow: hidden;
+  animation: skeletonPulse 1.5s ease-in-out infinite;
+}
+
+.skeletonArt {
+  height: 50%;
+  background: oklch(0.935 0.008 278); /* surface-raised */
+}
+
+.skeletonContent {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.skeletonLine {
+  height: 7px;
+  border-radius: 3px;
+  background: oklch(0.935 0.008 278); /* surface-raised */
+}
+
+@keyframes skeletonPulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    opacity: 0.6;
+  }
+}
