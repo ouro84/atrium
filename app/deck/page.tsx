@@ -1,4 +1,5 @@
 // app/deck/page.tsx
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { pickCard, deleteCard } from '@/lib/actions';
 import { CardBase } from '@/components/card/CardBase';
@@ -43,12 +44,14 @@ async function getDeckData(): Promise<{ cards: CardWithProgress[]; handCount: nu
 // Server Action wrappers: form `action` must return void, not { error? }
 async function pickCardAction(cardId: string): Promise<void> {
   'use server';
-  await pickCard(cardId);
+  const result = await pickCard(cardId);
+  if (result.error) console.error('[pickCardAction]', result.error);
 }
 
 async function deleteCardAction(cardId: string): Promise<void> {
   'use server';
-  await deleteCard(cardId);
+  const result = await deleteCard(cardId);
+  if (result.error) console.error('[deleteCardAction]', result.error);
 }
 
 export default async function DeckPage() {
@@ -61,7 +64,7 @@ export default async function DeckPage() {
         <h1 className="font-display mb-8 text-xl font-semibold text-ink">Deck</h1>
         <p className="text-sm text-muted">
           Ton deck est vide.{' '}
-          <a href="/lab" className="text-primary underline">Invoque une carte</a>.
+          <Link href="/lab" className="text-primary underline">Invoque une carte</Link>.
         </p>
       </div>
     );
