@@ -1,0 +1,57 @@
+import { createClient } from '@/lib/supabase/server';
+import { CardBase } from '@/components/card/CardBase';
+import type { Card } from '@/types';
+
+export default async function PantheonPage() {
+  const supabase = await createClient();
+
+  const { data: cards, error } = await supabase
+    .from('cards')
+    .select('*')
+    .eq('status', 'ARCHIVED')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    return (
+      <div className="mx-auto max-w-6xl px-6 py-12">
+        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Panthéon</h1>
+        <p role="alert" className="text-sm text-red-600">Erreur de chargement. Réessaie.</p>
+      </div>
+    );
+  }
+
+  if (!cards?.length) {
+    return (
+      <div className="mx-auto max-w-6xl px-6 py-12">
+        <h1 className="font-display mb-4 text-xl font-semibold text-ink">Panthéon</h1>
+        <p className="text-sm text-muted">
+          Aucune carte terminée pour l'instant. Complète toutes les quêtes d'une carte pour la voir ici.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl px-6 py-12">
+      <div className="mb-8 flex items-center justify-between">
+        <h1 className="font-display text-xl font-semibold text-ink">Panthéon</h1>
+        <span className="font-mono text-xs text-muted">
+          {cards.length} carte{cards.length > 1 ? 's' : ''} terminée{cards.length > 1 ? 's' : ''}
+        </span>
+      </div>
+
+      <ul className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-4" role="list">
+        {cards.map(card => (
+          <li key={card.id} aria-label={(card as Card).name_base}>
+            <CardBase
+              card={card as Card}
+              questsCompleted={1}
+              questsTotal={1}
+              stage="shiny"
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
