@@ -79,7 +79,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
               Quetes
             </h2>
             <ul className="flex flex-col gap-2" role="list">
-              {quests
+              {[...quests]
                 .sort((a, b) => a.sequence_order - b.sequence_order)
                 .map(quest => (
                   <li key={quest.id}>

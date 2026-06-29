@@ -11,12 +11,13 @@ type CardFull = Card & {
 async function getHandData(): Promise<CardFull[]> {
   const supabase = await createClient();
 
-  const { data: cards } = await supabase
+  const { data: cards, error: cardsError } = await supabase
     .from('cards')
     .select('*')
     .eq('status', 'HAND')
     .order('created_at', { ascending: true });
 
+  if (cardsError) throw new Error(cardsError.message);
   if (!cards?.length) return [];
 
   const cardIds = cards.map(c => c.id);

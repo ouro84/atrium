@@ -4,5 +4,6 @@
 import { pauseCard } from '@/lib/actions';
 
 export async function pauseCardAction(cardId: string): Promise<void> {
-  await pauseCard(cardId);
+  const result = await pauseCard(cardId);
+  if (result.error) console.error('[pauseCardAction]', result.error);
 }
