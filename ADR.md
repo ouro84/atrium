@@ -35,7 +35,7 @@
 * **Contraintes d'implémentation :**
   * La clé API (`GEMINI_API_KEY`) est dans `.env.local` — **jamais exposée côté client**.
   * Tous les appels LLM transitent par une **Route Handler Next.js** (`app/api/generate/route.ts`). Aucun appel direct depuis le navigateur.
-  * La réponse est demandée en **JSON strict** via le mode `response_mime_type: "application/json"` de l'API Gemini. Voir schéma dans `SPECS_FONCTIONNELLES.md`.
+  * La réponse est demandée en **JSON strict** via `response_mime_type: "application/json"` ET `responseSchema` (schéma JSON Schema typé). Le `responseSchema` est obligatoire pour forcer la structure et éliminer les hallucinations de format — `response_mime_type` seul ne suffit pas. Voir schéma dans `SPECS_FONCTIONNELLES.md`.
   * **Stratégie d'erreur :** 1 retry automatique en cas de timeout ou rate-limit (délai fixe 2s). Si le second appel échoue, retourner une erreur lisible à l'utilisateur. Aucune carte partielle n'est écrite en base — c'est tout ou rien.
 
 ## ADR-05 — CI/CD
@@ -45,8 +45,8 @@
 * **Alternatives écartées :**
   * *Railway / Render* : hébergement alternatif valable, mais Vercel a une intégration Next.js native plus robuste (ISR, Edge Functions, etc.).
 * **Configuration requise :**
-  * Secrets GitHub Actions : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-  * Pipeline CI : `npm ci → npm run lint → npm run build` sur chaque PR et push sur `main`
+  * Secrets GitHub Actions : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (⚠️ pas `ANON_KEY` — Supabase SSR v0.12 a renommé cette variable)
+  * Pipeline CI : `npm ci → npm run test:run → npm run lint → npm run build` sur chaque PR et push sur `main`
 
 ## ADR-06 — Stratégie de Tests
 * **Contexte :** La logique métier (calcul de stade d'évolution, validation du schéma LLM, règles de gestion de la Main) doit être couverte sans nécessiter un navigateur ni une base de données active.

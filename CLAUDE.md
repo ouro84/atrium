@@ -1,6 +1,6 @@
 # Contexte projet — Atrium
 
-> Dernière mise à jour : 2026-06-28
+> Dernière mise à jour : 2026-06-29
 > Stack : Next.js (App Router) + TypeScript Strict + Supabase + Vercel + Tailwind CSS v4 + Gemini Flash
 
 ---
@@ -60,26 +60,35 @@ Ne jamais improviser un choix que ces documents ont déjà tranché.
 ```
 atrium/
 ├── app/
-│   ├── layout.tsx              # Layout global
+│   ├── layout.tsx              # Layout global + AppNav
 │   ├── page.tsx                # Redirect vers /hand
-│   ├── hand/page.tsx           # Écran Main (5 cartes actives)
-│   ├── deck/page.tsx           # Écran Classeur / Deck (idées en attente)
-│   ├── pantheon/page.tsx       # Écran Panthéon (cartes Shiny terminées)
-│   ├── lab/page.tsx            # Écran Laboratoire (création de carte)
+│   ├── hand/page.tsx           # Écran Main (5 cartes actives) — Server Component
+│   ├── deck/page.tsx           # Écran Deck (idées en attente) — Server Component
+│   ├── pantheon/page.tsx       # Écran Panthéon (cartes Shiny) — Server Component
+│   ├── lab/page.tsx            # Écran Laboratoire (création) — Client Component
 │   └── api/
 │       └── generate/route.ts   # Route Handler LLM — appels Gemini côté serveur
 ├── components/
-│   ├── ui/                     # Composants génériques (boutons, modals...)
-│   ├── card/                   # Composants carte (CardBase, CardInspector, CardHolo...)
-│   └── quest/                  # Composants quêtes (QuestList, QuestItem...)
+│   ├── ui/
+│   │   └── AppNav.tsx          # Navigation globale sticky (Client Component)
+│   └── card/
+│       ├── CardBase.tsx        # Rendu visuel carte (tous états/stades)
+│       ├── CardBase.module.css # Effets visuels CSS
+│       ├── CardInspector.tsx   # Drawer slide-over — quêtes + matériel (Client Component)
+│       └── HandClient.tsx      # Grille Main avec state drawer (Client Component)
 ├── lib/
 │   ├── supabase/
 │   │   ├── client.ts           # createBrowserClient
-│   │   └── server.ts           # createServerClient
-│   ├── gemini.ts               # Client Gemini + logique retry
-│   └── card-evolution.ts       # Calcul du stade d'évolution (logique pure, testable)
+│   │   └── server.ts           # createServerClient (async)
+│   ├── actions.ts              # Server Actions : pickCard, pauseCard, toggleQuest, deleteCard
+│   ├── hand-actions.ts         # Wrapper void Server Actions pour HandClient (voir piège ci-dessous)
+│   ├── gemini.ts               # Client Gemini + validation + retry
+│   └── card-evolution.ts       # Calcul stade d'évolution (logique pure, testable)
 ├── types/
-│   └── index.ts                # Types TypeScript partagés (Card, Quest, Material...)
+│   └── index.ts                # Types TypeScript partagés (Card, Quest, Material…)
+├── supabase/
+│   └── migrations/
+│       └── 20260629000000_init.sql  # Migration initiale — tables cards, quests, materials
 ├── public/
 ├── .env.local                  # Secrets — JAMAIS dans Git
 ├── .env.example                # Template variables — dans Git
@@ -120,7 +129,8 @@ Format : `type: description courte`
 ### Secrets
 - `.env.local` dans `.gitignore` — jamais commité
 - `.env.example` commité avec les noms de variables, sans valeurs
-- Variables requises : `NEXT_PUBLIC_SUPABASE_URL`, `GEMINI_API_KEY`
+- Variables requises : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GEMINI_API_KEY`
+- `SUPABASE_ACCESS_TOKEN` pour le CLI Supabase (usage dev uniquement, jamais en CI)
 
 ---
 
@@ -149,6 +159,16 @@ Format : `type: description courte`
 **Retry LLM : 1 seul retry, délai fixe 2s** — En cas de timeout ou rate-limit Gemini, on retente une fois après 2 secondes. Si le second appel échoue, on retourne une erreur lisible à l'utilisateur. Logique centralisée dans `lib/gemini.ts`, ne pas dupliquer dans les routes.
 
 **Gemini JSON mode : utiliser `responseSchema`** — Ne pas se contenter de `response_mime_type: "application/json"`. Passer le `responseSchema` typé à l'API pour forcer la structure et éliminer les hallucinations de format. Le schéma de référence est dans `SPECS_FONCTIONNELLES.md`.
+
+**`'use server'` interdit dans un fichier `'use client'`** — Next.js rejette les fonctions avec directive `'use server'` définies à l'intérieur d'un fichier marqué `'use client'`. Solution : créer un fichier séparé avec `'use server'` au niveau du module (ex: `lib/hand-actions.ts`), exporter la fonction wrapper depuis là, puis l'importer dans le Client Component. Ne jamais tenter de co-localiser les deux directives dans un même fichier.
+
+**Server Actions dans les `<form action>` doivent retourner `void`** — La signature attendue par React pour `action={}` est `(formData: FormData) => void | Promise<void>`. Les Server Actions de `lib/actions.ts` retournent `Promise<{ error?: string }>`, ce qui cause une erreur TypeScript (TS2322). Pattern établi : créer des wrappers void dans un fichier `'use server'` séparé qui appellent l'action et loggent les erreurs via `console.error`.
+
+**Supabase `select('*')` retourne des lignes non typées** — Le client Supabase générique ne connaît pas le schéma, il retourne `any`. Cast explicite obligatoire : `...(row as Card)`. Ce cast est acceptable et volontaire — ne pas chercher à l'éliminer avec `any`.
+
+**Supabase `.delete()` — succès silencieux sur 0 lignes** — Sans option `{ count: 'exact' }`, une suppression qui ne matche aucune ligne renvoie `{ error: null }` — succès apparent. Toujours utiliser `delete({ count: 'exact' })` et vérifier que `count !== null && count > 0` après la requête.
+
+**Erreurs Supabase dans les Server Components — toujours `throw`** — Si `supabase.from(...).select(...)` retourne `{ error }`, il faut `throw new Error(error.message)`. Ne jamais silencieusement retourner `[]` ou `null` — cela produirait un état "vide" trompeur au lieu de déclencher le boundary d'erreur Next.js.
 
 ---
 
