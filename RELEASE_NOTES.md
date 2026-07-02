@@ -11,7 +11,7 @@
 
 - **Symptôme** : « Génération échouée après 2 tentatives » sur `/lab` (503 depuis `/api/generate`).
 - **Cause** (logs runtime Vercel) : `gemini-2.0-flash` renvoie `429 RESOURCE_EXHAUSTED` avec `limit: 0` — Google a retiré le quota free tier de ce modèle ; les 2 tentatives échouent.
-- **Correctif** : modèle Gemini paramétrable via `GEMINI_MODEL` (défaut `gemini-2.5-flash`, encore free tier) dans `lib/gemini.ts`. Bascule possible vers `gemini-2.5-flash-lite` sans redéploiement. Doc `.env.example` + gotcha CLAUDE.md + ADR-04.
+- **Correctif** : **cascade multi-modèles** dans `lib/gemini.ts` — défaut `gemini-2.5-flash` → `gemini-3.5-flash` → `gemini-2.5-flash-lite` (chacun ≈ 20 req/jour free tier ⇒ quotas cumulés). Bascule immédiate au modèle suivant sur `429`/`404`, retry 1×/2s sur erreur transitoire. Résolution `GEMINI_MODEL` (unique) > `GEMINI_MODELS` (CSV) > défaut. Doc `.env.example` + gotcha CLAUDE.md + ADR-04.
 - **Détection anticipée** : `npm run check:gemini` (`lib/gemini.live.test.ts`) — vrai appel Gemini validant la carte, à lancer avant déploiement quand on touche au modèle/à la génération. Auto-skip sans `GEMINI_API_KEY` (inerte en CI PR). Comble le trou : tous les autres tests moquent le SDK et ne détectent pas une panne quota/modèle ; seul le smoke prod le faisait (désormais réactivé).
 
 ### Suite de régression déploiement prod (issue #26, PR #28)

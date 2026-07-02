@@ -1,6 +1,6 @@
 // lib/gemini.generate.test.ts
-// Client Gemini : logique de retry (ADR-04) — exactement 1 retry, délai 2000 ms.
-// Mock du SDK @google/genai + fake timers pour le délai.
+// Client Gemini : retry (ADR-04, 1 retry/2s par modèle) + cascade multi-modèles
+// (bascule au modèle suivant sur quota 429 / modèle absent 404). Mock du SDK.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
@@ -34,18 +34,29 @@ const VALID = {
 };
 
 const ok = () => ({ text: JSON.stringify(VALID) });
+const quotaError = () => Object.assign(new Error('429 RESOURCE_EXHAUSTED quota'), { status: 429 });
+const notFoundError = () => Object.assign(new Error('NOT_FOUND'), { status: 404 });
+const lastModelOf = () => generateContent.mock.calls.at(-1)?.[0]?.model;
+const modelOfCall = (i: number) => generateContent.mock.calls[i]?.[0]?.model;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.useFakeTimers();
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  delete process.env.GEMINI_MODEL;
+  delete process.env.GEMINI_MODELS;
 });
 
-describe('generateCard — retry', () => {
-  it('I-20 : 1er appel échoue, 2e réussit → carte retournée (exactement 2 tentatives)', async () => {
+// --- Retry transitoire, isolé sur un modèle unique (GEMINI_MODEL) ------------
+describe('generateCard — retry (modèle unique)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    process.env.GEMINI_MODEL = 'gemini-2.5-flash';
+  });
+
+  it('I-20 : 1er appel échoue (transitoire), 2e réussit → 2 tentatives même modèle', async () => {
     generateContent.mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce(ok());
 
     const p = generateCard('t', 'c');
@@ -53,24 +64,11 @@ describe('generateCard — retry', () => {
 
     await expect(p).resolves.toMatchObject({ card: { rarity: 'SSR' } });
     expect(generateContent).toHaveBeenCalledTimes(2);
+    expect(modelOfCall(0)).toBe('gemini-2.5-flash');
+    expect(modelOfCall(1)).toBe('gemini-2.5-flash');
   });
 
-  it('I-26 : utilise un modèle free-tier par défaut (pas gemini-2.0-flash)', async () => {
-    generateContent.mockResolvedValueOnce(ok());
-
-    const p = generateCard('t', 'c');
-    await vi.runAllTimersAsync();
-    await p;
-
-    expect(generateContent).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'gemini-2.5-flash' })
-    );
-    expect(generateContent).not.toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'gemini-2.0-flash' })
-    );
-  });
-
-  it('I-21 : les 2 appels échouent → erreur propagée', async () => {
+  it('I-21 : les 2 tentatives échouent → erreur propagée', async () => {
     generateContent.mockRejectedValue(new Error('down'));
 
     const p = generateCard('t', 'c');
@@ -81,7 +79,7 @@ describe('generateCard — retry', () => {
     expect(generateContent).toHaveBeenCalledTimes(2);
   });
 
-  it('I-22 : réponse vide → throw puis retry (2e vide → « empty response »)', async () => {
+  it('I-22 : réponse vide → « empty response » après retry', async () => {
     generateContent.mockResolvedValue({ text: '' });
 
     const p = generateCard('t', 'c');
@@ -92,7 +90,7 @@ describe('generateCard — retry', () => {
     expect(generateContent).toHaveBeenCalledTimes(2);
   });
 
-  it('I-23 : JSON malformé au 1er appel → retry → 2e appel valide réussit', async () => {
+  it('I-23 : JSON malformé au 1er appel → retry → 2e appel valide', async () => {
     generateContent.mockResolvedValueOnce({ text: '{bad json' }).mockResolvedValueOnce(ok());
 
     const p = generateCard('t', 'c');
@@ -102,7 +100,7 @@ describe('generateCard — retry', () => {
     expect(generateContent).toHaveBeenCalledTimes(2);
   });
 
-  it('I-24 : réponse invalide (validation) → throw « failed validation »', async () => {
+  it('I-24 : réponse invalide (validation) → « failed validation »', async () => {
     generateContent.mockResolvedValue({ text: JSON.stringify({ card: {}, quests: [], materials: [] }) });
 
     const p = generateCard('t', 'c');
@@ -110,6 +108,53 @@ describe('generateCard — retry', () => {
     await vi.runAllTimersAsync();
     await assertion;
 
+    expect(generateContent).toHaveBeenCalledTimes(2);
+  });
+});
+
+// --- Modèle par défaut ------------------------------------------------------
+describe('generateCard — modèle par défaut', () => {
+  it('I-26 : premier modèle du défaut = gemini-2.5-flash (jamais gemini-2.0-flash)', async () => {
+    generateContent.mockResolvedValueOnce(ok());
+
+    await generateCard('t', 'c');
+
+    expect(modelOfCall(0)).toBe('gemini-2.5-flash');
+    expect(generateContent).not.toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'gemini-2.0-flash' })
+    );
+  });
+});
+
+// --- Cascade multi-modèles (quota / modèle absent) --------------------------
+describe('generateCard — fallback multi-modèles', () => {
+  beforeEach(() => {
+    process.env.GEMINI_MODELS = 'model-a,model-b';
+  });
+
+  it('I-27 : quota 429 sur model-a → bascule immédiate sur model-b (pas de retry)', async () => {
+    generateContent.mockRejectedValueOnce(quotaError()).mockResolvedValueOnce(ok());
+
+    await expect(generateCard('t', 'c')).resolves.toMatchObject({ card: { rarity: 'SSR' } });
+
+    expect(generateContent).toHaveBeenCalledTimes(2);
+    expect(modelOfCall(0)).toBe('model-a');
+    expect(modelOfCall(1)).toBe('model-b');
+  });
+
+  it('I-28 : modèle absent 404 → bascule sur le suivant', async () => {
+    generateContent.mockRejectedValueOnce(notFoundError()).mockResolvedValueOnce(ok());
+
+    await expect(generateCard('t', 'c')).resolves.toBeTruthy();
+    expect(modelOfCall(0)).toBe('model-a');
+    expect(lastModelOf()).toBe('model-b');
+  });
+
+  it('I-29 : tous les modèles en quota → échec après avoir tout tenté', async () => {
+    generateContent.mockRejectedValue(quotaError());
+
+    await expect(generateCard('t', 'c')).rejects.toThrow(/RESOURCE_EXHAUSTED|quota/);
+    // 2 modèles, bascule immédiate sur quota → 1 appel par modèle
     expect(generateContent).toHaveBeenCalledTimes(2);
   });
 });

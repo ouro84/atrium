@@ -8,10 +8,31 @@ export type GeneratedCard = {
   materials: Array<Pick<Material, 'name' | 'quantity'>>;
 };
 
-// Modèle Gemini. `gemini-2.0-flash` a perdu son quota free tier (limit: 0 →
-// 429 RESOURCE_EXHAUSTED systématique). On cible un modèle encore couvert par
-// le free tier, surchargeable sans redéploiement via GEMINI_MODEL.
-const GEMINI_MODEL = process.env.GEMINI_MODEL ?? 'gemini-2.5-flash';
+// Cascade de modèles Gemini. Chaque modèle free tier a son propre quota
+// quotidien (~20 req/jour) : on les enchaîne pour cumuler la capacité et
+// survivre à un quota épuisé (429) ou un modèle retiré (404, cf.
+// `gemini-2.0-flash` dont le free tier est passé à limit:0).
+//
+// Résolution : `GEMINI_MODEL` (unique, override explicite) > `GEMINI_MODELS`
+// (liste CSV) > cascade par défaut. Modèles écartés du défaut : *-lite-image,
+// *-tts, *-image (pas du texte) et `gemini-3-flash-preview` (timeout >30s).
+const DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-2.5-flash-lite'];
+
+function resolveModels(): string[] {
+  const single = process.env.GEMINI_MODEL?.trim();
+  if (single) return [single];
+  const list = process.env.GEMINI_MODELS?.split(',').map(s => s.trim()).filter(Boolean);
+  return list && list.length > 0 ? list : DEFAULT_MODELS;
+}
+
+// Vrai si l'erreur justifie de passer au modèle suivant sans retenter le
+// même : quota épuisé (429/RESOURCE_EXHAUSTED) ou modèle absent (404).
+function isQuotaOrMissingModel(err: unknown): boolean {
+  const e = err as { status?: number; message?: string } | null;
+  if (e?.status === 429 || e?.status === 404) return true;
+  const msg = typeof e?.message === 'string' ? e.message : '';
+  return /RESOURCE_EXHAUSTED|quota|\b429\b|NOT_FOUND|not found|\b404\b/i.test(msg);
+}
 
 const VALID_RARITIES = ['SR', 'SSR', 'UR', 'LR'] as const;
 const VALID_TYPES = ['METAL', 'EARTH', 'PLANT', 'FIRE', 'WATER', 'LIGHTNING'] as const;
@@ -96,10 +117,11 @@ Génère une fiche monstre complète :
 
 export async function generateCard(title: string, category: string): Promise<GeneratedCard> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+  const models = resolveModels();
 
-  async function attempt(): Promise<GeneratedCard> {
+  async function attempt(model: string): Promise<GeneratedCard> {
     const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
+      model,
       contents: buildPrompt(title, category),
       config: {
         responseMimeType: 'application/json',
@@ -113,10 +135,29 @@ export async function generateCard(title: string, category: string): Promise<Gen
     return data;
   }
 
-  try {
-    return await attempt();
-  } catch {
-    await new Promise(r => setTimeout(r, 2000));
-    return attempt();
+  let lastError: unknown;
+  for (const model of models) {
+    try {
+      return await attempt(model);
+    } catch (err) {
+      lastError = err;
+      // Quota épuisé / modèle absent : inutile de retenter, on bascule.
+      if (isQuotaOrMissingModel(err)) {
+        console.warn(`[gemini] ${model} indisponible (quota/modèle) — bascule sur le modèle suivant`);
+        continue;
+      }
+      // Erreur transitoire (timeout, format) : 1 retry sur le même modèle après 2s.
+      try {
+        await new Promise(r => setTimeout(r, 2000));
+        return await attempt(model);
+      } catch (retryErr) {
+        lastError = retryErr;
+        if (isQuotaOrMissingModel(retryErr)) {
+          console.warn(`[gemini] ${model} indisponible (quota/modèle) — bascule sur le modèle suivant`);
+        }
+        continue; // modèle suivant
+      }
+    }
   }
+  throw lastError ?? new Error('Génération échouée : tous les modèles ont échoué');
 }
