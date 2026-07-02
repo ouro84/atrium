@@ -32,8 +32,12 @@ test('pioche une carte, coche la quête, la carte rejoint le Panthéon', async (
   await page.getByText('Carte à finir').click();
 
   // 3. Cocher l'unique quête → archivage automatique (toggleQuest, useTransition côté client)
+  // `.click()` et non `.check()` : la checkbox est *contrôlée* (`checked={is_completed}`)
+  // et pilotée par une Server Action async — le clic déclenche onChange (toggleQuest) mais
+  // l'état `checked` ne bascule qu'après revalidation. `.check()` échouerait
+  // ("clicking did not change its state") ; on s'appuie sur le départ de la carte (l.41).
   const questCheckbox = page.getByRole('checkbox', { name: 'Unique étape' });
-  await questCheckbox.check();
+  await questCheckbox.click();
 
   // La Server Action toggleQuest est asynchrone (useTransition) et revalide /hand + /pantheon.
   // On attend que la carte quitte la Main (revalidatePath('/hand')) avant de naviguer,

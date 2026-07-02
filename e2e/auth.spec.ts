@@ -24,10 +24,22 @@ test('route protégée inaccessible sans session → redirige vers /login', asyn
   await context.close();
 });
 
-test('utilisateur connecté peut se déconnecter', async ({ page }) => {
-  // Utilise le storageState (compte A) du projet chromium.
-  await page.goto('/hand');
+test('utilisateur connecté peut se déconnecter', async ({ browser }) => {
+  // Contexte + compte DÉDIÉ (userB) : `signOut()` Supabase est global (révoque
+  // toutes les sessions du compte). Utiliser le storageState partagé (userA)
+  // invaliderait la session réutilisée par core-loop/isolation → /login.
+  // userB n'est jamais *connecté* ailleurs (isolation le seed via clé service),
+  // donc le déconnecter ici n'impacte aucun autre test.
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const page = await context.newPage();
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(process.env.E2E_USER_B_EMAIL!);
+  await page.getByLabel('Mot de passe').fill(process.env.E2E_USER_B_PASSWORD!);
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await page.waitForURL('**/hand');
+
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await page.waitForURL('**/login');
   await expect(page).toHaveURL(/\/login/);
+  await context.close();
 });
