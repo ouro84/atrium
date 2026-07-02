@@ -4,8 +4,21 @@
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
+async function getUserOrError(
+  supabase: Awaited<ReturnType<typeof createClient>>
+): Promise<{ error?: string }> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: 'Non authentifié' };
+  return {};
+}
+
 export async function pickCard(cardId: string): Promise<{ error?: string }> {
   const supabase = await createClient();
+
+  const auth = await getUserOrError(supabase);
+  if (auth.error) return { error: auth.error };
 
   const { count } = await supabase
     .from('cards')
@@ -35,6 +48,9 @@ export async function pickCard(cardId: string): Promise<{ error?: string }> {
 export async function pauseCard(cardId: string): Promise<{ error?: string }> {
   const supabase = await createClient();
 
+  const auth = await getUserOrError(supabase);
+  if (auth.error) return { error: auth.error };
+
   const { error } = await supabase
     .from('cards')
     .update({ status: 'DECK' })
@@ -57,6 +73,9 @@ export async function toggleQuest(
   completed: boolean
 ): Promise<{ error?: string }> {
   const supabase = await createClient();
+
+  const auth = await getUserOrError(supabase);
+  if (auth.error) return { error: auth.error };
 
   const { error } = await supabase
     .from('quests')
@@ -98,6 +117,9 @@ export async function toggleQuest(
 
 export async function deleteCard(cardId: string): Promise<{ error?: string }> {
   const supabase = await createClient();
+
+  const auth = await getUserOrError(supabase);
+  if (auth.error) return { error: auth.error };
 
   const { error, count } = await supabase
     .from('cards')
