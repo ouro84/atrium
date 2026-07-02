@@ -46,3 +46,8 @@ next-env.d.ts
 # Skill scripts — large, reinstallable via skill installer
 .claude/skills/
 .github/skills/
+
+# Playwright e2e
+/e2e/.auth
+/test-results
+/playwright-report
