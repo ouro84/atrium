@@ -52,8 +52,8 @@
 
 ## ADR-06 — Stratégie de Tests
 * **Contexte :** La logique métier (calcul de stade d'évolution, validation du schéma LLM, règles de gestion de la Main) doit être couverte sans nécessiter un navigateur ni une base de données active.
-* **Décision :** **Vitest** (tests unitaires et d'intégration) + **Playwright** (tests e2e, Phase 2+).
-* **Justification :** Vitest s'intègre nativement dans l'écosystème Vite/Next.js, syntaxe identique à Jest. La logique dans `lib/` (notamment `card-evolution.ts`) est testable en unitaire pur. Playwright couvre les parcours critiques (création de carte, passage en Panthéon) mais est différé en Phase 2.
+* **Décision :** **Vitest** (tests unitaires et d'intégration) + **Playwright** (tests e2e — livré, issue #19).
+* **Justification :** Vitest s'intègre nativement dans l'écosystème Vite/Next.js, syntaxe identique à Jest. La logique dans `lib/` (notamment `card-evolution.ts`) est testable en unitaire pur. Playwright couvre les parcours critiques (création, gestion Main, auth, isolation, smoke prod).
 * **Alternatives écartées :**
   * *Jest* : fonctionnellement identique à Vitest mais moins bien intégré dans l'écosystème Vite — configuration supplémentaire inutile.
   * *Cypress* : e2e valable mais plus lourd à configurer que Playwright, DX inférieure.

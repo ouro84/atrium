@@ -91,7 +91,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 * **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$).
 
 ### Isolation multi-utilisateur
-* **RG-08 — Isolation par utilisateur :** Toute `card` / `quest` / `material` est liée à `user_id = auth.uid()`. RLS active sur les 3 tables (policies `for all using/with check`). Aucune requête ne retourne les données d'un autre utilisateur. Insert sans session = refusé. Migration d'activation : PURGE des lignes `user_id` NULL (données de test) avant activation.
+* **RG-08 — Isolation par utilisateur :** Toute `card` / `quest` / `material` est liée à `user_id = auth.uid()`. RLS active sur les 3 tables (policies `for all using/with check`). Aucune requête ne retourne les données d'un autre utilisateur. Insert sans session = refusé. Migration d'activation : PURGE complète de la table `cards` (suppression inconditionnelle — cascade sur `quests`/`materials`) avant activation de RLS ; les données v1 (`user_id` NULL) sont jetables.
 
 ---
 
