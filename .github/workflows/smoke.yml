@@ -4,10 +4,19 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '0 6 * * *' # tous les jours 06:00 UTC
+  # Déclenché après chaque déploiement Vercel (intégration GitHub) : le job
+  # ne s'exécute que pour un déploiement PROD réussi (voir `if` ci-dessous).
+  deployment_status:
 
 jobs:
   smoke:
     runs-on: ubuntu-latest
+    # Manuel + cron s'exécutent toujours ; sur deployment_status, uniquement
+    # si le déploiement Production a réussi (ignore previews et états non-success).
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment_status.environment == 'Production')
 
     env:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
