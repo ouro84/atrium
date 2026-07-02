@@ -3,7 +3,7 @@ name: Smoke prod
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 6 * * *' # tous les jours 06:00 UTC
+    - cron: '0 6 * * 1' # tous les lundis 06:00 UTC (le smoke post-déploiement couvre le reste)
   # Déclenché après chaque déploiement Vercel (intégration GitHub) : le job
   # ne s'exécute que pour un déploiement PROD réussi (voir `if` ci-dessous).
   deployment_status:
