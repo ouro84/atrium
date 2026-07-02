@@ -14,9 +14,18 @@ export type GeneratedCard = {
 // `gemini-2.0-flash` dont le free tier est passé à limit:0).
 //
 // Résolution : `GEMINI_MODEL` (unique, override explicite) > `GEMINI_MODELS`
-// (liste CSV) > cascade par défaut. Modèles écartés du défaut : *-lite-image,
-// *-tts, *-image (pas du texte) et `gemini-3-flash-preview` (timeout >30s).
-const DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-2.5-flash-lite'];
+// (liste CSV) > cascade par défaut. IDs vérifiés en live (models.list + vrai
+// appel). Écartés : toute la famille 2.0 (free tier passé à limit:0),
+// `gemini-3-flash-preview` (échecs/latence instables), variantes *-image/*-tts.
+// Note : `gemini-3.0-flash` et `gemini-3.5-flash-lite` n'existent pas comme IDs ;
+// les équivalents v3 réels sont les `gemini-3.1-flash-lite*`.
+const DEFAULT_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-3.5-flash',
+  'gemini-3.1-flash-lite',
+  'gemini-2.5-flash-lite',
+  'gemini-3.1-flash-lite-preview',
+];
 
 function resolveModels(): string[] {
   const single = process.env.GEMINI_MODEL?.trim();
