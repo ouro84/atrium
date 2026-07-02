@@ -1,0 +1,31 @@
+// e2e/auth.spec.ts
+import { test, expect } from '@playwright/test';
+
+test('login invalide affiche une erreur, pas de session', async ({ browser }) => {
+  // Contexte vierge (sans storageState) pour tester un accès non authentifié.
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const page = await context.newPage();
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('invalid@example.com');
+  await page.getByLabel('Mot de passe').fill('wrongpass');
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await expect(page.getByRole('alert')).toContainText('Identifiants invalides.');
+  await context.close();
+});
+
+test('route protégée inaccessible sans session → redirige vers /login', async ({ browser }) => {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const page = await context.newPage();
+  await page.goto('/hand');
+  await page.waitForURL('**/login');
+  await expect(page).toHaveURL(/\/login/);
+  await context.close();
+});
+
+test('utilisateur connecté peut se déconnecter', async ({ page }) => {
+  // Utilise le storageState (compte A) du projet chromium.
+  await page.goto('/hand');
+  await page.getByRole('button', { name: 'Se déconnecter' }).click();
+  await page.waitForURL('**/login');
+  await expect(page).toHaveURL(/\/login/);
+});
