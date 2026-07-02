@@ -9,7 +9,9 @@ test('login invalide affiche une erreur, pas de session', async ({ browser }) =>
   await page.getByLabel('Email').fill('invalid@example.com');
   await page.getByLabel('Mot de passe').fill('wrongpass');
   await page.getByRole('button', { name: 'Se connecter' }).click();
-  await expect(page.getByRole('alert')).toContainText('Identifiants invalides.');
+  // `getByText` cible le message précis — `getByRole('alert')` matcherait aussi
+  // le route-announcer vide de Next (`#__next-route-announcer__`, role="alert").
+  await expect(page.getByText('Identifiants invalides.')).toBeVisible();
   await context.close();
 });
 
