@@ -47,6 +47,8 @@
 * **Configuration requise :**
   * Secrets GitHub Actions : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (⚠️ pas `ANON_KEY` — Supabase SSR v0.12 a renommé cette variable)
   * Pipeline CI : `npm ci → npm run test:run → npm run lint → npm run build` sur chaque PR et push sur `main`
+  * Secrets additionnels pour le job e2e : `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, `E2E_USER_B_EMAIL`, `E2E_USER_B_PASSWORD`
+  * Le job `e2e` (Playwright) est séparé du job `test` et exclut le tag `@smoke`. Le smoke prod tourne dans `.github/workflows/smoke.yml` (dispatch + cron), cible `https://atrium-lime.vercel.app`.
 
 ## ADR-06 — Stratégie de Tests
 * **Contexte :** La logique métier (calcul de stade d'évolution, validation du schéma LLM, règles de gestion de la Main) doit être couverte sans nécessiter un navigateur ni une base de données active.
@@ -58,7 +60,7 @@
 * **Priorité de couverture :**
   1. `lib/card-evolution.ts` — logique de stade d'évolution (unitaire, Phase 1)
   2. `lib/gemini.ts` — validation du schéma JSON retourné (unitaire, Phase 1)
-  3. Parcours création de carte et gestion de la Main (e2e Playwright, Phase 2)
+  3. Parcours e2e (Playwright) — **livré (issue #19)** : auth (login/logout/protection), parcours complet (pioche→quêtes→Panthéon), isolation RLS, smoke prod.
 
 ---
 

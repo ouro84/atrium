@@ -170,6 +170,14 @@ Format : `type: description courte`
 
 **Erreurs Supabase dans les Server Components — toujours `throw`** — Si `supabase.from(...).select(...)` retourne `{ error }`, il faut `throw new Error(error.message)`. Ne jamais silencieusement retourner `[]` ou `null` — cela produirait un état "vide" trompeur au lieu de déclencher le boundary d'erreur Next.js.
 
+**Auth = middleware obligatoire** — Toute route hors `/login`, `/reset-password`, `/auth/*` exige une session. La décision de routage est une fonction pure testable (`lib/auth-guard.ts` → `guardDecision`), consommée par `lib/supabase/middleware.ts`. Ne pas dupliquer la logique de garde ailleurs. Les routes `/api/*` non authentifiées renvoient 401 (pas de redirect).
+
+**RLS active — user_id jamais optionnel côté insert** — Depuis la migration `20260702120000_auth_rls.sql`, `cards.user_id` est `NOT NULL DEFAULT auth.uid()`. La route `/api/generate` attache explicitement `user_id` et rejette (401) sans session. Le `with check` RLS refuserait un insert scopé sur un autre utilisateur.
+
+**Clé service = tests uniquement, jamais côté client** — `SUPABASE_SECRET_KEY` bypasse RLS. Réservée au seed/cleanup e2e (`e2e/helpers/admin.ts`) et à l'admin. Jamais importée dans un composant ou une route exposée.
+
+**e2e : storageState pour l'auth, seed via clé service** — Le projet Playwright `setup` (`e2e/auth.setup.ts`) se connecte une fois et sauvegarde `e2e/.auth/user.json` (gitignoré). Les données de test sont seedées/nettoyées via la clé service, pas via l'UI. Le smoke prod (`@smoke`) est le seul à générer une vraie carte (Gemini réel) et nettoie en fin de run.
+
 ---
 
 ## Règles métier critiques (résumé)
