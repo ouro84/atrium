@@ -12,17 +12,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'title et category sont requis' }, { status: 400 });
   }
 
-  let generated;
-  try {
-    generated = await generateCard(title.trim(), category.trim());
-  } catch (err) {
-    console.error('[generate] LLM error:', err);
-    return NextResponse.json(
-      { error: 'Génération échouée après 2 tentatives. Réessaie dans quelques secondes.' },
-      { status: 503 }
-    );
-  }
-
+  // AUTH CHECK FIRST - before any LLM work
   const supabase = await createClient();
 
   const {
@@ -33,6 +23,18 @@ export async function POST(req: NextRequest) {
     userId = requireUserId(user);
   } catch {
     return NextResponse.json({ error: 'Non authentifié' }, { status: 401 });
+  }
+
+  // NOW generate the card (after auth check passes)
+  let generated;
+  try {
+    generated = await generateCard(title.trim(), category.trim());
+  } catch (err) {
+    console.error('[generate] LLM error:', err);
+    return NextResponse.json(
+      { error: 'Génération échouée après 2 tentatives. Réessaie dans quelques secondes.' },
+      { status: 503 }
+    );
   }
 
   const { data: card, error: cardError } = await supabase
