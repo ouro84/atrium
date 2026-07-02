@@ -6,7 +6,11 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const token_hash = searchParams.get('token_hash');
   const type = searchParams.get('type') as EmailOtpType | null;
-  const next = searchParams.get('next') ?? '/hand';
+  const nextParam = searchParams.get('next') ?? '/hand';
+  // Anti open-redirect : n'accepter qu'un chemin relatif même origine.
+  // Rejette les URLs absolues et le préfixe `//` (protocol-relative).
+  const next =
+    nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/hand';
 
   if (token_hash && type) {
     const supabase = await createClient();

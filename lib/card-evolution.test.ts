@@ -61,3 +61,47 @@ describe('getProgressPercent', () => {
     expect(getProgressPercent(7, 12)).toBe(58);
   });
 });
+
+// P2 — bornes exactes + entrées adverses (tests de caractérisation :
+// figent le comportement ACTUEL, y compris les cas non clampés).
+describe('getStage — bornes exactes (U-05)', () => {
+  it('transition 3→4 : 3 cochées = base, 4 = nv1', () => {
+    expect(getStage(3, 10)).toBe('base');
+    expect(getStage(4, 10)).toBe('nv1');
+  });
+  it('transition 9→10 : 9 = nv1, 10 = nv2', () => {
+    expect(getStage(9, 15)).toBe('nv1');
+    expect(getStage(10, 15)).toBe('nv2');
+  });
+  it('total 4 rend nv1 atteignable ; total 15 rend nv2 atteignable', () => {
+    expect(getStage(4, 4)).toBe('shiny'); // 4/4 = 100% → shiny prioritaire
+    expect(getStage(10, 15)).toBe('nv2');
+  });
+});
+
+describe('getStage — entrées adverses (U-06)', () => {
+  it('overshoot completed > total → shiny (completed>=total)', () => {
+    expect(getStage(5, 3)).toBe('shiny');
+    expect(getStage(11, 3)).toBe('shiny');
+  });
+  it('completed négatif → base', () => {
+    expect(getStage(-1, 5)).toBe('base');
+  });
+  it('NaN sur completed → base ; NaN sur total → non nul, seuils numériques appliqués', () => {
+    expect(getStage(Number.NaN, 5)).toBe('base');
+    // total NaN : NaN===0 est faux, donc les seuils sur completed s'appliquent.
+    expect(getStage(5, Number.NaN)).toBe('nv1');
+  });
+});
+
+describe('getProgressPercent — entrées adverses (U-08)', () => {
+  it('total 0 → 0 même si completed > 0', () => {
+    expect(getProgressPercent(3, 0)).toBe(0);
+  });
+  it('NON clampé côté logique pure : overshoot > 100 (le clamp est dans CardBase)', () => {
+    expect(getProgressPercent(5, 3)).toBe(167);
+  });
+  it('valeurs négatives → pourcentage négatif (non clampé)', () => {
+    expect(getProgressPercent(-2, 4)).toBe(-50);
+  });
+});

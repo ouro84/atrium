@@ -201,6 +201,12 @@ Format : `type: description courte`
 
 **Reset password = config Supabase obligatoire, sinon cassé silencieusement** — Le flow « mot de passe oublié » appelle `resetPasswordForEmail(email, { redirectTo: '…/auth/confirm?next=/reset-password' })`, et `app/auth/confirm/route.ts` attend les params `token_hash` + `type` pour appeler `verifyOtp`. Le template email **par défaut** de Supabase n'émet PAS `token_hash` (il pointe vers l'endpoint hébergé). Sans personnalisation, le lien de reset atterrit sur `/login` et la feature est cassée. Prérequis de déploiement : (1) personnaliser le template email « Reset Password » sur `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password` ; (2) ajouter `<site>/auth/confirm` à la liste blanche des Redirect URLs Supabase (prod + previews).
 
+**`next` dans `/auth/confirm` = chemin relatif même-origine uniquement** — Le paramètre `next` est passé à `new URL(next, request.url)` puis à `NextResponse.redirect`. Sans garde, `next=//evil.com` ou une URL absolue permettrait un open-redirect. `app/auth/confirm/route.ts` n'accepte que les valeurs commençant par `/` **et** pas par `//` ; sinon fallback `/hand`. Ne pas retirer cette garde. Test : `app/auth/confirm/route.test.ts` (N-40).
+
+**Tests des Server Actions / routes = mock Supabase partagé** — Le helper `lib/__tests__/supabase-mock.ts` (`makeSupabase`) fournit un client Supabase chaînable **et** thenable : chaque `await` sur le query builder consomme la prochaine réponse de la file `responses` (ordre = ordre des requêtes émises par le code). Utilisé par `lib/actions.test.ts`, `app/api/generate/route.test.ts`, `app/auth/confirm/route.test.ts`. Ce fichier n'est pas une suite (nom hors `*.test.ts`) ; ne pas le renommer en `.test.ts` sinon Vitest le charge comme test vide.
+
+**CI-DB (RLS) = Supabase local éphémère** — Le job `rls-db` de `ci.yml` lance `supabase start` (applique les migrations, dont RLS) et exécute `lib/__tests__/rls.integration.test.ts` avec `SUPABASE_LOCAL_URL/_ANON_KEY/_SERVICE_KEY` exportées depuis `supabase status -o env`. Le test s'auto-skip si ces variables sont vides (dev local sans stack). Le smoke prod (`smoke.yml`) tourne aussi automatiquement après chaque déploiement **Production** réussi (`deployment_status`), en plus du cron et du manuel.
+
 ---
 
 ## Règles métier critiques (résumé)
