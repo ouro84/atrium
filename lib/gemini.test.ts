@@ -71,4 +71,30 @@ describe('validateGeneratedCard', () => {
     expect(validateGeneratedCard(null)).toBe(false);
     expect(validateGeneratedCard('string')).toBe(false);
   });
+
+  // P2 — bornes exactes + divergence schéma/validator (U-37/U-38/U-39).
+  it('U-37 : bornes exactes 3 et 15 quêtes acceptées', () => {
+    const q = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ sequence_order: i + 1, title: 'Q', instruction_details: 'D' }));
+    expect(validateGeneratedCard({ ...(VALID as object), quests: q(3) })).toBe(true);
+    expect(validateGeneratedCard({ ...(VALID as object), quests: q(15) })).toBe(true);
+  });
+
+  it('U-38a : hp en string numérique rejeté (typeof strict)', () => {
+    expect(validateGeneratedCard({ ...(VALID as object), card: { ...(VALID as ValidShape).card, hp: '40' } })).toBe(false);
+  });
+
+  it('U-38b : name_nv1/name_nv2 null (projet < 4 quêtes) accepté', () => {
+    const card = { ...(VALID as ValidShape).card, name_nv1: null, lore_nv1: null, name_nv2: null, lore_nv2: null };
+    expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(true);
+  });
+
+  it('U-39 : divergence — le validator ne vérifie PAS la forme des items (longueur seule)', () => {
+    // 3 items vides : la longueur (3) passe, la forme est déléguée au responseSchema Gemini.
+    const bogusQuests = [{}, {}, {}];
+    const bogusMaterials = [{}];
+    expect(
+      validateGeneratedCard({ ...(VALID as object), quests: bogusQuests, materials: bogusMaterials })
+    ).toBe(true);
+  });
 });
