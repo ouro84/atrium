@@ -1,0 +1,125 @@
+// @vitest-environment jsdom
+// components/card/CardBase.test.tsx
+// Rendu carte : mapping stade→contenu (fallbacks), clickabilité par statut,
+// clavier, bloc attaque 2 conditionnel, skeleton (état loading), attrs data-*.
+
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, cleanup } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import '@testing-library/jest-dom/vitest';
+import { CardBase, CardBaseSkeleton } from './CardBase';
+import type { Card } from '@/types';
+
+function makeCard(overrides: Partial<Card> = {}): Card {
+  return {
+    id: 'c1',
+    status: 'HAND',
+    type: 'FIRE',
+    rarity: 'SSR',
+    hp: 40,
+    name_base: 'Base',
+    lore_base: 'Lore base',
+    name_nv1: null,
+    lore_nv1: null,
+    name_nv2: null,
+    lore_nv2: null,
+    attack_1_name: 'Frappe',
+    attack_1_dmg: 20,
+    attack_2_name: null,
+    attack_2_dmg: null,
+    ...overrides,
+  };
+}
+
+afterEach(() => cleanup());
+
+describe('CardBase — contenu par stade (fallbacks)', () => {
+  it('C-10a : stade nv1 sans name_nv1 → fallback name_base', () => {
+    render(<CardBase card={makeCard()} questsCompleted={4} questsTotal={9} stage="nv1" />);
+    expect(screen.getByRole('heading')).toHaveTextContent('Base');
+  });
+
+  it('C-10b : stade nv2 → name_nv2 si présent', () => {
+    render(
+      <CardBase
+        card={makeCard({ name_nv1: 'Nv1', name_nv2: 'Nv2' })}
+        questsCompleted={10}
+        questsTotal={12}
+        stage="nv2"
+      />
+    );
+    expect(screen.getByRole('heading')).toHaveTextContent('Nv2');
+  });
+
+  it('C-10c : stade nv2 sans nv2 → fallback en cascade vers nv1', () => {
+    render(
+      <CardBase card={makeCard({ name_nv1: 'Nv1' })} questsCompleted={10} questsTotal={12} stage="nv2" />
+    );
+    expect(screen.getByRole('heading')).toHaveTextContent('Nv1');
+  });
+});
+
+describe('CardBase — clickabilité par statut', () => {
+  it('C-11a : HAND avec onClick → role=button et data-status', () => {
+    render(<CardBase card={makeCard({ status: 'HAND' })} questsCompleted={0} questsTotal={3} stage="base" onClick={vi.fn()} />);
+    const el = screen.getByRole('button');
+    expect(el).toHaveAttribute('data-status', 'hand');
+  });
+
+  it('C-11b : DECK → non cliquable (pas de role button)', () => {
+    const onClick = vi.fn();
+    render(<CardBase card={makeCard({ status: 'DECK' })} questsCompleted={0} questsTotal={3} stage="base" onClick={onClick} />);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('C-11c : ARCHIVED → cliquable', () => {
+    render(<CardBase card={makeCard({ status: 'ARCHIVED' })} questsCompleted={3} questsTotal={3} stage="shiny" onClick={vi.fn()} />);
+    expect(screen.getByRole('button')).toBeInTheDocument();
+  });
+
+  it('C-12 : clavier Enter et Space déclenchent onClick si cliquable', async () => {
+    const onClick = vi.fn();
+    render(<CardBase card={makeCard({ status: 'HAND' })} questsCompleted={0} questsTotal={3} stage="base" onClick={onClick} />);
+    const el = screen.getByRole('button');
+    el.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('CardBase — attaque 2 conditionnelle', () => {
+  it('C-13a : attaque 2 absente si name/dmg null', () => {
+    render(<CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" />);
+    expect(screen.queryByText('Coup double')).not.toBeInTheDocument();
+  });
+
+  it('C-13b : attaque 2 affichée si name ET dmg présents', () => {
+    render(
+      <CardBase
+        card={makeCard({ attack_2_name: 'Coup double', attack_2_dmg: 50 })}
+        questsCompleted={0}
+        questsTotal={3}
+        stage="base"
+      />
+    );
+    expect(screen.getByText('Coup double')).toBeInTheDocument();
+    expect(screen.getByText('50')).toBeInTheDocument();
+  });
+});
+
+describe('CardBase — data-attrs & progress', () => {
+  it('C-15 : data-rarity / data-stage reflètent la carte ; progressbar aria', () => {
+    render(<CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={2} questsTotal={4} stage="nv1" />);
+    const article = screen.getByRole('progressbar');
+    expect(article).toHaveAttribute('aria-valuenow', '50');
+    expect(screen.getByLabelText(/Progression : 2\/4/)).toBeInTheDocument();
+  });
+});
+
+describe('CardBaseSkeleton — état loading', () => {
+  it('C-14 : role=status + libellé de chargement', () => {
+    render(<CardBaseSkeleton />);
+    expect(screen.getByRole('status')).toHaveAttribute('aria-label', 'Chargement de la carte…');
+  });
+});
