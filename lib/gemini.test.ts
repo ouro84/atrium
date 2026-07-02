@@ -2,6 +2,8 @@
 import { describe, it, expect } from 'vitest';
 import { validateGeneratedCard } from './gemini';
 
+type ValidShape = { card: Record<string, unknown>; quests: unknown; materials: unknown };
+
 const VALID: unknown = {
   card: {
     type: 'FIRE',
@@ -33,19 +35,19 @@ describe('validateGeneratedCard', () => {
   });
 
   it('rejects invalid rarity', () => {
-    expect(validateGeneratedCard({ ...VALID as object, card: { ...(VALID as any).card, rarity: 'XR' } })).toBe(false);
+    expect(validateGeneratedCard({ ...VALID as object, card: { ...(VALID as ValidShape).card, rarity: 'XR' } })).toBe(false);
   });
 
   it('rejects invalid type', () => {
-    expect(validateGeneratedCard({ ...VALID as object, card: { ...(VALID as any).card, type: 'ICE' } })).toBe(false);
+    expect(validateGeneratedCard({ ...VALID as object, card: { ...(VALID as ValidShape).card, type: 'ICE' } })).toBe(false);
   });
 
   it('rejects hp = 0', () => {
-    expect(validateGeneratedCard({ ...VALID as object, card: { ...(VALID as any).card, hp: 0 } })).toBe(false);
+    expect(validateGeneratedCard({ ...VALID as object, card: { ...(VALID as ValidShape).card, hp: 0 } })).toBe(false);
   });
 
   it('rejects negative hp', () => {
-    expect(validateGeneratedCard({ ...VALID as object, card: { ...(VALID as any).card, hp: -10 } })).toBe(false);
+    expect(validateGeneratedCard({ ...VALID as object, card: { ...(VALID as ValidShape).card, hp: -10 } })).toBe(false);
   });
 
   it('rejects < 3 quests', () => {
@@ -62,7 +64,7 @@ describe('validateGeneratedCard', () => {
   });
 
   it('rejects missing card field', () => {
-    expect(validateGeneratedCard({ quests: (VALID as any).quests, materials: (VALID as any).materials })).toBe(false);
+    expect(validateGeneratedCard({ quests: (VALID as ValidShape).quests, materials: (VALID as ValidShape).materials })).toBe(false);
   });
 
   it('rejects non-object', () => {

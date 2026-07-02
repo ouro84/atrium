@@ -25,7 +25,7 @@ export default async function PantheonPage() {
       <div className="mx-auto max-w-6xl px-6 py-12">
         <h1 className="font-display mb-4 text-xl font-semibold text-ink">Panthéon</h1>
         <p className="text-sm text-muted">
-          Aucune carte terminée pour l'instant. Complète toutes les quêtes d'une carte pour la voir ici.
+          Aucune carte terminée pour l&apos;instant. Complète toutes les quêtes d&apos;une carte pour la voir ici.
         </p>
       </div>
     );
