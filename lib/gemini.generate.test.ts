@@ -36,6 +36,7 @@ const VALID = {
 const ok = () => ({ text: JSON.stringify(VALID) });
 const quotaError = () => Object.assign(new Error('429 RESOURCE_EXHAUSTED quota'), { status: 429 });
 const notFoundError = () => Object.assign(new Error('NOT_FOUND'), { status: 404 });
+const unavailableError = () => Object.assign(new Error('UNAVAILABLE high demand'), { status: 503 });
 const lastModelOf = () => generateContent.mock.calls.at(-1)?.[0]?.model;
 const modelOfCall = (i: number) => generateContent.mock.calls[i]?.[0]?.model;
 
@@ -114,12 +115,12 @@ describe('generateCard — retry (modèle unique)', () => {
 
 // --- Modèle par défaut ------------------------------------------------------
 describe('generateCard — modèle par défaut', () => {
-  it('I-26 : premier modèle du défaut = gemini-2.5-flash (jamais gemini-2.0-flash)', async () => {
+  it('I-26 : premier modèle du défaut = le plus récent gemini-3.5-flash (jamais gemini-2.0-flash)', async () => {
     generateContent.mockResolvedValueOnce(ok());
 
     await generateCard('t', 'c');
 
-    expect(modelOfCall(0)).toBe('gemini-2.5-flash');
+    expect(modelOfCall(0)).toBe('gemini-3.5-flash');
     expect(generateContent).not.toHaveBeenCalledWith(
       expect.objectContaining({ model: 'gemini-2.0-flash' })
     );
@@ -148,6 +149,15 @@ describe('generateCard — fallback multi-modèles', () => {
     await expect(generateCard('t', 'c')).resolves.toBeTruthy();
     expect(modelOfCall(0)).toBe('model-a');
     expect(lastModelOf()).toBe('model-b');
+  });
+
+  it('I-30 : modèle surchargé 503 UNAVAILABLE → bascule immédiate (pas de retry)', async () => {
+    generateContent.mockRejectedValueOnce(unavailableError()).mockResolvedValueOnce(ok());
+
+    await expect(generateCard('t', 'c')).resolves.toBeTruthy();
+    expect(generateContent).toHaveBeenCalledTimes(2); // pas de retry sur model-a
+    expect(modelOfCall(0)).toBe('model-a');
+    expect(modelOfCall(1)).toBe('model-b');
   });
 
   it('I-29 : tous les modèles en quota → échec après avoir tout tenté', async () => {

@@ -21,8 +21,8 @@ describe.skipIf(!RUN)('generateCard — appel Gemini réel (check pré-déploiem
   it(
     'génère une carte valide avec le modèle configuré',
     async () => {
-      const model = process.env.GEMINI_MODEL ?? 'gemini-2.5-flash';
-      console.log(`[check:gemini] modèle testé : ${model}`);
+      const model = process.env.GEMINI_MODEL ?? process.env.GEMINI_MODELS ?? 'cascade par défaut (gemini-3.5-flash en tête)';
+      console.log(`[check:gemini] modèle(s) testé(s) : ${model}`);
 
       const card = await generateCard('Étagère murale en chêne', 'Bricolage');
 
@@ -32,7 +32,8 @@ describe.skipIf(!RUN)('generateCard — appel Gemini réel (check pré-déploiem
       expect(card.quests.length).toBeLessThanOrEqual(15);
       expect(card.materials.length).toBeGreaterThanOrEqual(1);
     },
-    // Génération réelle + 1 retry possible (2s) → marge large.
-    30_000
+    // Génération réelle : la cascade peut enchaîner plusieurs modèles, dont
+    // certains « thinking » plus lents. Marge large (prod Vercel = 300s).
+    120_000
   );
 });
