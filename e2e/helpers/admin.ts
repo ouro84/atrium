@@ -1,0 +1,67 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+function admin(): SupabaseClient {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new Error('NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SECRET_KEY manquants');
+  return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
+}
+
+export type SeedCard = {
+  name_base: string;
+  status: 'DECK' | 'HAND' | 'ARCHIVED';
+};
+
+export async function getUserIdByEmail(email: string): Promise<string> {
+  const { data, error } = await admin().auth.admin.listUsers();
+  if (error) throw new Error(error.message);
+  const user = data.users.find((u) => u.email === email);
+  if (!user) throw new Error(`Utilisateur e2e introuvable : ${email}`);
+  return user.id;
+}
+
+async function insertCard(userId: string, overrides: Partial<SeedCard>): Promise<string> {
+  const { data, error } = await admin()
+    .from('cards')
+    .insert({
+      user_id: userId,
+      status: overrides.status ?? 'DECK',
+      type: 'METAL',
+      rarity: 'SR',
+      hp: 10,
+      name_base: overrides.name_base ?? 'Carte e2e',
+      lore_base: 'Générée pour les tests e2e.',
+      attack_1_name: 'Coup de test',
+      attack_1_dmg: 10,
+    })
+    .select()
+    .single();
+  if (error || !data) throw new Error(error?.message ?? 'seed insert failed');
+  return data.id as string;
+}
+
+export async function seedCard(userId: string, overrides: Partial<SeedCard> = {}): Promise<string> {
+  const cardId = await insertCard(userId, overrides);
+  const { error } = await admin()
+    .from('quests')
+    .insert([
+      { card_id: cardId, title: 'Étape 1', instruction_details: 'Détail 1', sequence_order: 1 },
+      { card_id: cardId, title: 'Étape 2', instruction_details: 'Détail 2', sequence_order: 2 },
+    ]);
+  if (error) throw new Error(error.message);
+  return cardId;
+}
+
+export async function seedCompletableCard(userId: string): Promise<string> {
+  const cardId = await insertCard(userId, { name_base: 'Carte à finir' });
+  const { error } = await admin()
+    .from('quests')
+    .insert([{ card_id: cardId, title: 'Unique étape', instruction_details: 'Détail', sequence_order: 1 }]);
+  if (error) throw new Error(error.message);
+  return cardId;
+}
+
+export async function cleanupUserCards(userId: string): Promise<void> {
+  const { error } = await admin().from('cards').delete().eq('user_id', userId);
+  if (error) throw new Error(error.message);
+}
