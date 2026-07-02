@@ -7,6 +7,31 @@
 
 ## [Unreleased]
 
+### Fix — génération de carte cassée en prod (quota free tier Gemini)
+
+- **Symptôme** : « Génération échouée après 2 tentatives » sur `/lab` (503 depuis `/api/generate`).
+- **Cause** (logs runtime Vercel) : `gemini-2.0-flash` renvoie `429 RESOURCE_EXHAUSTED` avec `limit: 0` — Google a retiré le quota free tier de ce modèle ; les 2 tentatives échouent.
+- **Correctif** : **cascade multi-modèles** dans `lib/gemini.ts` — défaut à 5 modèles, du + récent au + ancien : `gemini-3.5-flash` → `gemini-3.1-flash-lite` → `gemini-3.1-flash-lite-preview` → `gemini-2.5-flash` → `gemini-2.5-flash-lite` (chacun ≈ 20 req/jour free tier ⇒ quotas cumulés, IDs vérifiés en live). Bascule immédiate au modèle suivant sur `429`/`404`/`503`, retry 1×/2s sur erreur transitoire. Résolution `GEMINI_MODEL` (unique) > `GEMINI_MODELS` (CSV) > défaut. Doc `.env.example` + gotcha CLAUDE.md + ADR-04.
+- **Détection anticipée** : `npm run check:gemini` (`lib/gemini.live.test.ts`) — vrai appel Gemini validant la carte, à lancer avant déploiement quand on touche au modèle/à la génération. Auto-skip sans `GEMINI_API_KEY` (inerte en CI PR). Comble le trou : tous les autres tests moquent le SDK et ne détectent pas une panne quota/modèle ; seul le smoke prod le faisait (désormais réactivé).
+
+### Suite de régression déploiement prod (issue #26, PR #28)
+
+- **Catalogue QA** rejoué à chaque déploiement : cas passants **et** non-passants, mappés au pipeline (CI bloquant / smoke post-deploy / checklist manuelle). Voir issue #26 pour le catalogue complet.
+- **Fix sécurité** — `/auth/confirm` : le paramètre `next` est restreint aux chemins relatifs même-origine (anti open-redirect `//evil.com` / URL absolue), fallback `/hand`.
+- **Tests ajoutés** (132 unit/intégration/composant + 6 e2e) :
+  - `lib/actions` : RG-01, RG-06 (`count:'exact'`), auto-archive, garde de session (mock Supabase partagé `lib/__tests__/supabase-mock.ts`).
+  - `app/api/generate` : matrice de statut + compensation + auth-avant-LLM ; `app/auth/confirm` : verifyOtp + redirections + anti open-redirect.
+  - `lib/gemini.generateCard` : retry 1×/2s (fake timers) ; bornes du validateur.
+  - Composants `CardBase`/`CardInspector`/`HandClient` + a11y ARIA + soumission reset.
+  - Bornes & entrées adverses `card-evolution` / `auth-guard`.
+  - e2e `card-lifecycle` : Main pleine (E-06), gel Deck (E-08), suppression (E-09), pause/reprise (E-07).
+- **CI** — Nouveau job `rls-db` : Supabase local éphémère (migrations + grants API) exécutant le test d'intégration RLS (RG-08 vérifiée à chaque PR, auparavant skippée). `smoke.yml` déclenché aussi sur `deployment_status` Production réussi.
+- *Différé* : régression visuelle et budgets perf/Lighthouse (baselines / infra dédiée).
+
+> **Prérequis de déploiement inchangés** : template email « Reset Password » + Redirect URLs Supabase. Le trigger smoke `deployment_status` devient actif une fois `smoke.yml` sur `main`.
+
+---
+
 **Branch :** `feat/sprint-0-foundations` — MVP (PR #18, mergée) + Auth/RLS/e2e (issue #19)
 
 ### Authentification, RLS & tests e2e (issue #19)
@@ -50,6 +75,6 @@
 
 ## À venir — Phase 2
 
-- Tests d'intégration Server Actions (Supabase test instance)
+- Régression visuelle (snapshots par stade/rareté) + budgets perf/Lighthouse
 - Génération d'image via Imagen (Nano Banana)
 - Signup public / gestion multi-compte self-service (aujourd'hui : comptes créés manuellement)
