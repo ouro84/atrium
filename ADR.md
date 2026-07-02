@@ -68,3 +68,15 @@
 * **Branches :** `main` est protégée. Développement exclusif dans des branches de features (`feat/nom-feature`).
 * **Commits :** Respect du format `type: description` (`feat:`, `fix:`, `chore:`, `docs:`).
 * **Secrets :** Fichier `.env.local` contenant les clés Supabase, strictement listé dans le `.gitignore`.
+
+---
+
+## Prérequis de déploiement — issue #19 (Auth + RLS)
+
+Avant d'appliquer la migration `20260702120000_auth_rls.sql` et de déployer l'auth en prod :
+
+1. **Backup de la table `cards`** — la migration exécute un `delete from public.cards` inconditionnel (irréversible). Sauvegarder avant d'appliquer.
+2. **Template email « Reset Password »** + Redirect URLs Supabase configurés (voir le piège reset password dans CLAUDE.md).
+3. **Comptes créés manuellement** dans Supabase (pas de signup public) : compte perso + comptes e2e `E2E_USER_*` et `E2E_USER_B_*` (confirmés).
+4. **GitHub Secrets** ajoutés pour le job e2e : `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, `E2E_USER_B_EMAIL`, `E2E_USER_B_PASSWORD`.
+5. **`smoke.yml`** : vérifier que `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_SECRET_KEY` pointent sur le MÊME projet Supabase que la prod (le cleanup s'y connecte directement).

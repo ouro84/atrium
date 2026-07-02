@@ -178,6 +178,8 @@ Format : `type: description courte`
 
 **e2e : storageState pour l'auth, seed via clé service** — Le projet Playwright `setup` (`e2e/auth.setup.ts`) se connecte une fois et sauvegarde `e2e/.auth/user.json` (gitignoré). Les données de test sont seedées/nettoyées via la clé service, pas via l'UI. Le smoke prod (`@smoke`) est le seul à générer une vraie carte (Gemini réel) et nettoie en fin de run.
 
+**Reset password = config Supabase obligatoire, sinon cassé silencieusement** — Le flow « mot de passe oublié » appelle `resetPasswordForEmail(email, { redirectTo: '…/auth/confirm?next=/reset-password' })`, et `app/auth/confirm/route.ts` attend les params `token_hash` + `type` pour appeler `verifyOtp`. Le template email **par défaut** de Supabase n'émet PAS `token_hash` (il pointe vers l'endpoint hébergé). Sans personnalisation, le lien de reset atterrit sur `/login` et la feature est cassée. Prérequis de déploiement : (1) personnaliser le template email « Reset Password » sur `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password` ; (2) ajouter `<site>/auth/confirm` à la liste blanche des Redirect URLs Supabase (prod + previews).
+
 ---
 
 ## Règles métier critiques (résumé)
