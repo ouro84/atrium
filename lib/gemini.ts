@@ -8,6 +8,11 @@ export type GeneratedCard = {
   materials: Array<Pick<Material, 'name' | 'quantity'>>;
 };
 
+// Modèle Gemini. `gemini-2.0-flash` a perdu son quota free tier (limit: 0 →
+// 429 RESOURCE_EXHAUSTED systématique). On cible un modèle encore couvert par
+// le free tier, surchargeable sans redéploiement via GEMINI_MODEL.
+const GEMINI_MODEL = process.env.GEMINI_MODEL ?? 'gemini-2.5-flash';
+
 const VALID_RARITIES = ['SR', 'SSR', 'UR', 'LR'] as const;
 const VALID_TYPES = ['METAL', 'EARTH', 'PLANT', 'FIRE', 'WATER', 'LIGHTNING'] as const;
 
@@ -94,7 +99,7 @@ export async function generateCard(title: string, category: string): Promise<Gen
 
   async function attempt(): Promise<GeneratedCard> {
     const response = await ai.models.generateContent({
-      model: 'gemini-2.0-flash',
+      model: GEMINI_MODEL,
       contents: buildPrompt(title, category),
       config: {
         responseMimeType: 'application/json',

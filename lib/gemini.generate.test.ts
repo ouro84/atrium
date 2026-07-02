@@ -55,6 +55,21 @@ describe('generateCard — retry', () => {
     expect(generateContent).toHaveBeenCalledTimes(2);
   });
 
+  it('I-26 : utilise un modèle free-tier par défaut (pas gemini-2.0-flash)', async () => {
+    generateContent.mockResolvedValueOnce(ok());
+
+    const p = generateCard('t', 'c');
+    await vi.runAllTimersAsync();
+    await p;
+
+    expect(generateContent).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'gemini-2.5-flash' })
+    );
+    expect(generateContent).not.toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'gemini-2.0-flash' })
+    );
+  });
+
   it('I-21 : les 2 appels échouent → erreur propagée', async () => {
     generateContent.mockRejectedValue(new Error('down'));
 

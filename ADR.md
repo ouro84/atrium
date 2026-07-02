@@ -37,6 +37,7 @@
   * Tous les appels LLM transitent par une **Route Handler Next.js** (`app/api/generate/route.ts`). Aucun appel direct depuis le navigateur.
   * La réponse est demandée en **JSON strict** via `response_mime_type: "application/json"` ET `responseSchema` (schéma JSON Schema typé). Le `responseSchema` est obligatoire pour forcer la structure et éliminer les hallucinations de format — `response_mime_type` seul ne suffit pas. Voir schéma dans `SPECS_FONCTIONNELLES.md`.
   * **Stratégie d'erreur :** 1 retry automatique en cas de timeout ou rate-limit (délai fixe 2s). Si le second appel échoue, retourner une erreur lisible à l'utilisateur. Aucune carte partielle n'est écrite en base — c'est tout ou rien.
+  * **Modèle (issue #26 / fix free tier) :** `gemini-2.0-flash` a perdu son quota free tier (Google, 2026 — `limit: 0` → `429 RESOURCE_EXHAUSTED` systématique, les 2 tentatives échouent → 503 « Génération échouée »). Le modèle est désormais paramétrable via `GEMINI_MODEL` (défaut `gemini-2.5-flash`, encore couvert par le free tier). Le retry ne résout pas un quota à 0 : en cas de nouvelle mise à 0 du free tier, basculer `GEMINI_MODEL` (ex. `gemini-2.5-flash-lite`) ou passer en tier payant. Diagnostic via les logs runtime Vercel (`get_runtime_errors`, route `/api/generate`).
 
 ## ADR-05 — CI/CD
 * **Contexte :** Garantir qu'aucun code cassé n'atteint `main` sur un projet développé en solo avec un assistant LLM (risque de régression silencieuse).
@@ -48,7 +49,9 @@
   * Secrets GitHub Actions : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (⚠️ pas `ANON_KEY` — Supabase SSR v0.12 a renommé cette variable)
   * Pipeline CI : `npm ci → npm run test:run → npm run lint → npm run build` sur chaque PR et push sur `main`
   * Secrets additionnels pour le job e2e : `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, `E2E_USER_B_EMAIL`, `E2E_USER_B_PASSWORD`
-  * Le job `e2e` (Playwright) est séparé du job `test` et exclut le tag `@smoke`. Le smoke prod tourne dans `.github/workflows/smoke.yml` (dispatch + cron), cible `https://atrium-lime.vercel.app`.
+  * Le job `e2e` (Playwright) est séparé du job `test` et exclut le tag `@smoke`. Le smoke prod tourne dans `.github/workflows/smoke.yml` (dispatch + cron + **`deployment_status`**), cible `https://atrium-lime.vercel.app`.
+  * **Job `rls-db`** (issue #26) : lance un Supabase local éphémère (`supabase start` applique les migrations, dont RLS), expose les tables aux rôles API (`grant` anon/authenticated — la RLS reste active), puis exécute `lib/__tests__/rls.integration.test.ts` avec les clés issues de `supabase status -o env`. Rend l'isolation RG-08 vérifiée à chaque PR (auparavant skippée faute de stack).
+  * **Smoke post-déploiement** : `smoke.yml` se déclenche automatiquement sur `deployment_status` **Production réussi** (en plus du cron quotidien et du dispatch manuel). Effectif une fois le workflow présent sur `main` (GitHub lit les workflows d'event depuis la branche par défaut).
 
 ## ADR-06 — Stratégie de Tests
 * **Contexte :** La logique métier (calcul de stade d'évolution, validation du schéma LLM, règles de gestion de la Main) doit être couverte sans nécessiter un navigateur ni une base de données active.
@@ -61,6 +64,14 @@
   1. `lib/card-evolution.ts` — logique de stade d'évolution (unitaire, Phase 1)
   2. `lib/gemini.ts` — validation du schéma JSON retourné (unitaire, Phase 1)
   3. Parcours e2e (Playwright) — **livré (issue #19)** : auth (login/logout/protection), parcours complet (pioche→quêtes→Panthéon), isolation RLS, smoke prod.
+* **Suite de régression déploiement (issue #26, PR #28) :** catalogue QA rejoué à chaque déploiement, cas passants ET non-passants, mappé au pipeline (CI bloquant / smoke post-deploy / checklist manuelle). Ajouts :
+  * **Intégration Server Actions** (`lib/actions.test.ts`) via mock Supabase chaînable+thenable partagé (`lib/__tests__/supabase-mock.ts`) : RG-01 (Main pleine), RG-06 (delete `count:'exact'`), auto-archive, garde de session.
+  * **Routes API** : `app/api/generate` (matrice 400/401/503/500/201 + compensation + ordre auth-avant-LLM), `app/auth/confirm` (verifyOtp + redirections + anti open-redirect).
+  * **`generateCard`** : logique de retry (1 retry / 2s) avec fake timers.
+  * **Composants** (Testing Library) : `CardBase`, `CardInspector`, `HandClient` — états loading/error/empty, interactions, ARIA (a11y sans dépendance axe).
+  * **Bornes & entrées adverses** : seuils d'évolution, cas de routage `auth-guard`, bornes du validateur Gemini.
+  * **Tier RLS DB activé en CI** via le job `rls-db` (voir ADR-05).
+  * *Différé* : régression visuelle (snapshots par stade/rareté) et budgets perf/Lighthouse — nécessitent baselines / infra dédiée.
 
 ## ADR-07 — Authentification & Isolation des Données (issue #19)
 * **Contexte :** La v1 ne gérait aucune authentification (`user_id` NULL, pas de RLS). Nécessité d'isoler les données par utilisateur avant d'ouvrir l'app et de fiabiliser les tests e2e.
@@ -73,6 +84,7 @@
   * Logique de garde pure et testable (`lib/auth-guard.ts` → `guardDecision`) consommée par le middleware ; `/api/*` non authentifié → 401, autres routes protégées → redirect `/login`.
   * `SUPABASE_SECRET_KEY` (clé service, bypass RLS) réservée au serveur/tests (`e2e/helpers/admin.ts`) — jamais côté client.
   * Reset password via `resetPasswordForEmail` → `/auth/confirm` (`verifyOtp`) → `/reset-password` : **exige** la config du template email + Redirect URLs Supabase (voir Prérequis de déploiement).
+  * **Anti open-redirect (PR #28) :** le paramètre `next` de `/auth/confirm` n'est accepté que s'il est un chemin relatif même-origine (commence par `/` et pas par `//`) ; sinon fallback `/hand`. Empêche un `next=//evil.com` ou une URL absolue de détourner la redirection post-`verifyOtp`.
   * Migration d'activation destructive (PURGE de `cards`) — voir Prérequis de déploiement.
 
 ---
