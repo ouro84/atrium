@@ -101,7 +101,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 
 ### 1. Table `cards`
 * `id` : UUID (Primary Key)
-* `user_id` : UUID (Scalabilité future, par défaut anonyme en v1)
+* `user_id` : UUID **NOT NULL** — FK vers `auth.users`, défaut `auth.uid()`. RLS active (RG-08) : isolation par utilisateur, aucune requête ne retourne les données d'un autre. (Depuis issue #19 ; auparavant nullable/anonyme en v1.)
 * `status` : TEXT (`'HAND'`, `'DECK'`, `'ARCHIVED'`)
 * `type` : TEXT (`'METAL'`, `'EARTH'`, `'PLANT'`, etc.)
 * `rarity` : TEXT (`'SR'`, `'SSR'`, `'UR'`, `'LR'`)
