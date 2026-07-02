@@ -11,6 +11,7 @@ test.afterAll(async () => {
 });
 
 test('@smoke prod : login → création réelle → visible au Deck → cleanup', async ({ page }) => {
+  test.setTimeout(120_000);
   const email = process.env.E2E_USER_EMAIL!;
   const password = process.env.E2E_USER_PASSWORD!;
   userId = await getUserIdByEmail(email);
