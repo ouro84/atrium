@@ -90,6 +90,9 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 
 * **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$).
 
+### Isolation multi-utilisateur
+* **RG-08 — Isolation par utilisateur :** Toute `card` / `quest` / `material` est liée à `user_id = auth.uid()`. RLS active sur les 3 tables (policies `for all using/with check`). Aucune requête ne retourne les données d'un autre utilisateur. Insert sans session = refusé. Migration d'activation : PURGE complète de la table `cards` (suppression inconditionnelle — cascade sur `quests`/`materials`) avant activation de RLS ; les données v1 (`user_id` NULL) sont jetables.
+
 ---
 
 ## 🗄️ Modèle de Données (Database)
@@ -98,7 +101,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 
 ### 1. Table `cards`
 * `id` : UUID (Primary Key)
-* `user_id` : UUID (Scalabilité future, par défaut anonyme en v1)
+* `user_id` : UUID **NOT NULL** — FK vers `auth.users`, défaut `auth.uid()`. RLS active (RG-08) : isolation par utilisateur, aucune requête ne retourne les données d'un autre. (Depuis issue #19 ; auparavant nullable/anonyme en v1.)
 * `status` : TEXT (`'HAND'`, `'DECK'`, `'ARCHIVED'`)
 * `type` : TEXT (`'METAL'`, `'EARTH'`, `'PLANT'`, etc.)
 * `rarity` : TEXT (`'SR'`, `'SSR'`, `'UR'`, `'LR'`)

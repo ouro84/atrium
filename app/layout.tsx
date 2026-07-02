@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Chakra_Petch, Onest, Geist_Mono } from 'next/font/google';
 import { AppNav } from '@/components/ui/AppNav';
+import { createClient } from '@/lib/supabase/server';
 import './globals.css';
 
 const chakraPetch = Chakra_Petch({
@@ -24,11 +25,16 @@ export const metadata: Metadata = {
   description: 'Tes projets comme des cartes à collectionner — gamifié, évolutif, vivant.',
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   return (
     <html lang="fr" className={`${chakraPetch.variable} ${onest.variable} ${geistMono.variable}`}>
       <body>
-        <AppNav />
+        {user && <AppNav />}
         <main>{children}</main>
       </body>
     </html>

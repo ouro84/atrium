@@ -1,6 +1,6 @@
 # Contexte projet — Atrium
 
-> Dernière mise à jour : 2026-06-29
+> Dernière mise à jour : 2026-07-02
 > Stack : Next.js (App Router) + TypeScript Strict + Supabase + Vercel + Tailwind CSS v4 + Gemini Flash
 
 ---
@@ -30,8 +30,8 @@ Atrium est un gestionnaire de projets personnels solo (Tech, Bricolage, Jardinag
 
 | Fichier | Rôle |
 |---------|------|
-| `SPECS_FONCTIONNELLES.md` | Périmètre MVP, modèle de données, règles métier (RG-01 à RG-05), schéma JSON LLM — source de vérité pour toute décision de code |
-| `ADR.md` | Stack, conventions Git, secrets, décision LLM (ADR-04) |
+| `SPECS_FONCTIONNELLES.md` | Périmètre MVP, modèle de données, règles métier (RG-01 à RG-08), schéma JSON LLM — source de vérité pour toute décision de code |
+| `ADR.md` | Stack, conventions Git, secrets, décision LLM (ADR-04), auth & RLS (ADR-07), prérequis de déploiement |
 
 **Lire `SPECS_FONCTIONNELLES.md` et `ADR.md` avant toute session de code.**
 Ne jamais improviser un choix que ces documents ont déjà tranché.
@@ -51,7 +51,7 @@ Ne jamais improviser un choix que ces documents ont déjà tranché.
 | LLM génération | Google Gemini Flash | free tier |
 | Versioning | Git + GitHub | — |
 | Tests unitaires + intégration | Vitest | — |
-| Tests e2e | Playwright | Phase 2+ |
+| Tests e2e | Playwright | livré (issue #19) |
 
 ---
 
@@ -66,8 +66,12 @@ atrium/
 │   ├── deck/page.tsx           # Écran Deck (idées en attente) — Server Component
 │   ├── pantheon/page.tsx       # Écran Panthéon (cartes Shiny) — Server Component
 │   ├── lab/page.tsx            # Écran Laboratoire (création) — Client Component
+│   ├── login/page.tsx          # Connexion email/mdp + mot de passe oublié — Client Component
+│   ├── reset-password/page.tsx # Définir un nouveau mot de passe — Client Component
+│   ├── auth/confirm/route.ts   # Route Handler — verifyOtp du lien email (reset)
 │   └── api/
 │       └── generate/route.ts   # Route Handler LLM — appels Gemini côté serveur
+├── middleware.ts               # Refresh session Supabase + protection des routes (garde)
 ├── components/
 │   ├── ui/
 │   │   └── AppNav.tsx          # Navigation globale sticky (Client Component)
@@ -79,16 +83,31 @@ atrium/
 ├── lib/
 │   ├── supabase/
 │   │   ├── client.ts           # createBrowserClient
-│   │   └── server.ts           # createServerClient (async)
-│   ├── actions.ts              # Server Actions : pickCard, pauseCard, toggleQuest, deleteCard
+│   │   ├── server.ts           # createServerClient (async)
+│   │   └── middleware.ts       # updateSession — refresh cookies + garde (consommé par middleware.ts)
+│   ├── actions.ts              # Server Actions : pickCard, pauseCard, toggleQuest, deleteCard (+ garde session)
+│   ├── auth-actions.ts         # Server Action signOut ('use server')
+│   ├── auth-guard.ts           # guardDecision / isPublicPath — logique de routage pure, testable
+│   ├── scope.ts                # requireUserId — helper pur (throw si pas de session)
 │   ├── hand-actions.ts         # Wrapper void Server Actions pour HandClient (voir piège ci-dessous)
 │   ├── gemini.ts               # Client Gemini + validation + retry
 │   └── card-evolution.ts       # Calcul stade d'évolution (logique pure, testable)
 ├── types/
 │   └── index.ts                # Types TypeScript partagés (Card, Quest, Material…)
+├── e2e/                        # Tests Playwright (specs *.spec.ts — hors périmètre Vitest)
+│   ├── auth.setup.ts           # Login programmatique → storageState (e2e/.auth/user.json)
+│   ├── helpers/admin.ts        # Seed/cleanup via clé service (SUPABASE_SECRET_KEY)
+│   ├── auth.spec.ts            # Login invalide, protection route, logout
+│   ├── core-loop.spec.ts       # Parcours pioche → quêtes → Panthéon
+│   ├── isolation.spec.ts       # RLS : A ne voit pas les cartes de B
+│   └── smoke.spec.ts           # @smoke prod — création réelle Gemini + cleanup
 ├── supabase/
 │   └── migrations/
-│       └── 20260629000000_init.sql  # Migration initiale — tables cards, quests, materials
+│       ├── 20260629000000_init.sql       # Migration initiale — tables cards, quests, materials
+│       └── 20260702120000_auth_rls.sql   # PURGE + user_id NOT NULL + RLS (RG-08)
+├── .github/workflows/
+│   ├── ci.yml                  # test:run → lint → build + job e2e (Playwright) sur chaque PR
+│   └── smoke.yml               # Smoke prod @smoke (workflow_dispatch + cron)
 ├── public/
 ├── .env.local                  # Secrets — JAMAIS dans Git
 ├── .env.example                # Template variables — dans Git
@@ -130,6 +149,8 @@ Format : `type: description courte`
 - `.env.local` dans `.gitignore` — jamais commité
 - `.env.example` commité avec les noms de variables, sans valeurs
 - Variables requises : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GEMINI_API_KEY`
+- `SUPABASE_SECRET_KEY` : clé service (bypass RLS). **Serveur / tests e2e uniquement** (`e2e/helpers/admin.ts`) — jamais côté client.
+- Comptes e2e (jamais commités, en CI via GitHub Secrets) : `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, `E2E_USER_B_EMAIL`, `E2E_USER_B_PASSWORD` ; `E2E_BASE_URL` (défaut localhost, prod pour le smoke).
 - `SUPABASE_ACCESS_TOKEN` pour le CLI Supabase (usage dev uniquement, jamais en CI)
 
 ---
@@ -169,6 +190,16 @@ Format : `type: description courte`
 **Supabase `.delete()` — succès silencieux sur 0 lignes** — Sans option `{ count: 'exact' }`, une suppression qui ne matche aucune ligne renvoie `{ error: null }` — succès apparent. Toujours utiliser `delete({ count: 'exact' })` et vérifier que `count !== null && count > 0` après la requête.
 
 **Erreurs Supabase dans les Server Components — toujours `throw`** — Si `supabase.from(...).select(...)` retourne `{ error }`, il faut `throw new Error(error.message)`. Ne jamais silencieusement retourner `[]` ou `null` — cela produirait un état "vide" trompeur au lieu de déclencher le boundary d'erreur Next.js.
+
+**Auth = middleware obligatoire** — Toute route hors `/login`, `/reset-password`, `/auth/*` exige une session. La décision de routage est une fonction pure testable (`lib/auth-guard.ts` → `guardDecision`), consommée par `lib/supabase/middleware.ts`. Ne pas dupliquer la logique de garde ailleurs. Les routes `/api/*` non authentifiées renvoient 401 (pas de redirect).
+
+**RLS active — user_id jamais optionnel côté insert** — Depuis la migration `20260702120000_auth_rls.sql`, `cards.user_id` est `NOT NULL DEFAULT auth.uid()`. La route `/api/generate` attache explicitement `user_id` et rejette (401) sans session. Le `with check` RLS refuserait un insert scopé sur un autre utilisateur.
+
+**Clé service = tests uniquement, jamais côté client** — `SUPABASE_SECRET_KEY` bypasse RLS. Réservée au seed/cleanup e2e (`e2e/helpers/admin.ts`) et à l'admin. Jamais importée dans un composant ou une route exposée.
+
+**e2e : storageState pour l'auth, seed via clé service** — Le projet Playwright `setup` (`e2e/auth.setup.ts`) se connecte une fois et sauvegarde `e2e/.auth/user.json` (gitignoré). Les données de test sont seedées/nettoyées via la clé service, pas via l'UI. Le smoke prod (`@smoke`) est le seul à générer une vraie carte (Gemini réel) et nettoie en fin de run.
+
+**Reset password = config Supabase obligatoire, sinon cassé silencieusement** — Le flow « mot de passe oublié » appelle `resetPasswordForEmail(email, { redirectTo: '…/auth/confirm?next=/reset-password' })`, et `app/auth/confirm/route.ts` attend les params `token_hash` + `type` pour appeler `verifyOtp`. Le template email **par défaut** de Supabase n'émet PAS `token_hash` (il pointe vers l'endpoint hébergé). Sans personnalisation, le lien de reset atterrit sur `/login` et la feature est cassée. Prérequis de déploiement : (1) personnaliser le template email « Reset Password » sur `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password` ; (2) ajouter `<site>/auth/confirm` à la liste blanche des Redirect URLs Supabase (prod + previews).
 
 ---
 

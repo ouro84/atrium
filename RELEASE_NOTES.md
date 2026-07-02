@@ -1,13 +1,23 @@
 # Release Notes — Atrium
 
 > Mis à jour à chaque PR mergée sur `main` et à chaque release GitHub.
-> Format : `## [Unreleased]` pour le travail en cours, `## [vX.Y.Z] — YYYY-MM-DD` après tag GitHub.
+> Format : `## [Unreleased]` pour le travail en cours, `## [vX.Y.Z]` après tag GitHub.
 
 ---
 
 ## [Unreleased]
 
-**Branch :** `feat/sprint-0-foundations` — PR #18
+**Branch :** `feat/sprint-0-foundations` — MVP (PR #18, mergée) + Auth/RLS/e2e (issue #19)
+
+### Authentification, RLS & tests e2e (issue #19)
+
+- **Auth Supabase** — Connexion email/mot de passe (`/login`), **sans signup public**. Déconnexion, reset password (`/reset-password` + `/auth/confirm`). `AppNav` affichée seulement si session active.
+- **Protection des routes** — `middleware.ts` (refresh session + garde) ; logique de routage pure testable `lib/auth-guard.ts`. `/api/*` non authentifié → 401, autres routes protégées → redirect `/login`.
+- **Isolation par utilisateur (RG-08)** — Migration `20260702120000_auth_rls.sql` : `cards.user_id` NOT NULL + FK `auth.users` + défaut `auth.uid()`, RLS active sur `cards`/`quests`/`materials` (policies `using`/`with check`). `user_id` scopé à l'insert (`/api/generate`) + garde de session sur les 4 Server Actions.
+- **Tests e2e Playwright** — Setup auth (storageState), specs auth / parcours complet (pioche → quêtes → Panthéon) / isolation ; smoke prod `@smoke` (génération Gemini réelle + cleanup). Helper admin clé service pour seed/cleanup ; test d'intégration RLS (Vitest, skipé sans Supabase local).
+- **CI** — Job `e2e` séparé (Playwright) sur **chaque PR** (`--grep-invert @smoke`) ; workflow `smoke.yml` (dispatch + cron) contre la prod.
+
+> **Prérequis de déploiement** (détail dans `ADR.md`) : backup `cards` avant migration (PURGE destructive) ; config template email « Reset Password » + Redirect URLs Supabase ; comptes créés manuellement ; GitHub Secrets `SUPABASE_SECRET_KEY` / `GEMINI_API_KEY` / `E2E_*`.
 
 ### Nouvelles fonctionnalités
 
@@ -32,15 +42,14 @@
 
 ### Infrastructure
 
-- CI GitHub Actions : `test:run → lint → build` sur chaque PR
+- CI GitHub Actions : job `test` (`test:run → lint → build`) + job `e2e` (Playwright, `--grep-invert @smoke`) sur chaque PR
 - Migration SQL appliquée sur Supabase cloud via CLI
-- 21 tests unitaires Vitest : `lib/card-evolution.ts` (11) + `lib/gemini.ts` validateGeneratedCard (10)
+- 34 tests unitaires Vitest : `card-evolution` (11) + `gemini` validateGeneratedCard (10) + `auth-guard` (7) + `scope` (2) + formulaire login RTL (4) ; test d'intégration RLS (skipé sans Supabase local)
 
 ---
 
 ## À venir — Phase 2
 
-- Tests e2e Playwright : parcours création → pioche → quêtes → Panthéon
 - Tests d'intégration Server Actions (Supabase test instance)
 - Génération d'image via Imagen (Nano Banana)
-- Auth multi-compte Supabase
+- Signup public / gestion multi-compte self-service (aujourd'hui : comptes créés manuellement)

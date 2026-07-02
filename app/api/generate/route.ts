@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateCard } from '@/lib/gemini';
 import { createClient } from '@/lib/supabase/server';
+import { requireUserId } from '@/lib/scope';
 
 export async function POST(req: NextRequest) {
   const body = await req.json() as { title?: string; category?: string };
@@ -11,6 +12,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'title et category sont requis' }, { status: 400 });
   }
 
+  // AUTH CHECK FIRST - before any LLM work
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  let userId: string;
+  try {
+    userId = requireUserId(user);
+  } catch {
+    return NextResponse.json({ error: 'Non authentifié' }, { status: 401 });
+  }
+
+  // NOW generate the card (after auth check passes)
   let generated;
   try {
     generated = await generateCard(title.trim(), category.trim());
@@ -22,11 +37,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const supabase = await createClient();
-
   const { data: card, error: cardError } = await supabase
     .from('cards')
-    .insert({ ...generated.card, status: 'DECK' })
+    .insert({ ...generated.card, status: 'DECK', user_id: userId })
     .select()
     .single();
 

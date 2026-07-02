@@ -47,18 +47,33 @@
 * **Configuration requise :**
   * Secrets GitHub Actions : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (⚠️ pas `ANON_KEY` — Supabase SSR v0.12 a renommé cette variable)
   * Pipeline CI : `npm ci → npm run test:run → npm run lint → npm run build` sur chaque PR et push sur `main`
+  * Secrets additionnels pour le job e2e : `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, `E2E_USER_B_EMAIL`, `E2E_USER_B_PASSWORD`
+  * Le job `e2e` (Playwright) est séparé du job `test` et exclut le tag `@smoke`. Le smoke prod tourne dans `.github/workflows/smoke.yml` (dispatch + cron), cible `https://atrium-lime.vercel.app`.
 
 ## ADR-06 — Stratégie de Tests
 * **Contexte :** La logique métier (calcul de stade d'évolution, validation du schéma LLM, règles de gestion de la Main) doit être couverte sans nécessiter un navigateur ni une base de données active.
-* **Décision :** **Vitest** (tests unitaires et d'intégration) + **Playwright** (tests e2e, Phase 2+).
-* **Justification :** Vitest s'intègre nativement dans l'écosystème Vite/Next.js, syntaxe identique à Jest. La logique dans `lib/` (notamment `card-evolution.ts`) est testable en unitaire pur. Playwright couvre les parcours critiques (création de carte, passage en Panthéon) mais est différé en Phase 2.
+* **Décision :** **Vitest** (tests unitaires et d'intégration) + **Playwright** (tests e2e — livré, issue #19).
+* **Justification :** Vitest s'intègre nativement dans l'écosystème Vite/Next.js, syntaxe identique à Jest. La logique dans `lib/` (notamment `card-evolution.ts`) est testable en unitaire pur. Playwright couvre les parcours critiques (création, gestion Main, auth, isolation, smoke prod).
 * **Alternatives écartées :**
   * *Jest* : fonctionnellement identique à Vitest mais moins bien intégré dans l'écosystème Vite — configuration supplémentaire inutile.
   * *Cypress* : e2e valable mais plus lourd à configurer que Playwright, DX inférieure.
 * **Priorité de couverture :**
   1. `lib/card-evolution.ts` — logique de stade d'évolution (unitaire, Phase 1)
   2. `lib/gemini.ts` — validation du schéma JSON retourné (unitaire, Phase 1)
-  3. Parcours création de carte et gestion de la Main (e2e Playwright, Phase 2)
+  3. Parcours e2e (Playwright) — **livré (issue #19)** : auth (login/logout/protection), parcours complet (pioche→quêtes→Panthéon), isolation RLS, smoke prod.
+
+## ADR-07 — Authentification & Isolation des Données (issue #19)
+* **Contexte :** La v1 ne gérait aucune authentification (`user_id` NULL, pas de RLS). Nécessité d'isoler les données par utilisateur avant d'ouvrir l'app et de fiabiliser les tests e2e.
+* **Décision :** **Supabase Auth email/mot de passe, sans signup public** (comptes créés manuellement). Protection des routes via `middleware.ts` (refresh de session + garde). **RLS PostgreSQL** sur `cards`/`quests`/`materials`, policies `user_id = auth.uid()`.
+* **Justification :** Le free tier Supabase Auth couvre l'usage solo. RLS déplace l'isolation dans la base : une requête sans filtre `user_id` ne peut plus fuiter de données — le serveur ne peut pas oublier la garde. Pas de signup public = surface d'attaque minimale pour une app perso.
+* **Alternatives écartées :**
+  * *Filtrage applicatif `.eq('user_id', …)` sans RLS* : une seule requête oubliée fuite tout — écarté au profit de l'enforcement base.
+  * *Signup public + vérification email* : inutile pour un usage solo, surface d'attaque supplémentaire.
+* **Contraintes d'implémentation :**
+  * Logique de garde pure et testable (`lib/auth-guard.ts` → `guardDecision`) consommée par le middleware ; `/api/*` non authentifié → 401, autres routes protégées → redirect `/login`.
+  * `SUPABASE_SECRET_KEY` (clé service, bypass RLS) réservée au serveur/tests (`e2e/helpers/admin.ts`) — jamais côté client.
+  * Reset password via `resetPasswordForEmail` → `/auth/confirm` (`verifyOtp`) → `/reset-password` : **exige** la config du template email + Redirect URLs Supabase (voir Prérequis de déploiement).
+  * Migration d'activation destructive (PURGE de `cards`) — voir Prérequis de déploiement.
 
 ---
 
@@ -66,3 +81,15 @@
 * **Branches :** `main` est protégée. Développement exclusif dans des branches de features (`feat/nom-feature`).
 * **Commits :** Respect du format `type: description` (`feat:`, `fix:`, `chore:`, `docs:`).
 * **Secrets :** Fichier `.env.local` contenant les clés Supabase, strictement listé dans le `.gitignore`.
+
+---
+
+## Prérequis de déploiement — issue #19 (Auth + RLS)
+
+Avant d'appliquer la migration `20260702120000_auth_rls.sql` et de déployer l'auth en prod :
+
+1. **Backup de la table `cards`** — la migration exécute un `delete from public.cards` inconditionnel (irréversible). Sauvegarder avant d'appliquer.
+2. **Template email « Reset Password »** + Redirect URLs Supabase configurés (voir le piège reset password dans CLAUDE.md).
+3. **Comptes créés manuellement** dans Supabase (pas de signup public) : compte perso + comptes e2e `E2E_USER_*` et `E2E_USER_B_*` (confirmés).
+4. **GitHub Secrets** ajoutés pour le job e2e : `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, `E2E_USER_B_EMAIL`, `E2E_USER_B_PASSWORD`.
+5. **`smoke.yml`** : vérifier que `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_SECRET_KEY` pointent sur le MÊME projet Supabase que la prod (le cleanup s'y connecte directement).
