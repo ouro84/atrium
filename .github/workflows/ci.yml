@@ -54,6 +54,16 @@ jobs:
       - name: Start Supabase (applique les migrations)
         run: supabase start
 
+      - name: Exposer les tables aux rôles API (comme Supabase hosted)
+        # Les migrations ne déclarent pas de GRANT ; le stack local ne les
+        # accorde pas automatiquement aux rôles anon/authenticated. On réplique
+        # l'exposition API de Supabase. La RLS reste active (policies inchangées).
+        run: |
+          db_url="$(supabase status -o env | grep -w DB_URL | cut -d= -f2- | tr -d '"')"
+          psql "$db_url" \
+            -c "grant all on all tables in schema public to anon, authenticated;" \
+            -c "grant all on all sequences in schema public to anon, authenticated;"
+
       - name: Exporter les clés locales vers l'environnement
         run: |
           status="$(supabase status -o env)"
