@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+### Optimisation des minutes GitHub Actions (repo privé, 2000 min/mois)
+
+- **`concurrency: cancel-in-progress`** sur `ci.yml` et `rls.yml` — annule les runs obsolètes en cas de repush.
+- **`paths-ignore`** (`**/*.md`, `docs/**`, `.env.example`) — un changement doc-only ne déclenche plus la CI.
+- **`e2e` uniquement sur PR** — le push sur `main` (déjà validé par la PR) ne relance que `test`.
+- **`rls-db` déplacé dans `rls.yml`, déclenché par chemin** (surface RLS : `supabase/**`, `lib/__tests__/rls.integration.test.ts`, `lib/scope.ts`) — le job Docker Supabase (~4 min) ne tourne que quand la RLS change.
+- **Smoke cron hebdomadaire** (lundi) au lieu de quotidien ; le smoke post-déploiement couvre la fraîcheur à chaque deploy.
+- Impact estimé : ~530 → ~130 min/mois.
+
 ### Fix — génération de carte cassée en prod (quota free tier Gemini)
 
 - **Symptôme** : « Génération échouée après 2 tentatives » sur `/lab` (503 depuis `/api/generate`).

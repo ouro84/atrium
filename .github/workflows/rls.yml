@@ -1,0 +1,66 @@
+name: RLS DB
+
+# Job coûteux (Docker Supabase ~4 min) : ne le lancer que quand la surface RLS
+# change. RLS/migrations bougent rarement → énorme économie de minutes.
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'lib/__tests__/rls.integration.test.ts'
+      - 'lib/scope.ts'
+      - '.github/workflows/rls.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: rls-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rls-db:
+    # CI-DB : isolation RLS (RG-08) contre une base Supabase locale éphémère.
+    # Les migrations (dont 20260702120000_auth_rls.sql) sont appliquées par `supabase start`.
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Init Supabase config (si absent)
+        run: test -f supabase/config.toml || supabase init
+
+      - name: Start Supabase (applique les migrations)
+        run: supabase start
+
+      - name: Exposer les tables aux rôles API (comme Supabase hosted)
+        # Les migrations ne déclarent pas de GRANT ; le stack local ne les
+        # accorde pas automatiquement aux rôles anon/authenticated. On réplique
+        # l'exposition API de Supabase. La RLS reste active (policies inchangées).
+        run: |
+          db_url="$(supabase status -o env | grep -w DB_URL | cut -d= -f2- | tr -d '"')"
+          psql "$db_url" \
+            -c "grant all on all tables in schema public to anon, authenticated;" \
+            -c "grant all on all sequences in schema public to anon, authenticated;"
+
+      - name: Exporter les clés locales vers l'environnement
+        run: |
+          status="$(supabase status -o env)"
+          echo "SUPABASE_LOCAL_URL=$(echo "$status" | grep -w API_URL | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
+          echo "SUPABASE_LOCAL_ANON_KEY=$(echo "$status" | grep -w ANON_KEY | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
+          echo "SUPABASE_LOCAL_SERVICE_KEY=$(echo "$status" | grep -w SERVICE_ROLE_KEY | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
+
+      - name: Tests d'intégration RLS
+        run: npx vitest run lib/__tests__/rls.integration.test.ts
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop
