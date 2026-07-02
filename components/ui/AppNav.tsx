@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { signOut } from '@/lib/auth-actions';
 
 const NAV_ITEMS = [
   { href: '/hand',     label: 'Main' },
@@ -44,12 +45,23 @@ export function AppNav() {
           })}
         </ul>
 
-        <Link
-          href="/lab"
-          className="rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-        >
-          + Créer
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/lab"
+            className="rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            + Créer
+          </Link>
+          <form action={signOut}>
+            <button
+              type="submit"
+              aria-label="Se déconnecter"
+              className="rounded-md border border-surface-raised px-3 py-1.5 text-sm text-muted transition-colors hover:text-ink"
+            >
+              Déconnexion
+            </button>
+          </form>
+        </div>
       </nav>
     </header>
   );
