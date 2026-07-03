@@ -61,6 +61,25 @@ export async function seedCompletableCard(userId: string): Promise<string> {
   return cardId;
 }
 
+export async function seedCardWithSteps(userId: string): Promise<string> {
+  const cardId = await insertCard(userId, { name_base: 'Carte à sous-étapes', status: 'HAND' });
+  const { data: quest, error: questError } = await admin()
+    .from('quests')
+    .insert({ card_id: cardId, title: 'Étape composée', instruction_details: 'Détail', sequence_order: 1 })
+    .select()
+    .single();
+  if (questError || !quest) throw new Error(questError?.message ?? 'seed quest failed');
+
+  const { error: stepsError } = await admin()
+    .from('quest_steps')
+    .insert([
+      { quest_id: quest.id, label: 'Sous-étape 1', sequence_order: 1 },
+      { quest_id: quest.id, label: 'Sous-étape 2', sequence_order: 2 },
+    ]);
+  if (stepsError) throw new Error(stepsError.message);
+  return cardId;
+}
+
 export async function cleanupUserCards(userId: string): Promise<void> {
   const { error } = await admin().from('cards').delete().eq('user_id', userId);
   if (error) throw new Error(error.message);
