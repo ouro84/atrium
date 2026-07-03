@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 import type { Card, CardStage, CardType } from '@/types';
 import styles from './CardBase.module.css';
 
-const TYPE_COLORS: Record<CardType, string> = {
+export const TYPE_COLORS: Record<CardType, string> = {
   METAL:     'oklch(0.38 0.025 220)',
   EARTH:     'oklch(0.40 0.135 62)',
   PLANT:     'oklch(0.35 0.155 145)',

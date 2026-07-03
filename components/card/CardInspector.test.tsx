@@ -1,18 +1,19 @@
 // @vitest-environment jsdom
 // components/card/CardInspector.test.tsx
 // Drawer inspecteur : toggle quête (!état), tri par sequence_order, styles
-// complété / acquis, fermeture (backdrop + bouton).
+// complété / acquis, fermeture (backdrop + bouton), flip recto/verso,
+// sous-étapes cochables (issue #23).
 
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn() }));
+vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn(), toggleQuestStep: vi.fn() }));
 
 import { CardInspector } from './CardInspector';
-import { toggleQuest } from '@/lib/actions';
-import type { Card, Quest, Material } from '@/types';
+import { toggleQuest, toggleQuestStep } from '@/lib/actions';
+import type { Card, Quest, Material, QuestStep } from '@/types';
 
 const CARD: Card = {
   id: 'card-1',
@@ -30,9 +31,14 @@ function quest(o: Partial<Quest> & Pick<Quest, 'id' | 'sequence_order' | 'title'
   return { card_id: 'card-1', instruction_details: 'détail', is_completed: false, ...o };
 }
 
+function step(o: Partial<QuestStep> & Pick<QuestStep, 'id' | 'sequence_order' | 'label'>): QuestStep {
+  return { quest_id: 'q1', is_completed: false, ...o };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   (toggleQuest as unknown as Mock).mockResolvedValue({});
+  (toggleQuestStep as unknown as Mock).mockResolvedValue({});
 });
 afterEach(() => cleanup());
 
@@ -96,5 +102,75 @@ describe('CardInspector', () => {
     render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
     // La préview CardBase rend le nom de la carte comme titre.
     expect(within(screen.getByRole('complementary')).getByRole('heading', { name: 'Base' })).toBeInTheDocument();
+  });
+
+  it('C-25a : flip fermé par défaut (aria-pressed=false)', () => {
+    render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Retourner la carte' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('C-25b : clic sur la preview bascule aria-pressed', async () => {
+    render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    const flipBtn = screen.getByRole('button', { name: 'Retourner la carte' });
+    await userEvent.click(flipBtn);
+    expect(flipBtn).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(flipBtn);
+    expect(flipBtn).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('C-25c : touche Entrée bascule le flip', async () => {
+    render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    const flipBtn = screen.getByRole('button', { name: 'Retourner la carte' });
+    flipBtn.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(flipBtn).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('C-26a : quête avec sous-étapes → checkbox parente désactivée, cochée seulement si toutes les steps le sont', () => {
+    const quests = [
+      quest({
+        id: 'q1',
+        sequence_order: 1,
+        title: 'Composée',
+        is_completed: false,
+        steps: [
+          step({ id: 's1', sequence_order: 1, label: 'Sous 1', is_completed: true }),
+          step({ id: 's2', sequence_order: 2, label: 'Sous 2', is_completed: false }),
+        ],
+      }),
+    ];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    const parent = screen.getByRole('checkbox', { name: 'Composée' });
+    expect(parent).toBeDisabled();
+    expect(parent).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Sous 1' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Sous 2' })).not.toBeChecked();
+  });
+
+  it('C-26b : cocher une sous-étape appelle toggleQuestStep(stepId, questId, cardId, !état)', async () => {
+    const quests = [
+      quest({
+        id: 'q1',
+        sequence_order: 1,
+        title: 'Composée',
+        steps: [step({ id: 's1', sequence_order: 1, label: 'Sous 1', is_completed: false })],
+      }),
+    ];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sous 1' }));
+
+    expect(toggleQuestStep).toHaveBeenCalledWith('s1', 'q1', 'card-1', true);
+  });
+
+  it('C-26c : quête sans sous-étape → comportement legacy inchangé (checkbox active)', async () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Simple', is_completed: false })];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    const cb = screen.getByRole('checkbox', { name: 'Simple' });
+    expect(cb).not.toBeDisabled();
+    await userEvent.click(cb);
+    expect(toggleQuest).toHaveBeenCalledWith('q1', 'card-1', true);
   });
 });
