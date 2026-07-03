@@ -8,6 +8,15 @@ const CATEGORIES = [
   'Menuiserie', 'Peinture', 'Plomberie', 'Électricité', 'Autre',
 ] as const;
 
+const RARITIES = [
+  { value: 'SR', label: 'SR — Facile' },
+  { value: 'SSR', label: 'SSR — Technique' },
+  { value: 'UR', label: 'UR — Expert' },
+  { value: 'LR', label: 'LR — Maîtrise rare' },
+] as const;
+
+const COMMENT_MAX = 500;
+
 export default function LabPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -21,12 +30,28 @@ export default function LabPage() {
     const form = e.currentTarget;
     const title = (form.elements.namedItem('title') as HTMLInputElement).value.trim();
     const category = (form.elements.namedItem('category') as HTMLSelectElement).value;
+    const rarity = (form.elements.namedItem('rarity') as HTMLSelectElement).value;
+    const durationRaw = (form.elements.namedItem('durationHours') as HTMLInputElement).value.trim();
+    const comment = (form.elements.namedItem('comment') as HTMLTextAreaElement).value.trim();
+
+    // On n'envoie que les champs avancés réellement renseignés : le back
+    // retombe sur la décision LLM (RG-04a / RG-05) pour tout champ absent.
+    const payload: {
+      title: string;
+      category: string;
+      rarity?: string;
+      durationHours?: number;
+      comment?: string;
+    } = { title, category };
+    if (rarity) payload.rarity = rarity;
+    if (durationRaw) payload.durationHours = Number(durationRaw);
+    if (comment) payload.comment = comment;
 
     try {
       const res = await fetch('/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, category }),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json() as { cardId?: string; error?: string };
@@ -86,6 +111,63 @@ export default function LabPage() {
             ))}
           </select>
         </div>
+
+        <details className="rounded-md border border-surface-raised bg-surface">
+          <summary className="cursor-pointer select-none px-3 py-2 font-display text-xs font-medium uppercase tracking-widest text-muted">
+            Options avancées
+          </summary>
+          <div className="flex flex-col gap-5 border-t border-surface-raised px-3 py-4">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="rarity" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+                Rareté (forcée)
+              </label>
+              <select
+                id="rarity"
+                name="rarity"
+                disabled={loading}
+                defaultValue=""
+                className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+              >
+                <option value="">Laisser le LLM décider</option>
+                {RARITIES.map(r => (
+                  <option key={r.value} value={r.value}>{r.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="durationHours" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+                Durée estimée (heures)
+              </label>
+              <input
+                id="durationHours"
+                name="durationHours"
+                type="number"
+                min="0"
+                step="0.5"
+                inputMode="decimal"
+                placeholder="Laisser vide = LLM décide (10 HP = 1h)"
+                disabled={loading}
+                className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="comment" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+                Commentaire (contexte)
+              </label>
+              <textarea
+                id="comment"
+                name="comment"
+                rows={3}
+                maxLength={COMMENT_MAX}
+                placeholder="ex: J'ai déjà les outils, cuisine de 12m²…"
+                disabled={loading}
+                className="resize-y rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
+              />
+            </div>
+          </div>
+        </details>
 
         {error && (
           <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-red-600">

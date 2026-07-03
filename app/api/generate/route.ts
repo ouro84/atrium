@@ -1,15 +1,56 @@
 // app/api/generate/route.ts
 import { NextRequest, NextResponse } from 'next/server';
-import { generateCard } from '@/lib/gemini';
+import {
+  generateCard,
+  isValidRarity,
+  isValidDurationHours,
+  COMMENT_MAX_LENGTH,
+  type GenerateOptions,
+} from '@/lib/gemini';
 import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/scope';
 
 export async function POST(req: NextRequest) {
-  const body = await req.json() as { title?: string; category?: string };
+  const body = await req.json() as {
+    title?: string;
+    category?: string;
+    rarity?: unknown;
+    durationHours?: unknown;
+    comment?: unknown;
+  };
   const { title, category } = body;
 
   if (!title?.trim() || !category?.trim()) {
     return NextResponse.json({ error: 'title et category sont requis' }, { status: 400 });
+  }
+
+  // Champs avancés optionnels (issue #20). Validés ici (400) AVANT tout appel LLM.
+  const opts: GenerateOptions = {};
+
+  if (body.rarity != null && body.rarity !== '') {
+    if (!isValidRarity(body.rarity)) {
+      return NextResponse.json({ error: 'Rareté invalide' }, { status: 400 });
+    }
+    opts.rarity = body.rarity;
+  }
+
+  if (body.durationHours != null && body.durationHours !== '') {
+    const n = typeof body.durationHours === 'number' ? body.durationHours : Number(body.durationHours);
+    if (!isValidDurationHours(n)) {
+      return NextResponse.json({ error: 'Durée invalide (doit être un nombre > 0)' }, { status: 400 });
+    }
+    opts.durationHours = n;
+  }
+
+  if (body.comment != null && body.comment !== '') {
+    if (typeof body.comment !== 'string' || body.comment.trim().length > COMMENT_MAX_LENGTH) {
+      return NextResponse.json(
+        { error: `Commentaire invalide (max ${COMMENT_MAX_LENGTH} caractères)` },
+        { status: 400 }
+      );
+    }
+    const trimmed = body.comment.trim();
+    if (trimmed) opts.comment = trimmed;
   }
 
   // AUTH CHECK FIRST - before any LLM work
@@ -28,7 +69,7 @@ export async function POST(req: NextRequest) {
   // NOW generate the card (after auth check passes)
   let generated;
   try {
-    generated = await generateCard(title.trim(), category.trim());
+    generated = await generateCard(title.trim(), category.trim(), opts);
   } catch (err) {
     console.error('[generate] LLM error:', err);
     return NextResponse.json(

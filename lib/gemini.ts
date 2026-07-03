@@ -1,12 +1,25 @@
 // lib/gemini.ts
 import { GoogleGenAI } from '@google/genai';
-import type { Card, Quest, Material } from '@/types';
+import type { Card, CardRarity, Quest, Material } from '@/types';
 
 export type GeneratedCard = {
   card: Omit<Card, 'id' | 'user_id' | 'status'>;
   quests: Array<Pick<Quest, 'sequence_order' | 'title' | 'instruction_details'>>;
   materials: Array<Pick<Material, 'name' | 'quantity'>>;
 };
+
+// Options de forçage utilisateur (issue #20, formulaire avancé). Tous optionnels :
+// si absents, le LLM décide (RG-04a / RG-05 en fallback). Si fournis :
+//   - `rarity`     → écrase la rareté générée (ET hint dans le prompt pour cohérence)
+//   - `durationHours` → impose `hp = round(durée × 10)` (RG-05, ET hint prompt)
+//   - `comment`    → hint libre injecté dans le prompt (jamais contraignant)
+export type GenerateOptions = {
+  comment?: string | null;
+  rarity?: CardRarity | null;
+  durationHours?: number | null;
+};
+
+export const COMMENT_MAX_LENGTH = 500;
 
 // Cascade de modèles Gemini. Chaque modèle free tier a son propre quota
 // quotidien (~20 req/jour) : on les enchaîne pour cumuler la capacité et
@@ -46,8 +59,41 @@ function shouldSwitchModel(err: unknown): boolean {
   return /RESOURCE_EXHAUSTED|quota|\b429\b|NOT_FOUND|not found|\b404\b|\b503\b|UNAVAILABLE/i.test(msg);
 }
 
-const VALID_RARITIES = ['SR', 'SSR', 'UR', 'LR'] as const;
+export const VALID_RARITIES = ['SR', 'SSR', 'UR', 'LR'] as const;
 const VALID_TYPES = ['METAL', 'EARTH', 'PLANT', 'FIRE', 'WATER', 'LIGHTNING'] as const;
+
+// Vrai si la valeur est une durée exploitable (nombre fini > 0).
+export function isValidDurationHours(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0;
+}
+
+// Vrai si la valeur est une rareté du domaine.
+export function isValidRarity(v: unknown): v is CardRarity {
+  return typeof v === 'string' && (VALID_RARITIES as readonly string[]).includes(v);
+}
+
+// Applique le forçage utilisateur sur la carte générée AVANT validation/insert.
+// Forcé quand fourni, LLM sinon. `hp = round(durée × 10)` (RG-05, 10 HP = 1h).
+// Throw sur entrée invalide (rareté hors domaine, durée ≤ 0) — la route valide
+// en amont (400), ce throw est un garde-fou défensif + surface de test.
+export function applyOverrides<T extends { rarity: CardRarity; hp: number }>(
+  card: T,
+  opts?: GenerateOptions
+): T {
+  if (!opts) return card;
+  let next = card;
+  if (opts.rarity != null) {
+    if (!isValidRarity(opts.rarity)) throw new Error(`Rareté invalide: ${String(opts.rarity)}`);
+    next = { ...next, rarity: opts.rarity };
+  }
+  if (opts.durationHours != null) {
+    if (!isValidDurationHours(opts.durationHours)) {
+      throw new Error(`Durée invalide: ${String(opts.durationHours)}`);
+    }
+    next = { ...next, hp: Math.round(opts.durationHours * 10) };
+  }
+  return next;
+}
 
 export function validateGeneratedCard(data: unknown): data is GeneratedCard {
   if (!data || typeof data !== 'object') return false;
@@ -112,7 +158,23 @@ const RESPONSE_SCHEMA = {
   required: ['card', 'quests', 'materials'],
 };
 
-function buildPrompt(title: string, category: string): string {
+export function buildPrompt(title: string, category: string, opts?: GenerateOptions): string {
+  const hints: string[] = [];
+  // Hints de cohérence : la valeur finale est de toute façon écrasée par
+  // applyOverrides, mais on informe le LLM pour que lore/noms/granularité
+  // collent à la difficulté/durée imposée (décision issue #20 : hint + écrasement).
+  if (opts?.rarity != null && isValidRarity(opts.rarity)) {
+    hints.push(`- L'utilisateur IMPOSE la rareté ${opts.rarity} — adapte le lore et les noms à ce niveau de difficulté.`);
+  }
+  if (opts?.durationHours != null && isValidDurationHours(opts.durationHours)) {
+    hints.push(`- L'utilisateur IMPOSE un temps estimé de ${opts.durationHours} h — adapte la granularité des quêtes en conséquence.`);
+  }
+  const comment = opts?.comment?.trim();
+  if (comment) {
+    hints.push(`- Précisions de l'utilisateur à prendre en compte : "${comment}"`);
+  }
+  const hintBlock = hints.length > 0 ? `\n\nContraintes utilisateur :\n${hints.join('\n')}` : '';
+
   return `Tu es un générateur de fiches monstres pour un jeu de cartes à collectionner inspiré de Pokémon TCG Pocket.
 Le projet de l'utilisateur est : "${title}" dans la catégorie "${category}".
 
@@ -124,17 +186,21 @@ Génère une fiche monstre complète :
 - 3 lores narratifs correspondants
 - 2 attaques thématiques avec dégâts entiers
 - 3 à 15 quêtes tutorées (étapes concrètes, instruction_details = guide détaillé)
-- au moins 1 matériel nécessaire`;
+- au moins 1 matériel nécessaire${hintBlock}`;
 }
 
-export async function generateCard(title: string, category: string): Promise<GeneratedCard> {
+export async function generateCard(
+  title: string,
+  category: string,
+  opts?: GenerateOptions
+): Promise<GeneratedCard> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
   const models = resolveModels();
 
   async function attempt(model: string): Promise<GeneratedCard> {
     const response = await ai.models.generateContent({
       model,
-      contents: buildPrompt(title, category),
+      contents: buildPrompt(title, category, opts),
       config: {
         responseMimeType: 'application/json',
         responseSchema: RESPONSE_SCHEMA,
@@ -143,6 +209,12 @@ export async function generateCard(title: string, category: string): Promise<Gen
     const text = response.text;
     if (!text) throw new Error('Gemini returned empty response');
     const data = JSON.parse(text) as unknown;
+    // Forçage utilisateur AVANT validation (issue #20) : une rareté/HP imposés
+    // garantissent une carte cohérente avec le schéma même si le LLM a dérivé.
+    if (data && typeof data === 'object' && 'card' in data) {
+      const d = data as { card: { rarity: CardRarity; hp: number } };
+      d.card = applyOverrides(d.card, opts);
+    }
     if (!validateGeneratedCard(data)) throw new Error('Gemini response failed validation');
     return data;
   }

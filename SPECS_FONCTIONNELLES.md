@@ -66,7 +66,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 * **RG-06 — Suppression :** Une carte ne peut être supprimée définitivement **que depuis le Deck** (`DECK`). Une carte en `HAND` ou en `ARCHIVED` ne peut pas être supprimée. Cette contrainte protège contre le misclic sur un projet actif et rend le Panthéon immuable.
 
 ### Génération LLM — Deux axes indépendants
-* **RG-04a — La Rareté = Difficulté Technique :** La rareté est évaluée par le LLM selon le niveau de compétence requis pour réaliser le projet, **indépendamment du nombre d'étapes**. Elle détermine le traitement visuel de la carte (bordures, effets dorés, parallaxe).
+* **RG-04a — La Rareté = Difficulté Technique :** La rareté est évaluée par le LLM selon le niveau de compétence requis pour réaliser le projet, **indépendamment du nombre d'étapes** — **sauf** si l'utilisateur la saisit au Laboratoire (champ « Options avancées », issue #20) : la valeur saisie est alors **forcée** (écrase la sortie LLM) et injectée comme *hint* dans le prompt pour garder le lore/les noms cohérents. Le LLM ne décide que si le champ est vide. Elle détermine le traitement visuel de la carte (bordures, effets dorés, parallaxe).
   * `SR` — Facile, compétences courantes (ex: changer une ampoule).
   * `SSR` — Technique, demande de l'attention ou un apprentissage (ex: poser de l'enduit, monter une cuisine IKEA).
   * `UR` — Expert, risque d'erreur élevé ou outil spécialisé requis.
@@ -88,7 +88,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
   > - 4–9 quêtes → Base → Nv1 → Shiny (Nv2 inaccessible)
   > - 10+ quêtes → Base → Nv1 → Nv2 → Shiny
 
-* **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$).
+* **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$), évalués par le LLM — **sauf** si l'utilisateur saisit une durée au Laboratoire (« Options avancées », issue #20) : alors `hp = round(durée_heures × 10)` **forcé** (durée décimale acceptée, ex. 1,5 h → 15 HP), et la durée est injectée comme *hint* dans le prompt. Le LLM ne décide que si le champ est vide.
 
 ### Isolation multi-utilisateur
 * **RG-08 — Isolation par utilisateur :** Toute `card` / `quest` / `material` est liée à `user_id = auth.uid()`. RLS active sur les 3 tables (policies `for all using/with check`). Aucune requête ne retourne les données d'un autre utilisateur. Insert sans session = refusé. Migration d'activation : PURGE complète de la table `cards` (suppression inconditionnelle — cascade sur `quests`/`materials`) avant activation de RLS ; les données v1 (`user_id` NULL) sont jetables.
@@ -170,3 +170,15 @@ L'API Gemini Flash est appelée en mode JSON strict (`response_mime_type: "appli
 > - `quests` : entre 3 et 15 items, chacun avec `sequence_order`, `title`, `instruction_details`
 > - `materials` : au moins 1 item
 > - Si `name_nv1` / `name_nv2` sont absents (projet < 4 quêtes) → champs `null` acceptés
+
+### Formulaire avancé — forçage utilisateur (issue #20)
+
+L'écran Laboratoire expose une section repliée « Options avancées » avec 3 champs **optionnels** :
+
+| Champ | Effet si renseigné | Fallback si vide |
+|-------|--------------------|------------------|
+| **Rareté** (select SR/SSR/UR/LR) | Écrase `card.rarity` + hint prompt (RG-04a) | LLM décide |
+| **Durée** (heures, > 0, décimales OK) | `hp = round(durée × 10)` forcé + hint prompt (RG-05) | LLM décide |
+| **Commentaire** (texte libre, ≤ 500 car.) | Injecté comme *hint* dans le prompt | — |
+
+> **Ordre d'application :** `app/api/generate/route.ts` valide les champs avancés (400 si rareté hors domaine, durée ≤ 0, commentaire > 500 car.) **avant** tout appel LLM, puis passe les options à `generateCard`. Le forçage (`applyOverrides`, `lib/gemini.ts`) est appliqué **après génération, avant `validateGeneratedCard`** — un HP/rareté forcé garantit une carte conforme au schéma même si le LLM a dérivé. Les champs absents (non envoyés par le front) laissent le comportement LLM strictement inchangé.
