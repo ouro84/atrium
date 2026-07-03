@@ -102,7 +102,7 @@ describe('POST /api/generate', () => {
       user: USER,
       responses: [
         { data: { id: 'card-1' }, error: null }, // insert card .select().single()
-        { error: { message: 'quests fail' } }, // insert quests
+        { error: { message: 'quests fail' } }, // insert quests .select()
         { error: null }, // delete card (compensation)
       ],
     });
@@ -120,7 +120,7 @@ describe('POST /api/generate', () => {
       user: USER,
       responses: [
         { data: { id: 'card-1' }, error: null }, // insert card
-        { error: null }, // insert quests
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests .select()
         { error: { message: 'mat fail' } }, // insert materials
         { error: null }, // delete card
       ],
@@ -139,7 +139,7 @@ describe('POST /api/generate', () => {
       user: USER,
       responses: [
         { data: { id: 'card-1' }, error: null },
-        { error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
         { error: null },
       ],
     });
@@ -153,6 +153,71 @@ describe('POST /api/generate', () => {
       expect.objectContaining({ status: 'DECK', user_id: 'user-1' })
     );
     expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', {});
+  });
+
+  it('I-51 : carte avec sous-étapes → insert quest_steps mappé par sequence_order', async () => {
+    (generateCard as unknown as Mock).mockResolvedValue({
+      ...GENERATED,
+      quests: [
+        {
+          sequence_order: 1,
+          title: 'Q',
+          instruction_details: 'D',
+          steps: [
+            { sequence_order: 1, label: 'Sous-étape 1' },
+            { sequence_order: 2, label: 'Sous-étape 2' },
+          ],
+        },
+      ],
+    });
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: { id: 'card-1' }, error: null }, // insert card
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests .select()
+        { error: null }, // insert quest_steps
+        { error: null }, // insert materials
+      ],
+    });
+    useSupabase(client);
+
+    const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
+
+    expect(res.status).toBe(201);
+    expect(client._builder.insert).toHaveBeenCalledWith([
+      { sequence_order: 1, label: 'Sous-étape 1', quest_id: 'quest-1' },
+      { sequence_order: 2, label: 'Sous-étape 2', quest_id: 'quest-1' },
+    ]);
+  });
+
+  it('I-52 : insert quest_steps échoue → carte supprimée + 500 (sous-étapes)', async () => {
+    (generateCard as unknown as Mock).mockResolvedValue({
+      ...GENERATED,
+      quests: [
+        {
+          sequence_order: 1,
+          title: 'Q',
+          instruction_details: 'D',
+          steps: [{ sequence_order: 1, label: 'Sous-étape 1' }],
+        },
+      ],
+    });
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: { message: 'steps fail' } }, // insert quest_steps
+        { error: null }, // delete card (compensation)
+      ],
+    });
+    useSupabase(client);
+
+    const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
+
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toContain('sous-étapes');
+    expect(client._builder.delete).toHaveBeenCalled();
   });
 
   // --- Champs avancés (issue #20) ---
@@ -188,7 +253,11 @@ describe('POST /api/generate', () => {
   it('I-49 : champs avancés valides → transmis à generateCard en opts', async () => {
     const client = makeSupabase({
       user: USER,
-      responses: [{ data: { id: 'card-1' }, error: null }, { error: null }, { error: null }],
+      responses: [
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: null },
+      ],
     });
     useSupabase(client);
 
@@ -207,7 +276,11 @@ describe('POST /api/generate', () => {
   it('I-50 : durée en string numérique ("5") → coercée en number', async () => {
     const client = makeSupabase({
       user: USER,
-      responses: [{ data: { id: 'card-1' }, error: null }, { error: null }, { error: null }],
+      responses: [
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: null },
+      ],
     });
     useSupabase(client);
 

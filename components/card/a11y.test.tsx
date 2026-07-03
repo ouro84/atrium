@@ -83,4 +83,26 @@ describe('CardInspector — a11y (N-02)', () => {
     render(<CardInspector card={CARD} quests={[]} materials={materials} onClose={vi.fn()} />);
     expect(screen.getAllByRole('list').length).toBeGreaterThanOrEqual(2);
   });
+
+  it('le déclencheur de flip est un bouton nommé avec aria-pressed', () => {
+    render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    const flipBtn = screen.getByRole('button', { name: 'Retourner la carte' });
+    expect(flipBtn).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('sous-étape a pour nom accessible son label', () => {
+    const quests: Quest[] = [
+      {
+        id: 'q1',
+        card_id: 'c1',
+        title: 'Composée',
+        instruction_details: 'D',
+        sequence_order: 1,
+        is_completed: false,
+        steps: [{ id: 's1', quest_id: 'q1', sequence_order: 1, label: 'Poncer le bord', is_completed: false }],
+      },
+    ];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByRole('checkbox', { name: 'Poncer le bord' })).toBeInTheDocument();
+  });
 });

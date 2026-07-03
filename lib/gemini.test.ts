@@ -98,6 +98,48 @@ describe('validateGeneratedCard', () => {
       validateGeneratedCard({ ...(VALID as object), quests: bogusQuests, materials: bogusMaterials })
     ).toBe(true);
   });
+
+  it('I-53a : steps absent sur une quête → valide (legacy, RG-07)', () => {
+    expect(validateGeneratedCard(VALID)).toBe(true); // VALID n'a pas de steps
+  });
+
+  it('I-53b : steps vide sur une quête → valide', () => {
+    const withEmptySteps = ((VALID as ValidShape).quests as unknown as Array<Record<string, unknown>>).map(q => ({
+      ...q,
+      steps: [],
+    }));
+    expect(validateGeneratedCard({ ...(VALID as object), quests: withEmptySteps })).toBe(true);
+  });
+
+  it('I-53c : steps bien formés → valide', () => {
+    const withSteps = ((VALID as ValidShape).quests as unknown as Array<Record<string, unknown>>).map(q => ({
+      ...q,
+      steps: [{ sequence_order: 1, label: 'Sous-étape 1' }, { sequence_order: 2, label: 'Sous-étape 2' }],
+    }));
+    expect(validateGeneratedCard({ ...(VALID as object), quests: withSteps })).toBe(true);
+  });
+
+  it('I-53d : steps mal formé (label manquant) → invalide', () => {
+    const withBadSteps = ((VALID as ValidShape).quests as unknown as Array<Record<string, unknown>>).map(q => ({
+      ...q,
+      steps: [{ sequence_order: 1 }],
+    }));
+    expect(validateGeneratedCard({ ...(VALID as object), quests: withBadSteps })).toBe(false);
+  });
+
+  it('I-53e : steps pas un tableau → invalide', () => {
+    const withBadSteps = ((VALID as ValidShape).quests as unknown as Array<Record<string, unknown>>).map(q => ({
+      ...q,
+      steps: 'nope',
+    }));
+    expect(validateGeneratedCard({ ...(VALID as object), quests: withBadSteps })).toBe(false);
+  });
+});
+
+describe('buildPrompt (steps hint — issue #23)', () => {
+  it('mentionne toujours la décomposition en sous-étapes (steps)', () => {
+    expect(buildPrompt('X', 'Y')).toContain('steps');
+  });
 });
 
 describe('applyOverrides (forçage utilisateur — issue #20)', () => {

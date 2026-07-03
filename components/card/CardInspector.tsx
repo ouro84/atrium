@@ -1,11 +1,12 @@
 // components/card/CardInspector.tsx
 'use client';
 
-import { useTransition } from 'react';
-import { CardBase } from '@/components/card/CardBase';
+import { useState, useTransition, type CSSProperties } from 'react';
+import { CardBase, TYPE_COLORS } from '@/components/card/CardBase';
 import { getStage, getProgressPercent } from '@/lib/card-evolution';
-import { toggleQuest } from '@/lib/actions';
+import { toggleQuest, toggleQuestStep } from '@/lib/actions';
 import type { Card, Quest, Material } from '@/types';
+import styles from './CardInspector.module.css';
 
 interface CardInspectorProps {
   card: Card;
@@ -14,8 +15,13 @@ interface CardInspectorProps {
   onClose: () => void;
 }
 
+interface FlipStyle extends CSSProperties {
+  '--card-type-color'?: string;
+}
+
 export function CardInspector({ card, quests, materials, onClose }: CardInspectorProps) {
   const [isPending, startTransition] = useTransition();
+  const [flipped, setFlipped] = useState(false);
   const questsCompleted = quests.filter(q => q.is_completed).length;
   const questsTotal = quests.length;
   const stage = getStage(questsCompleted, questsTotal);
@@ -26,6 +32,21 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
       await toggleQuest(questId, card.id, !currentState);
     });
   }
+
+  function handleToggleStep(stepId: string, questId: string, currentState: boolean) {
+    startTransition(async () => {
+      await toggleQuestStep(stepId, questId, card.id, !currentState);
+    });
+  }
+
+  function handleFlipKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setFlipped(f => !f);
+    }
+  }
+
+  const flipStyle: FlipStyle = { '--card-type-color': TYPE_COLORS[card.type] };
 
   return (
     <>
@@ -56,14 +77,39 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
         </div>
 
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
-          {/* Card preview */}
+          {/* Card preview — flip recto/verso */}
           <div className="mx-auto w-[200px]">
-            <CardBase
-              card={card}
-              questsCompleted={questsCompleted}
-              questsTotal={questsTotal}
-              stage={stage}
-            />
+            <div className={styles.flipScene}>
+              <div
+                className={styles.flipCard}
+                data-flipped={flipped}
+                role="button"
+                tabIndex={0}
+                aria-pressed={flipped}
+                aria-label="Retourner la carte"
+                onClick={() => setFlipped(f => !f)}
+                onKeyDown={handleFlipKeyDown}
+                style={flipStyle}
+              >
+                <div className={styles.face}>
+                  <CardBase
+                    card={card}
+                    questsCompleted={questsCompleted}
+                    questsTotal={questsTotal}
+                    stage={stage}
+                  />
+                </div>
+                <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
+                  <p className={styles.backLore}>{card.lore_base}</p>
+                  <p className={[styles.backLore, card.lore_nv1 == null ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
+                    {card.lore_nv1 ?? 'Verrouillé — atteins le niveau 1.'}
+                  </p>
+                  <p className={[styles.backLore, card.lore_nv2 == null ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
+                    {card.lore_nv2 ?? 'Verrouillé — atteins le niveau 2.'}
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Progress */}
@@ -81,28 +127,57 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
             <ul className="flex flex-col gap-2" role="list">
               {[...quests]
                 .sort((a, b) => a.sequence_order - b.sequence_order)
-                .map(quest => (
-                  <li key={quest.id}>
-                    <label className="flex cursor-pointer items-start gap-3 rounded-md p-2 transition-colors hover:bg-surface">
-                      <input
-                        type="checkbox"
-                        checked={quest.is_completed}
-                        onChange={() => handleToggleQuest(quest.id, quest.is_completed)}
-                        disabled={isPending}
-                        className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-surface-raised accent-primary"
-                        aria-label={quest.title}
-                      />
-                      <div className="min-w-0">
-                        <p className={['text-sm leading-snug', quest.is_completed ? 'text-muted line-through' : 'text-ink'].join(' ')}>
-                          {quest.title}
-                        </p>
-                        {!quest.is_completed && (
-                          <p className="mt-0.5 text-xs text-muted">{quest.instruction_details}</p>
-                        )}
-                      </div>
-                    </label>
-                  </li>
-                ))}
+                .map(quest => {
+                  const steps = quest.steps ?? [];
+                  const hasSteps = steps.length > 0;
+                  return (
+                    <li key={quest.id}>
+                      <label className="flex cursor-pointer items-start gap-3 rounded-md p-2 transition-colors hover:bg-surface">
+                        <input
+                          type="checkbox"
+                          checked={quest.is_completed}
+                          disabled={hasSteps || isPending}
+                          onChange={() => {
+                            if (!hasSteps) handleToggleQuest(quest.id, quest.is_completed);
+                          }}
+                          className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-surface-raised accent-primary"
+                          aria-label={quest.title}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className={['text-sm leading-snug', quest.is_completed ? 'text-muted line-through' : 'text-ink'].join(' ')}>
+                            {quest.title}
+                          </p>
+                          {!quest.is_completed && (
+                            <p className="mt-0.5 text-xs text-muted">{quest.instruction_details}</p>
+                          )}
+                        </div>
+                      </label>
+                      {hasSteps && (
+                        <ul className="mt-1 flex flex-col gap-1.5 pl-8" role="list">
+                          {[...steps]
+                            .sort((a, b) => a.sequence_order - b.sequence_order)
+                            .map(s => (
+                              <li key={s.id}>
+                                <label className="flex cursor-pointer items-start gap-2 rounded-md p-1 transition-colors hover:bg-surface">
+                                  <input
+                                    type="checkbox"
+                                    checked={s.is_completed}
+                                    disabled={isPending}
+                                    onChange={() => handleToggleStep(s.id, quest.id, s.is_completed)}
+                                    className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 rounded border-surface-raised accent-primary"
+                                    aria-label={s.label}
+                                  />
+                                  <span className={['text-xs leading-snug', s.is_completed ? 'text-muted line-through' : 'text-ink'].join(' ')}>
+                                    {s.label}
+                                  </span>
+                                </label>
+                              </li>
+                            ))}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
             </ul>
           </section>
 

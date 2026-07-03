@@ -30,6 +30,15 @@ export interface Quest {
   instruction_details: string;
   sequence_order: number;
   is_completed: boolean;
+  steps?: QuestStep[];
+}
+
+export interface QuestStep {
+  id: string;
+  quest_id: string;
+  sequence_order: number;
+  label: string;
+  is_completed: boolean;
 }
 
 export interface Material {

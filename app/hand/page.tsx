@@ -1,7 +1,7 @@
 // app/hand/page.tsx
 import { createClient } from '@/lib/supabase/server';
 import { HandClient } from '@/components/card/HandClient';
-import type { Card, Quest, Material } from '@/types';
+import type { Card, Quest, QuestStep, Material } from '@/types';
 
 type CardFull = Card & {
   quests: Quest[];
@@ -23,15 +23,25 @@ async function getHandData(): Promise<CardFull[]> {
   const cardIds = cards.map(c => c.id);
 
   const [{ data: quests, error: questsError }, { data: materials, error: materialsError }] = await Promise.all([
-    supabase.from('quests').select('*').in('card_id', cardIds).order('sequence_order'),
+    supabase
+      .from('quests')
+      .select('*, quest_steps(*)')
+      .in('card_id', cardIds)
+      .order('sequence_order')
+      .order('sequence_order', { foreignTable: 'quest_steps' }),
     supabase.from('materials').select('*').in('card_id', cardIds),
   ]);
   if (questsError) throw new Error(questsError.message);
   if (materialsError) throw new Error(materialsError.message);
 
+  const questsWithSteps = (quests ?? []).map(q => {
+    const { quest_steps, ...rest } = q as Quest & { quest_steps?: QuestStep[] };
+    return { ...(rest as Quest), steps: quest_steps ?? [] };
+  });
+
   return cards.map(c => ({
     ...(c as Card),
-    quests: (quests ?? []).filter(q => q.card_id === c.id) as Quest[],
+    quests: questsWithSteps.filter(q => q.card_id === c.id),
     materials: (materials ?? []).filter(m => m.card_id === c.id) as Material[],
   }));
 }
