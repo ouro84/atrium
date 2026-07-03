@@ -89,14 +89,33 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Erreur base de données (carte)' }, { status: 500 });
   }
 
-  const { error: questsError } = await supabase
-    .from('quests')
-    .insert(generated.quests.map(q => ({ ...q, card_id: card.id })));
+  const questsToInsert = generated.quests.map(({ steps, ...q }) => ({ ...q, card_id: card.id }));
 
-  if (questsError) {
+  const { data: insertedQuests, error: questsError } = await supabase
+    .from('quests')
+    .insert(questsToInsert)
+    .select();
+
+  if (questsError || !insertedQuests) {
     console.error('[generate] quests insert error:', questsError);
     await supabase.from('cards').delete().eq('id', card.id);
     return NextResponse.json({ error: 'Erreur base de données (quêtes)' }, { status: 500 });
+  }
+
+  const stepsToInsert = generated.quests.flatMap(q => {
+    const insertedQuest = insertedQuests.find(iq => iq.sequence_order === q.sequence_order);
+    if (!insertedQuest || !q.steps?.length) return [];
+    return q.steps.map(s => ({ ...s, quest_id: insertedQuest.id }));
+  });
+
+  if (stepsToInsert.length > 0) {
+    const { error: stepsError } = await supabase.from('quest_steps').insert(stepsToInsert);
+
+    if (stepsError) {
+      console.error('[generate] quest_steps insert error:', stepsError);
+      await supabase.from('cards').delete().eq('id', card.id);
+      return NextResponse.json({ error: 'Erreur base de données (sous-étapes)' }, { status: 500 });
+    }
   }
 
   const { error: materialsError } = await supabase
