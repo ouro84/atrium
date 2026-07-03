@@ -142,6 +142,30 @@ describe('buildPrompt (steps hint — issue #23)', () => {
   });
 });
 
+describe('buildPrompt (qualité créative & calibration — issue #21)', () => {
+  it('donne des ancres concrètes de calibration de rareté (RG-04a)', () => {
+    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    expect(p).toContain('changer une ampoule');
+    expect(p).toContain("poser de l'enduit");
+  });
+
+  it('rappelle que la granularité des quêtes est indépendante de la rareté (RG-04b)', () => {
+    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    expect(p).toContain('INDÉPENDAMMENT de la rareté');
+  });
+
+  it('interdit les noms génériques sans lien avec le projet', () => {
+    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    expect(p).toContain('noms génériques passe-partout');
+  });
+
+  it("demande d'omettre nv1/nv2 si < 4 quêtes, jamais null (fix mismatch schéma)", () => {
+    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    expect(p).toContain('omets name_nv1');
+    expect(p.toLowerCase()).not.toContain('null');
+  });
+});
+
 describe('applyOverrides (forçage utilisateur — issue #20)', () => {
   const card = { rarity: 'SR' as CardRarity, hp: 30, name_base: 'X' };
 

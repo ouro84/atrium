@@ -211,12 +211,17 @@ Le projet de l'utilisateur est : "${title}" dans la catégorie "${category}".
 
 Génère une fiche monstre complète :
 - type parmi METAL, EARTH, PLANT, FIRE, WATER, LIGHTNING (selon la catégorie)
-- rareté SR/SSR/UR/LR (SR=facile, SSR=technique, UR=expert, LR=maîtrise rare)
+- rareté SR/SSR/UR/LR — évalue la DIFFICULTÉ TECHNIQUE, pas le nombre d'étapes :
+  - SR = facile, compétence courante (ex: changer une ampoule)
+  - SSR = technique, demande de l'attention ou un apprentissage (ex: poser de l'enduit, monter une cuisine IKEA)
+  - UR = expert, risque d'erreur élevé ou outil spécialisé requis
+  - LR = maîtrise rare, quasi-professionnelle
 - HP = temps estimé × 10 (ex: 2h → 20 HP)
-- 3 noms monstrisés progressifs (base, nv1, nv2) — utilise null si < 4 quêtes
+- noms et lores CRÉATIFS et SPÉCIFIQUES au projet : évite les noms génériques passe-partout ("Le Titan", "Le Colosse") sans lien avec "${title}" — chaque nom doit référencer un trait concret du projet ou de la catégorie
+- 3 noms monstrisés progressifs (base, nv1, nv2) — omets name_nv1/lore_nv1/name_nv2/lore_nv2 si < 4 quêtes (ces champs doivent être absents du JSON, jamais une chaîne vide)
 - 3 lores narratifs correspondants
 - 2 attaques thématiques avec dégâts entiers
-- 3 à 15 quêtes tutorées (étapes concrètes, instruction_details = guide détaillé)
+- 3 à 15 quêtes tutorées (étapes concrètes, instruction_details = guide détaillé) — le nombre de quêtes reflète la granularité du projet (nombre d'étapes distinctes), INDÉPENDAMMENT de la rareté : un projet simple peut compter beaucoup d'étapes, un projet expert peut n'en compter que 3
 - pour les quêtes complexes, décompose en sous-étapes (steps) concrètes et cochables ; sinon omets steps
 - au moins 1 matériel nécessaire${hintBlock}`;
 }
