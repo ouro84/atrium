@@ -1,6 +1,6 @@
 # Contexte projet — Atrium
 
-> Dernière mise à jour : 2026-07-02
+> Dernière mise à jour : 2026-07-03
 > Stack : Next.js (App Router) + TypeScript Strict + Supabase + Vercel + Tailwind CSS v4 + Gemini Flash
 
 ---
@@ -76,16 +76,17 @@ atrium/
 │   ├── ui/
 │   │   └── AppNav.tsx          # Navigation globale sticky (Client Component)
 │   └── card/
-│       ├── CardBase.tsx        # Rendu visuel carte (tous états/stades)
-│       ├── CardBase.module.css # Effets visuels CSS
-│       ├── CardInspector.tsx   # Drawer slide-over — quêtes + matériel (Client Component)
-│       └── HandClient.tsx      # Grille Main avec state drawer (Client Component)
+│       ├── CardBase.tsx             # Rendu visuel carte (tous états/stades)
+│       ├── CardBase.module.css      # Effets visuels CSS
+│       ├── CardInspector.tsx        # Drawer slide-over — flip recto/verso + quêtes/sous-étapes + matériel (Client Component)
+│       ├── CardInspector.module.css # Effets flip recto/verso (CSS pur, issue #23)
+│       └── HandClient.tsx           # Grille Main avec state drawer (Client Component)
 ├── lib/
 │   ├── supabase/
 │   │   ├── client.ts           # createBrowserClient
 │   │   ├── server.ts           # createServerClient (async)
 │   │   └── middleware.ts       # updateSession — refresh cookies + garde (consommé par middleware.ts)
-│   ├── actions.ts              # Server Actions : pickCard, pauseCard, toggleQuest, deleteCard (+ garde session)
+│   ├── actions.ts              # Server Actions : pickCard, pauseCard, toggleQuest, toggleQuestStep, deleteCard (+ garde session)
 │   ├── auth-actions.ts         # Server Action signOut ('use server')
 │   ├── auth-guard.ts           # guardDecision / isPublicPath — logique de routage pure, testable
 │   ├── scope.ts                # requireUserId — helper pur (throw si pas de session)
@@ -104,7 +105,8 @@ atrium/
 ├── supabase/
 │   └── migrations/
 │       ├── 20260629000000_init.sql       # Migration initiale — tables cards, quests, materials
-│       └── 20260702120000_auth_rls.sql   # PURGE + user_id NOT NULL + RLS (RG-08)
+│       ├── 20260702120000_auth_rls.sql   # PURGE + user_id NOT NULL + RLS (RG-08)
+│       └── 20260703000000_quest_steps.sql # Table quest_steps + RLS (RG-07, issue #23)
 ├── .github/workflows/
 │   ├── ci.yml                  # test:run → lint → build + job e2e (Playwright) sur chaque PR
 │   └── smoke.yml               # Smoke prod @smoke (workflow_dispatch + cron)
@@ -187,6 +189,12 @@ Format : `type: description courte`
 
 **`'use server'` interdit dans un fichier `'use client'`** — Next.js rejette les fonctions avec directive `'use server'` définies à l'intérieur d'un fichier marqué `'use client'`. Solution : créer un fichier séparé avec `'use server'` au niveau du module (ex: `lib/hand-actions.ts`), exporter la fonction wrapper depuis là, puis l'importer dans le Client Component. Ne jamais tenter de co-localiser les deux directives dans un même fichier.
 
+**Sous-étapes (`quest_steps`) — dérivées, pas manuelles, quand elles existent** — Depuis la migration `20260703000000_quest_steps.sql` (RG-07), une quête peut avoir 0..N sous-étapes. Si elle en a, `quests.is_completed` n'est **jamais** togglée directement par l'utilisateur : `toggleQuestStep` (`lib/actions.ts`) la recalcule (`every(step => step.is_completed)`) à chaque changement, de façon réversible. La checkbox parente reste visible dans `CardInspector` mais `disabled`. Une quête sans sous-étape garde l'ancien comportement (`toggleQuest` manuel), inchangé. Le bloc d'auto-archivage de carte (total/done sur `quests`) est factorisé dans `maybeArchiveCard`, appelé par les deux actions — ne pas dupliquer sa logique.
+
+**Génération LLM : `quests[].steps` est optionnel, jamais une colonne de `quests`** — `RESPONSE_SCHEMA` et `validateGeneratedCard` (`lib/gemini.ts`) acceptent un tableau `steps` par quête, mais le LLM décide de le peupler ou non (RG-07 — pas de garantie de richesse, c'est le périmètre de l'issue #21). `app/api/generate/route.ts` DOIT retirer `steps` avant d'insérer dans `quests` (colonne inexistante) et insérer un `.select()` sur les quêtes pour récupérer leurs `id` générés avant de mapper les `quest_steps` par `sequence_order`. Un échec d'insert `quest_steps` déclenche le même rollback total (delete carte) que `quests`/`materials`.
+
+**Flip recto/verso de l'Inspector : `aria-pressed`, pas un test de visibilité CSS** — Le flip (`CardInspector.module.css`) utilise `backface-visibility` + `rotateY`, cosmétique et non-interactif au verso (dos thématique + 3 lores). Comme les deux faces restent dans le DOM, tester leur "visibilité" via une lib de test est fragile (le culling 3D n'est pas fiable en jsdom/Playwright). Le déclencheur expose `aria-pressed={flipped}` sur un `role="button"` : c'est CE booléen qu'il faut asserter dans les tests, jamais un `toBeVisible()` sur le verso.
+
 **Server Actions dans les `<form action>` doivent retourner `void`** — La signature attendue par React pour `action={}` est `(formData: FormData) => void | Promise<void>`. Les Server Actions de `lib/actions.ts` retournent `Promise<{ error?: string }>`, ce qui cause une erreur TypeScript (TS2322). Pattern établi : créer des wrappers void dans un fichier `'use server'` séparé qui appellent l'action et loggent les erreurs via `console.error`.
 
 **Supabase `select('*')` retourne des lignes non typées** — Le client Supabase générique ne connaît pas le schéma, il retourne `any`. Cast explicite obligatoire : `...(row as Card)`. Ce cast est acceptable et volontaire — ne pas chercher à l'éliminer avec `any`.
@@ -224,6 +232,7 @@ Détail complet dans `SPECS_FONCTIONNELLES.md`.
 - **RG-04a** : Rareté = difficulté technique (SR→LR), indépendante du nombre de quêtes. **Overridable** : saisie utilisateur au Labo → valeur forcée, LLM = fallback (issue #20).
 - **RG-04b** : Nombre de quêtes = granularité du projet (3–15), indépendant de la rareté.
 - **RG-05** : HP fixes, indexés sur le temps estimé (10 HP = 1h). **Overridable** : durée saisie au Labo → `hp = round(durée × 10)` forcé, LLM = fallback (issue #20).
+- **RG-07** : Une quête peut avoir 0..N sous-étapes (`quest_steps`). Avec sous-étapes → `is_completed` **dérivé** (toutes cochées ⇔ quête complète, réversible). Sans sous-étape → comportement manuel inchangé.
 
 ---
 
