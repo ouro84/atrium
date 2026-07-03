@@ -1,10 +1,14 @@
 // lib/gemini.ts
 import { GoogleGenAI } from '@google/genai';
-import type { Card, CardRarity, Quest, Material } from '@/types';
+import type { Card, CardRarity, Quest, QuestStep, Material } from '@/types';
 
 export type GeneratedCard = {
   card: Omit<Card, 'id' | 'user_id' | 'status'>;
-  quests: Array<Pick<Quest, 'sequence_order' | 'title' | 'instruction_details'>>;
+  quests: Array<
+    Pick<Quest, 'sequence_order' | 'title' | 'instruction_details'> & {
+      steps?: Array<Pick<QuestStep, 'sequence_order' | 'label'>>;
+    }
+  >;
   materials: Array<Pick<Material, 'name' | 'quantity'>>;
 };
 
@@ -95,6 +99,18 @@ export function applyOverrides<T extends { rarity: CardRarity; hp: number }>(
   return next;
 }
 
+function isValidQuestSteps(steps: unknown): boolean {
+  if (steps === undefined) return true; // RG-07 : optionnel, LLM décide
+  if (!Array.isArray(steps)) return false;
+  return steps.every(
+    s =>
+      s !== null &&
+      typeof s === 'object' &&
+      typeof (s as Record<string, unknown>).sequence_order === 'number' &&
+      typeof (s as Record<string, unknown>).label === 'string'
+  );
+}
+
 export function validateGeneratedCard(data: unknown): data is GeneratedCard {
   if (!data || typeof data !== 'object') return false;
   const d = data as Record<string, unknown>;
@@ -104,6 +120,7 @@ export function validateGeneratedCard(data: unknown): data is GeneratedCard {
   if (!(VALID_TYPES as readonly unknown[]).includes(card.type)) return false;
   if (typeof card.hp !== 'number' || card.hp <= 0) return false;
   if (!Array.isArray(d.quests) || d.quests.length < 3 || d.quests.length > 15) return false;
+  if (!d.quests.every(q => isValidQuestSteps((q as Record<string, unknown>)?.steps))) return false;
   if (!Array.isArray(d.materials) || d.materials.length < 1) return false;
   return true;
 }
@@ -139,6 +156,17 @@ const RESPONSE_SCHEMA = {
           sequence_order:      { type: 'integer' },
           title:               { type: 'string' },
           instruction_details: { type: 'string' },
+          steps: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                sequence_order: { type: 'integer' },
+                label:          { type: 'string' },
+              },
+              required: ['sequence_order', 'label'],
+            },
+          },
         },
         required: ['sequence_order', 'title', 'instruction_details'],
       },
@@ -186,6 +214,7 @@ Génère une fiche monstre complète :
 - 3 lores narratifs correspondants
 - 2 attaques thématiques avec dégâts entiers
 - 3 à 15 quêtes tutorées (étapes concrètes, instruction_details = guide détaillé)
+- pour les quêtes complexes, décompose en sous-étapes (steps) concrètes et cochables ; sinon omets steps
 - au moins 1 matériel nécessaire${hintBlock}`;
 }
 
