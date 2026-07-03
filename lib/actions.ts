@@ -67,6 +67,36 @@ export async function pauseCard(cardId: string): Promise<{ error?: string }> {
   return {};
 }
 
+async function maybeArchiveCard(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  cardId: string
+): Promise<{ error?: string }> {
+  const { count: total } = await supabase
+    .from('quests')
+    .select('*', { count: 'exact', head: true })
+    .eq('card_id', cardId);
+
+  const { count: done } = await supabase
+    .from('quests')
+    .select('*', { count: 'exact', head: true })
+    .eq('card_id', cardId)
+    .eq('is_completed', true);
+
+  if (total !== null && done !== null && done >= total && total > 0) {
+    const { error: archiveError } = await supabase
+      .from('cards')
+      .update({ status: 'ARCHIVED' })
+      .eq('id', cardId);
+    if (archiveError) {
+      console.error('[maybeArchiveCard]', archiveError);
+      return { error: 'Erreur archivage automatique' };
+    }
+    revalidatePath('/pantheon');
+    revalidatePath('/deck');
+  }
+  return {};
+}
+
 export async function toggleQuest(
   questId: string,
   cardId: string,
@@ -87,29 +117,59 @@ export async function toggleQuest(
     return { error: 'Erreur base de données' };
   }
 
-  const { count: total } = await supabase
-    .from('quests')
-    .select('*', { count: 'exact', head: true })
-    .eq('card_id', cardId);
+  const archiveResult = await maybeArchiveCard(supabase, cardId);
+  if (archiveResult.error) return archiveResult;
 
-  const { count: done } = await supabase
-    .from('quests')
-    .select('*', { count: 'exact', head: true })
-    .eq('card_id', cardId)
-    .eq('is_completed', true);
+  revalidatePath('/hand');
+  return {};
+}
 
-  if (total !== null && done !== null && done >= total && total > 0) {
-    const { error: archiveError } = await supabase
-      .from('cards')
-      .update({ status: 'ARCHIVED' })
-      .eq('id', cardId);
-    if (archiveError) {
-      console.error('[toggleQuest] archive error:', archiveError);
-      return { error: 'Erreur archivage automatique' };
-    }
-    revalidatePath('/pantheon');
-    revalidatePath('/deck');
+export async function toggleQuestStep(
+  stepId: string,
+  questId: string,
+  cardId: string,
+  completed: boolean
+): Promise<{ error?: string }> {
+  const supabase = await createClient();
+
+  const auth = await getUserOrError(supabase);
+  if (auth.error) return { error: auth.error };
+
+  const { error: stepError } = await supabase
+    .from('quest_steps')
+    .update({ is_completed: completed })
+    .eq('id', stepId);
+
+  if (stepError) {
+    console.error('[toggleQuestStep]', stepError);
+    return { error: 'Erreur base de données' };
   }
+
+  const { data: steps, error: stepsError } = await supabase
+    .from('quest_steps')
+    .select('is_completed')
+    .eq('quest_id', questId);
+
+  if (stepsError) {
+    console.error('[toggleQuestStep] steps fetch error:', stepsError);
+    return { error: 'Erreur base de données' };
+  }
+
+  if (steps && steps.length > 0) {
+    const allCompleted = (steps as Array<{ is_completed: boolean }>).every(s => s.is_completed);
+    const { error: questError } = await supabase
+      .from('quests')
+      .update({ is_completed: allCompleted })
+      .eq('id', questId);
+
+    if (questError) {
+      console.error('[toggleQuestStep] quest update error:', questError);
+      return { error: 'Erreur base de données' };
+    }
+  }
+
+  const archiveResult = await maybeArchiveCard(supabase, cardId);
+  if (archiveResult.error) return archiveResult;
 
   revalidatePath('/hand');
   return {};

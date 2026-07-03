@@ -9,7 +9,7 @@ import { makeSupabase, type MockSupabase } from './__tests__/supabase-mock';
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
-import { pickCard, pauseCard, toggleQuest, deleteCard } from '@/lib/actions';
+import { pickCard, pauseCard, toggleQuest, toggleQuestStep, deleteCard } from '@/lib/actions';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
@@ -221,6 +221,108 @@ describe('toggleQuest (progression + auto-archive)', () => {
     const client = makeSupabase({ user: null });
     useSupabase(client);
     expect(await toggleQuest('q', 'c', true)).toEqual({ error: 'Non authentifié' });
+    expect(client.from).not.toHaveBeenCalled();
+  });
+});
+
+describe('toggleQuestStep (sous-étapes — RG-07, issue #23)', () => {
+  it('I-14a : coche une sous-étape, pas toutes complètes → quête reste incomplète, pas d’archivage', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { error: null }, // update quest_steps
+        { data: [{ is_completed: true }, { is_completed: false }], error: null }, // select steps
+      ],
+    });
+    useSupabase(client);
+
+    const res = await toggleQuestStep('step-1', 'quest-1', 'card-1', true);
+
+    expect(res).toEqual({});
+    expect(client._builder.update).toHaveBeenCalledWith({ is_completed: true }); // update sur quest_steps uniquement
+    expect(client._builder.update).not.toHaveBeenCalledWith({ status: 'ARCHIVED' });
+    expect(revalidatePath).toHaveBeenCalledWith('/hand');
+  });
+
+  it('I-14b : coche la dernière sous-étape → quête passe is_completed=true + auto-archive si carte finie', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { error: null }, // update quest_steps
+        { data: [{ is_completed: true }, { is_completed: true }], error: null }, // select steps (toutes cochées)
+        { error: null }, // update quests -> is_completed true
+        { count: 1 }, // total quests (maybeArchiveCard)
+        { count: 1 }, // done quests
+        { error: null }, // update cards -> ARCHIVED
+      ],
+    });
+    useSupabase(client);
+
+    const res = await toggleQuestStep('step-2', 'quest-1', 'card-1', true);
+
+    expect(res).toEqual({});
+    expect(client._builder.update).toHaveBeenCalledWith({ is_completed: true });
+    expect(client._builder.update).toHaveBeenCalledWith({ status: 'ARCHIVED' });
+    expect(revalidatePath).toHaveBeenCalledWith('/pantheon');
+    expect(revalidatePath).toHaveBeenCalledWith('/hand');
+  });
+
+  it('I-14c : décoche une sous-étape déjà toutes cochées → quête repasse is_completed=false (réversible)', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { error: null }, // update quest_steps -> false
+        { data: [{ is_completed: false }, { is_completed: true }], error: null }, // select steps
+        { error: null }, // update quests -> is_completed false
+        { count: 1 }, // total (maybeArchiveCard, done<total donc pas d'archivage)
+        { count: 0 }, // done
+      ],
+    });
+    useSupabase(client);
+
+    const res = await toggleQuestStep('step-1', 'quest-1', 'card-1', false);
+
+    expect(res).toEqual({});
+    expect(client._builder.update).toHaveBeenCalledWith({ is_completed: false });
+    expect(client._builder.update).not.toHaveBeenCalledWith({ status: 'ARCHIVED' });
+  });
+
+  it('I-14d : erreur update quest_steps → « Erreur base de données », rien d’autre appelé', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [{ error: { message: 'boom' } }],
+    });
+    useSupabase(client);
+
+    const res = await toggleQuestStep('step-1', 'quest-1', 'card-1', true);
+
+    expect(res).toEqual({ error: 'Erreur base de données' });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('I-14e : erreur update quests (parente) → « Erreur base de données »', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { error: null }, // update quest_steps
+        { data: [{ is_completed: true }], error: null }, // select steps
+        { error: { message: 'boom' } }, // update quests
+      ],
+    });
+    useSupabase(client);
+
+    expect(await toggleQuestStep('step-1', 'quest-1', 'card-1', true)).toEqual({
+      error: 'Erreur base de données',
+    });
+  });
+
+  it('I-14f : sans session → « Non authentifié », aucune requête', async () => {
+    const client = makeSupabase({ user: null });
+    useSupabase(client);
+
+    const res = await toggleQuestStep('step-1', 'quest-1', 'card-1', true);
+
+    expect(res).toEqual({ error: 'Non authentifié' });
     expect(client.from).not.toHaveBeenCalled();
   });
 });
