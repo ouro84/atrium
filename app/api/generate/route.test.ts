@@ -7,7 +7,12 @@ import type { NextRequest } from 'next/server';
 import { makeSupabase, type MockSupabase } from '@/lib/__tests__/supabase-mock';
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }));
-vi.mock('@/lib/gemini', () => ({ generateCard: vi.fn() }));
+// Mock partiel : on remplace uniquement generateCard, on garde les validateurs
+// réels (isValidRarity / isValidDurationHours / COMMENT_MAX_LENGTH) utilisés par la route.
+vi.mock('@/lib/gemini', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/gemini')>();
+  return { ...actual, generateCard: vi.fn() };
+});
 
 import { POST } from './route';
 import { createClient } from '@/lib/supabase/server';
@@ -147,6 +152,67 @@ describe('POST /api/generate', () => {
     expect(client._builder.insert).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'DECK', user_id: 'user-1' })
     );
-    expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage');
+    expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', {});
+  });
+
+  // --- Champs avancés (issue #20) ---
+
+  it('I-48a : rareté invalide → 400, generateCard PAS appelé', async () => {
+    useSupabase(makeSupabase({ user: USER }));
+    const res = await POST(req({ title: 'Etagère', category: 'Bricolage', rarity: 'XR' }));
+    expect(res.status).toBe(400);
+    expect(generateCard).not.toHaveBeenCalled();
+  });
+
+  it('I-48b : durée ≤ 0 → 400, generateCard PAS appelé', async () => {
+    useSupabase(makeSupabase({ user: USER }));
+    const res = await POST(req({ title: 'Etagère', category: 'Bricolage', durationHours: 0 }));
+    expect(res.status).toBe(400);
+    expect(generateCard).not.toHaveBeenCalled();
+  });
+
+  it('I-48c : durée non numérique → 400', async () => {
+    useSupabase(makeSupabase({ user: USER }));
+    const res = await POST(req({ title: 'Etagère', category: 'Bricolage', durationHours: 'abc' }));
+    expect(res.status).toBe(400);
+    expect(generateCard).not.toHaveBeenCalled();
+  });
+
+  it('I-48d : commentaire trop long (> 500) → 400', async () => {
+    useSupabase(makeSupabase({ user: USER }));
+    const res = await POST(req({ title: 'Etagère', category: 'Bricolage', comment: 'x'.repeat(501) }));
+    expect(res.status).toBe(400);
+    expect(generateCard).not.toHaveBeenCalled();
+  });
+
+  it('I-49 : champs avancés valides → transmis à generateCard en opts', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [{ data: { id: 'card-1' }, error: null }, { error: null }, { error: null }],
+    });
+    useSupabase(client);
+
+    const res = await POST(
+      req({ title: 'Etagère', category: 'Bricolage', rarity: 'UR', durationHours: 5, comment: '  contexte  ' })
+    );
+
+    expect(res.status).toBe(201);
+    expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', {
+      rarity: 'UR',
+      durationHours: 5,
+      comment: 'contexte',
+    });
+  });
+
+  it('I-50 : durée en string numérique ("5") → coercée en number', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [{ data: { id: 'card-1' }, error: null }, { error: null }, { error: null }],
+    });
+    useSupabase(client);
+
+    await POST(req({ title: 'Etagère', category: 'Bricolage', durationHours: '5' }));
+
+    expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', { durationHours: 5 });
   });
 });

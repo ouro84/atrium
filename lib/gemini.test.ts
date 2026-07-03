@@ -1,6 +1,7 @@
 // lib/gemini.test.ts
 import { describe, it, expect } from 'vitest';
-import { validateGeneratedCard } from './gemini';
+import { validateGeneratedCard, applyOverrides, buildPrompt } from './gemini';
+import type { CardRarity } from '@/types';
 
 type ValidShape = { card: Record<string, unknown>; quests: unknown; materials: unknown };
 
@@ -96,5 +97,71 @@ describe('validateGeneratedCard', () => {
     expect(
       validateGeneratedCard({ ...(VALID as object), quests: bogusQuests, materials: bogusMaterials })
     ).toBe(true);
+  });
+});
+
+describe('applyOverrides (forçage utilisateur — issue #20)', () => {
+  const card = { rarity: 'SR' as CardRarity, hp: 30, name_base: 'X' };
+
+  it('sans opts → carte inchangée (identité)', () => {
+    expect(applyOverrides(card)).toBe(card);
+    expect(applyOverrides(card, {})).toEqual(card);
+  });
+
+  it('rareté forcée quand fournie', () => {
+    expect(applyOverrides(card, { rarity: 'UR' }).rarity).toBe('UR');
+  });
+
+  it('rareté LLM quand absente (null/undefined ignorés)', () => {
+    expect(applyOverrides(card, { rarity: null }).rarity).toBe('SR');
+    expect(applyOverrides(card, { rarity: undefined }).rarity).toBe('SR');
+  });
+
+  it('hp = round(durée × 10)', () => {
+    expect(applyOverrides(card, { durationHours: 5 }).hp).toBe(50);
+    expect(applyOverrides(card, { durationHours: 1.5 }).hp).toBe(15);
+    expect(applyOverrides(card, { durationHours: 2.34 }).hp).toBe(23);
+  });
+
+  it('hp LLM quand durée absente', () => {
+    expect(applyOverrides(card, { durationHours: null }).hp).toBe(30);
+  });
+
+  it('rejet durée ≤ 0', () => {
+    expect(() => applyOverrides(card, { durationHours: 0 })).toThrow();
+    expect(() => applyOverrides(card, { durationHours: -3 })).toThrow();
+  });
+
+  it('rejet rareté invalide', () => {
+    expect(() => applyOverrides(card, { rarity: 'XR' as CardRarity })).toThrow();
+  });
+
+  it('ne mute pas la carte source', () => {
+    applyOverrides(card, { rarity: 'LR', durationHours: 8 });
+    expect(card.rarity).toBe('SR');
+    expect(card.hp).toBe(30);
+  });
+});
+
+describe('buildPrompt (hints — issue #20)', () => {
+  it('inclut le commentaire quand fourni', () => {
+    const p = buildPrompt('Etagère', 'Bricolage', { comment: 'cuisine 12m²' });
+    expect(p).toContain('cuisine 12m²');
+  });
+
+  it('inclut le hint de rareté quand fournie', () => {
+    expect(buildPrompt('X', 'Y', { rarity: 'UR' })).toContain('UR');
+  });
+
+  it('inclut le hint de durée quand fournie', () => {
+    expect(buildPrompt('X', 'Y', { durationHours: 5 })).toContain('5 h');
+  });
+
+  it('aucun bloc contraintes sans opts', () => {
+    expect(buildPrompt('X', 'Y')).not.toContain('Contraintes utilisateur');
+  });
+
+  it('ignore un commentaire vide/espaces', () => {
+    expect(buildPrompt('X', 'Y', { comment: '   ' })).not.toContain('Contraintes utilisateur');
   });
 });
