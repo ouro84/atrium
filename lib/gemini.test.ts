@@ -1,6 +1,6 @@
 // lib/gemini.test.ts
 import { describe, it, expect } from 'vitest';
-import { validateGeneratedCard, applyOverrides, buildPrompt } from './gemini';
+import { validateGeneratedCard, applyOverrides, buildPrompt, RESPONSE_SCHEMA } from './gemini';
 import type { CardRarity } from '@/types';
 
 type ValidShape = { card: Record<string, unknown>; quests: unknown; materials: unknown };
@@ -205,5 +205,16 @@ describe('buildPrompt (hints — issue #20)', () => {
 
   it('ignore un commentaire vide/espaces', () => {
     expect(buildPrompt('X', 'Y', { comment: '   ' })).not.toContain('Contraintes utilisateur');
+  });
+});
+
+describe('RESPONSE_SCHEMA (durcissement format — issue #21)', () => {
+  it('borne quests entre 3 et 15 (minItems/maxItems)', () => {
+    expect(RESPONSE_SCHEMA.properties.quests.minItems).toBe(3);
+    expect(RESPONSE_SCHEMA.properties.quests.maxItems).toBe(15);
+  });
+
+  it('exige au moins 1 material (minItems)', () => {
+    expect(RESPONSE_SCHEMA.properties.materials.minItems).toBe(1);
   });
 });

@@ -125,7 +125,7 @@ export function validateGeneratedCard(data: unknown): data is GeneratedCard {
   return true;
 }
 
-const RESPONSE_SCHEMA = {
+export const RESPONSE_SCHEMA = {
   type: 'object',
   properties: {
     card: {
@@ -150,6 +150,8 @@ const RESPONSE_SCHEMA = {
     },
     quests: {
       type: 'array',
+      minItems: 3,
+      maxItems: 15,
       items: {
         type: 'object',
         properties: {
@@ -173,6 +175,7 @@ const RESPONSE_SCHEMA = {
     },
     materials: {
       type: 'array',
+      minItems: 1,
       items: {
         type: 'object',
         properties: {
