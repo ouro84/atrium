@@ -89,7 +89,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Erreur base de données (carte)' }, { status: 500 });
   }
 
-  const questsToInsert = generated.quests.map(({ steps, ...q }) => ({ ...q, card_id: card.id }));
+  const questsToInsert = generated.quests.map(q => ({
+    sequence_order: q.sequence_order,
+    title: q.title,
+    instruction_details: q.instruction_details,
+    card_id: card.id,
+  }));
 
   const { data: insertedQuests, error: questsError } = await supabase
     .from('quests')
