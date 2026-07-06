@@ -8,8 +8,8 @@ describe('isPublicPath', () => {
     expect(isPublicPath('/auth/confirm')).toBe(true);
   });
   it('les routes protégées ne sont pas publiques', () => {
-    expect(isPublicPath('/hand')).toBe(false);
-    expect(isPublicPath('/deck')).toBe(false);
+    expect(isPublicPath('/exposition')).toBe(false);
+    expect(isPublicPath('/reserve')).toBe(false);
   });
   it('ne matche pas un préfixe partiel trompeur', () => {
     expect(isPublicPath('/loginhack')).toBe(false);
@@ -18,7 +18,7 @@ describe('isPublicPath', () => {
 
 describe('guardDecision', () => {
   it('utilisateur connecté → toujours allow', () => {
-    expect(guardDecision('/hand', true)).toBe('allow');
+    expect(guardDecision('/exposition', true)).toBe('allow');
     expect(guardDecision('/api/generate', true)).toBe('allow');
   });
   it('non connecté sur route publique → allow', () => {
@@ -28,10 +28,10 @@ describe('guardDecision', () => {
     expect(guardDecision('/api/generate', false)).toBe('unauthorized');
   });
   it('non connecté sur route protégée → redirect-login', () => {
-    expect(guardDecision('/hand', false)).toBe('redirect-login');
-    expect(guardDecision('/deck', false)).toBe('redirect-login');
+    expect(guardDecision('/exposition', false)).toBe('redirect-login');
+    expect(guardDecision('/reserve', false)).toBe('redirect-login');
     expect(guardDecision('/pantheon', false)).toBe('redirect-login');
-    expect(guardDecision('/lab', false)).toBe('redirect-login');
+    expect(guardDecision('/atelier', false)).toBe('redirect-login');
   });
 });
 

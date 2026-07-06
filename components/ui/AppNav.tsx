@@ -5,9 +5,9 @@ import { usePathname } from 'next/navigation';
 import { signOut } from '@/lib/auth-actions';
 
 const NAV_ITEMS = [
-  { href: '/hand',     label: 'Main' },
-  { href: '/deck',     label: 'Deck' },
-  { href: '/pantheon', label: 'Panthéon' },
+  { href: '/exposition', label: 'Exposition' },
+  { href: '/reserve',    label: 'Réserve' },
+  { href: '/pantheon',   label: 'Panthéon' },
 ] as const;
 
 export function AppNav() {
@@ -47,7 +47,7 @@ export function AppNav() {
 
         <div className="flex items-center gap-2">
           <Link
-            href="/lab"
+            href="/atelier"
             className="rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
             + Créer

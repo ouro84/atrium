@@ -27,7 +27,7 @@ export default function LoginPage() {
       setError('Identifiants invalides.');
       return;
     }
-    router.push('/hand');
+    router.push('/exposition');
     router.refresh();
   }
 
