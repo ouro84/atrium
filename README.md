@@ -1,36 +1,98 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+<p align="center">
+  <img src="./atrium_logo.svg" alt="Atrium" width="120" />
+</p>
 
-## Getting Started
+<h1 align="center">Atrium</h1>
 
-First, run the development server:
+<p align="center">
+  Tes projets perso, transformés en jeu de cartes à collectionner.
+</p>
+
+<p align="center">
+  <a href="https://github.com/ouro84/atrium/actions/workflows/ci.yml"><img src="https://github.com/ouro84/atrium/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://atrium-lime.vercel.app/"><img src="https://img.shields.io/badge/déployé-Vercel-black?logo=vercel" alt="Déployé sur Vercel"></a>
+</p>
+
+---
+
+**Atrium** est un gestionnaire de projets personnels (Bricolage, Tech, Jardinage…) solo, gamifié sous la forme d'un jeu de cartes à collectionner — inspiré de *Pokémon TCG Pocket*. Il sert à la fois de recensement de tes projets, de guide pédagogique (tutoriel pas à pas + liste de matériel) et de levier de motivation.
+
+## 🔄 La Core Loop
+
+1. **Atelier** — tu saisis un titre et une catégorie ; un LLM (Gemini Flash) génère une carte complète : nom, lore, quêtes tutorées et matériel requis.
+2. **Réserve** — la carte attend en backlog, gelée, tant qu'elle n'est pas exposée.
+3. **Exposition** — jusqu'à 5 cartes actives simultanément. Cocher les quêtes fait évoluer la carte en direct (Base → Niveau 1 → Niveau 2 selon le nombre de quêtes cochées).
+4. **Panthéon** — à 100% des quêtes cochées, la carte devient holographique (Shiny) et rejoint définitivement le classeur des projets terminés.
+
+Le détail complet des règles de gestion (RG-01 à RG-08) est dans [`SPECS_FONCTIONNELLES.md`](./SPECS_FONCTIONNELLES.md).
+
+## 🛠️ Stack technique
+
+| Rôle | Techno |
+|------|--------|
+| Framework | Next.js (App Router) |
+| UI | React 19 + Tailwind CSS v4 |
+| Langage | TypeScript strict |
+| Base de données | Supabase (PostgreSQL + RLS) |
+| Génération LLM | Google Gemini Flash |
+| Hébergement | Vercel |
+| Tests unitaires/intégration | Vitest |
+| Tests e2e | Playwright |
+
+Détail des choix et alternatives écartées dans [`ADR.md`](./ADR.md).
+
+## 🚀 Démarrage local
+
+```bash
+git clone https://github.com/ouro84/atrium.git
+cd atrium
+npm install
+cp .env.example .env.local
+```
+
+Renseigner dans `.env.local` :
+
+| Variable | Description |
+|----------|--------------|
+| `NEXT_PUBLIC_SUPABASE_URL` | URL du projet Supabase |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Clé publique Supabase |
+| `SUPABASE_SECRET_KEY` | Clé service Supabase (bypass RLS — serveur/tests uniquement) |
+| `SUPABASE_DB_PASSWORD` | Mot de passe DB (CLI Supabase, dev local) |
+| `GEMINI_API_KEY` | Clé API Google AI Studio |
+
+`GEMINI_MODEL(S)`, `E2E_USER_*` et `E2E_BASE_URL` sont optionnels — voir [`.env.example`](./.env.example).
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+L'app tourne sur [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 📜 Scripts disponibles
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Commande | Effet |
+|----------|-------|
+| `npm run dev` | Serveur de développement |
+| `npm run build` | Build de production |
+| `npm run start` | Sert le build de production |
+| `npm run lint` | ESLint |
+| `npm run test:run` | Suite Vitest (unitaire/intégration) |
+| `npm run test:e2e` | Suite Playwright (hors smoke prod) |
+| `npm run test:e2e:smoke` | Smoke test prod (création réelle via Gemini) |
+| `npm run check:gemini` | Vérifie qu'un modèle Gemini free tier répond réellement |
 
-## Learn More
+## ✅ Tests & CI
 
-To learn more about Next.js, take a look at the following resources:
+- **Vitest** couvre la logique métier (`lib/`) et les Server Actions/routes.
+- **Playwright** couvre les parcours critiques (auth, cycle de vie d'une carte, isolation multi-utilisateur RLS) et un smoke test qui crée puis nettoie une vraie carte en prod.
+- CI GitHub Actions : [`ci.yml`](./.github/workflows/ci.yml) (lint + tests + build, sur chaque PR), [`rls.yml`](./.github/workflows/rls.yml) (isolation RLS, déclenché par chemin), [`smoke.yml`](./.github/workflows/smoke.yml) (smoke prod, cron hebdomadaire + post-déploiement).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 📖 Documentation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- [`SPECS_FONCTIONNELLES.md`](./SPECS_FONCTIONNELLES.md) — vision produit, user stories, règles de gestion, schéma de génération LLM.
+- [`ADR.md`](./ADR.md) — décisions d'architecture (stack, base de données, auth, stratégie de tests).
+- [`CLAUDE.md`](./CLAUDE.md) — conventions de dev, pièges connus, structure de dossiers.
 
-## Deploy on Vercel
+## 🌐 Production
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[https://atrium-lime.vercel.app/](https://atrium-lime.vercel.app/)
