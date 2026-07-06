@@ -13,7 +13,7 @@ export default async function PantheonPage() {
 
   if (error) {
     return (
-      <div className="mx-auto max-w-6xl px-6 py-12">
+      <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
         <h1 className="font-display mb-8 text-xl font-semibold text-ink">Panthéon</h1>
         <p role="alert" className="text-sm text-red-600">Erreur de chargement. Réessaie.</p>
       </div>
@@ -22,7 +22,7 @@ export default async function PantheonPage() {
 
   if (!cards?.length) {
     return (
-      <div className="mx-auto max-w-6xl px-6 py-12">
+      <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
         <h1 className="font-display mb-4 text-xl font-semibold text-ink">Panthéon</h1>
         <p className="text-sm text-muted">
           Aucune carte terminée pour l&apos;instant. Complète toutes les quêtes d&apos;une carte pour la voir ici.
@@ -32,7 +32,7 @@ export default async function PantheonPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-12">
+    <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
       <div className="mb-8 flex items-center justify-between">
         <h1 className="font-display text-xl font-semibold text-ink">Panthéon</h1>
         <span className="font-mono text-xs text-muted">

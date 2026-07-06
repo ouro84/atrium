@@ -39,6 +39,11 @@
   --z-modal: 40;
   --z-toast: 50;
   --z-tooltip: 60;
+
+  /* ── Container widths (issue #22) ─────────────────────
+     Tailwind v4 génère les utilitaires `max-w-*` depuis le
+     namespace `--container-*`. */
+  --container-page: 112.5rem; /* 1800px */
 }
 
 @layer base {

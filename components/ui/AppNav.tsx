@@ -16,7 +16,7 @@ export function AppNav() {
   return (
     <header className="sticky top-0 z-[20] border-b border-surface-raised bg-void/90 backdrop-blur-sm">
       <nav
-        className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3"
+        className="mx-auto flex max-w-page items-center justify-between px-4 py-3 sm:px-6 lg:px-10"
         aria-label="Navigation principale"
       >
         <span className="font-display text-sm font-semibold tracking-widest text-primary uppercase">
