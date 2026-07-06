@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
-import LabPage from './page';
+import AtelierPage from './page';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -34,9 +34,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('LabPage — formulaire avancé', () => {
+describe('AtelierPage — formulaire avancé', () => {
   it('la section « Options avancées » est repliée par défaut', () => {
-    const { container } = render(<LabPage />);
+    const { container } = render(<AtelierPage />);
     const details = container.querySelector('details');
     expect(details).not.toBeNull();
     expect(details).not.toHaveAttribute('open');
@@ -44,7 +44,7 @@ describe('LabPage — formulaire avancé', () => {
 
   it('parcours nominal : titre + catégorie seuls (aucun champ avancé)', async () => {
     const fetchMock = mockFetchOk();
-    render(<LabPage />);
+    render(<AtelierPage />);
 
     await userEvent.type(screen.getByLabelText('Titre du projet'), 'Etagère');
     await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Bricolage');
@@ -52,12 +52,12 @@ describe('LabPage — formulaire avancé', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(bodyOf(fetchMock)).toEqual({ title: 'Etagère', category: 'Bricolage' });
-    expect(push).toHaveBeenCalledWith('/deck');
+    expect(push).toHaveBeenCalledWith('/reserve');
   });
 
   it('champs avancés renseignés → envoyés dans le payload', async () => {
     const fetchMock = mockFetchOk();
-    render(<LabPage />);
+    render(<AtelierPage />);
 
     await userEvent.type(screen.getByLabelText('Titre du projet'), 'Cuisine IKEA');
     await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Bricolage');
@@ -80,7 +80,7 @@ describe('LabPage — formulaire avancé', () => {
       ok: false,
       json: async () => ({ error: 'Rareté invalide' }),
     }));
-    render(<LabPage />);
+    render(<AtelierPage />);
 
     await userEvent.type(screen.getByLabelText('Titre du projet'), 'X');
     await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Tech');
