@@ -8,7 +8,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // Un seul worker même en local : les specs partagent un compte Supabase réel
+  // sans isolation par worker (voir e2e/helpers/admin.ts) — la parallélisation
+  // provoque des races sur le seed/delete de cartes (issue #41).
+  workers: 1,
   reporter: "html",
   use: {
     baseURL,
