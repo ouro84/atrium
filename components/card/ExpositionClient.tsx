@@ -35,7 +35,7 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
           <span className="font-mono text-xs text-muted">{initialCards.length}/5 cartes actives</span>
         </div>
 
-        <ul className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5" role="list">
+        <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" role="list">
           {initialCards.map(card => {
             const questsCompleted = card.quests.filter(q => q.is_completed).length;
             const questsTotal = card.quests.length;

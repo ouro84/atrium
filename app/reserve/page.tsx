@@ -81,7 +81,7 @@ export default async function ReservePage() {
         )}
       </div>
 
-      <ul className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-4" role="list">
+      <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6" role="list">
         {cards.map(card => (
           <li key={card.id} className="flex flex-col gap-3">
             <CardBase
