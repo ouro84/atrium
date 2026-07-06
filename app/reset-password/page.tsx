@@ -22,7 +22,7 @@ export default function ResetPasswordPage() {
       setError('Impossible de mettre à jour le mot de passe. Le lien a peut-être expiré.');
       return;
     }
-    router.push('/hand');
+    router.push('/exposition');
     router.refresh();
   }
 

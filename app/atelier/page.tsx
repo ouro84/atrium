@@ -17,7 +17,7 @@ const RARITIES = [
 
 const COMMENT_MAX = 500;
 
-export default function LabPage() {
+export default function AtelierPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +61,7 @@ export default function LabPage() {
         return;
       }
 
-      router.push('/deck');
+      router.push('/reserve');
     } catch {
       setError('Impossible de contacter le serveur. Vérifie ta connexion.');
     } finally {

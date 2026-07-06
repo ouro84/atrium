@@ -1,4 +1,4 @@
-// components/card/HandClient.tsx
+// components/card/ExpositionClient.tsx
 'use client';
 
 import { useState } from 'react';
@@ -6,22 +6,22 @@ import Link from 'next/link';
 import { CardBase } from '@/components/card/CardBase';
 import { CardInspector } from '@/components/card/CardInspector';
 import { getStage } from '@/lib/card-evolution';
-import { pauseCardAction } from '@/lib/hand-actions';
+import { remiserCardAction } from '@/lib/exposition-actions';
 import type { Card, Quest, Material } from '@/types';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
 
-export function HandClient({ initialCards }: { initialCards: CardFull[] }) {
+export function ExpositionClient({ initialCards }: { initialCards: CardFull[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = initialCards.find(c => c.id === selectedId) ?? null;
 
   if (initialCards.length === 0) {
     return (
-      <div className="mx-auto max-w-6xl px-6 py-12">
-        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Main</h1>
+      <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
+        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Exposition</h1>
         <p className="text-sm text-muted">
-          Ta main est vide.{' '}
-          <Link href="/deck" className="text-primary underline">Pioche une carte depuis ton Deck</Link>.
+          Ton exposition est vide.{' '}
+          <Link href="/reserve" className="text-primary underline">Expose une carte depuis ta Réserve</Link>.
         </p>
       </div>
     );
@@ -29,13 +29,13 @@ export function HandClient({ initialCards }: { initialCards: CardFull[] }) {
 
   return (
     <>
-      <div className="mx-auto max-w-6xl px-6 py-12">
+      <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
         <div className="mb-8 flex items-center justify-between">
-          <h1 className="font-display text-xl font-semibold text-ink">Main</h1>
+          <h1 className="font-display text-xl font-semibold text-ink">Exposition</h1>
           <span className="font-mono text-xs text-muted">{initialCards.length}/5 cartes actives</span>
         </div>
 
-        <ul className="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-5" role="list">
+        <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" role="list">
           {initialCards.map(card => {
             const questsCompleted = card.quests.filter(q => q.is_completed).length;
             const questsTotal = card.quests.length;
@@ -48,13 +48,13 @@ export function HandClient({ initialCards }: { initialCards: CardFull[] }) {
                   stage={getStage(questsCompleted, questsTotal)}
                   onClick={() => setSelectedId(card.id)}
                 />
-                <form action={pauseCardAction.bind(null, card.id)}>
+                <form action={remiserCardAction.bind(null, card.id)}>
                   <button
                     type="submit"
-                    aria-label={`Mettre ${card.name_base} en pause`}
+                    aria-label={`Remiser ${card.name_base}`}
                     className="w-full rounded-md border border-surface-raised px-3 py-1.5 text-xs text-muted transition-colors hover:text-ink"
                   >
-                    Mettre en pause
+                    Remiser
                   </button>
                 </form>
               </li>

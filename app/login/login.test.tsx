@@ -47,13 +47,13 @@ describe('LoginPage', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('redirige vers /hand sur succès', async () => {
+  it('redirige vers /exposition sur succès', async () => {
     signInWithPassword.mockResolvedValue({ error: null });
     render(<LoginPage />);
     await userEvent.type(screen.getByLabelText('Email'), 'a@b.co');
     await userEvent.type(screen.getByLabelText('Mot de passe'), 'good');
     await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
-    expect(push).toHaveBeenCalledWith('/hand');
+    expect(push).toHaveBeenCalledWith('/exposition');
   });
 
   it('bascule vers le mode mot de passe oublié', async () => {

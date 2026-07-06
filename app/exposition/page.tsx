@@ -1,6 +1,6 @@
-// app/hand/page.tsx
+// app/exposition/page.tsx
 import { createClient } from '@/lib/supabase/server';
-import { HandClient } from '@/components/card/HandClient';
+import { ExpositionClient } from '@/components/card/ExpositionClient';
 import type { Card, Quest, QuestStep, Material } from '@/types';
 
 type CardFull = Card & {
@@ -8,7 +8,7 @@ type CardFull = Card & {
   materials: Material[];
 };
 
-async function getHandData(): Promise<CardFull[]> {
+async function getExpositionData(): Promise<CardFull[]> {
   const supabase = await createClient();
 
   const { data: cards, error: cardsError } = await supabase
@@ -46,7 +46,7 @@ async function getHandData(): Promise<CardFull[]> {
   }));
 }
 
-export default async function HandPage() {
-  const cards = await getHandData();
-  return <HandClient initialCards={cards} />;
+export default async function ExpositionPage() {
+  const cards = await getExpositionData();
+  return <ExpositionClient initialCards={cards} />;
 }

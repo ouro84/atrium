@@ -16,7 +16,7 @@ test.afterAll(async () => {
 test('cocher toutes les sous-étapes complète la quête et archive la carte (RG-07)', async ({ page }) => {
   await seedCardWithSteps(userId);
 
-  await page.goto('/hand');
+  await page.goto('/exposition');
   await expect(page.getByText('Carte à sous-étapes')).toBeVisible();
   await page.getByText('Carte à sous-étapes').click();
 
@@ -35,8 +35,8 @@ test('cocher toutes les sous-étapes complète la quête et archive la carte (RG
   // Dernière sous-étape cochée → auto-complétion de la quête → archivage de la carte.
   await step2.click();
 
-  // toggleQuestStep est async (useTransition) + revalide /hand et /pantheon : on attend
-  // que la carte quitte la Main avant de naviguer (même précaution que core-loop.spec.ts).
+  // toggleQuestStep est async (useTransition) + revalide /exposition et /pantheon : on attend
+  // que la carte quitte l'Exposition avant de naviguer (même précaution que core-loop.spec.ts).
   await expect(page.getByText('Carte à sous-étapes')).toHaveCount(0);
 
   await page.goto('/pantheon');

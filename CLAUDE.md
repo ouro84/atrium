@@ -61,11 +61,11 @@ Ne jamais improviser un choix que ces documents ont déjà tranché.
 atrium/
 ├── app/
 │   ├── layout.tsx              # Layout global + AppNav
-│   ├── page.tsx                # Redirect vers /hand
-│   ├── hand/page.tsx           # Écran Main (5 cartes actives) — Server Component
-│   ├── deck/page.tsx           # Écran Deck (idées en attente) — Server Component
+│   ├── page.tsx                # Redirect vers /exposition
+│   ├── exposition/page.tsx     # Écran Exposition (5 cartes actives) — Server Component
+│   ├── reserve/page.tsx        # Écran Réserve (idées en attente) — Server Component
 │   ├── pantheon/page.tsx       # Écran Panthéon (cartes Shiny) — Server Component
-│   ├── lab/page.tsx            # Écran Laboratoire (création) — Client Component
+│   ├── atelier/page.tsx        # Écran Atelier (création) — Client Component
 │   ├── login/page.tsx          # Connexion email/mdp + mot de passe oublié — Client Component
 │   ├── reset-password/page.tsx # Définir un nouveau mot de passe — Client Component
 │   ├── auth/confirm/route.ts   # Route Handler — verifyOtp du lien email (reset)
@@ -80,7 +80,7 @@ atrium/
 │       ├── CardBase.module.css      # Effets visuels CSS
 │       ├── CardInspector.tsx        # Drawer slide-over — flip recto/verso + quêtes/sous-étapes + matériel (Client Component)
 │       ├── CardInspector.module.css # Effets flip recto/verso (CSS pur, issue #23)
-│       └── HandClient.tsx           # Grille Main avec state drawer (Client Component)
+│       └── ExpositionClient.tsx     # Grille Exposition avec state drawer (Client Component)
 ├── lib/
 │   ├── supabase/
 │   │   ├── client.ts           # createBrowserClient
@@ -90,7 +90,7 @@ atrium/
 │   ├── auth-actions.ts         # Server Action signOut ('use server')
 │   ├── auth-guard.ts           # guardDecision / isPublicPath — logique de routage pure, testable
 │   ├── scope.ts                # requireUserId — helper pur (throw si pas de session)
-│   ├── hand-actions.ts         # Wrapper void Server Actions pour HandClient (voir piège ci-dessous)
+│   ├── exposition-actions.ts   # Wrapper void Server Actions pour ExpositionClient (voir piège ci-dessous)
 │   ├── gemini.ts               # Client Gemini + validation + retry
 │   └── card-evolution.ts       # Calcul stade d'évolution (logique pure, testable)
 ├── types/
@@ -187,7 +187,7 @@ Format : `type: description courte`
 
 **Formulaire avancé = forçage rareté/HP, override AVANT validation (issue #20)** — Le Labo expose une section repliée « Options avancées » (3 champs optionnels : rareté, durée en heures, commentaire). Chaîne : le front n'envoie que les champs renseignés → `app/api/generate/route.ts` valide (400 si rareté hors domaine / durée ≤ 0 / commentaire > 500 car.) **avant** l'appel LLM → `generateCard(title, category, opts)`. Le forçage (`applyOverrides` dans `lib/gemini.ts`) écrase `rarity` et `hp = round(durée × 10)` **après génération mais avant `validateGeneratedCard`** (garantit une carte conforme au schéma même si le LLM dérive) ; `buildPrompt` injecte rareté/durée/commentaire comme *hints* pour la cohérence du lore. Champ vide = LLM décide (RG-04a/RG-05 fallback) — le parcours nominal titre+catégorie reste strictement inchangé. Ne pas déplacer le forçage après la validation ni retirer la validation route (elle évite un appel LLM gaspillé sur entrée invalide). Tests : `lib/gemini.test.ts` (applyOverrides/buildPrompt), `app/api/generate/route.test.ts` (I-48→I-50), `app/lab/lab.test.tsx`, smoke `@smoke` avancé.
 
-**`'use server'` interdit dans un fichier `'use client'`** — Next.js rejette les fonctions avec directive `'use server'` définies à l'intérieur d'un fichier marqué `'use client'`. Solution : créer un fichier séparé avec `'use server'` au niveau du module (ex: `lib/hand-actions.ts`), exporter la fonction wrapper depuis là, puis l'importer dans le Client Component. Ne jamais tenter de co-localiser les deux directives dans un même fichier.
+**`'use server'` interdit dans un fichier `'use client'`** — Next.js rejette les fonctions avec directive `'use server'` définies à l'intérieur d'un fichier marqué `'use client'`. Solution : créer un fichier séparé avec `'use server'` au niveau du module (ex: `lib/exposition-actions.ts`), exporter la fonction wrapper depuis là, puis l'importer dans le Client Component. Ne jamais tenter de co-localiser les deux directives dans un même fichier.
 
 **Sous-étapes (`quest_steps`) — dérivées, pas manuelles, quand elles existent** — Depuis la migration `20260703000000_quest_steps.sql` (RG-07), une quête peut avoir 0..N sous-étapes. Si elle en a, `quests.is_completed` n'est **jamais** togglée directement par l'utilisateur : `toggleQuestStep` (`lib/actions.ts`) la recalcule (`every(step => step.is_completed)`) à chaque changement, de façon réversible. La checkbox parente reste visible dans `CardInspector` mais `disabled`. Une quête sans sous-étape garde l'ancien comportement (`toggleQuest` manuel), inchangé. Le bloc d'auto-archivage de carte (total/done sur `quests`) est factorisé dans `maybeArchiveCard`, appelé par les deux actions — ne pas dupliquer sa logique.
 
@@ -196,6 +196,8 @@ Format : `type: description courte`
 **`name_nv1`/`lore_nv1`/`name_nv2`/`lore_nv2` = omis, jamais `null`** — Le `RESPONSE_SCHEMA` Gemini les type en `string` simple (non `nullable`, non `required`). Le prompt (`buildPrompt`, `lib/gemini.ts`) doit donc dire d'**omettre** ces champs pour un projet < 4 quêtes, jamais de mettre `null` littéralement — une valeur `null` violerait le schéma côté API Gemini (`minItems`/`maxItems` sont supportés par `responseSchema`, mais pas `nullable` combiné à un champ non requis de cette façon). Le validateur (`validateGeneratedCard`) ne vérifie déjà pas ces 4 champs, donc leur absence est un état valide (voir test `U-38b`).
 
 **Flip recto/verso de l'Inspector : `aria-pressed`, pas un test de visibilité CSS** — Le flip (`CardInspector.module.css`) utilise `backface-visibility` + `rotateY`, cosmétique et non-interactif au verso (dos thématique + 3 lores). Comme les deux faces restent dans le DOM, tester leur "visibilité" via une lib de test est fragile (le culling 3D n'est pas fiable en jsdom/Playwright). Le déclencheur expose `aria-pressed={flipped}` sur un `role="button"` : c'est CE booléen qu'il faut asserter dans les tests, jamais un `toBeVisible()` sur le verso.
+
+**Vocabulaire produit (issue #34)** — Le vocabulaire "jeu de cartes" (Main/Deck/Laboratoire/Piocher/Mettre en pause) a été remplacé par un vocabulaire temple romain/musée : `Main` → **Exposition** (`/exposition`, `ExpositionClient.tsx`, `lib/exposition-actions.ts`), `Deck` → **Réserve** (`/reserve`), `Laboratoire` → **Atelier** (`/atelier`), "Piocher" → **"Exposer"**, "Mettre en pause" → **"Remiser"**. Restent inchangés : les statuts DB (`HAND`/`DECK`/`ARCHIVED`), les noms des Server Actions dans `lib/actions.ts` (`pickCard`/`pauseCard`/`deleteCard`), les clés du `RESPONSE_SCHEMA` Gemini, et les termes "Supprimer"/"Matériel"/"Quêtes"/"Base"/"Niveau 1"/"Niveau 2"/"Shiny". Ne jamais renommer `pickCard`/`pauseCard`/`deleteCard` pour suivre ce vocabulaire — ils sont documentés 1:1 avec RG-01/02/03/06/07.
 
 **Server Actions dans les `<form action>` doivent retourner `void`** — La signature attendue par React pour `action={}` est `(formData: FormData) => void | Promise<void>`. Les Server Actions de `lib/actions.ts` retournent `Promise<{ error?: string }>`, ce qui cause une erreur TypeScript (TS2322). Pattern établi : créer des wrappers void dans un fichier `'use server'` séparé qui appellent l'action et loggent les erreurs via `console.error`.
 
@@ -215,7 +217,7 @@ Format : `type: description courte`
 
 **Reset password = config Supabase obligatoire, sinon cassé silencieusement** — Le flow « mot de passe oublié » appelle `resetPasswordForEmail(email, { redirectTo: '…/auth/confirm?next=/reset-password' })`, et `app/auth/confirm/route.ts` attend les params `token_hash` + `type` pour appeler `verifyOtp`. Le template email **par défaut** de Supabase n'émet PAS `token_hash` (il pointe vers l'endpoint hébergé). Sans personnalisation, le lien de reset atterrit sur `/login` et la feature est cassée. Prérequis de déploiement : (1) personnaliser le template email « Reset Password » sur `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password` ; (2) ajouter `<site>/auth/confirm` à la liste blanche des Redirect URLs Supabase (prod + previews).
 
-**`next` dans `/auth/confirm` = chemin relatif même-origine uniquement** — Le paramètre `next` est passé à `new URL(next, request.url)` puis à `NextResponse.redirect`. Sans garde, `next=//evil.com` ou une URL absolue permettrait un open-redirect. `app/auth/confirm/route.ts` n'accepte que les valeurs commençant par `/` **et** pas par `//` ; sinon fallback `/hand`. Ne pas retirer cette garde. Test : `app/auth/confirm/route.test.ts` (N-40).
+**`next` dans `/auth/confirm` = chemin relatif même-origine uniquement** — Le paramètre `next` est passé à `new URL(next, request.url)` puis à `NextResponse.redirect`. Sans garde, `next=//evil.com` ou une URL absolue permettrait un open-redirect. `app/auth/confirm/route.ts` n'accepte que les valeurs commençant par `/` **et** pas par `//` ; sinon fallback `/exposition`. Ne pas retirer cette garde. Test : `app/auth/confirm/route.test.ts` (N-40).
 
 **Tests des Server Actions / routes = mock Supabase partagé** — Le helper `lib/__tests__/supabase-mock.ts` (`makeSupabase`) fournit un client Supabase chaînable **et** thenable : chaque `await` sur le query builder consomme la prochaine réponse de la file `responses` (ordre = ordre des requêtes émises par le code). Utilisé par `lib/actions.test.ts`, `app/api/generate/route.test.ts`, `app/auth/confirm/route.test.ts`. Ce fichier n'est pas une suite (nom hors `*.test.ts`) ; ne pas le renommer en `.test.ts` sinon Vitest le charge comme test vide.
 
@@ -228,7 +230,7 @@ Format : `type: description courte`
 Détail complet dans `SPECS_FONCTIONNELLES.md`.
 
 - **RG-01** : Max 5 cartes en état `HAND` simultanément.
-- **RG-02** : Main pleine → obligation d'archiver, mettre en pause ou défausser avant d'en activer une nouvelle.
+- **RG-02** : Exposition pleine → obligation d'archiver, remiser ou défausser avant d'en activer une nouvelle.
 - **RG-03** : Carte en `DECK` → quêtes et matériel gelés, aucune interaction possible.
 - **RG-04** : Stade calculé sur quêtes cochées (absolu). Shiny déclenché à 100%, prioritaire.
 - **RG-04a** : Rareté = difficulté technique (SR→LR), indépendante du nombre de quêtes. **Overridable** : saisie utilisateur au Labo → valeur forcée, LLM = fallback (issue #20).

@@ -26,7 +26,7 @@ export async function pickCard(cardId: string): Promise<{ error?: string }> {
     .eq('status', 'HAND');
 
   if ((count ?? 0) >= 5) {
-    return { error: 'Main pleine — libère un emplacement avant de piocher.' };
+    return { error: "Exposition pleine — libère un emplacement avant d'exposer." };
   }
 
   const { error } = await supabase
@@ -40,8 +40,8 @@ export async function pickCard(cardId: string): Promise<{ error?: string }> {
     return { error: 'Erreur base de données' };
   }
 
-  revalidatePath('/deck');
-  revalidatePath('/hand');
+  revalidatePath('/reserve');
+  revalidatePath('/exposition');
   return {};
 }
 
@@ -62,8 +62,8 @@ export async function pauseCard(cardId: string): Promise<{ error?: string }> {
     return { error: 'Erreur base de données' };
   }
 
-  revalidatePath('/hand');
-  revalidatePath('/deck');
+  revalidatePath('/exposition');
+  revalidatePath('/reserve');
   return {};
 }
 
@@ -92,7 +92,7 @@ async function maybeArchiveCard(
       return { error: 'Erreur archivage automatique' };
     }
     revalidatePath('/pantheon');
-    revalidatePath('/deck');
+    revalidatePath('/reserve');
   }
   return {};
 }
@@ -120,7 +120,7 @@ export async function toggleQuest(
   const archiveResult = await maybeArchiveCard(supabase, cardId);
   if (archiveResult.error) return archiveResult;
 
-  revalidatePath('/hand');
+  revalidatePath('/exposition');
   return {};
 }
 
@@ -171,7 +171,7 @@ export async function toggleQuestStep(
   const archiveResult = await maybeArchiveCard(supabase, cardId);
   if (archiveResult.error) return archiveResult;
 
-  revalidatePath('/hand');
+  revalidatePath('/exposition');
   return {};
 }
 
@@ -192,9 +192,9 @@ export async function deleteCard(cardId: string): Promise<{ error?: string }> {
     return { error: 'Erreur base de données' };
   }
   if (count === null || count === 0) {
-    return { error: 'Carte introuvable ou non supprimable depuis le Deck.' };
+    return { error: 'Carte introuvable ou non supprimable depuis la Réserve.' };
   }
 
-  revalidatePath('/deck');
+  revalidatePath('/reserve');
   return {};
 }

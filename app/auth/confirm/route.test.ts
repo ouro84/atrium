@@ -36,10 +36,10 @@ describe('GET /auth/confirm', () => {
     expect(location(res)).toBe('/reset-password');
   });
 
-  it('I-50b : next absent → défaut /hand', async () => {
+  it('I-50b : next absent → défaut /exposition', async () => {
     useSupabase(makeSupabase({ verifyOtpError: null }));
     const res = await GET(new NextRequest(`${BASE}?token_hash=abc&type=recovery`));
-    expect(location(res)).toBe('/hand');
+    expect(location(res)).toBe('/exposition');
   });
 
   it('I-51 : token invalide/expiré → redirect /login', async () => {
@@ -63,17 +63,17 @@ describe('GET /auth/confirm', () => {
     expect(client.auth.verifyOtp).not.toHaveBeenCalled();
   });
 
-  it('N-40a : next protocol-relative `//evil.com` → ignoré, fallback /hand', async () => {
+  it('N-40a : next protocol-relative `//evil.com` → ignoré, fallback /exposition', async () => {
     useSupabase(makeSupabase({ verifyOtpError: null }));
     const res = await GET(
       new NextRequest(`${BASE}?token_hash=abc&type=recovery&next=${encodeURIComponent('//evil.com')}`)
     );
     const loc = new URL(res.headers.get('location') ?? '');
     expect(loc.host).toBe('localhost:3000');
-    expect(loc.pathname).toBe('/hand');
+    expect(loc.pathname).toBe('/exposition');
   });
 
-  it('N-40b : next URL absolue → ignoré, fallback /hand', async () => {
+  it('N-40b : next URL absolue → ignoré, fallback /exposition', async () => {
     useSupabase(makeSupabase({ verifyOtpError: null }));
     const res = await GET(
       new NextRequest(
@@ -82,6 +82,6 @@ describe('GET /auth/confirm', () => {
     );
     const loc = new URL(res.headers.get('location') ?? '');
     expect(loc.host).toBe('localhost:3000');
-    expect(loc.pathname).toBe('/hand');
+    expect(loc.pathname).toBe('/exposition');
   });
 });

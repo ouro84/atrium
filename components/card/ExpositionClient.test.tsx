@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
-// components/card/HandClient.test.tsx
-// Grille Main : état empty, compteur N/5, ouverture/fermeture de l'inspecteur,
-// bouton pause présent par carte.
+// components/card/ExpositionClient.test.tsx
+// Grille Exposition : état empty, compteur N/5, ouverture/fermeture de l'inspecteur,
+// bouton remiser présent par carte.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/lib/hand-actions', () => ({ pauseCardAction: vi.fn() }));
+vi.mock('@/lib/exposition-actions', () => ({ remiserCardAction: vi.fn() }));
 vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn() }));
 
-import { HandClient } from './HandClient';
+import { ExpositionClient } from './ExpositionClient';
 import type { Card, Quest, Material } from '@/types';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
@@ -35,25 +35,25 @@ function makeCard(id: string, name: string): CardFull {
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => cleanup());
 
-describe('HandClient', () => {
-  it('C-30 : état empty → message + lien vers /deck', () => {
-    render(<HandClient initialCards={[]} />);
-    expect(screen.getByText(/Ta main est vide/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Pioche une carte/ })).toHaveAttribute('href', '/deck');
+describe('ExpositionClient', () => {
+  it('C-30 : état empty → message + lien vers /reserve', () => {
+    render(<ExpositionClient initialCards={[]} />);
+    expect(screen.getByText(/Ton exposition est vide/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Expose une carte/ })).toHaveAttribute('href', '/reserve');
   });
 
   it('C-31 : compteur N/5 cartes actives', () => {
-    render(<HandClient initialCards={[makeCard('c1', 'Alpha'), makeCard('c2', 'Beta')]} />);
+    render(<ExpositionClient initialCards={[makeCard('c1', 'Alpha'), makeCard('c2', 'Beta')]} />);
     expect(screen.getByText('2/5 cartes actives')).toBeInTheDocument();
   });
 
-  it('C-33 : un bouton pause par carte', () => {
-    render(<HandClient initialCards={[makeCard('c1', 'Alpha')]} />);
-    expect(screen.getByRole('button', { name: 'Mettre Alpha en pause' })).toBeInTheDocument();
+  it('C-33 : un bouton remiser par carte', () => {
+    render(<ExpositionClient initialCards={[makeCard('c1', 'Alpha')]} />);
+    expect(screen.getByRole('button', { name: 'Remiser Alpha' })).toBeInTheDocument();
   });
 
   it('C-32 : sélection ouvre l’inspecteur, fermeture le retire', async () => {
-    render(<HandClient initialCards={[makeCard('c1', 'Alpha')]} />);
+    render(<ExpositionClient initialCards={[makeCard('c1', 'Alpha')]} />);
 
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
 

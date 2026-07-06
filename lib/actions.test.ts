@@ -1,6 +1,6 @@
 // lib/actions.test.ts
 // Intégration (mock Supabase) des Server Actions de cycle de vie carte.
-// Couvre RG-01 (Main pleine), RG-06 (suppression DECK only), auto-archive,
+// Couvre RG-01 (Exposition pleine), RG-06 (suppression DECK only), auto-archive,
 // et la garde de session — cas passants ET non-passants.
 
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 describe('pickCard — RG-01 (max 5 HAND)', () => {
-  it('I-01 : Main < 5, carte DECK → passe HAND et revalide /deck + /hand', async () => {
+  it('I-01 : Main < 5, carte DECK → passe HAND et revalide /reserve + /exposition', async () => {
     const client = makeSupabase({
       user: USER,
       responses: [{ count: 2 }, { error: null }], // count HAND, puis update
@@ -37,17 +37,17 @@ describe('pickCard — RG-01 (max 5 HAND)', () => {
     // update({ status: 'HAND' }) guardée par .eq('status','DECK')
     expect(client._builder.update).toHaveBeenCalledWith({ status: 'HAND' });
     expect(client._builder.eq).toHaveBeenCalledWith('status', 'DECK');
-    expect(revalidatePath).toHaveBeenCalledWith('/deck');
-    expect(revalidatePath).toHaveBeenCalledWith('/hand');
+    expect(revalidatePath).toHaveBeenCalledWith('/reserve');
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
   });
 
-  it('I-02 : Main = 5 (borne exacte) → refus « Main pleine », aucun update', async () => {
+  it('I-02 : Main = 5 (borne exacte) → refus « Exposition pleine », aucun update', async () => {
     const client = makeSupabase({ user: USER, responses: [{ count: 5 }] });
     useSupabase(client);
 
     const res = await pickCard('card-1');
 
-    expect(res.error).toBe('Main pleine — libère un emplacement avant de piocher.');
+    expect(res.error).toBe("Exposition pleine — libère un emplacement avant d'exposer.");
     expect(client._builder.update).not.toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();
   });
@@ -99,8 +99,8 @@ describe('pauseCard (HAND → DECK)', () => {
     expect(res).toEqual({});
     expect(client._builder.update).toHaveBeenCalledWith({ status: 'DECK' });
     expect(client._builder.eq).toHaveBeenCalledWith('status', 'HAND');
-    expect(revalidatePath).toHaveBeenCalledWith('/hand');
-    expect(revalidatePath).toHaveBeenCalledWith('/deck');
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
+    expect(revalidatePath).toHaveBeenCalledWith('/reserve');
   });
 
   it('I-06 : erreur DB → « Erreur base de données »', async () => {
@@ -139,7 +139,7 @@ describe('toggleQuest (progression + auto-archive)', () => {
     expect(client._builder.update).toHaveBeenCalledWith({ is_completed: true });
     // pas d'archivage
     expect(client._builder.update).not.toHaveBeenCalledWith({ status: 'ARCHIVED' });
-    expect(revalidatePath).toHaveBeenCalledWith('/hand');
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
     expect(revalidatePath).not.toHaveBeenCalledWith('/pantheon');
   });
 
@@ -160,8 +160,8 @@ describe('toggleQuest (progression + auto-archive)', () => {
     expect(res).toEqual({});
     expect(client._builder.update).toHaveBeenCalledWith({ status: 'ARCHIVED' });
     expect(revalidatePath).toHaveBeenCalledWith('/pantheon');
-    expect(revalidatePath).toHaveBeenCalledWith('/deck');
-    expect(revalidatePath).toHaveBeenCalledWith('/hand');
+    expect(revalidatePath).toHaveBeenCalledWith('/reserve');
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
   });
 
   it('I-09 : décocher la dernière quête (done<total) → PAS de dé-archivage', async () => {
@@ -241,7 +241,7 @@ describe('toggleQuestStep (sous-étapes — RG-07, issue #23)', () => {
     expect(res).toEqual({});
     expect(client._builder.update).toHaveBeenCalledWith({ is_completed: true }); // update sur quest_steps uniquement
     expect(client._builder.update).not.toHaveBeenCalledWith({ status: 'ARCHIVED' });
-    expect(revalidatePath).toHaveBeenCalledWith('/hand');
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
   });
 
   it('I-14b : coche la dernière sous-étape → quête passe is_completed=true + auto-archive si carte finie', async () => {
@@ -264,7 +264,7 @@ describe('toggleQuestStep (sous-étapes — RG-07, issue #23)', () => {
     expect(client._builder.update).toHaveBeenCalledWith({ is_completed: true });
     expect(client._builder.update).toHaveBeenCalledWith({ status: 'ARCHIVED' });
     expect(revalidatePath).toHaveBeenCalledWith('/pantheon');
-    expect(revalidatePath).toHaveBeenCalledWith('/hand');
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
   });
 
   it('I-14c : décoche une sous-étape déjà toutes cochées → quête repasse is_completed=false (réversible)', async () => {
@@ -328,7 +328,7 @@ describe('toggleQuestStep (sous-étapes — RG-07, issue #23)', () => {
 });
 
 describe('deleteCard — RG-06 (suppression DECK uniquement)', () => {
-  it('I-11 : carte DECK supprimée (count>0) → succès, revalide /deck', async () => {
+  it('I-11 : carte DECK supprimée (count>0) → succès, revalide /reserve', async () => {
     const client = makeSupabase({
       user: USER,
       responses: [{ error: null, count: 1 }],
@@ -340,7 +340,7 @@ describe('deleteCard — RG-06 (suppression DECK uniquement)', () => {
     expect(res).toEqual({});
     expect(client._builder.delete).toHaveBeenCalledWith({ count: 'exact' });
     expect(client._builder.eq).toHaveBeenCalledWith('status', 'DECK');
-    expect(revalidatePath).toHaveBeenCalledWith('/deck');
+    expect(revalidatePath).toHaveBeenCalledWith('/reserve');
   });
 
   it('I-12a : carte non DECK / inexistante (count=0) → message non supprimable', async () => {
@@ -349,7 +349,7 @@ describe('deleteCard — RG-06 (suppression DECK uniquement)', () => {
 
     const res = await deleteCard('card-1');
 
-    expect(res.error).toBe('Carte introuvable ou non supprimable depuis le Deck.');
+    expect(res.error).toBe('Carte introuvable ou non supprimable depuis la Réserve.');
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -357,7 +357,7 @@ describe('deleteCard — RG-06 (suppression DECK uniquement)', () => {
     const client = makeSupabase({ user: USER, responses: [{ error: null, count: null }] });
     useSupabase(client);
     expect((await deleteCard('card-1')).error).toBe(
-      'Carte introuvable ou non supprimable depuis le Deck.'
+      'Carte introuvable ou non supprimable depuis la Réserve.'
     );
   });
 
