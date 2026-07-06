@@ -33,7 +33,10 @@ test.describe('mobile (375px)', () => {
     await expect(page.getByRole('button', { name: 'Ouvrir le menu' })).toBeVisible();
 
     // 2 colonnes : les cartes 0 et 1 partagent la même ligne, la carte 2 est plus bas.
-    const items = page.locator('[role="list"] > li');
+    // Scopé à <main> : AppNav a lui aussi un <ul role="list"> (liens de nav) dans <header>,
+    // que le sélecteur global matcherait sinon (caché en mobile → boundingBox() null,
+    // visible en desktop → faussement compté comme "même ligne").
+    const items = page.locator('main [role="list"] > li');
     const box0 = await items.nth(0).boundingBox();
     const box1 = await items.nth(1).boundingBox();
     const box2 = await items.nth(2).boundingBox();
@@ -56,7 +59,8 @@ test.describe('desktop large (1920px)', () => {
     await expect(page.getByRole('button', { name: 'Ouvrir le menu' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Réserve' }).first()).toBeVisible();
 
-    const items = page.locator('[role="list"] > li');
+    // Scopé à <main> — voir commentaire équivalent dans le test mobile ci-dessus.
+    const items = page.locator('main [role="list"] > li');
     const firstBox = await items.nth(0).boundingBox();
     let sameRowCount = 0;
     for (let i = 0; i < 6; i++) {
