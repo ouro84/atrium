@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-07-06T00:00:00.000Z",
+  "title": "Design System: Atrium",
+  "extensions": {
+    "colorMeta": {
+      "void": { "role": "neutral-bg", "displayName": "Alabaster Mist", "canonical": "oklch(0.965 0.006 278)", "darkCanonical": "oklch(0.08 0.015 270)", "tonalRamp": ["oklch(0.08 0.015 270)", "oklch(0.20 0.015 274)", "oklch(0.35 0.013 276)", "oklch(0.50 0.011 277)", "oklch(0.65 0.009 278)", "oklch(0.80 0.007 278)", "oklch(0.935 0.008 278)", "oklch(0.990 0.004 278)"] },
+      "surface": { "role": "surface", "displayName": "Paper White", "canonical": "oklch(0.990 0.004 278)", "darkCanonical": "oklch(0.12 0.018 270)", "tonalRamp": ["oklch(0.12 0.018 270)", "oklch(0.24 0.016 273)", "oklch(0.38 0.013 275)", "oklch(0.52 0.010 277)", "oklch(0.66 0.008 278)", "oklch(0.80 0.006 278)", "oklch(0.935 0.008 278)", "oklch(0.990 0.004 278)"] },
+      "surface-raised": { "role": "surface-container", "displayName": "Soft Stone", "canonical": "oklch(0.935 0.008 278)", "darkCanonical": "oklch(0.16 0.020 270)" },
+      "ink": { "role": "on-surface", "displayName": "Deep Slate Ink", "canonical": "oklch(0.15 0.012 278)", "darkCanonical": "oklch(0.92 0.008 270)" },
+      "muted": { "role": "on-surface-variant", "displayName": "Dusty Violet Gray", "canonical": "oklch(0.48 0.010 278)", "darkCanonical": "oklch(0.55 0.012 270)" },
+      "primary": { "role": "primary", "displayName": "Vitrine Violet", "canonical": "oklch(0.45 0.210 278)", "darkCanonical": "oklch(0.58 0.210 278)", "tonalRamp": ["oklch(0.15 0.140 278)", "oklch(0.25 0.170 278)", "oklch(0.35 0.190 278)", "oklch(0.45 0.210 278)", "oklch(0.58 0.210 278)", "oklch(0.70 0.170 278)", "oklch(0.82 0.110 278)", "oklch(0.93 0.050 278)"] },
+      "primary-dim": { "role": "primary-container", "displayName": "Pale Violet Rule", "canonical": "oklch(0.60 0.150 278)", "darkCanonical": "oklch(0.38 0.180 278)" },
+      "gold": { "role": "tertiary", "displayName": "Reliquary Gold", "canonical": "oklch(0.55 0.180 55)", "darkCanonical": "oklch(0.75 0.175 55)", "tonalRamp": ["oklch(0.18 0.100 55)", "oklch(0.28 0.130 55)", "oklch(0.38 0.155 55)", "oklch(0.48 0.170 55)", "oklch(0.55 0.180 55)", "oklch(0.68 0.175 55)", "oklch(0.80 0.140 55)", "oklch(0.92 0.070 55)"] },
+      "type-metal": { "role": "card-type", "displayName": "Steel Shadow", "canonical": "oklch(0.38 0.025 220)", "darkCanonical": "oklch(0.72 0.018 220)" },
+      "type-earth": { "role": "card-type", "displayName": "Baked Ochre", "canonical": "oklch(0.40 0.135 62)", "darkCanonical": "oklch(0.62 0.120 62)" },
+      "type-plant": { "role": "card-type", "displayName": "Deep Verdant", "canonical": "oklch(0.35 0.155 145)", "darkCanonical": "oklch(0.55 0.145 145)" },
+      "type-fire": { "role": "card-type", "displayName": "Ember Red", "canonical": "oklch(0.40 0.195 35)", "darkCanonical": "oklch(0.58 0.185 35)" },
+      "type-water": { "role": "card-type", "displayName": "Deep Teal", "canonical": "oklch(0.35 0.145 210)", "darkCanonical": "oklch(0.48 0.125 210)" },
+      "type-lightning": { "role": "card-type", "displayName": "Charged Amber", "canonical": "oklch(0.44 0.190 90)", "darkCanonical": "oklch(0.78 0.175 90)" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Card names at large size, screen titles. Never body prose." },
+      "headline": { "displayName": "Headline", "purpose": "Section headers, CardBase name." },
+      "body": { "displayName": "Body", "purpose": "Lore, quest instructions, all prose. Max 65ch." },
+      "label": { "displayName": "Label", "purpose": "Type/rarity/stage badges, form labels, nav. Uppercase, tracked." },
+      "mono": { "displayName": "Mono", "purpose": "HP and damage numbers only — the foil stat block." }
+    },
+    "shadows": [
+      { "name": "card-hover-lift", "value": "0 4px 16px 0 oklch(0.15 0.012 278 / 0.10), 0 2px 8px 0 color-mix(in oklch, var(--card-type-color) 18%, transparent)", "purpose": "HAND-state card hover/focus — ambient lift + type-color tint." },
+      { "name": "card-shiny-aura", "value": "0 6px 24px 0 color-mix(in oklch, oklch(0.55 0.180 55) 22%, transparent), 0 2px 8px 0 oklch(0.15 0.012 278 / 0.08)", "purpose": "ARCHIVED/Shiny card at rest." },
+      { "name": "card-shiny-aura-hover", "value": "0 8px 28px 0 color-mix(in oklch, oklch(0.55 0.180 55) 30%, transparent), 0 4px 12px 0 oklch(0.15 0.012 278 / 0.10)", "purpose": "ARCHIVED/Shiny card on hover/focus." },
+      { "name": "card-ur-resting-glow", "value": "0 2px 10px 0 color-mix(in oklch, var(--card-type-color) 14%, transparent)", "purpose": "UR rarity, always-on subtle distinction at rest." }
+    ],
+    "motion": [
+      { "name": "ease-card", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Card hover, flip, and progress-fill transitions." },
+      { "name": "shiny-shimmer", "value": "4s ease-in-out infinite", "purpose": "Diagonal gold sweep on Shiny cards; replaced by static tint under prefers-reduced-motion." },
+      { "name": "flip-duration", "value": "500ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "CardInspector recto/verso rotateY(180deg)." }
+    ],
+    "breakpoints": [
+      { "name": "md", "value": "768px" }
+    ],
+    "zIndex": [
+      { "name": "dropdown", "value": 10 },
+      { "name": "sticky", "value": 20 },
+      { "name": "modal-backdrop", "value": 30 },
+      { "name": "modal", "value": 40 },
+      { "name": "toast", "value": 50 },
+      { "name": "tooltip", "value": 60 }
+    ],
+    "containers": [
+      { "name": "page", "value": "112.5rem", "purpose": "Fluid max-width container for AppNav and /exposition, /reserve, /pantheon (Tailwind v4 --container-* namespace, not --width-*)." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Card — HAND state",
+      "kind": "card",
+      "refersTo": "card-base",
+      "description": "Active card in the Exposition grid. Border and hover glow take the card's type color.",
+      "html": "<div class=\"ds-card ds-card-hand\" data-stage=\"nv1\"><div class=\"ds-card-art\"></div><div class=\"ds-card-content\"><div class=\"ds-stat-strip\"><span class=\"ds-hp\">80 HP</span><span class=\"ds-type-badge\">FEU</span><span class=\"ds-rarity-badge\">SSR</span></div><h3 class=\"ds-card-name\">Le Perceur d'Étagères</h3><p class=\"ds-card-lore\">Né du chaos d'un meuble jamais monté, il aiguise ses vis dans le noir.</p></div><div class=\"ds-progress-track\"><div class=\"ds-progress-fill\" style=\"transform: scaleX(0.4)\"></div></div></div>",
+      "css": ".ds-card { --type-color: oklch(0.40 0.195 35); position: relative; aspect-ratio: 5/7; width: 100%; max-width: 320px; border-radius: 10px; border: 2px solid var(--type-color); background-color: oklch(0.990 0.004 278); overflow: hidden; display: flex; flex-direction: column; transition: transform 200ms cubic-bezier(0.16,1,0.3,1), box-shadow 200ms cubic-bezier(0.16,1,0.3,1); cursor: pointer; } .ds-card-hand:hover, .ds-card-hand:focus-visible { transform: translateY(-2px); box-shadow: 0 4px 16px 0 oklch(0.15 0.012 278 / 0.10), 0 2px 8px 0 color-mix(in oklch, var(--type-color) 18%, transparent); outline: 2px solid var(--type-color); outline-offset: 2px; } .ds-card-art { flex: 0 0 50%; background: radial-gradient(ellipse at 50% 35%, color-mix(in oklch, var(--type-color) 24%, transparent) 0%, transparent 64%), oklch(0.990 0.004 278); } .ds-card-content { flex: 1; display: flex; flex-direction: column; padding: 5px 8px 6px; gap: 3px; } .ds-stat-strip { display: flex; align-items: center; gap: 4px; } .ds-hp { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 0.625rem; color: oklch(0.15 0.012 278); margin-right: auto; } .ds-type-badge, .ds-rarity-badge { font-family: 'Chakra Petch', system-ui, sans-serif; font-size: 0.4375rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 4px; border-radius: 2px; } .ds-type-badge { color: var(--type-color); background: color-mix(in oklch, var(--type-color) 12%, transparent); } .ds-rarity-badge { color: oklch(0.48 0.010 278); background: oklch(0.935 0.008 278); } .ds-card-name { font-family: 'Chakra Petch', system-ui, sans-serif; font-size: 0.75rem; font-weight: 600; letter-spacing: -0.01em; color: oklch(0.15 0.012 278); margin: 0; } .ds-card-lore { font-family: 'Onest', system-ui, sans-serif; font-size: 0.5625rem; line-height: 1.5; color: oklch(0.48 0.010 278); margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } .ds-progress-track { position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: oklch(0.935 0.008 278); } .ds-progress-fill { height: 100%; background: var(--type-color); transform-origin: left center; transition: transform 400ms cubic-bezier(0.16,1,0.3,1); }"
+    },
+    {
+      "name": "Card — Shiny/ARCHIVED state",
+      "kind": "card",
+      "refersTo": "card-base",
+      "description": "A completed card in the Panthéon. Gold border, layered aura, animated shimmer sweep.",
+      "html": "<div class=\"ds-card ds-card-shiny\"><div class=\"ds-card-art\"></div><div class=\"ds-stage-badge\">SHINY</div></div>",
+      "css": ".ds-card-shiny { position: relative; aspect-ratio: 5/7; max-width: 320px; border-radius: 10px; border: 2px solid oklch(0.55 0.180 55); background: oklch(0.990 0.004 278); box-shadow: 0 6px 24px 0 color-mix(in oklch, oklch(0.55 0.180 55) 22%, transparent), 0 2px 8px 0 oklch(0.15 0.012 278 / 0.08); overflow: hidden; transition: box-shadow 200ms cubic-bezier(0.16,1,0.3,1), transform 200ms cubic-bezier(0.16,1,0.3,1); cursor: pointer; } .ds-card-shiny:hover { transform: translateY(-2px); box-shadow: 0 8px 28px 0 color-mix(in oklch, oklch(0.55 0.180 55) 30%, transparent), 0 4px 12px 0 oklch(0.15 0.012 278 / 0.10); } .ds-card-art { position: relative; height: 50%; background: radial-gradient(ellipse at 50% 35%, color-mix(in oklch, oklch(0.55 0.180 55) 32%, transparent) 0%, transparent 68%), oklch(0.990 0.004 278); overflow: hidden; } .ds-card-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(125deg, transparent 30%, color-mix(in oklch, oklch(0.55 0.180 55) 22%, transparent) 50%, transparent 70%); background-size: 300% 300%; animation: ds-shiny-move 4s ease-in-out infinite; } @keyframes ds-shiny-move { 0%, 100% { background-position: 150% 150%; } 50% { background-position: -50% -50%; } } @media (prefers-reduced-motion: reduce) { .ds-card-art::after { animation: none; background: color-mix(in oklch, oklch(0.55 0.180 55) 10%, transparent); } } .ds-stage-badge { position: absolute; top: 7px; right: 7px; font-family: 'Chakra Petch', system-ui, sans-serif; font-size: 0.4375rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: oklch(0.55 0.180 55); background: oklch(0.15 0.012 278 / 0.88); padding: 2px 5px; border-radius: 3px; backdrop-filter: blur(4px); }"
+    },
+    {
+      "name": "Card — CardInspector verso",
+      "kind": "custom",
+      "description": "The card's back face on flip. Follows theme surface/ink tokens like every other surface (fixed in issue #55; previously hardcoded dark ink regardless of theme).",
+      "html": "<div class=\"ds-card-back\"><p class=\"ds-back-lore\">Ce que le monstre chuchote quand personne ne regarde.</p></div>",
+      "css": ".ds-card-back { border-radius: 10px; border: 2px solid oklch(0.60 0.150 278); background: radial-gradient(ellipse at 50% 40%, color-mix(in oklch, oklch(0.60 0.150 278) 28%, transparent) 0%, transparent 70%), oklch(0.990 0.004 278); padding: 14px 12px; display: flex; flex-direction: column; gap: 8px; } .ds-back-lore { font-family: 'Onest', system-ui, sans-serif; font-size: 0.6875rem; line-height: 1.5; color: oklch(0.15 0.012 278); margin: 0; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main CTA — '+ Créer' in nav, form submits.",
+      "html": "<button class=\"ds-btn-primary\">+ Créer</button>",
+      "css": ".ds-btn-primary { background: oklch(0.45 0.210 278); color: #ffffff; padding: 10px 16px; font-family: 'Onest', system-ui, sans-serif; font-size: 0.875rem; font-weight: 600; border: none; border-radius: 8px; cursor: pointer; transition: opacity 150ms ease; } .ds-btn-primary:hover, .ds-btn-primary:focus-visible { opacity: 0.9; } .ds-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary action — 'Déconnexion'.",
+      "html": "<button class=\"ds-btn-ghost\">Déconnexion</button>",
+      "css": ".ds-btn-ghost { background: transparent; color: oklch(0.48 0.010 278); border: 1px solid oklch(0.935 0.008 278); padding: 10px 16px; font-family: 'Onest', system-ui, sans-serif; font-size: 0.875rem; border-radius: 8px; cursor: pointer; transition: color 150ms ease; } .ds-btn-ghost:hover, .ds-btn-ghost:focus-visible { color: oklch(0.15 0.012 278); }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-text",
+      "description": "Labeled text field — login, Atelier form.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-label\" for=\"ds-email\">Email</label><input class=\"ds-input\" id=\"ds-email\" type=\"email\" /></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; } .ds-label { font-family: 'Chakra Petch', system-ui, sans-serif; font-size: 0.75rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: oklch(0.48 0.010 278); } .ds-input { border-radius: 8px; border: 1px solid oklch(0.935 0.008 278); background: oklch(0.990 0.004 278); color: oklch(0.15 0.012 278); padding: 8px 12px; font-family: 'Onest', system-ui, sans-serif; font-size: 0.875rem; } .ds-input:focus { border-color: oklch(0.45 0.210 278); outline: none; }"
+    },
+    {
+      "name": "Top Navigation",
+      "kind": "nav",
+      "refersTo": "nav-link-active",
+      "description": "Sticky header, desktop link row with active-state surface lift.",
+      "html": "<header class=\"ds-nav\"><span class=\"ds-wordmark\">Atrium</span><ul class=\"ds-nav-list\"><li><a class=\"ds-nav-link ds-nav-link-active\" href=\"#\">Exposition</a></li><li><a class=\"ds-nav-link\" href=\"#\">Réserve</a></li><li><a class=\"ds-nav-link\" href=\"#\">Panthéon</a></li></ul></header>",
+      "css": ".ds-nav { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; background: color-mix(in oklch, oklch(0.965 0.006 278) 90%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid oklch(0.935 0.008 278); } .ds-wordmark { font-family: 'Chakra Petch', system-ui, sans-serif; font-size: 0.875rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: oklch(0.45 0.210 278); } .ds-nav-list { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; } .ds-nav-link { display: block; padding: 6px 12px; border-radius: 8px; font-family: 'Onest', system-ui, sans-serif; font-size: 0.875rem; font-weight: 500; color: oklch(0.48 0.010 278); text-decoration: none; transition: color 150ms ease, background-color 150ms ease; } .ds-nav-link:hover { color: oklch(0.15 0.012 278); } .ds-nav-link-active { background: oklch(0.990 0.004 278); color: oklch(0.15 0.012 278); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Sunlit Reliquary",
+    "overview": "Atrium is a cabinet of precious, living things, seen by daylight rather than by candlelight. app/globals.css ships color-scheme: light with a near-white, faintly violet-tinted ground (oklch(0.965 0.006 278)) — this is the real, current, shipped identity, not an aspiration. The reliquary doctrine survives the pivot from the original dark concept intact: cards are still revealed against a chrome that recedes, type color still carries a card's soul, gold is still rationed to moments of rarity. What changed is the light the room is lit with, not the doctrine of what deserves to glow in it. This file previously described 'The Aurora Reliquary' — a near-black void. That version was written before any code existed (<!-- SEED -->) and was never resynchronized once the team shipped a light theme instead. Issue #39 tracked the drift; this rewrite closes it by documenting the light system that is actually running, and by formally specifying — not yet implementing — a dark counterpart so a future theme toggle has a real target instead of a guess.",
+    "keyCharacteristics": [
+      "Near-white ground with a barely-perceptible violet tint — never a warm cream/sand default",
+      "Cards as the chromatic event: every glow, tint, and border-color belongs to the card's type, never to the chrome",
+      "Every surface, including the card's verso, follows the active theme's tokens — no surface is hardcoded dark (fixed in issue #55)",
+      "Full type color system carried over unchanged in role, re-tuned darker for contrast on a light ground",
+      "Chakra Petch for display and labels: arcane, condensed, legible at small sizes",
+      "A full dark counterpart is now specified (same hues, inverted lightness ramp) as the target for a future theme toggle"
+    ],
+    "rules": [
+      { "name": "The Gold Scarcity Rule", "body": "gold appears only on LR borders, ARCHIVED/Shiny state, and the 100%-complete progress fill. Never on hover states, active nav, or any structural UI element.", "section": "colors" },
+      { "name": "The Type Ownership Rule", "body": "Type colors belong to cards, not to the UI. A FIRE card's border, badge, and hover glow are Ember Red; the navigation bar, modal backdrop, and progress track are never ember.", "section": "colors" },
+      { "name": "The No-Cream Rule", "body": "void is a near-white violet-tinted neutral, not a warm sand/cream. Do not nudge its hue toward the warm band even for elegance.", "section": "colors" },
+      { "name": "The Same-Hue, Inverted-Light Rule", "body": "A dark theme spec reuses the exact hue/chroma pairs of the light theme with lightness inverted — see the dual-theme table. Specified, not yet implemented.", "section": "colors" },
+      { "name": "The Chakra Ceiling Rule", "body": "Chakra Petch is used only for display, headlines, and short labels. Never for quest instructions, lore paragraphs, or body text longer than three words.", "section": "typography" },
+      { "name": "The Number Rule", "body": "HP and attack damage use Geist Mono exclusively — the foil stat block look.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Buttons, nav, and panels are flat at rest. Shadow and glow appear only on cards, only in response to state.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use void (oklch(0.965 0.006 278)) as the one and only app background. No per-screen backgrounds.",
+      "Do let card type color own the card's chromatic identity — border, badge, art-zone tint, hover glow.",
+      "Do reserve gold for rarity signals only: LR border, Shiny state, 100% progress fill.",
+      "Do use Chakra Petch for card names, screen titles, and short labels; Onest for all prose.",
+      "Do render the CardInspector verso with the active theme's surface/ink tokens, same as every other surface — fixed in issue #55.",
+      "Do ensure touch targets ≥ 44px — 80% of usage is mobile, one-handed.",
+      "Do respect prefers-reduced-motion on every animation.",
+      "Do compute card progression at render time from quests — never store current_progression.",
+      "Do treat the dual-theme table as the normative dark spec if a toggle is ever built — don't re-derive dark values from scratch."
+    ],
+    "donts": [
+      "Don't let void drift toward a warm cream/sand hue for elegance — that's the 2026 AI-generic-landing-page default.",
+      "Don't use a mobile UI style that resembles Clash of Clans, PTCGP's battle screen, or any app with flashing buttons and HUD overlays.",
+      "Don't use kanban columns, gray ticket-cards, or any list-based layout. Cards are objects, not tasks.",
+      "Don't use gold for hover states, active nav, or any UI that isn't a rarity signal.",
+      "Don't use Chakra Petch for quest instructions, lore paragraphs, or prose body copy.",
+      "Don't use border-left greater than 1px as a colored stripe on any UI element.",
+      "Don't use background-clip: text with gradients. Card names use a single solid color.",
+      "Don't apply the same entrance animation to every section.",
+      "Don't write quest progression or card stage inline in components — lib/card-evolution.ts is the single source of truth.",
+      "Don't wire data-theme into components speculatively before a toggle is actually scoped."
+    ]
+  }
+}

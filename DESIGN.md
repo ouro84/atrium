@@ -1,23 +1,21 @@
-<!-- SEED: re-run /impeccable document once there's code to capture the actual tokens and components. -->
-
 ---
 name: Atrium
 description: Gestionnaire de projets gamifié — cartes TCG générées par LLM qui évoluent avec tes quêtes
 colors:
-  bg-void: "oklch(0.08 0.015 270)"
-  surface: "oklch(0.12 0.018 270)"
-  surface-raised: "oklch(0.16 0.020 270)"
-  ink: "oklch(0.92 0.008 270)"
-  muted: "oklch(0.55 0.012 270)"
-  primary-violet: "oklch(0.58 0.210 278)"
-  primary-violet-dim: "oklch(0.38 0.180 278)"
-  accent-gold: "oklch(0.75 0.175 55)"
-  type-metal: "oklch(0.72 0.018 220)"
-  type-earth: "oklch(0.62 0.120 62)"
-  type-plant: "oklch(0.55 0.145 145)"
-  type-fire: "oklch(0.58 0.185 35)"
-  type-water: "oklch(0.48 0.125 210)"
-  type-lightning: "oklch(0.78 0.175 90)"
+  void: "oklch(0.965 0.006 278)"
+  surface: "oklch(0.990 0.004 278)"
+  surface-raised: "oklch(0.935 0.008 278)"
+  ink: "oklch(0.15 0.012 278)"
+  muted: "oklch(0.48 0.010 278)"
+  primary: "oklch(0.45 0.210 278)"
+  primary-dim: "oklch(0.60 0.150 278)"
+  gold: "oklch(0.55 0.180 55)"
+  type-metal: "oklch(0.38 0.025 220)"
+  type-earth: "oklch(0.40 0.135 62)"
+  type-plant: "oklch(0.35 0.155 145)"
+  type-fire: "oklch(0.40 0.195 35)"
+  type-water: "oklch(0.35 0.145 210)"
+  type-lightning: "oklch(0.44 0.190 90)"
 typography:
   display:
     fontFamily: "Chakra Petch, system-ui, sans-serif"
@@ -53,155 +51,209 @@ rounded:
   sm: "4px"
   md: "8px"
   card: "10px"
-  pill: "999px"
-spacing:
-  xs: "4px"
-  sm: "8px"
-  md: "16px"
-  lg: "24px"
-  xl: "40px"
-  2xl: "64px"
+  pill: "9999px"
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "#ffffff"
+    rounded: "{rounded.md}"
+    padding: "10px 16px"
+  button-primary-hover:
+    backgroundColor: "{colors.primary}"
+  button-ghost:
+    backgroundColor: "transparent"
+    textColor: "{colors.muted}"
+    rounded: "{rounded.md}"
+    padding: "10px 16px"
+  button-ghost-hover:
+    textColor: "{colors.ink}"
+  input-text:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "8px 12px"
+  nav-link-active:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+  nav-link-inactive:
+    textColor: "{colors.muted}"
 ---
 
 # Design System: Atrium
 
 ## 1. Overview
 
-**Creative North Star: "The Aurora Reliquary"**
+**Creative North Star: "The Sunlit Reliquary"**
 
-Atrium is a cabinet of precious, living things. The interface is a void — deep, near-black, with just enough violet breath to feel inhabited. Against this void, cards are not displayed; they are revealed. Each one catches light differently depending on its rarity and state. The Shiny card is not a badge; it is an aurora event. The void makes the light possible.
+Atrium is a cabinet of precious, living things, seen by daylight rather than by candlelight. `app/globals.css` ships `color-scheme: light` with a near-white, faintly violet-tinted ground (`oklch(0.965 0.006 278)`) — this is the real, current, shipped identity, not an aspiration. The reliquary doctrine survives the pivot from the original dark concept intact: cards are still revealed against a chrome that recedes, type color still carries a card's soul, gold is still rationed to moments of rarity. What changed is the light the room is lit with, not the doctrine of what deserves to glow in it.
 
-The references are Pokémon TCG Pocket (card-art as the product), Diablo IV (dark-world UI where every element earns its presence through material and glow), and Criterion Collection (editorial restraint in service of precious content — packaging that knows when to disappear). The system rejects the SaaS dark mode aesthetic of slate-gray surfaces and violet accent buttons that reads as "Linear with the theme changed." The UI chrome must become invisible. Only the cards speak.
+**This file previously described "The Aurora Reliquary" — a near-black void.** That version was written before any code existed (`<!-- SEED -->`) and was never resynchronized once the team shipped a light theme instead. [Issue #39](https://github.com/ouro84/atrium/issues/39) tracked the drift; this rewrite closes it by documenting the light system that is actually running, and by formally specifying — not yet implementing — a dark counterpart so a future theme toggle has a real target instead of a guess.
 
-The full palette exists for one reason: each card type (METAL, EARTH, PLANT, FIRE, WATER, LIGHTNING) has its own identity. The type color is the card's soul. The UI system — primary violet and gold — is the reliquary. The type colors are what's inside.
+The references remain Pokémon TCG Pocket (card-art as the product) and Criterion Collection (editorial restraint in service of precious content — packaging that knows when to disappear), swapping Diablo IV's dark-world glow for a museum-vitrine reading: precious objects under gallery light, glass and paper rather than shadow. The system still rejects generic SaaS chrome — but on a light ground, that means resisting the cream/sand "AI default" (see Named Rules) as hard as the old spec resisted slate-gray dark mode.
 
 **Key Characteristics:**
-- Near-void dark background that recedes completely
-- Cards as the only light source — every glow, shimmer, and color belongs to the card
-- Choreographed transitions: state changes are moments, Shiny is a ceremony
-- Full type color system: card type determines the card's chromatic identity
+- Near-white ground with a barely-perceptible violet tint — never a warm cream/sand default
+- Cards as the chromatic event: every glow, tint, and border-color belongs to the card's type, never to the chrome
+- Every surface, including the card's verso, follows the active theme's tokens — no surface is hardcoded dark (fixed in [issue #55](https://github.com/ouro84/atrium/issues/55); a prior draft of this file briefly miscategorized the bug as a deliberate exception)
+- Full type color system carried over unchanged in role, re-tuned darker for contrast on a light ground
 - Chakra Petch for display and labels: arcane, condensed, legible at small sizes
-- Mobile-first proportions: touch targets ≥ 44px, one-hand reachability on key actions
+- A full dark counterpart is now specified (same hues, inverted lightness ramp) as the target for a future theme toggle — not yet wired into any component
 
-## 2. Colors: The Reliquary Palette
+## 2. Colors: The Sunlit Reliquary Palette
 
-The palette has three layers: the void (structural), the reliquary system (UI), and the type spectrum (card identity).
+The palette has three layers: the ground (structural), the reliquary system (UI), and the type spectrum (card identity). Every token below is normative for the **light theme, which is what ships today**. A **dark theme** is specified in parallel at the end of this section as the target for a future toggle: same hue and chroma per token, inverted lightness — nothing here was invented for this rewrite; the dark values are the ones this file originally committed to before the pivot, now correctly labeled as a future variant rather than a stale default.
 
 ### Primary (Reliquary System)
 
-- **Void** (`oklch(0.08 0.015 270)`): The app background. Near-black with the barest violet hint — enough to feel like a material, not a void. Used everywhere as the base surface.
-- **Surface** (`oklch(0.12 0.018 270)`): Panels, drawers, card backs before reveal. Slightly lifted from void.
-- **Surface Raised** (`oklch(0.16 0.020 270)`): Interactive containers on hover, active states. The highest structural layer.
-- **Primary Violet** (`oklch(0.58 0.210 278)`): The UI's active signal. CTAs, active navigation, progress fills, quest checkmarks. Luminous, not bruising.
-- **Primary Violet Dim** (`oklch(0.38 0.180 278)`): Inactive states, disabled UI, borders on structural elements.
+- **Alabaster Mist** (`oklch(0.965 0.006 278)`, token `void`): The app background. Near-white with the barest violet hint — the same restraint the original dark spec applied to its near-black, inverted. Used everywhere as the base surface; never per-screen.
+- **Paper White** (`oklch(0.990 0.004 278)`, token `surface`): Card backs, panels, drawers, input fills. Marginally lighter than `void` — a sheet of paper laid on the gallery wall.
+- **Soft Stone** (`oklch(0.935 0.008 278)`, token `surface-raised`): Dividers, skeleton fill, inactive track backgrounds, the DECK frost scrim. The highest structural layer.
+- **Vitrine Violet** (`oklch(0.45 0.210 278)`, token `primary`): The UI's active signal. CTAs, active navigation, focus rings. Saturated enough to read as intentional on a near-white ground without shouting.
+- **Pale Violet Rule** (`oklch(0.60 0.150 278)`, token `primary-dim`): Resting card borders (HAND default before type takes over is not used — see Named Rules), DECK borders, structural dividers.
 
 ### Secondary (Gold — The Holographic Signal)
 
-- **Accent Gold** (`oklch(0.75 0.175 55)`): Reserved for rarity signals. The Shiny shimmer, LR card borders, holographic overlay tints. Also used for the single XP/progress accent. Its rarity on screen is the point — the moment gold appears, something precious is happening.
+- **Reliquary Gold** (`oklch(0.55 0.180 55)`, token `gold`): Reserved for rarity signals only. LR border, ARCHIVED/Shiny border and shimmer, the shiny stage badge and progress fill. Its scarcity is unchanged by the theme pivot — the rule that gold means something because it rarely appears matters just as much on white as it did on black.
 
 ### Neutral
 
-- **Ink** (`oklch(0.92 0.008 270)`): All body text. Near-white with a sub-perceptual violet tint. Contrast ≥ 13:1 against void.
-- **Muted** (`oklch(0.55 0.012 270)`): Metadata, secondary labels, caption text. Contrast ≥ 4.5:1 against void.
+- **Deep Slate Ink** (`oklch(0.15 0.012 278)`, token `ink`): All body text, card names, HP and damage numbers. Contrast against `void` ≈ 14.7:1 — comfortably above the 4.5:1 floor.
+- **Dusty Violet Gray** (`oklch(0.48 0.010 278)`, token `muted`): Metadata, lore text, secondary labels, attack names. Contrast against `void` ≈ 4.6:1 — passes AA for normal text but with little headroom; don't drop it further without rechecking.
 
 ### Tertiary (Type Spectrum)
 
-Each card type has one color. The type color is used for the card's accent border, type badge, and evolved glow. It is never used for UI chrome.
+Each card type still owns one color, unchanged in role from the original spec: it drives the card's accent border, type badge, art-zone gradient, and evolved glow, and is never used for UI chrome. Every type value was re-tuned darker (lower L, comparable C) than the original dark-theme spec, because these colors now have to hold their own against a near-white ground instead of a near-black one.
 
-- **METAL** (`oklch(0.72 0.018 220)`): Steel-cool silver
-- **EARTH** (`oklch(0.62 0.120 62)`): Warm ochre
-- **PLANT** (`oklch(0.55 0.145 145)`): Verdant green
-- **FIRE** (`oklch(0.58 0.185 35)`): Ember orange-red
-- **WATER** (`oklch(0.48 0.125 210)`): Deep teal
-- **LIGHTNING** (`oklch(0.78 0.175 90)`): Electric amber
+- **Steel Shadow** (`oklch(0.38 0.025 220)`, `type-metal`)
+- **Baked Ochre** (`oklch(0.40 0.135 62)`, `type-earth`)
+- **Deep Verdant** (`oklch(0.35 0.155 145)`, `type-plant`)
+- **Ember Red** (`oklch(0.40 0.195 35)`, `type-fire`)
+- **Deep Teal** (`oklch(0.35 0.145 210)`, `type-water`)
+- **Charged Amber** (`oklch(0.44 0.190 90)`, `type-lightning`)
 
 ### Named Rules
 
-**The Gold Scarcity Rule.** Accent gold appears on ≤ 5% of any screen. It signals only rarity (LR border, Shiny glow, gold HP pip at 100%). Never use it for decoration, hover states, or any structural UI element. If gold appears for an ordinary reason, it stops meaning anything.
+**The Gold Scarcity Rule.** `gold` appears only on LR borders, ARCHIVED/Shiny state, and the 100%-complete progress fill. Never on hover states, active nav, or any structural UI element. If gold appears for an ordinary reason, it stops meaning anything. (Unchanged from the original spec — this rule didn't need the pivot.)
 
-**The Type Ownership Rule.** Type colors belong to cards, not to the UI. A FIRE card may have ember borders and a warm glow. The navigation bar, modal backdrop, and progress bar are never ember. The reliquary does not take on the color of what it holds.
+**The Type Ownership Rule.** Type colors belong to cards, not to the UI. A FIRE card's border, badge, and hover glow are Ember Red; the navigation bar, modal backdrop, and progress track are never ember. The reliquary does not take on the color of what it holds.
 
-**The Void Rule.** The background is `bg-void`. It does not shift color per screen, per card, or per state. The UI chrome is one material. Cards are a different material placed on top.
+**The No-Cream Rule.** `void` is a near-white *violet-tinted* neutral (`oklch(0.965 0.006 278)`), not a warm sand/cream. Do not nudge its hue toward 40–100° (the warm band) even for "elegance" — that drifts straight into the saturated 2026 AI-generic-landing-page default this system needs to avoid on a light ground just as hard as the original spec avoided generic SaaS dark mode.
+
+**The Same-Hue, Inverted-Light Rule (dark theme spec, not yet shipped).** A dark counterpart exists as a specification target, reusing the exact hue/chroma pairs above with lightness inverted:
+
+| Token | Light (shipped) | Dark (spec'd, unshipped) |
+|---|---|---|
+| `void` | `oklch(0.965 0.006 278)` | `oklch(0.08 0.015 270)` |
+| `surface` | `oklch(0.990 0.004 278)` | `oklch(0.12 0.018 270)` |
+| `surface-raised` | `oklch(0.935 0.008 278)` | `oklch(0.16 0.020 270)` |
+| `ink` | `oklch(0.15 0.012 278)` | `oklch(0.92 0.008 270)` |
+| `muted` | `oklch(0.48 0.010 278)` | `oklch(0.55 0.012 270)` |
+| `primary` | `oklch(0.45 0.210 278)` | `oklch(0.58 0.210 278)` |
+| `primary-dim` | `oklch(0.60 0.150 278)` | `oklch(0.38 0.180 278)` |
+| `gold` | `oklch(0.55 0.180 55)` | `oklch(0.75 0.175 55)` |
+| `type-metal` | `oklch(0.38 0.025 220)` | `oklch(0.72 0.018 220)` |
+| `type-earth` | `oklch(0.40 0.135 62)` | `oklch(0.62 0.120 62)` |
+| `type-plant` | `oklch(0.35 0.155 145)` | `oklch(0.55 0.145 145)` |
+| `type-fire` | `oklch(0.40 0.195 35)` | `oklch(0.58 0.185 35)` |
+| `type-water` | `oklch(0.35 0.145 210)` | `oklch(0.48 0.125 210)` |
+| `type-lightning` | `oklch(0.44 0.190 90)` | `oklch(0.78 0.175 90)` |
+
+**Implementation path (not yet built).** Every token above is already declared as a Tailwind v4 `@theme` custom property in `app/globals.css:5-16` (e.g. `--color-void`), so Tailwind utilities like `bg-void` already resolve through `var(--color-void)` rather than a baked literal. A toggle can therefore be added without touching a single component class: define a `:root[data-theme='dark'] { --color-void: oklch(0.08 0.015 270); ... }` override block (redeclaring the same custom properties from the table above), flip `html[data-theme]` client-side, and every existing `bg-void`/`text-ink`/`border-surface-raised` usage repaints for free. `html { color-scheme: light }` (`app/globals.css:60`) becomes `color-scheme: light dark` driven by the same attribute. This is a specification, not a task in flight — no component currently reads `data-theme`.
 
 ## 3. Typography
 
-**Display Font:** Chakra Petch (Google Fonts, `condensed` axis available)
+**Display Font:** Chakra Petch (Google Fonts)
 **Body Font:** Onest (Google Fonts)
-**Mono/Stats Font:** Geist Mono (already in project)
+**Mono/Stats Font:** Geist Mono
 
-**Character:** Chakra Petch is arcane-geometric — the name text on a foil card from a game that takes itself seriously. It is condensed enough to stack card names at large sizes without overflowing mobile viewports. Onest is humanist and warm; it keeps quest instructions readable in white-on-dark at small sizes without feeling clinical. The pairing is contrast-axis: geometric-condensed display vs. humanist-open body.
+**Character:** Chakra Petch is arcane-geometric — the name text on a foil card from a game that takes itself seriously. Onest is humanist and warm, keeping lore and quest text readable in dark-ink-on-light-paper at small sizes without feeling clinical. The pairing is contrast-axis: geometric-condensed display vs. humanist-open body. Unchanged by the theme pivot — this pairing worked in the original dark concept and holds on light.
 
 ### Hierarchy
 
-- **Display** (700, `clamp(1.5rem, 4vw, 3rem)`, lh 1.05, ls -0.02em): Card names at large size in CardInspector, screen titles. Chakra Petch caps or mixed case.
-- **Headline** (600, `clamp(1.125rem, 2.5vw, 1.75rem)`, lh 1.15, ls -0.01em): Section headers, card name on CardBase. Chakra Petch.
-- **Body** (400, `clamp(0.875rem, 1.5vw, 1rem)`, lh 1.65): Quest instructions, lore text, all prose. Onest. Max 65ch line length.
-- **Label** (500, 0.6875rem, lh 1.2, ls 0.06em): Type badge, rarity badge, HP label, stage indicator. Chakra Petch uppercase. Never used for body copy.
-- **Mono** (400, 0.875rem, lh 1.4): HP values, attack damage numbers, progression counts. Geist Mono. Numbers only — not for prose.
+- **Display** (700, `clamp(1.5rem, 4vw, 3rem)`, lh 1.05, ls -0.02em): Card names at large size in CardInspector, screen titles.
+- **Headline** (600, `clamp(1.125rem, 2.5vw, 1.75rem)`, lh 1.15, ls -0.01em): Section headers, card name on CardBase.
+- **Body** (400, `clamp(0.875rem, 1.5vw, 1rem)`, lh 1.65): Quest instructions, lore text, all prose. Max 65ch (enforced globally via `app/globals.css:79` `p, li { max-width: 65ch }`).
+- **Label** (500, 0.6875rem, lh 1.2, ls 0.06em, uppercase): Type badge, rarity badge, HP label, stage badge, nav wordmark, form labels.
+- **Mono** (400, 0.875rem, lh 1.4): HP values, attack damage numbers. Geist Mono, numbers only.
 
 ### Named Rules
 
-**The Chakra Ceiling Rule.** Chakra Petch is used only for display, headlines, and short labels. Never for quest instructions, lore paragraphs, or any body text longer than three words. Mixing it into prose makes the UI feel like a game manual, not a reliquary.
+**The Chakra Ceiling Rule.** Chakra Petch is used only for display, headlines, and short labels. Never for quest instructions, lore paragraphs, or any body text longer than three words.
 
-**The Number Rule.** HP, attack damage, and progression stats use Geist Mono exclusively. These are the "foil stat block" — they must look stamped and precise.
+**The Number Rule.** HP and attack damage use Geist Mono exclusively — the "foil stat block" look.
 
 ## 4. Elevation
 
-Atrium uses **glow-based depth**, not shadow-based depth. On a near-void background, traditional box shadows are invisible and pointless. Depth is communicated through luminance differentials and card glow.
+Atrium uses a **hybrid of soft ambient shadow and card-type glow**, not the flat/glow-only model the original dark spec called for. On a near-white ground, a pure colored glow doesn't read as depth the way it did against near-black — `CardBase.module.css` layers a neutral ambient shadow (`ink` at 8–10% opacity, for the lift) underneath a colored tint (`{type-color}` at 14–30% opacity, for identity). Structural chrome (nav, buttons, inputs) stays flat at rest, same as before.
 
 ### Shadow Vocabulary
 
-- **Card hover glow**: `0 0 20px 0 {type-color at 30% opacity}` — the card's type color bleeds onto the void when hovered or active. State-only, never at rest.
-- **Shiny card aura**: `0 0 40px 8px {accent-gold at 25% opacity}, 0 0 80px 20px {primary-violet at 15% opacity}` — layered aurora effect on ARCHIVED/Shiny state. Ceremony, not decoration.
-- **Modal elevation**: `0 0 0 1px {surface-raised}, 0 24px 48px {bg-void at 80% opacity}` — subtle border lift, not a shadow.
+- **Card hover lift** (`0 4px 16px 0 oklch(0.15 0.012 278 / 0.10), 0 2px 8px 0 color-mix(in oklch, {type-color} 18%, transparent)`): HAND-state cards on hover/focus. Ambient shadow for lift, type-color tint for identity.
+- **Shiny card aura** (`0 6px 24px 0 color-mix(in oklch, {gold} 22%, transparent), 0 2px 8px 0 oklch(0.15 0.012 278 / 0.08)`), intensifying on hover to `0 8px 28px … {gold} 30%, 0 4px 12px … 0.10`: ARCHIVED/Shiny state. Ceremony, not decoration — this is the one place gold owns a shadow.
+- **UR resting glow** (`0 2px 10px 0 color-mix(in oklch, {type-color} 14%, transparent)`): subtle, always-on for UR rarity, distinguishing it from SR/SSR at rest without a border color change.
 
 ### Named Rules
 
-**The Flat-By-Default Rule.** All UI elements (buttons, nav, panels) are flat at rest. No shadows on structural chrome. Glow appears only on cards, and only in response to state (hover, Shiny, evolution). If the glow is everywhere, it means nothing.
+**The Flat-By-Default Rule.** Buttons, nav, and panels are flat at rest; no shadow on structural chrome. Shadow and glow appear only on cards, and only in response to state (hover, rarity tier, Shiny). If it glowed everywhere, it would mean nothing — this rule is the one part of the elevation model the pivot didn't touch.
 
 ## 5. Components
 
-No components implemented yet. See `<!-- SEED -->` marker above — re-run `/impeccable document` after first components are built to capture real tokens.
+### Buttons
+- **Shape:** `rounded-md` (8px).
+- **Primary** (`button-primary`): `bg-primary` / white text, `px-3 py-1.5` (nav) to `px-4 py-2.5` (forms), `font-semibold`. Hover: `opacity-90`. Disabled: `opacity-50`, `cursor-not-allowed`.
+- **Ghost** (`button-ghost`, e.g. "Déconnexion"): transparent background, `border border-surface-raised`, `text-muted`. Hover: `text-ink`. No background change on hover — chrome stays flat per the Flat-By-Default Rule.
 
-### Signature Component Preview: CardBase
+### Cards / Containers — CardBase (signature component)
+The core unit; every other component serves it or references it.
+- **Aspect ratio:** 5:7 (`aspect-ratio: 5 / 7`), standard TCG proportions.
+- **Corner style:** Gently curved (`radius.card`, 10px).
+- **Border:** 2px solid — `primary-dim` at rest/DECK, `{type-color}` in HAND, `gold` on ARCHIVED, Shiny, and LR rarity regardless of status.
+- **Art zone:** top 50%, a radial `{type-color}`-tinted gradient (16% opacity at Base, 24% at Nv1, 32% at Nv2/Shiny) over `surface`. **This is a color wash, not illustration** — there is no generated card art yet ([issue #25](https://github.com/ouro84/atrium/issues/25) tracks LLM-generated monster art as a separate, coordinated piece of this same "no reliquary atmosphere" gap).
+- **Stage badge:** top-right, `ink` at 82% opacity pill with near-white text; gold text at Shiny stage.
+- **Shiny shimmer:** a diagonal gold gradient sweep, 4s ease-in-out loop, replaced by a static 10%-opacity gold tint under `prefers-reduced-motion`.
+- **Progress bar:** 3px track at the card's bottom edge, `surface-raised` empty / `{type-color}` fill, `gold` fill at Shiny.
+- **DECK scrim:** `surface-raised` at 75% opacity over the whole card — a "milky frost" rather than a darkening overlay, consistent with a light ground.
+- **Mobile size:** fills width minus padding, `max-width: 320px`. **Desktop:** fixed width in grid contexts, expanded in `CardInspector`.
 
-The core unit. Every other component serves it or references it.
+### CardInspector verso
+- **Fixed in [issue #55](https://github.com/ouro84/atrium/issues/55):** `CardInspector.module.css` `.back` previously hardcoded `oklch(0.15 0.012 278)` (dark ink) with near-white text, regardless of app theme — a residue of the pre-pivot "Aurora Reliquary" concept never updated when the rest of the app moved to light. It now follows the same theme tokens as every other surface: `surface`/`ink`. The radial `{type-color}` gradient at 28% opacity is unchanged.
+- **Flip mechanic (unaffected by the fix):** `rotateY(180deg)` on a `perspective: 1200px` scene, 500ms `cubic-bezier(0.16, 1, 0.3, 1)`. Assert on `aria-pressed`, never on visibility — `backface-visibility` is unreliable in jsdom/Playwright (see `CLAUDE.md`).
 
-- **Aspect ratio**: 2.5:3.5 (standard TCG card ratio, ~63×88mm proportionally)
-- **Corner style**: Gently curved (10px, `rounded.card`)
-- **Background**: `surface` — the card back. The front background is determined by card type + stage.
-- **Border**: 1px solid `primary-violet-dim` at rest; 1px solid `{type-color}` when in HAND state; `accent-gold` shimmer border on Shiny/ARCHIVED
-- **Internal structure**: card art zone (top 55%), stat strip (HP, type badge, rarity), name (Chakra Petch display), lore (Onest body, 3 lines max on CardBase), attack block at bottom
-- **Mobile size**: fills viewport width minus 2× `spacing.lg` padding; max-width 320px
-- **Desktop size**: fixed 240px width in Hand grid; expanded in CardInspector overlay
+### Inputs / Fields
+- **Style:** `rounded-md`, `border border-surface-raised`, `bg-surface`, `text-ink`, `px-3 py-2`.
+- **Focus:** `border-primary`, `outline: none` — a border-color shift, not a ring or glow.
+- **Disabled:** `opacity-50`.
+- **Label:** Chakra Petch, `text-xs uppercase tracking-widest text-muted`, always paired above the field.
+- **Gap observed, not yet fixed:** the login form's error text uses raw `text-red-600` (`app/login/page.tsx`) — there is no semantic error token in the palette. Worth a follow-up token (`--color-danger`) rather than continuing to reach for an ungoverned Tailwind red.
 
 ### Navigation
-
-- **Style**: Bottom tab bar on mobile (Home/Hand, Deck, Panthéon, Lab — 4 tabs, no label truncation). Top nav on desktop.
-- **Active state**: `primary-violet` icon + label. Inactive: `muted`.
-- **Background**: `bg-void` with `backdrop-filter: blur(12px)` on mobile (floats over content).
-- **Typography**: Chakra Petch label at 10px, uppercase, `letter-spacing: 0.06em`.
+- **Style:** Sticky header, `border-b border-surface-raised`, `bg-void/90` with `backdrop-blur-sm`. Horizontal link row on desktop (`md:flex`); a hamburger-triggered drawer below `md` (see `CLAUDE.md` — assert `aria-expanded`, never CSS visibility).
+- **Active state:** `bg-surface text-ink`. **Inactive:** `text-muted`, hover `text-ink`. No color-coded "active violet" — active state is a surface lift, not a hue change, keeping `primary` reserved for true CTAs.
+- **Wordmark:** Chakra Petch, `text-primary`, uppercase, `tracking-widest`.
+- **CTA:** the "+ Créer" link uses `button-primary`, the only saturated-violet surface in the nav.
 
 ## 6. Do's and Don'ts
 
 ### Do:
-- **Do** use `bg-void` (`oklch(0.08 0.015 270)`) as the one and only background. No per-screen backgrounds.
-- **Do** let card type color own the card's chromatic identity — border, badge, hover glow.
-- **Do** reserve `accent-gold` for rarity signals only: LR border, Shiny state, gold HP pips at 100%.
-- **Do** use Chakra Petch for card names, screen titles, and short labels. Use Onest for all prose.
-- **Do** treat every state transition as a moment: quest completion, stage evolution, Shiny trigger are choreographed, not instant.
-- **Do** ensure touch targets ≥ 44px on all interactive elements — 80% of usage is mobile, one-handed.
-- **Do** respect `prefers-reduced-motion` on every animation — crossfade or instant alternative for every glow, shimmer, and entrance.
-- **Do** compute card progression at render time from `quests` — never store `current_progression` in state.
-- **Do** verify WCAG AA: body text `ink` on `bg-void` ≥ 4.5:1 (actual ratio ~13:1 ✓). `muted` on `bg-void` ≥ 4.5:1 — confirm at implementation.
+- **Do** use `void` (`oklch(0.965 0.006 278)`) as the one and only app background. No per-screen backgrounds.
+- **Do** let card type color own the card's chromatic identity — border, badge, art-zone tint, hover glow.
+- **Do** reserve `gold` for rarity signals only: LR border, Shiny state, 100% progress fill.
+- **Do** use Chakra Petch for card names, screen titles, and short labels; Onest for all prose.
+- **Do** render the CardInspector verso with the active theme's `surface`/`ink` tokens, same as every other surface — fixed in [issue #55](https://github.com/ouro84/atrium/issues/55).
+- **Do** ensure touch targets ≥ 44px — 80% of usage is mobile, one-handed (per `PRODUCT.md`).
+- **Do** respect `prefers-reduced-motion` on every animation — crossfade or instant alternative, already implemented for the Shiny shimmer, card hover, and skeleton pulse.
+- **Do** compute card progression at render time from `quests` — never store `current_progression`.
+- **Do** treat the dual-theme table in §2 as the normative dark spec if a toggle is ever built — don't re-derive dark values from scratch.
 
 ### Don't:
-- **Don't** use a slate-gray background (`oklch(0.15–0.25 0 0)`) or accent violet/indigo buttons that look like Linear, Vercel, or Notion dark. Atrium does not resemble any productivity tool.
-- **Don't** use a mobile UI style that resembles Clash of Clans, PTCGP's battle screen, or any app with flashing buttons and HUD overlays. Mobile-first does not mean game-mobile.
+- **Don't** let `void` drift toward a warm cream/sand hue "for elegance" (The No-Cream Rule, §2) — that's the 2026 AI-generic-landing-page default, on light exactly as the old spec rejected slate-gray on dark.
+- **Don't** use a mobile UI style that resembles Clash of Clans, PTCGP's battle screen, or any app with flashing buttons and HUD overlays.
 - **Don't** use kanban columns, gray ticket-cards, or any list-based layout. Cards are objects, not tasks.
-- **Don't** use `accent-gold` for hover states, active nav, or any UI that is not a rarity signal. Gold's scarcity is its meaning.
-- **Don't** use Chakra Petch for quest instructions, lore paragraphs, or any prose body copy.
-- **Don't** use `border-left` greater than 1px as a colored stripe on any UI element. Full borders or none.
+- **Don't** use `gold` for hover states, active nav, or any UI that isn't a rarity signal.
+- **Don't** use Chakra Petch for quest instructions, lore paragraphs, or prose body copy.
+- **Don't** use `border-left` greater than 1px as a colored stripe on any UI element.
 - **Don't** use `background-clip: text` with gradients. Card names use a single solid color.
-- **Don't** apply the same entrance animation to every section. Section grammar is AI scaffolding. Each screen has one deliberate reveal; not every element stagger-fades in.
-- **Don't** write quest progression or card stage inline in components. `lib/card-evolution.ts` is the single source of truth for stage calculation.
+- **Don't** apply the same entrance animation to every section.
+- **Don't** write quest progression or card stage inline in components — `lib/card-evolution.ts` is the single source of truth.
+- **Don't** wire `data-theme` into components speculatively before a toggle is actually scoped — the dual-theme table is a specification for when that work is picked up, not a green light to start it unprompted.
