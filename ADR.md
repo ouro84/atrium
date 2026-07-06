@@ -55,9 +55,9 @@
   * **Optimisation des minutes (repo privé, quota 2000 min/mois) :** (1) `concurrency: cancel-in-progress` sur `ci.yml`/`rls.yml` — annule les runs obsolètes ; (2) `paths-ignore` (`**/*.md`, `docs/**`, `.env.example`) — un changement doc-only ne lance pas la CI ; (3) job `e2e` **uniquement sur PR** (`if: github.event_name == 'pull_request'`) — le push sur `main` ne relance que `test` ; (4) `rls-db` déplacé dans `rls.yml`, déclenché **par chemin** (surface RLS : `supabase/**`, `lib/__tests__/rls.integration.test.ts`, `lib/scope.ts`) car le job Docker Supabase (~4 min) est le plus coûteux et RLS change rarement ; (5) smoke cron **hebdomadaire** (lundi) — le smoke post-déploiement couvre la fraîcheur à chaque deploy. Estimé : ~530 → ~130 min/mois.
 
 ## ADR-06 — Stratégie de Tests
-* **Contexte :** La logique métier (calcul de stade d'évolution, validation du schéma LLM, règles de gestion de la Main) doit être couverte sans nécessiter un navigateur ni une base de données active.
+* **Contexte :** La logique métier (calcul de stade d'évolution, validation du schéma LLM, règles de gestion de l'Exposition) doit être couverte sans nécessiter un navigateur ni une base de données active.
 * **Décision :** **Vitest** (tests unitaires et d'intégration) + **Playwright** (tests e2e — livré, issue #19).
-* **Justification :** Vitest s'intègre nativement dans l'écosystème Vite/Next.js, syntaxe identique à Jest. La logique dans `lib/` (notamment `card-evolution.ts`) est testable en unitaire pur. Playwright couvre les parcours critiques (création, gestion Main, auth, isolation, smoke prod).
+* **Justification :** Vitest s'intègre nativement dans l'écosystème Vite/Next.js, syntaxe identique à Jest. La logique dans `lib/` (notamment `card-evolution.ts`) est testable en unitaire pur. Playwright couvre les parcours critiques (création, gestion Exposition, auth, isolation, smoke prod).
 * **Alternatives écartées :**
   * *Jest* : fonctionnellement identique à Vitest mais moins bien intégré dans l'écosystème Vite — configuration supplémentaire inutile.
   * *Cypress* : e2e valable mais plus lourd à configurer que Playwright, DX inférieure.
@@ -66,7 +66,7 @@
   2. `lib/gemini.ts` — validation du schéma JSON retourné (unitaire, Phase 1)
   3. Parcours e2e (Playwright) — **livré (issue #19)** : auth (login/logout/protection), parcours complet (pioche→quêtes→Panthéon), isolation RLS, smoke prod.
 * **Suite de régression déploiement (issue #26, PR #28) :** catalogue QA rejoué à chaque déploiement, cas passants ET non-passants, mappé au pipeline (CI bloquant / smoke post-deploy / checklist manuelle). Ajouts :
-  * **Intégration Server Actions** (`lib/actions.test.ts`) via mock Supabase chaînable+thenable partagé (`lib/__tests__/supabase-mock.ts`) : RG-01 (Main pleine), RG-06 (delete `count:'exact'`), auto-archive, garde de session.
+  * **Intégration Server Actions** (`lib/actions.test.ts`) via mock Supabase chaînable+thenable partagé (`lib/__tests__/supabase-mock.ts`) : RG-01 (Exposition pleine), RG-06 (delete `count:'exact'`), auto-archive, garde de session.
   * **Routes API** : `app/api/generate` (matrice 400/401/503/500/201 + compensation + ordre auth-avant-LLM), `app/auth/confirm` (verifyOtp + redirections + anti open-redirect).
   * **`generateCard`** : logique de retry (1 retry / 2s) avec fake timers.
   * **Composants** (Testing Library) : `CardBase`, `CardInspector`, `HandClient` — états loading/error/empty, interactions, ARIA (a11y sans dépendance axe).
@@ -85,7 +85,7 @@
   * Logique de garde pure et testable (`lib/auth-guard.ts` → `guardDecision`) consommée par le middleware ; `/api/*` non authentifié → 401, autres routes protégées → redirect `/login`.
   * `SUPABASE_SECRET_KEY` (clé service, bypass RLS) réservée au serveur/tests (`e2e/helpers/admin.ts`) — jamais côté client.
   * Reset password via `resetPasswordForEmail` → `/auth/confirm` (`verifyOtp`) → `/reset-password` : **exige** la config du template email + Redirect URLs Supabase (voir Prérequis de déploiement).
-  * **Anti open-redirect (PR #28) :** le paramètre `next` de `/auth/confirm` n'est accepté que s'il est un chemin relatif même-origine (commence par `/` et pas par `//`) ; sinon fallback `/hand`. Empêche un `next=//evil.com` ou une URL absolue de détourner la redirection post-`verifyOtp`.
+  * **Anti open-redirect (PR #28) :** le paramètre `next` de `/auth/confirm` n'est accepté que s'il est un chemin relatif même-origine (commence par `/` et pas par `//`) ; sinon fallback `/exposition`. Empêche un `next=//evil.com` ou une URL absolue de détourner la redirection post-`verifyOtp`.
   * Migration d'activation destructive (PURGE de `cards`) — voir Prérequis de déploiement.
 
 ---
