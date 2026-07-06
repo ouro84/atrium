@@ -9,7 +9,7 @@
 
 ## 🔄 La Core Loop (Boucle Principale)
 1. **L'Invocation :** L'utilisateur saisit un *Titre* et une *Catégorie*. Un LLM génère une fiche monstre complète, une liste de matériel requise et une To-Do list de quêtes tutorées.
-2. **La Main :** L'utilisateur gère ses projets actifs depuis sa "Main" (maximum 5 cartes simultanées).
+2. **L'Exposition :** L'utilisateur gère ses projets actifs depuis son "Exposition" (maximum 5 cartes simultanées).
 3. **L'Évolution :** Cocher les quêtes fait gagner de l'XP à la carte, modifiant son nom, son lore et son visuel en direct.
 4. **Le Panthéon :** À 100%, la carte devient holographique (Shiny) et rejoint définitivement le classeur des projets terminés.
 
@@ -18,19 +18,19 @@
 ## 📖 User Stories — Parcours Critiques MVP
 
 ### US-01 — Création de carte
-**Given** l'utilisateur est sur l'écran Laboratoire  
+**Given** l'utilisateur est sur l'écran Atelier  
 **When** il saisit un Titre et une Catégorie et valide  
-**Then** un appel Gemini Flash est déclenché côté serveur → la carte générée (nom, lore, quêtes, matériel, rareté, HP) est insérée en base avec le statut `DECK` → l'utilisateur est redirigé vers le Deck où la nouvelle carte est visible → en cas d'échec LLM après retry, un message d'erreur s'affiche et aucune carte n'est créée.
+**Then** un appel Gemini Flash est déclenché côté serveur → la carte générée (nom, lore, quêtes, matériel, rareté, HP) est insérée en base avec le statut `DECK` → l'utilisateur est redirigé vers la Réserve où la nouvelle carte est visible → en cas d'échec LLM après retry, un message d'erreur s'affiche et aucune carte n'est créée.
 
-### US-02 — Piocher une carte
-**Given** la Main contient moins de 5 cartes et l'utilisateur est sur l'écran Deck  
-**When** il clique sur "Piocher" sur une carte en `DECK`  
-**Then** le statut de la carte passe à `HAND` → elle disparaît du Deck → elle apparaît dans la Main → ses quêtes et son matériel sont dégelés et interactifs.
+### US-02 — Exposer une carte
+**Given** l'Exposition contient moins de 5 cartes et l'utilisateur est sur l'écran Réserve  
+**When** il clique sur "Exposer" sur une carte en `DECK`  
+**Then** le statut de la carte passe à `HAND` → elle disparaît de la Réserve → elle apparaît dans l'Exposition → ses quêtes et son matériel sont dégelés et interactifs.
 
-### US-03 — Main pleine
-**Given** la Main contient exactement 5 cartes  
-**When** l'utilisateur tente de piocher une carte depuis le Deck  
-**Then** l'action est bloquée → un message indique que la Main est pleine et qu'il faut libérer un emplacement → les boutons "Mettre en pause" sur les cartes en Main deviennent visuellement mis en avant.
+### US-03 — Exposition pleine
+**Given** l'Exposition contient exactement 5 cartes  
+**When** l'utilisateur tente d'exposer une carte depuis la Réserve  
+**Then** l'action est bloquée → un message indique que l'Exposition est pleine et qu'il faut libérer un emplacement → les boutons "Remiser" sur les cartes en Exposition deviennent visuellement mis en avant.
 
 ### US-04 — Progression et évolution
 **Given** une carte est en `HAND` et l'utilisateur coche une quête dans l'Inspecteur de carte  
@@ -40,7 +40,7 @@
 ### US-05 — Complétion et passage au Panthéon
 **Given** une carte est en `HAND` avec N-1 quêtes cochées sur N  
 **When** l'utilisateur coche la dernière quête  
-**Then** toutes les quêtes sont cochées → le statut passe à `ARCHIVED` → l'effet Shiny/holographique est appliqué → la carte quitte la Main → elle apparaît dans l'écran Panthéon → la Main libère un emplacement.
+**Then** toutes les quêtes sont cochées → le statut passe à `ARCHIVED` → l'effet Shiny/holographique est appliqué → la carte quitte l'Exposition → elle apparaît dans l'écran Panthéon → l'Exposition libère un emplacement.
 
 ---
 
@@ -53,20 +53,20 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 ```
 [Création LLM]
      ↓
-   DECK ──── pioche ────→ HAND ──── 100% cochées ────→ ARCHIVED (Panthéon)
-     │                     │
-  suppression          retour DECK
-  définitive           (pause)
+   DECK ──── exposition ────→ HAND ──── 100% cochées ────→ ARCHIVED (Panthéon)
+     │                          │
+  suppression               retour DECK
+  définitive                (remise)
 ```
 
-### Gestion de la Main & Anti-Triche
-* **RG-01 — Limite de la Main :** L'état `HAND` ne peut contenir que 5 cartes simultanément au maximum.
-* **RG-02 — Main pleine :** Pour piocher une carte du Deck quand la Main est pleine, l'utilisateur doit d'abord libérer un emplacement en **remettant une carte en pause** (HAND → DECK) ou en **la complétant** (HAND → ARCHIVED à 100%). Il n'y a pas d'autre option — pas de suppression depuis la Main.
-* **RG-03 — Gel du Deck :** Une carte en état `DECK` a ses quêtes et son matériel gelés. Aucune interaction possible sans la piocher en Main.
-* **RG-06 — Suppression :** Une carte ne peut être supprimée définitivement **que depuis le Deck** (`DECK`). Une carte en `HAND` ou en `ARCHIVED` ne peut pas être supprimée. Cette contrainte protège contre le misclic sur un projet actif et rend le Panthéon immuable.
+### Gestion de l'Exposition & Anti-Triche
+* **RG-01 — Limite de l'Exposition :** L'état `HAND` ne peut contenir que 5 cartes simultanément au maximum.
+* **RG-02 — Exposition pleine :** Pour exposer une carte de la Réserve quand l'Exposition est pleine, l'utilisateur doit d'abord libérer un emplacement en **remisant une carte** (HAND → DECK) ou en **la complétant** (HAND → ARCHIVED à 100%). Il n'y a pas d'autre option — pas de suppression depuis l'Exposition.
+* **RG-03 — Gel de la Réserve :** Une carte en état `DECK` a ses quêtes et son matériel gelés. Aucune interaction possible sans l'exposer.
+* **RG-06 — Suppression :** Une carte ne peut être supprimée définitivement **que depuis la Réserve** (`DECK`). Une carte en `HAND` ou en `ARCHIVED` ne peut pas être supprimée. Cette contrainte protège contre le misclic sur un projet actif et rend le Panthéon immuable.
 
 ### Génération LLM — Deux axes indépendants
-* **RG-04a — La Rareté = Difficulté Technique :** La rareté est évaluée par le LLM selon le niveau de compétence requis pour réaliser le projet, **indépendamment du nombre d'étapes** — **sauf** si l'utilisateur la saisit au Laboratoire (champ « Options avancées », issue #20) : la valeur saisie est alors **forcée** (écrase la sortie LLM) et injectée comme *hint* dans le prompt pour garder le lore/les noms cohérents. Le LLM ne décide que si le champ est vide. Elle détermine le traitement visuel de la carte (bordures, effets dorés, parallaxe).
+* **RG-04a — La Rareté = Difficulté Technique :** La rareté est évaluée par le LLM selon le niveau de compétence requis pour réaliser le projet, **indépendamment du nombre d'étapes** — **sauf** si l'utilisateur la saisit à l'Atelier (champ « Options avancées », issue #20) : la valeur saisie est alors **forcée** (écrase la sortie LLM) et injectée comme *hint* dans le prompt pour garder le lore/les noms cohérents. Le LLM ne décide que si le champ est vide. Elle détermine le traitement visuel de la carte (bordures, effets dorés, parallaxe).
   * `SR` — Facile, compétences courantes (ex: changer une ampoule).
   * `SSR` — Technique, demande de l'attention ou un apprentissage (ex: poser de l'enduit, monter une cuisine IKEA).
   * `UR` — Expert, risque d'erreur élevé ou outil spécialisé requis.
@@ -88,7 +88,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
   > - 4–9 quêtes → Base → Nv1 → Shiny (Nv2 inaccessible)
   > - 10+ quêtes → Base → Nv1 → Nv2 → Shiny
 
-* **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$), évalués par le LLM — **sauf** si l'utilisateur saisit une durée au Laboratoire (« Options avancées », issue #20) : alors `hp = round(durée_heures × 10)` **forcé** (durée décimale acceptée, ex. 1,5 h → 15 HP), et la durée est injectée comme *hint* dans le prompt. Le LLM ne décide que si le champ est vide.
+* **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$), évalués par le LLM — **sauf** si l'utilisateur saisit une durée à l'Atelier (« Options avancées », issue #20) : alors `hp = round(durée_heures × 10)` **forcé** (durée décimale acceptée, ex. 1,5 h → 15 HP), et la durée est injectée comme *hint* dans le prompt. Le LLM ne décide que si le champ est vide.
 
 ### Isolation multi-utilisateur
 * **RG-08 — Isolation par utilisateur :** Toute `card` / `quest` / `material` est liée à `user_id = auth.uid()`. RLS active sur les 3 tables (policies `for all using/with check`). Aucune requête ne retourne les données d'un autre utilisateur. Insert sans session = refusé. Migration d'activation : PURGE complète de la table `cards` (suppression inconditionnelle — cascade sur `quests`/`materials`) avant activation de RLS ; les données v1 (`user_id` NULL) sont jetables.
@@ -173,7 +173,7 @@ L'API Gemini Flash est appelée en mode JSON strict (`response_mime_type: "appli
 
 ### Formulaire avancé — forçage utilisateur (issue #20)
 
-L'écran Laboratoire expose une section repliée « Options avancées » avec 3 champs **optionnels** :
+L'écran Atelier expose une section repliée « Options avancées » avec 3 champs **optionnels** :
 
 | Champ | Effet si renseigné | Fallback si vide |
 |-------|--------------------|------------------|
