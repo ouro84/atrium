@@ -10,13 +10,14 @@
 
 ## Global Constraints
 
-- Cap carte conservé : `components/card/CardBase.module.css` (`.card { max-width: 320px }`, `.skeleton` idem) — **ne pas toucher**, RG visuelle déjà correcte pour "cartes nettes à ≤320px" quelle que soit la largeur de la colonne (le composant s'auto-limite).
+- Ce plan cible les chemins **post-issue #34** (déjà exécutée sur cette branche) : `/exposition` (`ExpositionClient.tsx`), `/reserve`, `/atelier`, libellés "Exposition"/"Réserve"/"Panthéon" dans `AppNav`.
+- Cap carte conservé : `components/card/CardBase.module.css` (`.card { max-width: 320px }`, `.skeleton` idem) — **ne pas toucher**, le composant s'auto-limite quelle que soit la largeur de la colonne.
 - Tailwind v4 CSS-first : tout nouveau token va dans `@theme` (`app/globals.css`), **jamais** de `tailwind.config.js/ts`.
 - Toute classe de breakpoint/container ajoutée doit être vérifiée contre la doc Tailwind v4 (les exemples en ligne sont majoritairement v3 — piège documenté dans CLAUDE.md).
 - `CardInspector` (drawer plein écran mobile) : déjà conforme, **hors périmètre**, ne pas y toucher.
-- État vide/loading/error existants sur `/hand`, `/deck`, `/pantheon` : ne pas régresser (RG "Trois états UI minimum" de CLAUDE.md).
+- États vide/loading/error existants sur `/exposition`, `/reserve`, `/pantheon` : ne pas régresser (RG "Trois états UI minimum" de CLAUDE.md).
 - Tests de comportement de drawer/hamburger : asserter sur `aria-expanded`, jamais sur une visibilité CSS (cohérent avec le piège flip recto/verso de `CardInspector` documenté dans CLAUDE.md — jsdom n'évalue pas les media queries).
-- ⚠️ Ce plan cible les noms de fichiers/routes **actuels** (`app/hand`, `app/deck`, `app/lab`, `HandClient.tsx`). Si le renommage vocabulaire de l'issue #34 est exécuté **avant** ce plan, les chemins et libellés ci-dessous doivent être adaptés (`app/exposition`, `app/reserve`, `ExpositionClient.tsx`, libellés "Exposition"/"Réserve") avant d'appliquer les diffs. Voir la note de fin de plan.
+- Ne pas renommer `pickCard`/`pauseCard`/`deleteCard`/`ExpositionClient`/`remiserCardAction` ni toucher au vocabulaire déjà en place (issue #34) — ce plan est strictement présentation/layout.
 
 ---
 
@@ -24,9 +25,9 @@
 
 **Files:**
 - Modify: `app/globals.css:3-42` (bloc `@theme`)
-- Modify: `components/ui/AppNav.tsx:17-19`
-- Modify: `components/card/HandClient.tsx:20,32`
-- Modify: `app/deck/page.tsx:63,74`
+- Modify: `components/ui/AppNav.tsx:19`
+- Modify: `components/card/ExpositionClient.tsx:20,32`
+- Modify: `app/reserve/page.tsx:63,74`
 - Modify: `app/pantheon/page.tsx:16,25,35`
 
 **Interfaces:**
@@ -79,64 +80,64 @@ Remplacer par :
       >
 ```
 
-- [ ] **Step 3: Élargir le container de `HandClient.tsx` (état vide + état plein)**
+- [ ] **Step 3: Élargir le container de `ExpositionClient.tsx` (état vide + état plein)**
 
 Chercher :
 ```tsx
       <div className="mx-auto max-w-6xl px-6 py-12">
-        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Main</h1>
+        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Exposition</h1>
         <p className="text-sm text-muted">
-          Ta main est vide.{' '}
+          Ton exposition est vide.{' '}
 ```
 Remplacer par :
 ```tsx
       <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Main</h1>
+        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Exposition</h1>
         <p className="text-sm text-muted">
-          Ta main est vide.{' '}
+          Ton exposition est vide.{' '}
 ```
 
 Chercher :
 ```tsx
       <div className="mx-auto max-w-6xl px-6 py-12">
         <div className="mb-8 flex items-center justify-between">
-          <h1 className="font-display text-xl font-semibold text-ink">Main</h1>
+          <h1 className="font-display text-xl font-semibold text-ink">Exposition</h1>
 ```
 Remplacer par :
 ```tsx
       <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
         <div className="mb-8 flex items-center justify-between">
-          <h1 className="font-display text-xl font-semibold text-ink">Main</h1>
+          <h1 className="font-display text-xl font-semibold text-ink">Exposition</h1>
 ```
 
-- [ ] **Step 4: Élargir le container de `app/deck/page.tsx` (état vide + état plein)**
+- [ ] **Step 4: Élargir le container de `app/reserve/page.tsx` (état vide + état plein)**
 
 Chercher :
 ```tsx
       <div className="mx-auto max-w-6xl px-6 py-12">
-        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Deck</h1>
+        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Réserve</h1>
         <p className="text-sm text-muted">
-          Ton deck est vide.{' '}
+          Ta réserve est vide.{' '}
 ```
 Remplacer par :
 ```tsx
       <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Deck</h1>
+        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Réserve</h1>
         <p className="text-sm text-muted">
-          Ton deck est vide.{' '}
+          Ta réserve est vide.{' '}
 ```
 
 Chercher :
 ```tsx
     <div className="mx-auto max-w-6xl px-6 py-12">
       <div className="mb-8 flex items-center justify-between">
-        <h1 className="font-display text-xl font-semibold text-ink">Deck</h1>
+        <h1 className="font-display text-xl font-semibold text-ink">Réserve</h1>
 ```
 Remplacer par :
 ```tsx
     <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
       <div className="mb-8 flex items-center justify-between">
-        <h1 className="font-display text-xl font-semibold text-ink">Deck</h1>
+        <h1 className="font-display text-xl font-semibold text-ink">Réserve</h1>
 ```
 
 - [ ] **Step 5: Élargir le container de `app/pantheon/page.tsx` (error + empty + plein)**
@@ -184,13 +185,13 @@ Remplacer par :
 
 - [ ] **Step 6: Vérifier qu'aucun test existant ne casse**
 
-Run: `npx vitest run components/card/HandClient.test.tsx`
+Run: `npx vitest run components/card/ExpositionClient.test.tsx`
 Expected: PASS (ces tests ne portent pas sur les classes CSS, seulement les rôles/texte)
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add app/globals.css components/ui/AppNav.tsx components/card/HandClient.tsx app/deck/page.tsx app/pantheon/page.tsx
+git add app/globals.css components/ui/AppNav.tsx components/card/ExpositionClient.tsx app/reserve/page.tsx app/pantheon/page.tsx
 git commit -m "feat: container fluide max-w-page (issue #22)"
 ```
 
@@ -199,13 +200,13 @@ git commit -m "feat: container fluide max-w-page (issue #22)"
 ### Task 2: Grilles responsive — paliers de colonnes supplémentaires
 
 **Files:**
-- Modify: `components/card/HandClient.tsx:38` (grille Main, max 5 cartes)
-- Modify: `app/deck/page.tsx:84` (grille Deck, nombre illimité)
+- Modify: `components/card/ExpositionClient.tsx:38` (grille Exposition, max 5 cartes)
+- Modify: `app/reserve/page.tsx:84` (grille Réserve, nombre illimité)
 - Modify: `app/pantheon/page.tsx:43` (grille Panthéon, nombre illimité)
 
 **Interfaces:** aucune — classes CSS uniquement.
 
-- [ ] **Step 1: Étendre la grille de `HandClient.tsx` (plafond 5 cartes → 5 colonnes max)**
+- [ ] **Step 1: Étendre la grille de `ExpositionClient.tsx` (plafond 5 cartes → 5 colonnes max)**
 
 Chercher :
 ```tsx
@@ -216,7 +217,7 @@ Remplacer par :
         <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" role="list">
 ```
 
-- [ ] **Step 2: Étendre la grille de `app/deck/page.tsx` (nombre illimité → jusqu'à 6 colonnes)**
+- [ ] **Step 2: Étendre la grille de `app/reserve/page.tsx` (nombre illimité → jusqu'à 6 colonnes)**
 
 Chercher :
 ```tsx
@@ -240,13 +241,13 @@ Remplacer par :
 
 - [ ] **Step 4: Vérifier qu'aucun test existant ne casse**
 
-Run: `npx vitest run components/card/HandClient.test.tsx`
+Run: `npx vitest run components/card/ExpositionClient.test.tsx`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add components/card/HandClient.tsx app/deck/page.tsx app/pantheon/page.tsx
+git add components/card/ExpositionClient.tsx app/reserve/page.tsx app/pantheon/page.tsx
 git commit -m "feat: ajoute des paliers xl/2xl aux grilles de cartes (issue #22)"
 ```
 
@@ -272,9 +273,9 @@ import { usePathname } from 'next/navigation';
 import { signOut } from '@/lib/auth-actions';
 
 const NAV_ITEMS = [
-  { href: '/hand',     label: 'Main' },
-  { href: '/deck',     label: 'Deck' },
-  { href: '/pantheon', label: 'Panthéon' },
+  { href: '/exposition', label: 'Exposition' },
+  { href: '/reserve',    label: 'Réserve' },
+  { href: '/pantheon',   label: 'Panthéon' },
 ] as const;
 
 export function AppNav() {
@@ -315,7 +316,7 @@ export function AppNav() {
 
         <div className="hidden items-center gap-2 md:flex">
           <Link
-            href="/lab"
+            href="/atelier"
             className="rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
             + Créer
@@ -375,7 +376,7 @@ export function AppNav() {
           </ul>
           <div className="mt-3 flex flex-col gap-2 border-t border-surface-raised pt-3">
             <Link
-              href="/lab"
+              href="/atelier"
               onClick={() => setOpen(false)}
               className="rounded-md bg-primary px-3 py-2 text-center text-sm font-semibold text-white transition-opacity hover:opacity-90"
             >
@@ -415,7 +416,7 @@ git commit -m "feat: hamburger + drawer mobile dans AppNav, token --z-sticky (is
 **Interfaces:**
 - Consumes: `AppNav` depuis `./AppNav` ; mock `next/navigation.usePathname` et `@/lib/auth-actions.signOut`.
 
-- [ ] **Step 1: Écrire le test (doit d'abord échouer si `AppNav.tsx` n'a pas encore le hamburger — sinon, si la Task 3 est déjà faite, il doit passer directement)**
+- [ ] **Step 1: Écrire le test**
 
 ```tsx
 // @vitest-environment jsdom
@@ -429,7 +430,7 @@ import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/hand' }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/exposition' }));
 vi.mock('@/lib/auth-actions', () => ({ signOut: vi.fn() }));
 
 import { AppNav } from './AppNav';
@@ -447,14 +448,14 @@ describe('AppNav — responsive', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ouvrir le menu' }));
 
     expect(screen.getByRole('button', { name: 'Fermer le menu' })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getAllByRole('link', { name: 'Deck' }).length).toBeGreaterThan(1);
+    expect(screen.getAllByRole('link', { name: 'Réserve' }).length).toBeGreaterThan(1);
   });
 
   it('cliquer un lien du drawer le referme', async () => {
     render(<AppNav />);
     await userEvent.click(screen.getByRole('button', { name: 'Ouvrir le menu' }));
 
-    const drawerLinks = screen.getAllByRole('link', { name: 'Deck' });
+    const drawerLinks = screen.getAllByRole('link', { name: 'Réserve' });
     await userEvent.click(drawerLinks[drawerLinks.length - 1]);
 
     expect(screen.getByRole('button', { name: 'Ouvrir le menu' })).toHaveAttribute('aria-expanded', 'false');
@@ -462,7 +463,7 @@ describe('AppNav — responsive', () => {
 
   it('les liens de nav principaux sont toujours présents dans le DOM', () => {
     render(<AppNav />);
-    expect(screen.getAllByRole('link', { name: 'Main' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'Exposition' }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: 'Panthéon' }).length).toBeGreaterThan(0);
   });
 });
@@ -517,7 +518,7 @@ test.describe('mobile (375px)', () => {
   test.use({ viewport: { width: 375, height: 800 } });
 
   test('hamburger présent, drawer ouvre/ferme, grille 2 colonnes, pas de scroll horizontal', async ({ page }) => {
-    await page.goto('/deck');
+    await page.goto('/reserve');
 
     const toggle = page.getByRole('button', { name: 'Ouvrir le menu' });
     await expect(toggle).toBeVisible();
@@ -546,10 +547,10 @@ test.describe('desktop large (1920px)', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
   test('hamburger absent, container borné, au moins 4 colonnes visibles', async ({ page }) => {
-    await page.goto('/deck');
+    await page.goto('/reserve');
 
     await expect(page.getByRole('button', { name: 'Ouvrir le menu' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Deck' }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Réserve' }).first()).toBeVisible();
 
     const items = page.locator('[role="list"] > li');
     const firstBox = await items.nth(0).boundingBox();
@@ -575,7 +576,7 @@ test.describe('desktop large (1920px)', () => {
 
 test.describe('redimensionnement', () => {
   test('aucun scroll horizontal à plusieurs largeurs', async ({ page }) => {
-    await page.goto('/deck');
+    await page.goto('/reserve');
 
     for (const width of [375, 480, 768, 1024, 1280, 1920]) {
       await page.setViewportSize({ width, height: 900 });
@@ -623,7 +624,7 @@ Expected: build réussi
 
 - [ ] **Step 4: Vérification visuelle manuelle**
 
-Lancer `npm run dev`, ouvrir `/hand`, `/deck`, `/pantheon` :
+Lancer `npm run dev`, ouvrir `/exposition`, `/reserve`, `/pantheon` :
 - Réduire la fenêtre à ~375px : hamburger visible, drawer ouvre/ferme, 2 colonnes, pas de scroll horizontal.
 - Élargir à ~1920px : hamburger disparaît sous `md`, nav complète visible, contenu s'étale jusqu'à ~1800px, ≥4 colonnes.
 - Redimensionner progressivement entre les deux : pas de saut brutal ni de scroll horizontal à aucun palier.
@@ -636,15 +637,3 @@ git commit -m "fix: ajustements de vérification finale UI responsive (issue #22
 ```
 
 (Ne créer ce commit que si la vérification manuelle a révélé un ajustement — sinon cette tâche ne produit aucun commit.)
-
----
-
-## Note d'intégration avec l'issue #34 (vocabulaire)
-
-Ce plan a été écrit contre les noms de fichiers/routes **actuels** (`/hand`, `/deck`, `/lab`, `HandClient.tsx`). Le plan de l'issue #34 (`docs/superpowers/plans/2026-07-06-vocabulaire-implementation.md`) réécrit **intégralement** ces mêmes fichiers (routes renommées en `/exposition`, `/reserve`, `/atelier`) en partant du contenu **avant** ce plan #22.
-
-Si les deux plans sont exécutés sur une même branche, l'ordre change le travail à faire :
-- **#22 puis #34 (recommandé)** : le plan #34 doit être ré-écrit après coup pour repartir du contenu produit par #22 (container fluide, grilles étendues, hamburger) — sinon ses étapes "réécrire le fichier entier" écrasent le travail de #22.
-- **#34 puis #22** : ce plan #22 doit être adapté en amont — chemins `app/hand` → `app/exposition`, `app/deck` → `app/reserve`, `HandClient.tsx` → `ExpositionClient.tsx`, libellés "Main"/"Deck" → "Exposition"/"Réserve" dans les diffs ci-dessus, et le lien `+ Créer` vers `/atelier`.
-
-Dans les deux cas, ne pas exécuter les deux plans "tels quels" en parallèle sans réconciliation — les diffs sur `AppNav.tsx`, `HandClient.tsx`/`ExpositionClient.tsx` et les pages `deck`/`reserve`/`pantheon` se chevauchent.
