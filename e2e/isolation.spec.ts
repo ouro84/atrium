@@ -17,10 +17,10 @@ test.afterAll(async () => {
 
 test("A ne voit jamais les cartes de B (RLS)", async ({ page }) => {
   // Session = compte A (storageState). B a une carte seedée côté serveur.
-  await page.goto('/deck');
-  await expect(page.getByRole('heading', { name: 'Deck' })).toBeVisible();
+  await page.goto('/reserve');
+  await expect(page.getByRole('heading', { name: 'Réserve' })).toBeVisible();
   await expect(page.getByText(B_CARD)).toHaveCount(0);
-  await page.goto('/hand');
-  await expect(page.getByRole('heading', { name: 'Main' })).toBeVisible();
+  await page.goto('/exposition');
+  await expect(page.getByRole('heading', { name: 'Exposition' })).toBeVisible();
   await expect(page.getByText(B_CARD)).toHaveCount(0);
 });
