@@ -62,4 +62,9 @@ describe('LoginPage', () => {
     expect(screen.queryByLabelText('Mot de passe')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Envoyer le lien' })).toBeInTheDocument();
   });
+
+  it('affiche le logo au-dessus du titre', () => {
+    render(<LoginPage />);
+    expect(screen.getByTestId('logo')).toBeInTheDocument();
+  });
 });

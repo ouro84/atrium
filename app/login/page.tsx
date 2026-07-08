@@ -3,6 +3,7 @@
 import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { Logo } from '@/components/ui/Logo';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -53,6 +54,7 @@ export default function LoginPage() {
 
   return (
     <div className="mx-auto max-w-sm px-6 py-16">
+      <Logo size={32} className="mb-3 text-primary" />
       <h1 className="font-display mb-2 text-2xl font-semibold tracking-tight text-ink">
         Atrium
       </h1>

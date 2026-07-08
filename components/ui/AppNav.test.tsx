@@ -50,4 +50,9 @@ describe('AppNav — responsive', () => {
     render(<AppNav />);
     expect(screen.getAllByRole('link', { name: 'Référentiels' }).length).toBeGreaterThan(0);
   });
+
+  it('affiche le logo à côté du texte "Atrium"', () => {
+    render(<AppNav />);
+    expect(screen.getByTestId('logo')).toBeInTheDocument();
+  });
 });
