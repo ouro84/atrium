@@ -209,20 +209,24 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
           </section>
 
           {/* Materials */}
-          <section aria-label="Materiaux">
+          <section aria-label="Matériaux">
             <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-widest text-muted">
               Materiaux
             </h2>
-            <ul className="flex flex-col gap-1.5" role="list">
-              {materials.map(mat => (
-                <li key={mat.id} className="flex items-center justify-between text-sm">
-                  <span className={mat.is_acquired ? 'text-muted line-through' : 'text-ink'}>
-                    {mat.name}
-                  </span>
-                  <span className="font-mono text-xs text-muted">{mat.quantity}</span>
-                </li>
-              ))}
-            </ul>
+            {materials.length === 0 ? (
+              <p className="text-sm text-muted">Aucun matériau requis.</p>
+            ) : (
+              <ul className="flex flex-col gap-1.5" role="list">
+                {materials.map(mat => (
+                  <li key={mat.id} className="flex items-center justify-between text-sm">
+                    <span className={mat.is_acquired ? 'text-muted line-through' : 'text-ink'}>
+                      {mat.name}
+                    </span>
+                    <span className="font-mono text-xs text-muted">{mat.quantity}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </div>
       </aside>
