@@ -65,40 +65,45 @@
   outline-offset: 2px;
 }
 
-/* ── Shiny state (applies on top of ARCHIVED) ─────────────────────────────── */
+/* ── Holo (UR) — light cosmetic dressing, independent of stage/status ────── */
 
-.cardShiny {
+.cardHolo {
   border-color: oklch(0.55 0.180 55); /* accent-gold */
-  box-shadow:
-    0 6px 24px 0 color-mix(in oklch, oklch(0.55 0.180 55) 22%, transparent),
-    0 2px 8px 0 oklch(0.15 0.012 278 / 0.08);
+  box-shadow: 0 2px 10px 0 color-mix(in oklch, oklch(0.55 0.180 55) 18%, transparent);
 }
 
-.cardShiny:hover,
-.cardShiny:focus-visible {
-  transform: translateY(-2px);
-  box-shadow:
-    0 8px 28px 0 color-mix(in oklch, oklch(0.55 0.180 55) 30%, transparent),
-    0 4px 12px 0 oklch(0.15 0.012 278 / 0.10);
-}
-
-/* ── Rarity: LR — gold border always ─────────────────────────────────────── */
-
-.cardLr {
-  border-color: oklch(0.55 0.180 55); /* accent-gold */
-}
-
-.cardLr.cardHand:hover,
-.cardLr.cardHand:focus-visible {
+.cardHolo.cardHand:hover,
+.cardHolo.cardHand:focus-visible {
   box-shadow:
     0 4px 16px 0 oklch(0.15 0.012 278 / 0.10),
     0 2px 8px 0 color-mix(in oklch, oklch(0.55 0.180 55) 28%, transparent);
 }
 
-/* ── Rarity: UR — subtle resting glow ────────────────────────────────────── */
+/* ── Holo Suprême (LR) — full two-layer aura + pointer parallax ──────────── */
 
-.cardUr.cardHand {
-  box-shadow: 0 2px 10px 0 color-mix(in oklch, var(--card-type-color) 14%, transparent);
+.cardHoloSupreme {
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
+
+  border-color: oklch(0.55 0.180 55); /* accent-gold */
+  box-shadow:
+    0 0 40px 8px color-mix(in oklch, oklch(0.55 0.180 55) 25%, transparent),
+    0 0 80px 20px color-mix(in oklch, oklch(0.45 0.210 278) 15%, transparent);
+  transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transition:
+    transform 120ms ease-out,
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cardHoloSupreme.cardHand:hover,
+.cardHoloSupreme.cardHand:focus-visible,
+.cardHoloSupreme.cardArchived:hover,
+.cardHoloSupreme.cardArchived:focus-visible {
+  transform: translateY(-2px) perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  box-shadow:
+    0 0 48px 10px color-mix(in oklch, oklch(0.55 0.180 55) 30%, transparent),
+    0 0 90px 24px color-mix(in oklch, oklch(0.45 0.210 278) 18%, transparent);
 }
 
 /* ── Reduced motion ───────────────────────────────────────────────────────── */
@@ -111,15 +116,18 @@
   .cardHand:hover,
   .cardHand:focus-visible,
   .cardArchived:hover,
-  .cardArchived:focus-visible,
-  .cardShiny:hover,
-  .cardShiny:focus-visible {
+  .cardArchived:focus-visible {
     transform: none;
     box-shadow: none;
   }
 
-  .cardShiny {
-    box-shadow: none;
+  .cardHoloSupreme,
+  .cardHoloSupreme.cardHand:hover,
+  .cardHoloSupreme.cardHand:focus-visible,
+  .cardHoloSupreme.cardArchived:hover,
+  .cardHoloSupreme.cardArchived:focus-visible {
+    /* Static fallback: aura stays (it's not motion), parallax tilt is removed. */
+    transform: none;
   }
 
   .cardHand:hover {
@@ -152,8 +160,7 @@
     oklch(0.990 0.004 278);
 }
 
-.card[data-stage='nv2'] .artZone,
-.card[data-stage='shiny'] .artZone {
+.card[data-stage='nv2'] .artZone {
   background:
     radial-gradient(
       ellipse at 50% 35%,
@@ -163,9 +170,9 @@
     oklch(0.990 0.004 278);
 }
 
-/* ── Shiny shimmer overlay ────────────────────────────────────────────────── */
+/* ── Holo shimmer overlay (UR + LR — rarity dressing, independent of stage) ── */
 
-.shinyShimmer::after {
+.holoShimmer::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -176,17 +183,17 @@
     transparent 70%
   );
   background-size: 300% 300%;
-  animation: shinyMove 4s ease-in-out infinite;
+  animation: holoMove 4s ease-in-out infinite;
 }
 
-@keyframes shinyMove {
+@keyframes holoMove {
   0%   { background-position: 150% 150%; }
   50%  { background-position: -50% -50%; }
   100% { background-position: 150% 150%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shinyShimmer::after {
+  .holoShimmer::after {
     animation: none;
     background: color-mix(in oklch, oklch(0.55 0.180 55) 10%, transparent);
     background-size: auto;
@@ -211,11 +218,6 @@
   backdrop-filter: blur(4px);
   line-height: 1.4;
   white-space: nowrap;
-}
-
-.card[data-stage='shiny'] .stageBadge {
-  color: oklch(0.55 0.180 55); /* accent-gold */
-  background: oklch(0.15 0.012 278 / 0.88);
 }
 
 /* ── Content area ─────────────────────────────────────────────────────────── */
@@ -379,7 +381,7 @@
   transition: transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.progressShiny {
+.progressHoloSupreme {
   background: oklch(0.55 0.180 55); /* accent-gold */
 }
 

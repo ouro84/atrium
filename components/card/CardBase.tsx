@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from 'react';
 import type { Card, CardStage, CardType } from '@/types';
+import { getShineTier } from '@/lib/card-evolution';
 import styles from './CardBase.module.css';
 
 export const TYPE_COLORS: Record<CardType, string> = {
@@ -23,10 +24,9 @@ const TYPE_LABELS: Record<CardType, string> = {
 };
 
 const STAGE_LABELS: Record<CardStage, string> = {
-  base:  'Base',
-  nv1:   'Nv. 1',
-  nv2:   'Nv. 2',
-  shiny: 'Shiny ✦',
+  base: 'Base',
+  nv1:  'Nv. 1',
+  nv2:  'Nv. 2',
 };
 
 interface CardStyle extends CSSProperties {
@@ -46,7 +46,6 @@ export interface CardBaseProps {
 function getStageContent(card: Card, stage: CardStage): { name: string; lore: string } {
   switch (stage) {
     case 'nv2':
-    case 'shiny':
       return {
         name: card.name_nv2 ?? card.name_nv1 ?? card.name_base,
         lore: card.lore_nv2 ?? card.lore_nv1 ?? card.lore_base,
@@ -78,9 +77,9 @@ export function CardBase({
   const isHand     = card.status === 'HAND';
   const isDeck     = card.status === 'DECK';
   const isArchived = card.status === 'ARCHIVED';
-  const isShiny    = stage === 'shiny';
-  const isLr       = card.rarity === 'LR';
-  const isUr       = card.rarity === 'UR';
+  const shineTier      = getShineTier(card.rarity);
+  const isHolo         = shineTier === 'holo';
+  const isHoloSupreme  = shineTier === 'holo-supreme';
   const isClickable = isHand || isArchived;
 
   const cardStyle: CardStyle = {
@@ -90,12 +89,11 @@ export function CardBase({
 
   const classNames = [
     styles.card,
-    isHand     && styles.cardHand,
-    isDeck     && styles.cardDeck,
-    isArchived && styles.cardArchived,
-    isShiny    && styles.cardShiny,
-    isLr       && styles.cardLr,
-    isUr       && styles.cardUr,
+    isHand         && styles.cardHand,
+    isDeck         && styles.cardDeck,
+    isArchived     && styles.cardArchived,
+    isHolo         && styles.cardHolo,
+    isHoloSupreme  && styles.cardHoloSupreme,
     className,
   ].filter(Boolean).join(' ');
 
@@ -106,21 +104,41 @@ export function CardBase({
     }
   }
 
+  // Holo Suprême (LR) only: pointer-driven tilt. Bypassed under prefers-reduced-motion
+  // (spec requires a static fallback — aura without parallax).
+  function handlePointerMove(e: React.PointerEvent<HTMLElement>) {
+    if (!isHoloSupreme || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    e.currentTarget.style.setProperty('--tilt-x', `${((0.5 - py) * 14).toFixed(2)}deg`);
+    e.currentTarget.style.setProperty('--tilt-y', `${((px - 0.5) * 14).toFixed(2)}deg`);
+  }
+
+  function handlePointerLeave(e: React.PointerEvent<HTMLElement>) {
+    if (!isHoloSupreme) return;
+    e.currentTarget.style.setProperty('--tilt-x', '0deg');
+    e.currentTarget.style.setProperty('--tilt-y', '0deg');
+  }
+
   return (
     <article
       style={cardStyle}
       data-status={card.status.toLowerCase()}
       data-stage={stage}
       data-rarity={card.rarity.toLowerCase()}
+      data-shine={shineTier}
       className={classNames}
       onClick={isClickable ? onClick : undefined}
       role={isClickable && onClick ? 'button' : undefined}
       tabIndex={isClickable && onClick ? 0 : undefined}
       onKeyDown={isClickable ? handleKeyDown : undefined}
+      onPointerMove={isHoloSupreme ? handlePointerMove : undefined}
+      onPointerLeave={isHoloSupreme ? handlePointerLeave : undefined}
       aria-label={`${name} — ${TYPE_LABELS[card.type]}, ${card.rarity}, ${card.hp} HP`}
     >
       {/* Art zone */}
-      <div className={[styles.artZone, isShiny ? styles.shinyShimmer : ''].filter(Boolean).join(' ')}>
+      <div className={[styles.artZone, (isHolo || isHoloSupreme) ? styles.holoShimmer : ''].filter(Boolean).join(' ')}>
         <span className={styles.stageBadge} aria-hidden="true">
           {STAGE_LABELS[stage]}
         </span>
@@ -162,7 +180,7 @@ export function CardBase({
       {/* Progress bar */}
       <div className={styles.progressTrack} role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} aria-label={`Progression : ${questsCompleted}/${questsTotal} quêtes`}>
         <div
-          className={[styles.progressFill, isShiny ? styles.progressShiny : ''].filter(Boolean).join(' ')}
+          className={[styles.progressFill, isHoloSupreme ? styles.progressHoloSupreme : ''].filter(Boolean).join(' ')}
         />
       </div>
 

@@ -1,6 +1,6 @@
 # Contexte projet — Atrium
 
-> Dernière mise à jour : 2026-07-03
+> Dernière mise à jour : 2026-07-08
 > Stack : Next.js (App Router) + TypeScript Strict + Supabase + Vercel + Tailwind CSS v4 + Gemini Flash
 
 ---
@@ -64,7 +64,7 @@ atrium/
 │   ├── page.tsx                # Redirect vers /exposition
 │   ├── exposition/page.tsx     # Écran Exposition (5 cartes actives) — Server Component
 │   ├── reserve/page.tsx        # Écran Réserve (idées en attente) — Server Component
-│   ├── pantheon/page.tsx       # Écran Panthéon (cartes Shiny) — Server Component
+│   ├── pantheon/page.tsx       # Écran Panthéon (cartes ARCHIVED, stade réel + habillage Holo/Holo Suprême) — Server Component
 │   ├── atelier/page.tsx        # Écran Atelier (création) — Client Component
 │   ├── login/page.tsx          # Connexion email/mdp + mot de passe oublié — Client Component
 │   ├── reset-password/page.tsx # Définir un nouveau mot de passe — Client Component
@@ -177,7 +177,9 @@ Format : `type: description courte`
 
 **`current_progression` n'existe pas en base** — La progression d'une carte n'est jamais stockée. Elle se calcule toujours depuis `quests` : `COUNT(*) FILTER (WHERE is_completed = true) / COUNT(*)`. Ne jamais créer ce champ ni le cacher dans un state React non synchronisé.
 
-**Stade d'évolution = nombre absolu de quêtes cochées** — Pas un pourcentage. Seuils : 0–3 cochées = Base, 4–9 = Nv1, 10+ = Nv2, 100% = Shiny. La logique est dans `lib/card-evolution.ts`, elle est la seule source de vérité. Ne pas recalculer inline dans les composants.
+**Stade d'évolution = nombre absolu de quêtes cochées** — Pas un pourcentage. Seuils : 0–3 cochées = Base, 4–9 = Nv1, 10+ = Nv2. Il n'y a pas de 4e stade : la complétion à 100% déclenche l'archivage (`ARCHIVED`) mais n'altère pas le stade affiché — une carte archivée garde son stade réel. La logique est dans `lib/card-evolution.ts` (`getStage`), elle est la seule source de vérité. Ne pas recalculer inline dans les composants.
+
+**Shiny n'est plus un stade — c'est un habillage de rareté, `getShineTier` (issue #53)** — `CardStage` est `base | nv1 | nv2` uniquement ; `getShineTier(rarity)` (`lib/card-evolution.ts`) retourne `none` (SR/SSR), `holo` (UR) ou `holo-supreme` (LR), indépendamment du stade et de la progression — visible dès la création de la carte, sur tous les écrans (`CardBase.tsx` : classes `.cardHolo`/`.cardHoloSupreme`, attribut `data-shine`). `app/pantheon/page.tsx` calcule le vrai stade de chaque carte archivée (comme Exposition/Réserve) au lieu de forcer un stade uniforme — le Panthéon est une collection façon pokédex, pas une vitrine à trophée. Ne jamais réintroduire un 4e stade ou un forçage de stade dans le Panthéon pour représenter la complétion : c'est `status === 'ARCHIVED'` qui porte ce signal, pas le stade visuel.
 
 **Appels LLM côté serveur uniquement** — `GEMINI_API_KEY` ne doit jamais transiter côté client. Tous les appels Gemini passent par `app/api/generate/route.ts`. Tout composant qui a besoin de génération appelle cette route via `fetch`, jamais l'API Gemini directement.
 
@@ -201,7 +203,7 @@ Format : `type: description courte`
 
 **Flip recto/verso de l'Inspector : `aria-pressed`, pas un test de visibilité CSS** — Le flip (`CardInspector.module.css`) utilise `backface-visibility` + `rotateY`, cosmétique et non-interactif au verso (dos thématique + 3 lores). Comme les deux faces restent dans le DOM, tester leur "visibilité" via une lib de test est fragile (le culling 3D n'est pas fiable en jsdom/Playwright). Le déclencheur expose `aria-pressed={flipped}` sur un `role="button"` : c'est CE booléen qu'il faut asserter dans les tests, jamais un `toBeVisible()` sur le verso.
 
-**Vocabulaire produit (issue #34)** — Le vocabulaire "jeu de cartes" (Main/Deck/Laboratoire/Piocher/Mettre en pause) a été remplacé par un vocabulaire temple romain/musée : `Main` → **Exposition** (`/exposition`, `ExpositionClient.tsx`, `lib/exposition-actions.ts`), `Deck` → **Réserve** (`/reserve`), `Laboratoire` → **Atelier** (`/atelier`), "Piocher" → **"Exposer"**, "Mettre en pause" → **"Remiser"**. Restent inchangés : les statuts DB (`HAND`/`DECK`/`ARCHIVED`), les noms des Server Actions dans `lib/actions.ts` (`pickCard`/`pauseCard`/`deleteCard`), les clés du `RESPONSE_SCHEMA` Gemini, et les termes "Supprimer"/"Matériel"/"Quêtes"/"Base"/"Niveau 1"/"Niveau 2"/"Shiny". Ne jamais renommer `pickCard`/`pauseCard`/`deleteCard` pour suivre ce vocabulaire — ils sont documentés 1:1 avec RG-01/02/03/06/07.
+**Vocabulaire produit (issue #34)** — Le vocabulaire "jeu de cartes" (Main/Deck/Laboratoire/Piocher/Mettre en pause) a été remplacé par un vocabulaire temple romain/musée : `Main` → **Exposition** (`/exposition`, `ExpositionClient.tsx`, `lib/exposition-actions.ts`), `Deck` → **Réserve** (`/reserve`), `Laboratoire` → **Atelier** (`/atelier`), "Piocher" → **"Exposer"**, "Mettre en pause" → **"Remiser"**. Restent inchangés : les statuts DB (`HAND`/`DECK`/`ARCHIVED`), les noms des Server Actions dans `lib/actions.ts` (`pickCard`/`pauseCard`/`deleteCard`), les clés du `RESPONSE_SCHEMA` Gemini, et les termes "Supprimer"/"Matériel"/"Quêtes"/"Base"/"Niveau 1"/"Niveau 2". Ne jamais renommer `pickCard`/`pauseCard`/`deleteCard` pour suivre ce vocabulaire — ils sont documentés 1:1 avec RG-01/02/03/06/07.
 
 **Server Actions dans les `<form action>` doivent retourner `void`** — La signature attendue par React pour `action={}` est `(formData: FormData) => void | Promise<void>`. Les Server Actions de `lib/actions.ts` retournent `Promise<{ error?: string }>`, ce qui cause une erreur TypeScript (TS2322). Pattern établi : créer des wrappers void dans un fichier `'use server'` séparé qui appellent l'action et loggent les erreurs via `console.error`.
 
@@ -236,8 +238,8 @@ Détail complet dans `SPECS_FONCTIONNELLES.md`.
 - **RG-01** : Max 5 cartes en état `HAND` simultanément.
 - **RG-02** : Exposition pleine → obligation d'archiver, remiser ou défausser avant d'en activer une nouvelle.
 - **RG-03** : Carte en `DECK` → quêtes et matériel gelés, aucune interaction possible.
-- **RG-04** : Stade calculé sur quêtes cochées (absolu). Shiny déclenché à 100%, prioritaire.
-- **RG-04a** : Rareté = difficulté technique (SR→LR), indépendante du nombre de quêtes. **Overridable** : saisie utilisateur au Labo → valeur forcée, LLM = fallback (issue #20).
+- **RG-04** : Stade (Base/Nv1/Nv2) calculé sur quêtes cochées (absolu). Pas de 4e stade : 100% déclenche l'archivage, pas un changement de stade.
+- **RG-04a** : Rareté = difficulté technique (SR→LR), indépendante du nombre de quêtes. **Overridable** : saisie utilisateur au Labo → valeur forcée, LLM = fallback (issue #20). Pilote aussi l'habillage Holo (UR) / Holo Suprême (LR), indépendant du stade (issue #53).
 - **RG-04b** : Nombre de quêtes = granularité du projet (3–15), indépendant de la rareté.
 - **RG-05** : HP fixes, indexés sur le temps estimé (10 HP = 1h). **Overridable** : durée saisie au Labo → `hp = round(durée × 10)` forcé, LLM = fallback (issue #20).
 - **RG-07** : Une quête peut avoir 0..N sous-étapes (`quest_steps`). Avec sous-étapes → `is_completed` **dérivé** (toutes cochées ⇔ quête complète, réversible). Sans sous-étape → comportement manuel inchangé.

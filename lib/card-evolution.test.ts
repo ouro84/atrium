@@ -1,15 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { getStage, getProgressPercent } from './card-evolution';
+import { getStage, getShineTier, getProgressPercent } from './card-evolution';
 
 describe('getStage', () => {
   it('returns base when questsTotal is 0', () => {
     expect(getStage(0, 0)).toBe('base');
-  });
-
-  it('returns shiny when all quests completed', () => {
-    expect(getStage(3, 3)).toBe('shiny');
-    expect(getStage(10, 10)).toBe('shiny');
-    expect(getStage(15, 15)).toBe('shiny');
   });
 
   it('returns base for 0–3 completed', () => {
@@ -24,21 +18,36 @@ describe('getStage', () => {
     expect(getStage(9, 15)).toBe('nv1');
   });
 
-  it('returns nv2 for 10+ completed (not all)', () => {
+  it('returns nv2 for 10+ completed, including at 100%', () => {
     expect(getStage(10, 15)).toBe('nv2');
     expect(getStage(12, 15)).toBe('nv2');
     expect(getStage(14, 15)).toBe('nv2');
+    expect(getStage(10, 10)).toBe('nv2');
+    expect(getStage(15, 15)).toBe('nv2');
   });
 
-  it('shiny overrides nv2 when 100% complete', () => {
-    expect(getStage(10, 10)).toBe('shiny');
-    expect(getStage(15, 15)).toBe('shiny');
-  });
-
-  it('small project: 1–3 quests only reaches base then shiny', () => {
+  it('small project (3 quests total) caps at base even at 100%', () => {
     expect(getStage(0, 3)).toBe('base');
     expect(getStage(2, 3)).toBe('base');
-    expect(getStage(3, 3)).toBe('shiny');
+    expect(getStage(3, 3)).toBe('base');
+  });
+});
+
+describe('getShineTier', () => {
+  it('SR → none', () => {
+    expect(getShineTier('SR')).toBe('none');
+  });
+
+  it('SSR → none', () => {
+    expect(getShineTier('SSR')).toBe('none');
+  });
+
+  it('UR → holo', () => {
+    expect(getShineTier('UR')).toBe('holo');
+  });
+
+  it('LR → holo-supreme', () => {
+    expect(getShineTier('LR')).toBe('holo-supreme');
   });
 });
 
@@ -73,16 +82,16 @@ describe('getStage — bornes exactes (U-05)', () => {
     expect(getStage(9, 15)).toBe('nv1');
     expect(getStage(10, 15)).toBe('nv2');
   });
-  it('total 4 rend nv1 atteignable ; total 15 rend nv2 atteignable', () => {
-    expect(getStage(4, 4)).toBe('shiny'); // 4/4 = 100% → shiny prioritaire
+  it('total 4 rend nv1 atteignable même à 100% ; total 15 rend nv2 atteignable', () => {
+    expect(getStage(4, 4)).toBe('nv1');
     expect(getStage(10, 15)).toBe('nv2');
   });
 });
 
 describe('getStage — entrées adverses (U-06)', () => {
-  it('overshoot completed > total → shiny (completed>=total)', () => {
-    expect(getStage(5, 3)).toBe('shiny');
-    expect(getStage(11, 3)).toBe('shiny');
+  it('overshoot completed > total → seuils absolus toujours appliqués', () => {
+    expect(getStage(5, 3)).toBe('nv1');
+    expect(getStage(11, 3)).toBe('nv2');
   });
   it('completed négatif → base', () => {
     expect(getStage(-1, 5)).toBe('base');

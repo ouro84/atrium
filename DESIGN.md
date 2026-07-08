@@ -114,7 +114,7 @@ The palette has three layers: the ground (structural), the reliquary system (UI)
 
 ### Secondary (Gold — The Holographic Signal)
 
-- **Reliquary Gold** (`oklch(0.55 0.180 55)`, token `gold`): Reserved for rarity signals only. LR border, ARCHIVED/Shiny border and shimmer, the shiny stage badge and progress fill. Its scarcity is unchanged by the theme pivot — the rule that gold means something because it rarely appears matters just as much on white as it did on black.
+- **Reliquary Gold** (`oklch(0.55 0.180 55)`, token `gold`): Reserved for rarity signals only. LR border and Holo Suprême aura/shimmer, UR border and Holo shimmer, the Holo Suprême progress fill — all driven by `card.rarity`, never by stage or completion. Its scarcity is unchanged by the [issue #53](https://github.com/ouro84/atrium/issues/53) rework that decoupled it from the old "Shiny" completion stage — the rule that gold means something because it rarely appears matters exactly as much tied to rarity as it did tied to completion.
 
 ### Neutral
 
@@ -134,7 +134,7 @@ Each card type still owns one color, unchanged in role from the original spec: i
 
 ### Named Rules
 
-**The Gold Scarcity Rule.** `gold` appears only on LR borders, ARCHIVED/Shiny state, and the 100%-complete progress fill. Never on hover states, active nav, or any structural UI element. If gold appears for an ordinary reason, it stops meaning anything. (Unchanged from the original spec — this rule didn't need the pivot.)
+**The Gold Scarcity Rule.** `gold` appears only on UR/LR borders and their Holo/Holo Suprême dressing, and the Holo Suprême progress fill — all rarity-driven ([issue #53](https://github.com/ouro84/atrium/issues/53)), never tied to stage or archival status. Never on hover states, active nav, or any structural UI element. If gold appears for an ordinary reason, it stops meaning anything.
 
 **The Type Ownership Rule.** Type colors belong to cards, not to the UI. A FIRE card's border, badge, and hover glow are Ember Red; the navigation bar, modal backdrop, and progress track are never ember. The reliquary does not take on the color of what it holds.
 
@@ -190,12 +190,12 @@ Atrium uses a **hybrid of soft ambient shadow and card-type glow**, not the flat
 ### Shadow Vocabulary
 
 - **Card hover lift** (`0 4px 16px 0 oklch(0.15 0.012 278 / 0.10), 0 2px 8px 0 color-mix(in oklch, {type-color} 18%, transparent)`): HAND-state cards on hover/focus. Ambient shadow for lift, type-color tint for identity.
-- **Shiny card aura** (`0 6px 24px 0 color-mix(in oklch, {gold} 22%, transparent), 0 2px 8px 0 oklch(0.15 0.012 278 / 0.08)`), intensifying on hover to `0 8px 28px … {gold} 30%, 0 4px 12px … 0.10`: ARCHIVED/Shiny state. Ceremony, not decoration — this is the one place gold owns a shadow.
-- **UR resting glow** (`0 2px 10px 0 color-mix(in oklch, {type-color} 14%, transparent)`): subtle, always-on for UR rarity, distinguishing it from SR/SSR at rest without a border color change.
+- **Holo card accent** (`0 2px 10px 0 color-mix(in oklch, {gold} 18%, transparent)`), intensifying on hover to the standard hover lift tinted gold: UR rarity, `.cardHolo`. Subtle, always-on, independent of stage/status — distinguishes UR from SR/SSR at rest without a border color change.
+- **Holo Suprême card aura** (`0 0 40px 8px color-mix(in oklch, {gold} 25%, transparent), 0 0 80px 20px color-mix(in oklch, {primary} 15%, transparent)`), intensifying on hover to `0 0 48px 10px … {gold} 30%, 0 0 90px 24px … {primary} 18%`: LR rarity, `.cardHoloSupreme`. Ceremony, not decoration — the one place gold owns a shadow, driven purely by rarity ([issue #53](https://github.com/ouro84/atrium/issues/53) — no longer tied to 100% completion). Also drives a pointer-tracked parallax tilt (`perspective(900px) rotateX/rotateY`, ±7°), with a static fallback (aura kept, tilt removed) under `prefers-reduced-motion`.
 
 ### Named Rules
 
-**The Flat-By-Default Rule.** Buttons, nav, and panels are flat at rest; no shadow on structural chrome. Shadow and glow appear only on cards, and only in response to state (hover, rarity tier, Shiny). If it glowed everywhere, it would mean nothing — this rule is the one part of the elevation model the pivot didn't touch.
+**The Flat-By-Default Rule.** Buttons, nav, and panels are flat at rest; no shadow on structural chrome. Shadow and glow appear only on cards, and only in response to state (hover, rarity tier). If it glowed everywhere, it would mean nothing — this rule is the one part of the elevation model the pivot didn't touch.
 
 ## 5. Components
 
@@ -208,11 +208,11 @@ Atrium uses a **hybrid of soft ambient shadow and card-type glow**, not the flat
 The core unit; every other component serves it or references it.
 - **Aspect ratio:** 5:7 (`aspect-ratio: 5 / 7`), standard TCG proportions.
 - **Corner style:** Gently curved (`radius.card`, 10px).
-- **Border:** 2px solid — `primary-dim` at rest/DECK, `{type-color}` in HAND, `gold` on ARCHIVED, Shiny, and LR rarity regardless of status.
-- **Art zone:** top 50%, a radial `{type-color}`-tinted gradient (16% opacity at Base, 24% at Nv1, 32% at Nv2/Shiny) over `surface`. **This is a color wash, not illustration** — there is no generated card art yet ([issue #25](https://github.com/ouro84/atrium/issues/25) tracks LLM-generated monster art as a separate, coordinated piece of this same "no reliquary atmosphere" gap).
-- **Stage badge:** top-right, `ink` at 82% opacity pill with near-white text; gold text at Shiny stage.
-- **Shiny shimmer:** a diagonal gold gradient sweep, 4s ease-in-out loop, replaced by a static 10%-opacity gold tint under `prefers-reduced-motion`.
-- **Progress bar:** 3px track at the card's bottom edge, `surface-raised` empty / `{type-color}` fill, `gold` fill at Shiny.
+- **Border:** 2px solid — `primary-dim` at rest/DECK, `{type-color}` in HAND, `gold` on UR/LR rarity (`.cardHolo`/`.cardHoloSupreme`) regardless of stage/status ([issue #53](https://github.com/ouro84/atrium/issues/53) — rarity-driven, not a completion trophy).
+- **Art zone:** top 50%, a radial `{type-color}`-tinted gradient (16% opacity at Base, 24% at Nv1, 32% at Nv2) over `surface`.
+- **Stage badge:** top-right, `ink` at 82% opacity pill with near-white text — purely `base | nv1 | nv2`, never altered by rarity. **This is a color wash, not illustration** — there is no generated card art yet ([issue #25](https://github.com/ouro84/atrium/issues/25) tracks LLM-generated monster art as a separate, coordinated piece of this same "no reliquary atmosphere" gap).
+- **Holo shimmer:** a diagonal gold gradient sweep, 4s ease-in-out loop, on UR and LR cards' art zone (`.holoShimmer`), replaced by a static 10%-opacity gold tint under `prefers-reduced-motion`.
+- **Progress bar:** 3px track at the card's bottom edge, `surface-raised` empty / `{type-color}` fill, `gold` fill on LR (`.progressHoloSupreme`).
 - **DECK scrim:** `surface-raised` at 75% opacity over the whole card — a "milky frost" rather than a darkening overlay, consistent with a light ground.
 - **Mobile size:** fills width minus padding, `max-width: 320px`. **Desktop:** fixed width in grid contexts, expanded in `CardInspector`.
 
@@ -238,11 +238,11 @@ The core unit; every other component serves it or references it.
 ### Do:
 - **Do** use `void` (`oklch(0.965 0.006 278)`) as the one and only app background. No per-screen backgrounds.
 - **Do** let card type color own the card's chromatic identity — border, badge, art-zone tint, hover glow.
-- **Do** reserve `gold` for rarity signals only: LR border, Shiny state, 100% progress fill.
+- **Do** reserve `gold` for rarity signals only: UR/LR border and Holo/Holo Suprême dressing (`getShineTier`), never tied to stage or completion.
 - **Do** use Chakra Petch for card names, screen titles, and short labels; Onest for all prose.
 - **Do** render the CardInspector verso with the active theme's `surface`/`ink` tokens, same as every other surface — fixed in [issue #55](https://github.com/ouro84/atrium/issues/55).
 - **Do** ensure touch targets ≥ 44px — 80% of usage is mobile, one-handed (per `PRODUCT.md`).
-- **Do** respect `prefers-reduced-motion` on every animation — crossfade or instant alternative, already implemented for the Shiny shimmer, card hover, and skeleton pulse.
+- **Do** respect `prefers-reduced-motion` on every animation — crossfade or instant alternative, already implemented for the Holo shimmer, the Holo Suprême parallax tilt (aura kept, tilt removed), card hover, and skeleton pulse.
 - **Do** compute card progression at render time from `quests` — never store `current_progression`.
 - **Do** treat the dual-theme table in §2 as the normative dark spec if a toggle is ever built — don't re-derive dark values from scratch.
 

@@ -1,7 +1,8 @@
 export type CardStatus = 'HAND' | 'DECK' | 'ARCHIVED';
 export type CardRarity = 'SR' | 'SSR' | 'UR' | 'LR';
 export type CardType = 'METAL' | 'EARTH' | 'PLANT' | 'FIRE' | 'WATER' | 'LIGHTNING';
-export type CardStage = 'base' | 'nv1' | 'nv2' | 'shiny';
+export type CardStage = 'base' | 'nv1' | 'nv2';
+export type ShineTier = 'none' | 'holo' | 'holo-supreme';
 
 export interface Card {
   id: string;
