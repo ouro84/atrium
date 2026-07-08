@@ -4,7 +4,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
-async function getUserOrError(
+export async function getUserOrError(
   supabase: Awaited<ReturnType<typeof createClient>>
 ): Promise<{ error?: string }> {
   const {
