@@ -45,6 +45,11 @@ const DEFAULT_MODELS = [
   'gemini-2.5-flash-lite',
 ];
 
+// Modèle dédié au smoke test prod (issue #58) : quota ~500 req/jour (vs ~20 sur
+// les autres), pour ne pas grignoter le quota des modèles performants réservés
+// aux vrais users à chaque déploiement (smoke tourne à chaque deploy prod).
+export const SMOKE_TEST_MODEL = 'gemini-3.1-flash-lite';
+
 function resolveModels(): string[] {
   const single = process.env.GEMINI_MODEL?.trim();
   if (single) return [single];
@@ -225,10 +230,13 @@ Génère une fiche monstre complète :
 export async function generateCard(
   title: string,
   category: string,
-  opts?: GenerateOptions
+  opts?: GenerateOptions,
+  // Override explicite de la liste de modèles (issue #58 : isole le smoke test
+  // prod sur SMOKE_TEST_MODEL, sans toucher à la cascade des vrais users).
+  modelsOverride?: string[]
 ): Promise<GeneratedCard> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
-  const models = resolveModels();
+  const models = modelsOverride && modelsOverride.length > 0 ? modelsOverride : resolveModels();
 
   async function attempt(model: string): Promise<GeneratedCard> {
     const response = await ai.models.generateContent({

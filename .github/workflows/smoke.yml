@@ -25,6 +25,8 @@ jobs:
       E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
       E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
       E2E_BASE_URL: https://atrium-lime.vercel.app
+      # Même valeur que le SMOKE_TEST_TOKEN configuré côté Vercel prod (issue #58).
+      SMOKE_TEST_TOKEN: ${{ secrets.SMOKE_TEST_TOKEN }}
 
     steps:
       - uses: actions/checkout@v4

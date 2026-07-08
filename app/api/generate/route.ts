@@ -5,6 +5,7 @@ import {
   isValidRarity,
   isValidDurationHours,
   COMMENT_MAX_LENGTH,
+  SMOKE_TEST_MODEL,
   type GenerateOptions,
 } from '@/lib/gemini';
 import { createClient } from '@/lib/supabase/server';
@@ -85,10 +86,19 @@ export async function POST(req: NextRequest) {
   }
   const element = (categoryRow as { element: CardType }).element;
 
+  // Smoke test prod (issue #58) : header + token secret partagé (GH Actions + Vercel)
+  // → force SMOKE_TEST_MODEL (gros quota) pour CETTE requête, sans toucher à la
+  // cascade par défaut des vrais users. Fail-closed : sans SMOKE_TEST_TOKEN
+  // configuré côté serveur, le header est ignoré quoi qu'il contienne.
+  const smokeToken = process.env.SMOKE_TEST_TOKEN;
+  const isSmokeTest = !!smokeToken && req.headers.get('x-smoke-test-token') === smokeToken;
+
   // NOW generate the card (after auth + category checks pass)
   let generated;
   try {
-    generated = await generateCard(title.trim(), category.trim(), opts);
+    generated = isSmokeTest
+      ? await generateCard(title.trim(), category.trim(), opts, [SMOKE_TEST_MODEL])
+      : await generateCard(title.trim(), category.trim(), opts);
   } catch (err) {
     console.error('[generate] LLM error:', err);
     return NextResponse.json(
