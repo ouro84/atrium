@@ -1,0 +1,162 @@
+// lib/image-gen.test.ts
+// Cascade de providers d'images (issue #25) : bascule immédiate sur
+// quota/404/503 (y compris quota détecté dans le corps sans HTTP 429 formel,
+// cas Cloudflare), 1 retry/2s sur erreur transitoire, résolution IMAGE_PROVIDER,
+// coupe-circuit IMAGE_GEN_DISABLE. Mock du `fetch` global.
+
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { generateCardImage } from './image-gen';
+
+const fetchMock = vi.fn();
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: new Headers({ 'content-type': 'application/json' }),
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+  } as unknown as Response;
+}
+
+function binaryResponse(bytes: Uint8Array, status = 200, contentType = 'image/jpeg'): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: new Headers({ 'content-type': contentType }),
+    arrayBuffer: async () => bytes.buffer,
+    text: async () => '',
+  } as unknown as Response;
+}
+
+const CF_OK = jsonResponse({ success: true, result: { image: Buffer.from('cf-image').toString('base64') } });
+const CF_QUOTA_429 = jsonResponse({ success: false, errors: [{ code: 5000, message: 'quota exceeded' }] }, 429);
+const CF_QUOTA_IN_BODY = jsonResponse(
+  { success: false, errors: [{ code: 4006, message: 'daily free neuron limit exceeded' }] },
+  200
+);
+const HF_OK = binaryResponse(new Uint8Array([1, 2, 3]), 200, 'image/jpeg');
+const HF_LOADING_503 = jsonResponse({ error: 'Model is loading, please retry' }, 503);
+const POLLINATIONS_OK = binaryResponse(new Uint8Array([9, 9, 9]), 200, 'image/jpeg');
+const POLLINATIONS_FAIL = binaryResponse(new Uint8Array([]), 500);
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetchMock);
+  process.env.CLOUDFLARE_ACCOUNT_ID = 'acc';
+  process.env.CLOUDFLARE_API_TOKEN = 'cf-token';
+  process.env.HUGGINGFACE_API_TOKEN = 'hf-token';
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  fetchMock.mockReset();
+  delete process.env.CLOUDFLARE_ACCOUNT_ID;
+  delete process.env.CLOUDFLARE_API_TOKEN;
+  delete process.env.HUGGINGFACE_API_TOKEN;
+  delete process.env.IMAGE_PROVIDER;
+  delete process.env.IMAGE_GEN_DISABLE;
+});
+
+describe('generateCardImage — succès direct', () => {
+  it('Cloudflare répond → buffer retourné, HF/Pollinations jamais appelés', async () => {
+    fetchMock.mockResolvedValueOnce(CF_OK);
+
+    const result = await generateCardImage('a red birdhouse');
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.buffer.toString()).toBe('cf-image');
+      expect(result.contentType).toBe('image/png');
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain('api.cloudflare.com');
+  });
+});
+
+describe('generateCardImage — bascule immédiate (quota/404/503)', () => {
+  it('Cloudflare HTTP 429 → bascule immédiate vers HF (pas de retry sur Cloudflare)', async () => {
+    fetchMock.mockResolvedValueOnce(CF_QUOTA_429).mockResolvedValueOnce(HF_OK);
+
+    const result = await generateCardImage('a red birdhouse');
+
+    expect(result.ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toContain('router.huggingface.co');
+  });
+
+  it('Cloudflare quota détecté dans le corps (HTTP 200, errors[]) → bascule quand même', async () => {
+    fetchMock.mockResolvedValueOnce(CF_QUOTA_IN_BODY).mockResolvedValueOnce(HF_OK);
+
+    const result = await generateCardImage('a red birdhouse');
+
+    expect(result.ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('Hugging Face 503 "model loading" → bascule immédiate vers Pollinations', async () => {
+    fetchMock
+      .mockResolvedValueOnce(CF_QUOTA_429) // Cloudflare hors course
+      .mockResolvedValueOnce(HF_LOADING_503)
+      .mockResolvedValueOnce(POLLINATIONS_OK);
+
+    const result = await generateCardImage('a red birdhouse');
+
+    expect(result.ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[2][0]).toContain('gen.pollinations.ai');
+  });
+
+  it('tous les providers épuisés → { ok: false }', async () => {
+    fetchMock
+      .mockResolvedValueOnce(CF_QUOTA_429)
+      .mockResolvedValueOnce(HF_LOADING_503)
+      .mockResolvedValueOnce(POLLINATIONS_FAIL);
+
+    const result = await generateCardImage('a red birdhouse');
+
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe('generateCardImage — retry transitoire', () => {
+  it('erreur réseau sur Cloudflare → 1 retry/2s même provider, puis bascule si échec', async () => {
+    vi.useFakeTimers();
+    fetchMock
+      .mockRejectedValueOnce(new Error('ECONNRESET'))
+      .mockRejectedValueOnce(new Error('ECONNRESET'))
+      .mockResolvedValueOnce(HF_OK);
+
+    const p = generateCardImage('a red birdhouse');
+    await vi.runAllTimersAsync();
+    const result = await p;
+
+    expect(result.ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(3); // CF x2 (retry) puis HF
+    expect(fetchMock.mock.calls[0][0]).toContain('api.cloudflare.com');
+    expect(fetchMock.mock.calls[1][0]).toContain('api.cloudflare.com');
+    expect(fetchMock.mock.calls[2][0]).toContain('router.huggingface.co');
+  });
+});
+
+describe('generateCardImage — config', () => {
+  it('IMAGE_PROVIDER force un seul fournisseur', async () => {
+    process.env.IMAGE_PROVIDER = 'huggingface';
+    fetchMock.mockResolvedValueOnce(HF_OK);
+
+    const result = await generateCardImage('a red birdhouse');
+
+    expect(result.ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain('router.huggingface.co');
+  });
+
+  it('IMAGE_GEN_DISABLE=true → court-circuit immédiat, aucun fetch', async () => {
+    process.env.IMAGE_GEN_DISABLE = 'true';
+
+    const result = await generateCardImage('a red birdhouse');
+
+    expect(result.ok).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

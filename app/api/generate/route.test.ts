@@ -13,10 +13,12 @@ vi.mock('@/lib/gemini', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/gemini')>();
   return { ...actual, generateCard: vi.fn() };
 });
+vi.mock('@/lib/image-storage', () => ({ generateAndStoreCardImages: vi.fn() }));
 
 import { POST } from './route';
 import { createClient } from '@/lib/supabase/server';
 import { generateCard, SMOKE_TEST_MODEL } from '@/lib/gemini';
+import { generateAndStoreCardImages } from '@/lib/image-storage';
 
 const USER = { id: 'user-1' };
 
@@ -34,7 +36,7 @@ const GENERATED = {
     attack_1_dmg: 20,
     attack_2_name: null,
     attack_2_dmg: null,
-    image_prompt: 'img',
+    image_prompt_base: 'img',
   },
   quests: [{ sequence_order: 1, title: 'Q', instruction_details: 'D' }],
   materials: [{ name: 'Perceuse', quantity: '1' }],
@@ -54,6 +56,9 @@ function useSupabase(client: MockSupabase) {
 beforeEach(() => {
   vi.clearAllMocks();
   (generateCard as unknown as Mock).mockResolvedValue(GENERATED);
+  // Défaut : aucune image générée → pas d'update supplémentaire sur `cards`,
+  // les files de réponses des tests existants (avant l'issue #25) restent valides.
+  (generateAndStoreCardImages as unknown as Mock).mockResolvedValue({});
 });
 
 describe('POST /api/generate', () => {
@@ -379,6 +384,77 @@ describe('POST /api/generate', () => {
       await POST(req({ title: 'Etagère', category: 'Bricolage' }, { 'x-smoke-test-token': '' }));
 
       expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', {});
+    });
+  });
+
+  // --- Génération d'images best-effort (issue #25) ---
+
+  describe('génération d’images best-effort', () => {
+    const successClient = () =>
+      makeSupabase({
+        user: USER,
+        responses: [
+          { data: { element: 'FIRE' }, error: null }, // category lookup
+          { data: { id: 'card-1' }, error: null }, // insert card
+          { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests
+          { error: null }, // insert materials
+          { error: null }, // update cards (image_url_*)
+        ],
+      });
+
+    it('images générées avec succès → update appelé, carte créée normalement', async () => {
+      (generateAndStoreCardImages as unknown as Mock).mockResolvedValue({ image_url_base: 'https://cdn/x.png' });
+      const client = successClient();
+      useSupabase(client);
+
+      const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
+
+      expect(res.status).toBe(201);
+      expect(generateAndStoreCardImages).toHaveBeenCalledWith(client, 'card-1', {
+        base: 'img',
+        nv1: null,
+        nv2: null,
+      });
+      expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn/x.png' });
+    });
+
+    it('génération d’images throw → carte quand même créée, PAS de rollback (delete)', async () => {
+      (generateAndStoreCardImages as unknown as Mock).mockRejectedValue(new Error('tous providers down'));
+      const client = makeSupabase({
+        user: USER,
+        responses: [
+          { data: { element: 'FIRE' }, error: null }, // category lookup
+          { data: { id: 'card-1' }, error: null }, // insert card
+          { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests
+          { error: null }, // insert materials
+        ],
+      });
+      useSupabase(client);
+
+      const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
+
+      expect(res.status).toBe(201);
+      expect(await res.json()).toEqual({ cardId: 'card-1' });
+      expect(client._builder.delete).not.toHaveBeenCalled();
+    });
+
+    it('aucune image obtenue (résultat vide) → pas d’update appelé', async () => {
+      (generateAndStoreCardImages as unknown as Mock).mockResolvedValue({});
+      const client = makeSupabase({
+        user: USER,
+        responses: [
+          { data: { element: 'FIRE' }, error: null }, // category lookup
+          { data: { id: 'card-1' }, error: null }, // insert card
+          { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests
+          { error: null }, // insert materials
+        ],
+      });
+      useSupabase(client);
+
+      const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
+
+      expect(res.status).toBe(201);
+      expect(client._builder.update).not.toHaveBeenCalled();
     });
   });
 });

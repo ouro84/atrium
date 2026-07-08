@@ -17,6 +17,7 @@ function makeCard(overrides: Partial<Card> = {}): Card {
     type: 'FIRE',
     rarity: 'SSR',
     hp: 40,
+    image_prompt_base: 'a base monster',
     name_base: 'Base',
     lore_base: 'Lore base',
     name_nv1: null,

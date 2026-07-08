@@ -19,7 +19,7 @@ const VALID: unknown = {
     attack_1_dmg: 30,
     attack_2_name: null,
     attack_2_dmg: null,
-    image_prompt: 'A fire monster',
+    image_prompt_base: 'A fire monster',
   },
   quests: Array.from({ length: 3 }, (_, i) => ({
     sequence_order: i + 1,

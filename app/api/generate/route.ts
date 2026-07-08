@@ -10,6 +10,7 @@ import {
 } from '@/lib/gemini';
 import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/scope';
+import { generateAndStoreCardImages } from '@/lib/image-storage';
 import type { CardType } from '@/types';
 
 export async function POST(req: NextRequest) {
@@ -160,6 +161,25 @@ export async function POST(req: NextRequest) {
     console.error('[generate] materials insert error:', materialsError);
     await supabase.from('cards').delete().eq('id', card.id);
     return NextResponse.json({ error: 'Erreur base de données (matériaux)' }, { status: 500 });
+  }
+
+  // Génération d'images best-effort (issue #25) : SYNCHRONE, en parallèle des
+  // 3 stades, mais dans un try/catch séparé — un échec ici ne doit JAMAIS
+  // déclencher le rollback `delete cards` (réservé aux échecs de données texte).
+  try {
+    const imageUpdates = await generateAndStoreCardImages(supabase, card.id, {
+      base: generated.card.image_prompt_base,
+      nv1: generated.card.image_prompt_nv1 ?? null,
+      nv2: generated.card.image_prompt_nv2 ?? null,
+    });
+    if (Object.keys(imageUpdates).length > 0) {
+      const { error: imageUpdateError } = await supabase.from('cards').update(imageUpdates).eq('id', card.id);
+      if (imageUpdateError) {
+        console.error('[generate] image url update error:', imageUpdateError);
+      }
+    }
+  } catch (err) {
+    console.error('[generate] image generation error (best-effort, carte conservée):', err);
   }
 
   return NextResponse.json({ cardId: card.id }, { status: 201 });

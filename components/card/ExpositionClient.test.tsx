@@ -23,6 +23,7 @@ function makeCard(id: string, name: string): CardFull {
     type: 'FIRE',
     rarity: 'SSR',
     hp: 40,
+    image_prompt_base: 'a monster',
     name_base: name,
     lore_base: 'Lore',
     attack_1_name: 'Frappe',

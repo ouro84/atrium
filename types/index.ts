@@ -11,7 +11,12 @@ export interface Card {
   type: CardType;
   rarity: CardRarity;
   hp: number;
-  image_prompt?: string | null;
+  image_prompt_base: string;
+  image_prompt_nv1?: string | null;
+  image_prompt_nv2?: string | null;
+  image_url_base?: string | null;
+  image_url_nv1?: string | null;
+  image_url_nv2?: string | null;
   name_base: string;
   lore_base: string;
   name_nv1?: string | null;
