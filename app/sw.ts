@@ -1,7 +1,7 @@
 // app/sw.ts
 // Service worker Serwist : precache l'app shell (JS/CSS/polices/logo, généré par
 // le build), NetworkOnly strict sur /api/* et Supabase — jamais de cache sur les
-// données. Le fallback offline est ajouté par la Task 6 (app/offline/page.tsx).
+// données. Fallback offline sur app/offline/page.tsx (navigation ratée).
 import { defaultCache } from '@serwist/next/worker';
 import type { PrecacheEntry, SerwistGlobalConfig } from 'serwist';
 import { NetworkOnly, Serwist } from 'serwist';
@@ -30,6 +30,16 @@ const serwist = new Serwist({
     },
     ...defaultCache,
   ],
+  fallbacks: {
+    entries: [
+      {
+        url: '/offline',
+        matcher({ request }) {
+          return request.destination === 'document';
+        },
+      },
+    ],
+  },
 });
 
 serwist.addEventListeners();

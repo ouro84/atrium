@@ -11,6 +11,9 @@ describe('isPublicPath', () => {
     expect(isPublicPath('/manifest.webmanifest')).toBe(true);
     expect(isPublicPath('/sw.js')).toBe(true);
   });
+  it('la page offline est publique (issue #68) — précachée par le SW avant connexion', () => {
+    expect(isPublicPath('/offline')).toBe(true);
+  });
   it('les routes protégées ne sont pas publiques', () => {
     expect(isPublicPath('/exposition')).toBe(false);
     expect(isPublicPath('/reserve')).toBe(false);

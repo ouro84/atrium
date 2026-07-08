@@ -6,6 +6,7 @@ export const PUBLIC_PATHS = [
   // sans session pour que l'installation/le SW fonctionnent avant connexion.
   '/manifest.webmanifest',
   '/sw.js',
+  '/offline',
 ] as const;
 
 export function isPublicPath(path: string): boolean {
