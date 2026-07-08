@@ -72,7 +72,7 @@ export default async function ReservePage() {
 
   return (
     <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-      <div className="mb-8 flex items-center justify-between">
+      <div className="mb-8 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <h1 className="font-display text-xl font-semibold text-ink">Réserve</h1>
         {expositionFull && (
           <p role="status" className="rounded-md bg-surface px-3 py-1.5 text-xs text-muted">
