@@ -62,10 +62,15 @@ export default async function ReservePage() {
     return (
       <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
         <h1 className="font-display mb-8 text-xl font-semibold text-ink">Réserve</h1>
-        <p className="text-sm text-muted">
-          Ta réserve est vide.{' '}
-          <Link href="/atelier" className="text-primary underline">Invoque une carte</Link>.
-        </p>
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-sm text-muted">Ta réserve est vide.</p>
+          <Link
+            href="/atelier"
+            className="flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            Invoque une carte
+          </Link>
+        </div>
       </div>
     );
   }
