@@ -49,3 +49,10 @@ export interface Material {
   quantity: string;
   is_acquired: boolean;
 }
+
+export interface Category {
+  id: string;
+  name: string;
+  element: CardType;
+  is_active: boolean;
+}

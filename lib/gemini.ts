@@ -3,7 +3,7 @@ import { GoogleGenAI } from '@google/genai';
 import type { Card, CardRarity, Quest, QuestStep, Material } from '@/types';
 
 export type GeneratedCard = {
-  card: Omit<Card, 'id' | 'user_id' | 'status'>;
+  card: Omit<Card, 'id' | 'user_id' | 'status' | 'type'>;
   quests: Array<
     Pick<Quest, 'sequence_order' | 'title' | 'instruction_details'> & {
       steps?: Array<Pick<QuestStep, 'sequence_order' | 'label'>>;
@@ -64,7 +64,6 @@ function shouldSwitchModel(err: unknown): boolean {
 }
 
 export const VALID_RARITIES = ['SR', 'SSR', 'UR', 'LR'] as const;
-const VALID_TYPES = ['METAL', 'EARTH', 'PLANT', 'FIRE', 'WATER', 'LIGHTNING'] as const;
 
 // Vrai si la valeur est une durée exploitable (nombre fini > 0).
 export function isValidDurationHours(v: unknown): v is number {
@@ -117,7 +116,6 @@ export function validateGeneratedCard(data: unknown): data is GeneratedCard {
   if (!d.card || typeof d.card !== 'object') return false;
   const card = d.card as Record<string, unknown>;
   if (!(VALID_RARITIES as readonly unknown[]).includes(card.rarity)) return false;
-  if (!(VALID_TYPES as readonly unknown[]).includes(card.type)) return false;
   if (typeof card.hp !== 'number' || card.hp <= 0) return false;
   if (!Array.isArray(d.quests) || d.quests.length < 3 || d.quests.length > 15) return false;
   if (!d.quests.every(q => isValidQuestSteps((q as Record<string, unknown>)?.steps))) return false;
@@ -131,7 +129,6 @@ export const RESPONSE_SCHEMA = {
     card: {
       type: 'object',
       properties: {
-        type:         { type: 'string', enum: ['METAL', 'EARTH', 'PLANT', 'FIRE', 'WATER', 'LIGHTNING'] },
         rarity:       { type: 'string', enum: ['SR', 'SSR', 'UR', 'LR'] },
         hp:           { type: 'integer' },
         name_base:    { type: 'string' },
@@ -146,7 +143,7 @@ export const RESPONSE_SCHEMA = {
         attack_2_dmg: { type: 'integer' },
         image_prompt: { type: 'string' },
       },
-      required: ['type', 'rarity', 'hp', 'name_base', 'lore_base', 'attack_1_name', 'attack_1_dmg'],
+      required: ['rarity', 'hp', 'name_base', 'lore_base', 'attack_1_name', 'attack_1_dmg'],
     },
     quests: {
       type: 'array',
@@ -210,7 +207,6 @@ export function buildPrompt(title: string, category: string, opts?: GenerateOpti
 Le projet de l'utilisateur est : "${title}" dans la catégorie "${category}".
 
 Génère une fiche monstre complète :
-- type parmi METAL, EARTH, PLANT, FIRE, WATER, LIGHTNING (selon la catégorie)
 - rareté SR/SSR/UR/LR — évalue la DIFFICULTÉ TECHNIQUE, pas le nombre d'étapes :
   - SR = facile, compétence courante (ex: changer une ampoule)
   - SSR = technique, demande de l'attention ou un apprentissage (ex: poser de l'enduit, monter une cuisine IKEA)

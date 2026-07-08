@@ -7,7 +7,6 @@ type ValidShape = { card: Record<string, unknown>; quests: unknown; materials: u
 
 const VALID: unknown = {
   card: {
-    type: 'FIRE',
     rarity: 'SSR',
     hp: 80,
     name_base: 'Titan',
@@ -37,10 +36,6 @@ describe('validateGeneratedCard', () => {
 
   it('rejects invalid rarity', () => {
     expect(validateGeneratedCard({ ...VALID as object, card: { ...(VALID as ValidShape).card, rarity: 'XR' } })).toBe(false);
-  });
-
-  it('rejects invalid type', () => {
-    expect(validateGeneratedCard({ ...VALID as object, card: { ...(VALID as ValidShape).card, type: 'ICE' } })).toBe(false);
   });
 
   it('rejects hp = 0', () => {
