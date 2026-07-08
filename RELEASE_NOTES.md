@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### Écran admin du référentiel des catégories (issue #35, 2/3)
+
+- Nouvel écran `/admin/referentiels` (lien nav "Référentiels") : CRUD (ajout, activation/désactivation, suppression) sur le référentiel `categories`, via Server Actions (`lib/referentiels-actions.ts`).
+
 ### Type de carte déterministe — référentiel categories (issue #35, 1/3)
 
 - Nouvelle table `public.categories` (globale, RLS `auth.uid() is not null`) — seedée avec les 10 catégories existantes, chacune mappée à un élément fixe.
