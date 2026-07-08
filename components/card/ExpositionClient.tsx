@@ -52,7 +52,7 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
                   <button
                     type="submit"
                     aria-label={`Remiser ${card.name_base}`}
-                    className="w-full rounded-md border border-surface-raised px-3 py-1.5 text-xs text-muted transition-colors hover:text-ink"
+                    className="flex min-h-11 w-full items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink"
                   >
                     Remiser
                   </button>

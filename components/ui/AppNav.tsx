@@ -72,7 +72,7 @@ export function AppNav() {
           aria-expanded={open}
           aria-controls="app-nav-drawer"
           aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'}
-          className="rounded-md border border-surface-raised p-2 text-ink md:hidden"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-surface-raised text-ink md:hidden"
         >
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             {open ? (
