@@ -148,7 +148,12 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                   const hasSteps = steps.length > 0;
                   return (
                     <li key={quest.id}>
-                      <label className="flex cursor-pointer items-start gap-3 rounded-md p-2 transition-colors hover:bg-surface">
+                      <label
+                        className={[
+                          'flex items-start gap-3 rounded-md p-2 transition-colors',
+                          hasSteps ? '' : 'cursor-pointer hover:bg-surface',
+                        ].join(' ')}
+                      >
                         <input
                           type="checkbox"
                           checked={quest.is_completed}
@@ -160,8 +165,14 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                           aria-label={quest.title}
                         />
                         <div className="min-w-0 flex-1">
-                          <p className={['text-sm leading-snug', quest.is_completed ? 'text-muted line-through' : 'text-ink'].join(' ')}>
+                          <p className={['flex items-center gap-1.5 text-sm leading-snug', quest.is_completed ? 'text-muted line-through' : 'text-ink'].join(' ')}>
                             {quest.title}
+                            {hasSteps && (
+                              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="flex-shrink-0 text-muted">
+                                <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="2.4" />
+                                <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" strokeWidth="2.4" />
+                              </svg>
+                            )}
                           </p>
                           {!quest.is_completed && (
                             <p className="mt-0.5 text-xs text-muted">{quest.instruction_details}</p>
