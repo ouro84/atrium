@@ -14,7 +14,7 @@ export const TYPE_COLORS: Record<CardType, string> = {
   LIGHTNING: 'oklch(0.44 0.190 90)',
 };
 
-const TYPE_LABELS: Record<CardType, string> = {
+export const TYPE_LABELS: Record<CardType, string> = {
   METAL:     'Métal',
   EARTH:     'Terre',
   PLANT:     'Plante',
