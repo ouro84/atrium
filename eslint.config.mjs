@@ -15,6 +15,9 @@ const eslintConfig = defineConfig([
     // Tool/skill scripts — not project source
     ".claude/**",
     ".github/skills/**",
+    // Service worker + chunks générés au build par Serwist — pas du code source
+    "public/sw.js",
+    "public/sw*-worker-*.js",
   ]),
 ]);
 
