@@ -45,4 +45,9 @@ describe('AppNav — responsive', () => {
     expect(screen.getAllByRole('link', { name: 'Exposition' }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: 'Panthéon' }).length).toBeGreaterThan(0);
   });
+
+  it('le lien Référentiels est présent (desktop + drawer)', () => {
+    render(<AppNav />);
+    expect(screen.getAllByRole('link', { name: 'Référentiels' }).length).toBeGreaterThan(0);
+  });
 });

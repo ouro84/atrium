@@ -6,9 +6,10 @@ import { usePathname } from 'next/navigation';
 import { signOut } from '@/lib/auth-actions';
 
 const NAV_ITEMS = [
-  { href: '/exposition', label: 'Exposition' },
-  { href: '/reserve',    label: 'Réserve' },
-  { href: '/pantheon',   label: 'Panthéon' },
+  { href: '/exposition',         label: 'Exposition' },
+  { href: '/reserve',            label: 'Réserve' },
+  { href: '/pantheon',           label: 'Panthéon' },
+  { href: '/admin/referentiels', label: 'Référentiels' },
 ] as const;
 
 export function AppNav() {
