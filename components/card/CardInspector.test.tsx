@@ -5,7 +5,7 @@
 // sous-étapes cochables (issue #23).
 
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { render, screen, cleanup, within } from '@testing-library/react';
+import { render, screen, cleanup, within, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
@@ -44,7 +44,13 @@ afterEach(() => cleanup());
 
 describe('CardInspector', () => {
   it('C-20 : cocher une quête appelle toggleQuest(id, cardId, !état)', async () => {
-    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Quête A', is_completed: false })];
+    // 2 quêtes : compléter la première n'est pas la complétion finale de la
+    // carte (issue #44), donc l'appel reste synchrone — cf. suite dédiée
+    // "célébration de complétion" plus bas pour le cas final retardé.
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Quête A', is_completed: false }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Quête B', is_completed: false }),
+    ];
     render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Quête A' }));
@@ -149,6 +155,8 @@ describe('CardInspector', () => {
   });
 
   it('C-26b : cocher une sous-étape appelle toggleQuestStep(stepId, questId, cardId, !état)', async () => {
+    // 2 quêtes (voir commentaire C-20) : compléter "Composée" via sa dernière
+    // sous-étape ne complète pas la carte entière ici.
     const quests = [
       quest({
         id: 'q1',
@@ -156,6 +164,7 @@ describe('CardInspector', () => {
         title: 'Composée',
         steps: [step({ id: 's1', sequence_order: 1, label: 'Sous 1', is_completed: false })],
       }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Autre', is_completed: false }),
     ];
     render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
@@ -165,12 +174,54 @@ describe('CardInspector', () => {
   });
 
   it('C-26c : quête sans sous-étape → comportement legacy inchangé (checkbox active)', async () => {
-    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Simple', is_completed: false })];
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Simple', is_completed: false }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Autre', is_completed: false }),
+    ];
     render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     const cb = screen.getByRole('checkbox', { name: 'Simple' });
     expect(cb).not.toBeDisabled();
     await userEvent.click(cb);
     expect(toggleQuest).toHaveBeenCalledWith('q1', 'card-1', true);
+  });
+
+  it('C-27a : dernière quête de la carte → mutation retardée, case cochée immédiatement (issue #44)', async () => {
+    vi.useFakeTimers();
+    try {
+      const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Dernière', is_completed: false })];
+      render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+      const cb = screen.getByRole('checkbox', { name: 'Dernière' });
+      act(() => { fireEvent.click(cb); });
+
+      // Retardé : pas d'appel immédiat, mais la case reflète déjà l'état complété.
+      expect(toggleQuest).not.toHaveBeenCalled();
+      expect(cb).toBeChecked();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
+      expect(toggleQuest).toHaveBeenCalledWith('q1', 'card-1', true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('C-27b : pendant la célébration finale, les checkboxes restent désactivées', async () => {
+    vi.useFakeTimers();
+    try {
+      const quests = [
+        quest({ id: 'q1', sequence_order: 1, title: 'Dernière', is_completed: false }),
+        quest({ id: 'q2', sequence_order: 2, title: 'Autre', is_completed: true }),
+      ];
+      render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+      act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Dernière' })); });
+
+      expect(screen.getByRole('checkbox', { name: 'Autre' })).toBeDisabled();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

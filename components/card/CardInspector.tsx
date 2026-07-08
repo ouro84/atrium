@@ -1,7 +1,7 @@
 // components/card/CardInspector.tsx
 'use client';
 
-import { useState, useTransition, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, useTransition, type CSSProperties } from 'react';
 import { CardBase, TYPE_COLORS } from '@/components/card/CardBase';
 import { getStage, getProgressPercent } from '@/lib/card-evolution';
 import { toggleQuest, toggleQuestStep } from '@/lib/actions';
@@ -19,21 +19,87 @@ interface FlipStyle extends CSSProperties {
   '--card-type-color'?: string;
 }
 
+// Durées de célébration (issue #44) — doivent correspondre aux keyframes CSS
+// (celebrateStagePulse / celebrateCompletePulse) dans CardInspector.module.css.
+const STAGE_CELEBRATION_MS = 1400;
+const COMPLETE_CELEBRATION_MS = 1600;
+
 export function CardInspector({ card, quests, materials, onClose }: CardInspectorProps) {
   const [isPending, startTransition] = useTransition();
   const [flipped, setFlipped] = useState(false);
-  const questsCompleted = quests.filter(q => q.is_completed).length;
+  const [celebration, setCelebration] = useState<'stage' | 'complete' | null>(null);
+  const [optimisticId, setOptimisticId] = useState<string | null>(null);
+  // Pendant la célébration finale, une quête est comptée complétée dès que
+  // l'utilisateur a coché sa dernière case (ou sa dernière sous-étape),
+  // avant même que la mutation serveur ne confirme l'état — évite un
+  // compteur "1/2" incohérent alors que les deux cases paraissent cochées.
+  const questsCompleted = quests.filter(q =>
+    q.is_completed || optimisticId === q.id || (q.steps ?? []).some(s => s.id === optimisticId)
+  ).length;
   const questsTotal = quests.length;
   const stage = getStage(questsCompleted, questsTotal);
   const progress = getProgressPercent(questsCompleted, questsTotal);
 
+  const prevStageRef = useRef(stage);
+  // Une complétion finale (→ Panthéon) déclenche déjà sa propre célébration
+  // 'complete' ; ce flag évite que l'effet de changement de stade générique
+  // ne l'écrase si le seuil Nv1→Nv2 est franchi au même moment.
+  const suppressStagePulseRef = useRef(false);
+
+  useEffect(() => {
+    if (prevStageRef.current !== stage) {
+      prevStageRef.current = stage;
+      if (!suppressStagePulseRef.current) {
+        setCelebration('stage');
+        const t = setTimeout(() => setCelebration(null), STAGE_CELEBRATION_MS);
+        return () => clearTimeout(t);
+      }
+    }
+  }, [stage]);
+
   function handleToggleQuest(questId: string, currentState: boolean) {
+    const willComplete = !currentState;
+    const isFinal = willComplete && questsTotal > 0 && questsCompleted + 1 === questsTotal;
+
+    if (isFinal) {
+      suppressStagePulseRef.current = true;
+      setOptimisticId(questId);
+      setCelebration('complete');
+      setTimeout(() => {
+        startTransition(async () => {
+          await toggleQuest(questId, card.id, true);
+        });
+      }, COMPLETE_CELEBRATION_MS);
+      return;
+    }
+
     startTransition(async () => {
       await toggleQuest(questId, card.id, !currentState);
     });
   }
 
   function handleToggleStep(stepId: string, questId: string, currentState: boolean) {
+    const willComplete = !currentState;
+    if (willComplete) {
+      const quest = quests.find(q => q.id === questId);
+      const steps = quest?.steps ?? [];
+      const otherStepsCompleted = steps.filter(s => s.id !== stepId).every(s => s.is_completed);
+      const willCompleteQuest = otherStepsCompleted && quest?.is_completed !== true;
+      const isFinal = willCompleteQuest && questsTotal > 0 && questsCompleted + 1 === questsTotal;
+
+      if (isFinal) {
+        suppressStagePulseRef.current = true;
+        setOptimisticId(stepId);
+        setCelebration('complete');
+        setTimeout(() => {
+          startTransition(async () => {
+            await toggleQuestStep(stepId, questId, card.id, true);
+          });
+        }, COMPLETE_CELEBRATION_MS);
+        return;
+      }
+    }
+
     startTransition(async () => {
       await toggleQuestStep(stepId, questId, card.id, !currentState);
     });
@@ -79,7 +145,13 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
           {/* Card preview — flip recto/verso */}
           <div className="mx-auto flex w-[200px] flex-col items-center gap-2">
-            <div className={styles.flipScene}>
+            <div
+              className={[
+                styles.flipScene,
+                celebration === 'stage' ? styles.celebrateStage : '',
+                celebration === 'complete' ? styles.celebrateComplete : '',
+              ].filter(Boolean).join(' ')}
+            >
               <div
                 className={styles.flipCard}
                 data-flipped={flipped}
@@ -143,10 +215,24 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
             <ul className="flex flex-col gap-2" role="list">
               {[...quests]
                 .sort((a, b) => a.sequence_order - b.sequence_order)
-                .map(quest => {
+                .flatMap((quest, index) => {
                   const steps = quest.steps ?? [];
                   const hasSteps = steps.length > 0;
-                  return (
+                  const questChecked = quest.is_completed || optimisticId === quest.id;
+                  const nodes = [];
+
+                  // Regroupement visuel des listes longues (issue #42, RG-04b
+                  // autorise jusqu'à 15 quêtes) — simple espaceur toutes les 5
+                  // quêtes, indépendant des seuils de stade réels.
+                  if (index > 0 && index % 5 === 0) {
+                    nodes.push(
+                      <li key={`divider-${quest.id}`} aria-hidden="true">
+                        <hr className="my-1 border-t border-surface-raised" />
+                      </li>
+                    );
+                  }
+
+                  nodes.push(
                     <li key={quest.id}>
                       <label
                         className={[
@@ -156,8 +242,8 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                       >
                         <input
                           type="checkbox"
-                          checked={quest.is_completed}
-                          disabled={hasSteps || isPending}
+                          checked={questChecked}
+                          disabled={hasSteps || isPending || celebration === 'complete'}
                           onChange={() => {
                             if (!hasSteps) handleToggleQuest(quest.id, quest.is_completed);
                           }}
@@ -165,7 +251,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                           aria-label={quest.title}
                         />
                         <div className="min-w-0 flex-1">
-                          <p className={['flex items-center gap-1.5 text-sm leading-snug', quest.is_completed ? 'text-muted line-through' : 'text-ink'].join(' ')}>
+                          <p className={['flex items-center gap-1.5 text-sm leading-snug', questChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
                             {quest.title}
                             {hasSteps && (
                               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="flex-shrink-0 text-muted">
@@ -174,7 +260,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                               </svg>
                             )}
                           </p>
-                          {!quest.is_completed && (
+                          {!questChecked && (
                             <p className="mt-0.5 text-xs text-muted">{quest.instruction_details}</p>
                           )}
                         </div>
@@ -183,27 +269,32 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                         <ul className="mt-1 flex flex-col gap-1.5 pl-8" role="list">
                           {[...steps]
                             .sort((a, b) => a.sequence_order - b.sequence_order)
-                            .map(s => (
-                              <li key={s.id}>
-                                <label className="flex cursor-pointer items-start gap-2 rounded-md p-1 transition-colors hover:bg-surface">
-                                  <input
-                                    type="checkbox"
-                                    checked={s.is_completed}
-                                    disabled={isPending}
-                                    onChange={() => handleToggleStep(s.id, quest.id, s.is_completed)}
-                                    className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 rounded border-surface-raised accent-primary"
-                                    aria-label={s.label}
-                                  />
-                                  <span className={['text-xs leading-snug', s.is_completed ? 'text-muted line-through' : 'text-ink'].join(' ')}>
-                                    {s.label}
-                                  </span>
-                                </label>
-                              </li>
-                            ))}
+                            .map(s => {
+                              const stepChecked = s.is_completed || optimisticId === s.id;
+                              return (
+                                <li key={s.id}>
+                                  <label className="flex cursor-pointer items-start gap-2 rounded-md p-1 transition-colors hover:bg-surface">
+                                    <input
+                                      type="checkbox"
+                                      checked={stepChecked}
+                                      disabled={isPending || celebration === 'complete'}
+                                      onChange={() => handleToggleStep(s.id, quest.id, s.is_completed)}
+                                      className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 rounded border-surface-raised accent-primary"
+                                      aria-label={s.label}
+                                    />
+                                    <span className={['text-xs leading-snug', stepChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
+                                      {s.label}
+                                    </span>
+                                  </label>
+                                </li>
+                              );
+                            })}
                         </ul>
                       )}
                     </li>
                   );
+
+                  return nodes;
                 })}
             </ul>
           </section>
