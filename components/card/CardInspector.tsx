@@ -70,7 +70,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
           <button
             onClick={onClose}
             aria-label="Fermer l'inspecteur"
-            className="rounded-md p-1.5 text-muted transition-colors hover:text-ink"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted transition-colors hover:text-ink"
           >
             &#x2715;
           </button>
