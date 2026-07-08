@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Chakra_Petch, Onest, Geist_Mono } from 'next/font/google';
 import { AppNav } from '@/components/ui/AppNav';
 import { createClient } from '@/lib/supabase/server';
@@ -23,6 +23,16 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: 'Atrium',
   description: 'Tes projets comme des cartes à collectionner — gamifié, évolutif, vivant.',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Atrium',
+  },
+};
+
+// Doit rester en synchronisation avec theme_color dans app/manifest.ts.
+export const viewport: Viewport = {
+  themeColor: '#4436c5',
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

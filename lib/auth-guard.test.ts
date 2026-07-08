@@ -7,6 +7,10 @@ describe('isPublicPath', () => {
     expect(isPublicPath('/reset-password')).toBe(true);
     expect(isPublicPath('/auth/confirm')).toBe(true);
   });
+  it('manifeste PWA et service worker sont publics (issue #68)', () => {
+    expect(isPublicPath('/manifest.webmanifest')).toBe(true);
+    expect(isPublicPath('/sw.js')).toBe(true);
+  });
   it('les routes protégées ne sont pas publiques', () => {
     expect(isPublicPath('/exposition')).toBe(false);
     expect(isPublicPath('/reserve')).toBe(false);
