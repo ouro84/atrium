@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+### Type de carte déterministe — référentiel categories (issue #35, 1/3)
+
+- Nouvelle table `public.categories` (globale, RLS `auth.uid() is not null`) — seedée avec les 10 catégories existantes, chacune mappée à un élément fixe.
+- Le `type` (élément) d'une carte n'est plus décidé par le LLM : `lib/gemini.ts` ne le demande plus, `app/api/generate/route.ts` le résout depuis le référentiel avant génération et l'injecte avant l'insert (RG-04c). Catégorie inconnue/désactivée → 400, aucun appel LLM.
+- L'Atelier utilise encore sa liste de catégories hardcodée à ce stade — le référentiel n'a pas encore d'écran de gestion (à venir).
+
 ### Shiny devient un habillage de rareté, plus un stade (issue #53)
 
 - **`CardStage`** redevient `base | nv1 | nv2` (`types/index.ts`, `lib/card-evolution.ts`) — Shiny sort de l'enum de stade, `getStage` ne retourne plus jamais `'shiny'`.
