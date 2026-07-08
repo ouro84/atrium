@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### Atelier — catégories dynamiques depuis le référentiel (issue #35, 3/3)
+
+- `app/atelier/page.tsx` devient un Server Component qui fetch les catégories actives depuis `categories` et les passe à `AtelierForm.tsx` (Client Component extrait) — retire le `const CATEGORIES` hardcodé pour de bon.
+
 ### Écran admin du référentiel des catégories (issue #35, 2/3)
 
 - Nouvel écran `/admin/referentiels` (lien nav "Référentiels") : CRUD (ajout, activation/désactivation, suppression) sur le référentiel `categories`, via Server Actions (`lib/referentiels-actions.ts`).
