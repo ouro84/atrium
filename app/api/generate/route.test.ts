@@ -22,7 +22,6 @@ const USER = { id: 'user-1' };
 
 const GENERATED = {
   card: {
-    type: 'FIRE',
     rarity: 'SSR',
     hp: 40,
     name_base: 'Titan',
@@ -78,7 +77,7 @@ describe('POST /api/generate', () => {
   });
 
   it('I-42 : generateCard échoue → 503', async () => {
-    useSupabase(makeSupabase({ user: USER }));
+    useSupabase(makeSupabase({ user: USER, responses: [{ data: { element: 'FIRE' }, error: null }] }));
     (generateCard as unknown as Mock).mockRejectedValue(new Error('LLM down'));
 
     const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
@@ -88,7 +87,13 @@ describe('POST /api/generate', () => {
 
   it('I-43 : insert carte échoue → 500 (carte)', async () => {
     useSupabase(
-      makeSupabase({ user: USER, responses: [{ data: null, error: { message: 'x' } }] })
+      makeSupabase({
+        user: USER,
+        responses: [
+          { data: { element: 'FIRE' }, error: null }, // category lookup
+          { data: null, error: { message: 'x' } }, // insert card
+        ],
+      })
     );
 
     const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
@@ -101,6 +106,7 @@ describe('POST /api/generate', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { element: 'FIRE' }, error: null }, // category lookup
         { data: { id: 'card-1' }, error: null }, // insert card .select().single()
         { error: { message: 'quests fail' } }, // insert quests .select()
         { error: null }, // delete card (compensation)
@@ -119,6 +125,7 @@ describe('POST /api/generate', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { element: 'FIRE' }, error: null }, // category lookup
         { data: { id: 'card-1' }, error: null }, // insert card
         { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests .select()
         { error: { message: 'mat fail' } }, // insert materials
@@ -134,10 +141,11 @@ describe('POST /api/generate', () => {
     expect(client._builder.delete).toHaveBeenCalled();
   });
 
-  it('I-47 : succès → 201 { cardId }, statut DECK + user_id attachés', async () => {
+  it('I-47 : succès → 201 { cardId }, statut DECK + user_id + type (référentiel) attachés', async () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { element: 'FIRE' }, error: null }, // category lookup
         { data: { id: 'card-1' }, error: null },
         { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
         { error: null },
@@ -150,7 +158,7 @@ describe('POST /api/generate', () => {
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({ cardId: 'card-1' });
     expect(client._builder.insert).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'DECK', user_id: 'user-1' })
+      expect.objectContaining({ status: 'DECK', user_id: 'user-1', type: 'FIRE' })
     );
     expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', {});
   });
@@ -173,6 +181,7 @@ describe('POST /api/generate', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { element: 'FIRE' }, error: null }, // category lookup
         { data: { id: 'card-1' }, error: null }, // insert card
         { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests .select()
         { error: null }, // insert quest_steps
@@ -205,6 +214,7 @@ describe('POST /api/generate', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { element: 'FIRE' }, error: null }, // category lookup
         { data: { id: 'card-1' }, error: null },
         { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
         { error: { message: 'steps fail' } }, // insert quest_steps
@@ -254,6 +264,7 @@ describe('POST /api/generate', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { element: 'FIRE' }, error: null }, // category lookup
         { data: { id: 'card-1' }, error: null },
         { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
         { error: null },
@@ -277,6 +288,7 @@ describe('POST /api/generate', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { element: 'FIRE' }, error: null }, // category lookup
         { data: { id: 'card-1' }, error: null },
         { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
         { error: null },
@@ -287,5 +299,37 @@ describe('POST /api/generate', () => {
     await POST(req({ title: 'Etagère', category: 'Bricolage', durationHours: '5' }));
 
     expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', { durationHours: 5 });
+  });
+
+  // --- Résolution catégorie → élément (issue #35, RG-04c) ---
+
+  it('I-58 : catégorie inconnue → 400, generateCard pas appelé', async () => {
+    useSupabase(makeSupabase({ user: USER, responses: [{ data: null, error: null }] }));
+
+    const res = await POST(req({ title: 'Etagère', category: 'Astrologie' }));
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('Catégorie invalide');
+    expect(generateCard).not.toHaveBeenCalled();
+  });
+
+  it('I-59 : catégorie désactivée (filtrée par is_active=true côté requête) → 400', async () => {
+    useSupabase(makeSupabase({ user: USER, responses: [{ data: null, error: null }] }));
+
+    const res = await POST(req({ title: 'Etagère', category: 'Menuiserie' }));
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('Catégorie invalide');
+    expect(generateCard).not.toHaveBeenCalled();
+  });
+
+  it('I-60 : erreur DB lors du lookup catégorie → 500, generateCard pas appelé', async () => {
+    useSupabase(makeSupabase({ user: USER, responses: [{ data: null, error: { message: 'db down' } }] }));
+
+    const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
+
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toContain('catégorie');
+    expect(generateCard).not.toHaveBeenCalled();
   });
 });
