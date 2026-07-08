@@ -80,3 +80,36 @@ describe.skipIf(!RUN)('RLS isolation', () => {
     expect(count ?? 0).toBe(0);
   });
 });
+
+describe.skipIf(!RUN)('RLS categories (global, authenticated-only)', () => {
+  let user: { id: string; client: SupabaseClient };
+  let categoryId: string;
+
+  beforeAll(async () => {
+    user = await makeUser(`cat-${Date.now()}@test.local`);
+    const { data, error } = await user.client
+      .from('categories')
+      .insert({ name: `Test-${Date.now()}`, element: 'METAL' })
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'insert failed');
+    categoryId = data.id;
+  });
+
+  afterAll(async () => {
+    const a = admin();
+    await a.from('categories').delete().eq('id', categoryId);
+    await a.auth.admin.deleteUser(user.id);
+  });
+
+  it('un utilisateur authentifié peut lire les catégories', async () => {
+    const { data } = await user.client.from('categories').select('*').eq('id', categoryId);
+    expect(data?.length).toBe(1);
+  });
+
+  it('un client anonyme (non authentifié) ne peut pas lire les catégories', async () => {
+    const anonClient = createClient(URL, ANON);
+    const { data } = await anonClient.from('categories').select('*').eq('id', categoryId);
+    expect(data).toEqual([]);
+  });
+});
