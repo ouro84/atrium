@@ -19,10 +19,15 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
     return (
       <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
         <h1 className="font-display mb-8 text-xl font-semibold text-ink">Exposition</h1>
-        <p className="text-sm text-muted">
-          Ton exposition est vide.{' '}
-          <Link href="/reserve" className="text-primary underline">Expose une carte depuis ta Réserve</Link>.
-        </p>
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-sm text-muted">Ton exposition est vide.</p>
+          <Link
+            href="/reserve"
+            className="flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            Expose une carte depuis ta Réserve
+          </Link>
+        </div>
       </div>
     );
   }
