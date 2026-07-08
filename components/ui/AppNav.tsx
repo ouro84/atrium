@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut } from '@/lib/auth-actions';
+import { Logo } from './Logo';
 
 const NAV_ITEMS = [
   { href: '/exposition',         label: 'Exposition' },
@@ -22,7 +23,8 @@ export function AppNav() {
         className="mx-auto flex max-w-page items-center justify-between px-4 py-3 sm:px-6 lg:px-10"
         aria-label="Navigation principale"
       >
-        <span className="font-display text-sm font-semibold tracking-widest text-primary uppercase">
+        <span className="flex items-center gap-2 font-display text-sm font-semibold tracking-widest text-primary uppercase">
+          <Logo size={20} />
           Atrium
         </span>
 
