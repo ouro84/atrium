@@ -7,6 +7,14 @@
 
 ## [Unreleased]
 
+### Shiny devient un habillage de rareté, plus un stade (issue #53)
+
+- **`CardStage`** redevient `base | nv1 | nv2` (`types/index.ts`, `lib/card-evolution.ts`) — Shiny sort de l'enum de stade, `getStage` ne retourne plus jamais `'shiny'`.
+- **Nouvelle fonction pure `getShineTier(rarity)`** : `SR`/`SSR` → `none`, `UR` → `holo`, `LR` → `holo-supreme`. Indépendante du stade et de la progression, visible dès la création de la carte.
+- **`app/pantheon/page.tsx`** retire le forçage `stage="shiny"` — chaque carte archivée calcule désormais son vrai stade depuis ses quêtes, comme en Exposition/Réserve. Le Panthéon devient une collection façon pokédex, sans trophée visuel uniforme.
+- **`CardBase.tsx`/`.module.css`** : `.cardShiny`/`.cardLr`/`.cardUr` scindés en `.cardHolo` (UR, habillage léger) et `.cardHoloSupreme` (LR, aura à deux couches + parallaxe/tilt au pointeur, fallback statique sous `prefers-reduced-motion`). Nouvel attribut `data-shine` sur la carte pour un test fiable, indépendant du mangling des classes CSS modules.
+- Supersede l'issue #43 (« aura Shiny à deux couches ») — même aura visuelle, mais déclenchée par la rareté LR plutôt que la complétion à 100%.
+
 ### Optimisation des minutes GitHub Actions (repo privé, 2000 min/mois)
 
 - **`concurrency: cancel-in-progress`** sur `ci.yml` et `rls.yml` — annule les runs obsolètes en cas de repush.

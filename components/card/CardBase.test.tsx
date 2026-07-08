@@ -73,7 +73,7 @@ describe('CardBase — clickabilité par statut', () => {
   });
 
   it('C-11c : ARCHIVED → cliquable', () => {
-    render(<CardBase card={makeCard({ status: 'ARCHIVED' })} questsCompleted={3} questsTotal={3} stage="shiny" onClick={vi.fn()} />);
+    render(<CardBase card={makeCard({ status: 'ARCHIVED' })} questsCompleted={3} questsTotal={3} stage="base" onClick={vi.fn()} />);
     expect(screen.getByRole('button')).toBeInTheDocument();
   });
 
@@ -114,6 +114,43 @@ describe('CardBase — data-attrs & progress', () => {
     const article = screen.getByRole('progressbar');
     expect(article).toHaveAttribute('aria-valuenow', '50');
     expect(screen.getByLabelText(/Progression : 2\/4/)).toBeInTheDocument();
+  });
+});
+
+describe('CardBase — habillage holo/holo-suprême par rareté (indépendant du stade)', () => {
+  it('SR au stade Base → aucun habillage', () => {
+    render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    expect(screen.getByRole('article', { hidden: true })).toHaveAttribute('data-shine', 'none');
+  });
+
+  it('SSR → aucun habillage', () => {
+    render(<CardBase card={makeCard({ rarity: 'SSR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    expect(screen.getByRole('article', { hidden: true })).toHaveAttribute('data-shine', 'none');
+  });
+
+  it('UR dès le stade Base → habillage holo', () => {
+    render(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    expect(screen.getByRole('article', { hidden: true })).toHaveAttribute('data-shine', 'holo');
+  });
+
+  it('LR dès le stade Base → habillage holo-suprême', () => {
+    render(<CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    expect(screen.getByRole('article', { hidden: true })).toHaveAttribute('data-shine', 'holo-supreme');
+  });
+
+  it('carte SR archivée à 100% → stade réel affiché, aucun habillage', () => {
+    render(
+      <CardBase
+        card={makeCard({ rarity: 'SR', status: 'ARCHIVED' })}
+        questsCompleted={3}
+        questsTotal={3}
+        stage="base"
+        onClick={vi.fn()}
+      />
+    );
+    const article = screen.getByRole('button');
+    expect(article).toHaveAttribute('data-stage', 'base');
+    expect(article).toHaveAttribute('data-shine', 'none');
   });
 });
 

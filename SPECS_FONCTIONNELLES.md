@@ -11,7 +11,7 @@
 1. **L'Invocation :** L'utilisateur saisit un *Titre* et une *Catégorie*. Un LLM génère une fiche monstre complète, une liste de matériel requise et une To-Do list de quêtes tutorées.
 2. **L'Exposition :** L'utilisateur gère ses projets actifs depuis son "Exposition" (maximum 5 cartes simultanées).
 3. **L'Évolution :** Cocher les quêtes fait gagner de l'XP à la carte, modifiant son nom, son lore et son visuel en direct.
-4. **Le Panthéon :** À 100%, la carte devient holographique (Shiny) et rejoint définitivement le classeur des projets terminés.
+4. **Le Panthéon :** À 100%, la carte rejoint définitivement le classeur des projets terminés. Les cartes de rareté UR/LR portent un habillage holographique (Holo/Holo Suprême), visible dès leur création — indépendant de la complétion (voir RG-04a, issue #53).
 
 ---
 
@@ -40,7 +40,7 @@
 ### US-05 — Complétion et passage au Panthéon
 **Given** une carte est en `HAND` avec N-1 quêtes cochées sur N  
 **When** l'utilisateur coche la dernière quête  
-**Then** toutes les quêtes sont cochées → le statut passe à `ARCHIVED` → l'effet Shiny/holographique est appliqué → la carte quitte l'Exposition → elle apparaît dans l'écran Panthéon → l'Exposition libère un emplacement.
+**Then** toutes les quêtes sont cochées → le statut passe à `ARCHIVED` → la carte quitte l'Exposition → elle apparaît dans l'écran Panthéon avec son stade réel (Base/Nv1/Nv2 selon le nombre total de quêtes) et son habillage de rareté inchangé → l'Exposition libère un emplacement.
 
 ---
 
@@ -53,7 +53,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 ```
 [Création LLM]
      ↓
-   DECK ──── exposition ────→ HAND ──── 100% cochées ────→ ARCHIVED (Panthéon)
+   DECK ──── exposition ────→ HAND ──── 100% cochées ────→ ARCHIVED (Panthéon, stade réel conservé)
      │                          │
   suppression               retour DECK
   définitive                (remise)
@@ -66,11 +66,13 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 * **RG-06 — Suppression :** Une carte ne peut être supprimée définitivement **que depuis la Réserve** (`DECK`). Une carte en `HAND` ou en `ARCHIVED` ne peut pas être supprimée. Cette contrainte protège contre le misclic sur un projet actif et rend le Panthéon immuable.
 
 ### Génération LLM — Deux axes indépendants
-* **RG-04a — La Rareté = Difficulté Technique :** La rareté est évaluée par le LLM selon le niveau de compétence requis pour réaliser le projet, **indépendamment du nombre d'étapes** — **sauf** si l'utilisateur la saisit à l'Atelier (champ « Options avancées », issue #20) : la valeur saisie est alors **forcée** (écrase la sortie LLM) et injectée comme *hint* dans le prompt pour garder le lore/les noms cohérents. Le LLM ne décide que si le champ est vide. Elle détermine le traitement visuel de la carte (bordures, effets dorés, parallaxe).
+* **RG-04a — La Rareté = Difficulté Technique, et habillage visuel :** La rareté est évaluée par le LLM selon le niveau de compétence requis pour réaliser le projet, **indépendamment du nombre d'étapes** — **sauf** si l'utilisateur la saisit à l'Atelier (champ « Options avancées », issue #20) : la valeur saisie est alors **forcée** (écrase la sortie LLM) et injectée comme *hint* dans le prompt pour garder le lore/les noms cohérents. Le LLM ne décide que si le champ est vide.
   * `SR` — Facile, compétences courantes (ex: changer une ampoule).
   * `SSR` — Technique, demande de l'attention ou un apprentissage (ex: poser de l'enduit, monter une cuisine IKEA).
   * `UR` — Expert, risque d'erreur élevé ou outil spécialisé requis.
   * `LR` — Maîtrise rare, peu de gens peuvent le faire sans professionnel.
+
+  La rareté pilote aussi un **habillage cosmétique**, indépendant du stade et de la progression ([issue #53](https://github.com/ouro84/atrium/issues/53)) : `SR`/`SSR` → aucun habillage ; `UR` → habillage **Holo** ; `LR` → habillage **Holo Suprême** (aura à deux couches + parallaxe). Visible dès la création de la carte (stade Base compris), sur tous les écrans où elle est rendue, sans dépendre d'une quête cochée. Voir `getShineTier` (`lib/card-evolution.ts`).
 
 * **RG-04b — Le Nombre de Quêtes = Granularité du Projet :** Le LLM génère entre **3 et ~15 quêtes** selon le nombre d'étapes distinctes du projet, **indépendamment de sa difficulté**. Exemples : "Faire de l'enduit" → SSR mais 3 quêtes. "Monter une cuisine IKEA" → SSR mais 10–12 quêtes.
   * Le nombre de quêtes détermine les stades d'évolution accessibles (voir RG-04 ci-dessous).
@@ -81,12 +83,13 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
   * `0 à 3 quêtes cochées` : Stade **Base** (Monstre initial).
   * `4 à 9 quêtes cochées` : Stade **Niveau 1** (Monstre intermédiaire).
   * `10+ quêtes cochées` : Stade **Niveau 2** (Monstre final).
-  * `100% cochées` : Stade **Shiny / Holographique** — prioritaire, déclenché dès que toutes les quêtes sont cochées quel que soit le stade courant.
+
+  Il n'y a pas de 4e stade ([issue #53](https://github.com/ouro84/atrium/issues/53)). La complétion à 100% déclenche l'archivage (`status: ARCHIVED`, voir RG-06) mais n'altère pas le rendu visuel du stade : une carte archivée affiche son stade réel (Base/Nv1/Nv2 selon le nombre total de quêtes qu'elle avait).
 
   > **Conséquence directe :** le nombre total de quêtes plafonne les stades atteignables.
-  > - 1–3 quêtes → Base → Shiny (Nv1 et Nv2 inaccessibles)
-  > - 4–9 quêtes → Base → Nv1 → Shiny (Nv2 inaccessible)
-  > - 10+ quêtes → Base → Nv1 → Nv2 → Shiny
+  > - 1–3 quêtes → Base uniquement (Nv1 et Nv2 inaccessibles)
+  > - 4–9 quêtes → Base → Nv1 (Nv2 inaccessible)
+  > - 10+ quêtes → Base → Nv1 → Nv2
 
 * **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$), évalués par le LLM — **sauf** si l'utilisateur saisit une durée à l'Atelier (« Options avancées », issue #20) : alors `hp = round(durée_heures × 10)` **forcé** (durée décimale acceptée, ex. 1,5 h → 15 HP), et la durée est injectée comme *hint* dans le prompt. Le LLM ne décide que si le champ est vide.
 

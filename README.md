@@ -22,7 +22,7 @@
 1. **Atelier** — tu saisis un titre et une catégorie ; un LLM (Gemini Flash) génère une carte complète : nom, lore, quêtes tutorées et matériel requis.
 2. **Réserve** — la carte attend en backlog, gelée, tant qu'elle n'est pas exposée.
 3. **Exposition** — jusqu'à 5 cartes actives simultanément. Cocher les quêtes fait évoluer la carte en direct (Base → Niveau 1 → Niveau 2 selon le nombre de quêtes cochées).
-4. **Panthéon** — à 100% des quêtes cochées, la carte devient holographique (Shiny) et rejoint définitivement le classeur des projets terminés.
+4. **Panthéon** — à 100% des quêtes cochées, la carte rejoint définitivement le classeur des projets terminés. Les cartes rares (rareté **UR**/**LR**) portent un habillage holographique (Holo/Holo Suprême) visible dès leur création, indépendant de leur progression.
 
 Le détail complet des règles de gestion (RG-01 à RG-08) est dans [`SPECS_FONCTIONNELLES.md`](./SPECS_FONCTIONNELLES.md).
 

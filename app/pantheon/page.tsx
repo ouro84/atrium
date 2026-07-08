@@ -1,8 +1,11 @@
 import { createClient } from '@/lib/supabase/server';
 import { CardBase } from '@/components/card/CardBase';
+import { getStage } from '@/lib/card-evolution';
 import type { Card } from '@/types';
 
-export default async function PantheonPage() {
+type CardWithProgress = Card & { questsTotal: number; questsCompleted: number };
+
+async function getPantheonData(): Promise<{ cards: CardWithProgress[]; error: boolean }> {
   const supabase = await createClient();
 
   const { data: cards, error } = await supabase
@@ -10,6 +13,36 @@ export default async function PantheonPage() {
     .select('*')
     .eq('status', 'ARCHIVED')
     .order('created_at', { ascending: false });
+
+  if (error) return { cards: [], error: true };
+  if (!cards?.length) return { cards: [], error: false };
+
+  const cardIds = cards.map(c => c.id);
+  const { data: quests } = await supabase
+    .from('quests')
+    .select('card_id, is_completed')
+    .in('card_id', cardIds);
+
+  const questMap = new Map<string, { total: number; completed: number }>();
+  for (const q of quests ?? []) {
+    const entry = questMap.get(q.card_id) ?? { total: 0, completed: 0 };
+    entry.total++;
+    if (q.is_completed) entry.completed++;
+    questMap.set(q.card_id, entry);
+  }
+
+  return {
+    error: false,
+    cards: cards.map(c => ({
+      ...(c as Card),
+      questsTotal: questMap.get(c.id)?.total ?? 0,
+      questsCompleted: questMap.get(c.id)?.completed ?? 0,
+    })),
+  };
+}
+
+export default async function PantheonPage() {
+  const { cards, error } = await getPantheonData();
 
   if (error) {
     return (
@@ -42,12 +75,12 @@ export default async function PantheonPage() {
 
       <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6" role="list">
         {cards.map(card => (
-          <li key={card.id} aria-label={(card as Card).name_base}>
+          <li key={card.id} aria-label={card.name_base}>
             <CardBase
-              card={card as Card}
-              questsCompleted={1}
-              questsTotal={1}
-              stage="shiny"
+              card={card}
+              questsCompleted={card.questsCompleted}
+              questsTotal={card.questsTotal}
+              stage={getStage(card.questsCompleted, card.questsTotal)}
             />
           </li>
         ))}
