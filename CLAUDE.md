@@ -241,6 +241,8 @@ Format : `type: description courte`
 
 **CI-DB (RLS) = Supabase local éphémère** — Le job `rls-db` de `ci.yml` lance `supabase start` (applique les migrations, dont RLS) et exécute `lib/__tests__/rls.integration.test.ts` avec `SUPABASE_LOCAL_URL/_ANON_KEY/_SERVICE_KEY` exportées depuis `supabase status -o env`. Le test s'auto-skip si ces variables sont vides (dev local sans stack). Le smoke prod (`smoke.yml`) tourne aussi automatiquement après chaque déploiement **Production** réussi (`deployment_status`), en plus du cron et du manuel.
 
+**Logo = `currentColor` généré, jamais dupliqué à la main (issue #68)** — `components/ui/Logo.tsx` importe `LOGO_PATH` depuis `components/ui/logo-path.ts`, un fichier **généré** (pas à écrire à la main) par `scripts/generate-icons.mjs` à partir de `public/brand/atrium_logo.svg` (source de vérité). Le même script produit aussi les 3 SVG couleur (`public/brand/atrium_logo-{primary,ink,white}.svg`) et toutes les icônes raster (`app/icon.png`, `app/apple-icon.png`, `public/icons/icon-{192,512,maskable-512}.png`). Si le logo change : éditer uniquement `public/brand/atrium_logo.svg`, puis relancer `node scripts/generate-icons.mjs` — ne jamais éditer `logo-path.ts` ou les PNG à la main. Couleurs de recoloration = conversion sRGB exacte des tokens `--color-primary`/`--color-ink` (`#4436c5`/`#0a0b10`) et blanc — à refaire si ces tokens `oklch()` changent dans `app/globals.css`.
+
 ---
 
 ## Règles métier critiques (résumé)
