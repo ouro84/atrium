@@ -96,7 +96,11 @@ export default async function ReservePage() {
                   type="submit"
                   disabled={expositionFull}
                   aria-label={expositionFull ? "Exposition pleine — impossible d'exposer" : `Exposer ${card.name_base}`}
-                  className="flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                  className={
+                    expositionFull
+                      ? 'flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-md border border-surface-raised bg-surface-raised px-3 text-xs font-semibold text-muted'
+                      : 'flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-white transition-opacity hover:opacity-90'
+                  }
                 >
                   {expositionFull ? 'Exposition pleine' : 'Exposer'}
                 </button>
