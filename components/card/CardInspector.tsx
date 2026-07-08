@@ -131,14 +131,14 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
           {/* Progress */}
           <div className="text-center">
             <span className="font-mono text-xs text-muted">
-              {questsCompleted}/{questsTotal} quetes &middot; {progress}%
+              {questsCompleted}/{questsTotal} quêtes &middot; {progress}%
             </span>
           </div>
 
           {/* Quests */}
-          <section aria-label="Quetes">
+          <section aria-label="Quêtes">
             <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-widest text-muted">
-              Quetes
+              Quêtes
             </h2>
             <ul className="flex flex-col gap-2" role="list">
               {[...quests]
@@ -211,7 +211,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
           {/* Materials */}
           <section aria-label="Matériaux">
             <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-widest text-muted">
-              Materiaux
+              Matériaux
             </h2>
             {materials.length === 0 ? (
               <p className="text-sm text-muted">Aucun matériau requis.</p>
