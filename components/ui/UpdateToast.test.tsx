@@ -41,7 +41,13 @@ describe('UpdateToast', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Nouvelle version disponible');
 
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+
     await userEvent.click(screen.getByRole('button', { name: 'Rafraîchir' }));
     expect(messageSkipWaiting).toHaveBeenCalled();
+    expect(reload).toHaveBeenCalled();
+
+    vi.unstubAllGlobals();
   });
 });

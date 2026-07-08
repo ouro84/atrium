@@ -16,7 +16,6 @@ export function UpdateToast() {
       const serwist = new Serwist('/sw.js');
       serwistRef.current = serwist;
       serwist.addEventListener('waiting', () => setUpdateAvailable(true));
-      serwist.addEventListener('controlling', () => window.location.reload());
       serwist.register().catch(() => {
         // Pas de SW en dev sans `npm run dev:pwa` (voir CLAUDE.md) — ignorer.
       });
@@ -37,7 +36,10 @@ export function UpdateToast() {
       <span className="text-ink">Nouvelle version disponible</span>
       <button
         type="button"
-        onClick={() => serwistRef.current?.messageSkipWaiting()}
+        onClick={() => {
+          serwistRef.current?.messageSkipWaiting();
+          window.location.reload();
+        }}
         className="rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
       >
         Rafraîchir
