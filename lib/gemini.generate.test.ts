@@ -168,3 +168,24 @@ describe('generateCard — fallback multi-modèles', () => {
     expect(generateContent).toHaveBeenCalledTimes(2);
   });
 });
+
+// --- modelsOverride (issue #58 : isolation smoke test) ----------------------
+describe('generateCard — modelsOverride (issue #58)', () => {
+  it('I-31 : modelsOverride prioritaire sur GEMINI_MODELS/défaut', async () => {
+    process.env.GEMINI_MODELS = 'model-a,model-b';
+    generateContent.mockResolvedValueOnce(ok());
+
+    await generateCard('t', 'c', undefined, ['gemini-3.1-flash-lite']);
+
+    expect(modelOfCall(0)).toBe('gemini-3.1-flash-lite');
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('I-32 : modelsOverride vide → retombe sur la résolution normale', async () => {
+    generateContent.mockResolvedValueOnce(ok());
+
+    await generateCard('t', 'c', undefined, []);
+
+    expect(modelOfCall(0)).toBe('gemini-3.5-flash');
+  });
+});

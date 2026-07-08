@@ -2,7 +2,7 @@
 // Intégration du Route Handler LLM : matrice de statut + compensation
 // (tout-ou-rien) + ordre auth-avant-LLM. Mock Supabase + generateCard.
 
-import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import type { NextRequest } from 'next/server';
 import { makeSupabase, type MockSupabase } from '@/lib/__tests__/supabase-mock';
 
@@ -16,7 +16,7 @@ vi.mock('@/lib/gemini', async (importOriginal) => {
 
 import { POST } from './route';
 import { createClient } from '@/lib/supabase/server';
-import { generateCard } from '@/lib/gemini';
+import { generateCard, SMOKE_TEST_MODEL } from '@/lib/gemini';
 
 const USER = { id: 'user-1' };
 
@@ -40,8 +40,11 @@ const GENERATED = {
   materials: [{ name: 'Perceuse', quantity: '1' }],
 };
 
-function req(body: unknown): NextRequest {
-  return { json: async () => body } as unknown as NextRequest;
+function req(body: unknown, headers: Record<string, string> = {}): NextRequest {
+  return {
+    json: async () => body,
+    headers: new Headers(headers),
+  } as unknown as NextRequest;
 }
 
 function useSupabase(client: MockSupabase) {
@@ -331,5 +334,51 @@ describe('POST /api/generate', () => {
     expect(res.status).toBe(500);
     expect((await res.json()).error).toContain('catégorie');
     expect(generateCard).not.toHaveBeenCalled();
+  });
+
+  // --- Isolation smoke test prod (issue #58) ---
+
+  describe('header x-smoke-test-token', () => {
+    const successClient = () =>
+      makeSupabase({
+        user: USER,
+        responses: [
+          { data: { element: 'FIRE' }, error: null },
+          { data: { id: 'card-1' }, error: null },
+          { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+          { error: null },
+        ],
+      });
+
+    afterEach(() => {
+      delete process.env.SMOKE_TEST_TOKEN;
+    });
+
+    it('I-61 : token correct → generateCard forcé sur SMOKE_TEST_MODEL', async () => {
+      process.env.SMOKE_TEST_TOKEN = 'secret';
+      useSupabase(successClient());
+
+      await POST(req({ title: 'Etagère', category: 'Bricolage' }, { 'x-smoke-test-token': 'secret' }));
+
+      expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', {}, [SMOKE_TEST_MODEL]);
+    });
+
+    it('I-62 : token incorrect → cascade normale (pas d’override)', async () => {
+      process.env.SMOKE_TEST_TOKEN = 'secret';
+      useSupabase(successClient());
+
+      await POST(req({ title: 'Etagère', category: 'Bricolage' }, { 'x-smoke-test-token': 'wrong' }));
+
+      expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', {});
+    });
+
+    it('I-63 : SMOKE_TEST_TOKEN non configuré côté serveur → header ignoré (fail-closed)', async () => {
+      delete process.env.SMOKE_TEST_TOKEN;
+      useSupabase(successClient());
+
+      await POST(req({ title: 'Etagère', category: 'Bricolage' }, { 'x-smoke-test-token': '' }));
+
+      expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', {});
+    });
   });
 });

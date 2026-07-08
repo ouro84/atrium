@@ -3,6 +3,9 @@ import { cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 
 // Contexte vierge : le smoke se connecte lui-même (pas de storageState réutilisé).
 test.use({ storageState: { cookies: [], origins: [] } });
+// Isolation quota (issue #58) : force /api/generate sur SMOKE_TEST_MODEL au lieu
+// de la cascade normale. Header ignoré côté serveur si SMOKE_TEST_TOKEN absent.
+test.use({ extraHTTPHeaders: { 'x-smoke-test-token': process.env.SMOKE_TEST_TOKEN ?? '' } });
 
 let userId: string;
 
