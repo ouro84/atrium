@@ -5,6 +5,12 @@
 
 ---
 
+## Langue
+
+Toujours répondre en français à l'utilisateur, sans exception. Le code, les commits, les noms de variables/fonctions restent en anglais (convention du projet) — seule la communication avec l'utilisateur (messages, explications, résumés) est en français.
+
+---
+
 ## Règle de mise à jour de ce fichier
 
 Ce fichier est un critère de merge. Toute PR qui introduit un nouveau piège,
