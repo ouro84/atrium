@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Chakra_Petch, Onest, Geist_Mono } from 'next/font/google';
 import { AppNav } from '@/components/ui/AppNav';
+import { UpdateToast } from '@/components/ui/UpdateToast';
 import { createClient } from '@/lib/supabase/server';
 import './globals.css';
 
@@ -46,6 +47,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         {user && <AppNav />}
         <main>{children}</main>
+        <UpdateToast />
       </body>
     </html>
   );
