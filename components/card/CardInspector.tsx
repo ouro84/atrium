@@ -78,7 +78,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
 
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
           {/* Card preview — flip recto/verso */}
-          <div className="mx-auto w-[200px]">
+          <div className="mx-auto flex w-[200px] flex-col items-center gap-2">
             <div className={styles.flipScene}>
               <div
                 className={styles.flipCard}
@@ -110,6 +110,22 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                 </div>
               </div>
             </div>
+            <span
+              aria-hidden="true"
+              className="flex items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-widest text-muted"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path d="M21 3v5h-5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {flipped ? 'Revenir' : 'Retourner'}
+            </span>
           </div>
 
           {/* Progress */}
