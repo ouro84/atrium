@@ -9,6 +9,7 @@ import {
 } from '@/lib/gemini';
 import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/scope';
+import type { CardType } from '@/types';
 
 export async function POST(req: NextRequest) {
   const body = await req.json() as {
@@ -66,7 +67,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Non authentifié' }, { status: 401 });
   }
 
-  // NOW generate the card (after auth check passes)
+  // Résout catégorie → élément AVANT tout appel LLM (RG-04c, issue #35) :
+  // le type n'est plus une décision LLM, il est figé par le référentiel.
+  const { data: categoryRow, error: categoryError } = await supabase
+    .from('categories')
+    .select('element')
+    .eq('name', category.trim())
+    .eq('is_active', true)
+    .maybeSingle();
+
+  if (categoryError) {
+    console.error('[generate] category lookup error:', categoryError);
+    return NextResponse.json({ error: 'Erreur base de données (catégorie)' }, { status: 500 });
+  }
+  if (!categoryRow) {
+    return NextResponse.json({ error: 'Catégorie invalide' }, { status: 400 });
+  }
+  const element = (categoryRow as { element: CardType }).element;
+
+  // NOW generate the card (after auth + category checks pass)
   let generated;
   try {
     generated = await generateCard(title.trim(), category.trim(), opts);
@@ -80,7 +99,7 @@ export async function POST(req: NextRequest) {
 
   const { data: card, error: cardError } = await supabase
     .from('cards')
-    .insert({ ...generated.card, status: 'DECK', user_id: userId })
+    .insert({ ...generated.card, type: element, status: 'DECK', user_id: userId })
     .select()
     .single();
 

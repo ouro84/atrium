@@ -183,6 +183,8 @@ Format : `type: description courte`
 
 **`current_progression` n'existe pas en base** — La progression d'une carte n'est jamais stockée. Elle se calcule toujours depuis `quests` : `COUNT(*) FILTER (WHERE is_completed = true) / COUNT(*)`. Ne jamais créer ce champ ni le cacher dans un state React non synchronisé.
 
+**Type de carte = résolu depuis `categories`, plus décidé par le LLM (issue #35, RG-04c)** — `public.categories` (globale, RLS `auth.uid() is not null`, pas de scope par utilisateur) associe chaque catégorie à un `element` (`CardType`) figé — seedé par la migration pour l'instant (pas encore d'écran de gestion, à venir). `lib/gemini.ts` ne demande plus `type` au LLM (`RESPONSE_SCHEMA`/`buildPrompt` ne le mentionnent plus). `app/api/generate/route.ts` résout `category → element` juste après la garde d'auth, avant tout appel LLM (catégorie inconnue/désactivée → 400 `Catégorie invalide`), et injecte `type` sur la carte juste avant l'insert. Ne jamais réintroduire `type` dans le schema Gemini ou dans `buildPrompt`.
+
 **Stade d'évolution = nombre absolu de quêtes cochées** — Pas un pourcentage. Seuils : 0–3 cochées = Base, 4–9 = Nv1, 10+ = Nv2. Il n'y a pas de 4e stade : la complétion à 100% déclenche l'archivage (`ARCHIVED`) mais n'altère pas le stade affiché — une carte archivée garde son stade réel. La logique est dans `lib/card-evolution.ts` (`getStage`), elle est la seule source de vérité. Ne pas recalculer inline dans les composants.
 
 **Shiny n'est plus un stade — c'est un habillage de rareté, `getShineTier` (issue #53)** — `CardStage` est `base | nv1 | nv2` uniquement ; `getShineTier(rarity)` (`lib/card-evolution.ts`) retourne `none` (SR/SSR), `holo` (UR) ou `holo-supreme` (LR), indépendamment du stade et de la progression — visible dès la création de la carte, sur tous les écrans (`CardBase.tsx` : classes `.cardHolo`/`.cardHoloSupreme`, attribut `data-shine`). `app/pantheon/page.tsx` calcule le vrai stade de chaque carte archivée (comme Exposition/Réserve) au lieu de forcer un stade uniforme — le Panthéon est une collection façon pokédex, pas une vitrine à trophée. Ne jamais réintroduire un 4e stade ou un forçage de stade dans le Panthéon pour représenter la complétion : c'est `status === 'ARCHIVED'` qui porte ce signal, pas le stade visuel.
@@ -249,6 +251,8 @@ Détail complet dans `SPECS_FONCTIONNELLES.md`.
 - **RG-04b** : Nombre de quêtes = granularité du projet (3–15), indépendant de la rareté.
 - **RG-05** : HP fixes, indexés sur le temps estimé (10 HP = 1h). **Overridable** : durée saisie au Labo → `hp = round(durée × 10)` forcé, LLM = fallback (issue #20).
 - **RG-07** : Une quête peut avoir 0..N sous-étapes (`quest_steps`). Avec sous-étapes → `is_completed` **dérivé** (toutes cochées ⇔ quête complète, réversible). Sans sous-étape → comportement manuel inchangé.
+- **RG-04c** : Type (élément) déterminé par la catégorie via le référentiel `categories`, jamais par le LLM.
+- **RG-09** : Référentiel des catégories global (`public.categories`), pas de scope par utilisateur, géré via `/admin/referentiels`.
 
 ---
 
