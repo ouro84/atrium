@@ -318,7 +318,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                         <input
                           type="checkbox"
                           checked={questChecked}
-                          disabled={hasSteps || isPending || celebration === 'complete'}
+                          disabled={hasSteps || isPending || celebration === 'complete' || readOnly}
                           onChange={() => {
                             if (!hasSteps) handleToggleQuest(quest.id, quest.is_completed);
                           }}
@@ -352,7 +352,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                                     <input
                                       type="checkbox"
                                       checked={stepChecked}
-                                      disabled={isPending || celebration === 'complete'}
+                                      disabled={isPending || celebration === 'complete' || readOnly}
                                       onChange={() => handleToggleStep(s.id, quest.id, s.is_completed)}
                                       className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 rounded border-surface-raised accent-primary"
                                       aria-label={s.label}

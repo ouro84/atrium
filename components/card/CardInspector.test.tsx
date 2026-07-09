@@ -349,3 +349,37 @@ describe('CardInspector — stage switcher (issue #84)', () => {
     expect(screen.getByRole('tab', { name: 'Nv. 1' })).toBeDisabled();
   });
 });
+
+describe('CardInspector — lecture seule pour une carte archivée (issue #84)', () => {
+  it('carte ARCHIVED → checkbox de quête désactivée même sans sous-étapes', () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: true })];
+    render(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    expect(screen.getByRole('checkbox', { name: 'Q1' })).toBeDisabled();
+  });
+
+  it('carte ARCHIVED avec sous-étapes → checkbox de sous-étape désactivée', () => {
+    const quests = [
+      quest({
+        id: 'q1',
+        sequence_order: 1,
+        title: 'Composée',
+        is_completed: true,
+        steps: [step({ id: 's1', sequence_order: 1, label: 'Sous 1', is_completed: true })],
+      }),
+    ];
+    render(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    expect(screen.getByRole('checkbox', { name: 'Sous 1' })).toBeDisabled();
+  });
+
+  it('carte HAND → checkbox de quête reste active (non régression)', () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Q2', is_completed: false }),
+    ];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    expect(screen.getByRole('checkbox', { name: 'Q1' })).not.toBeDisabled();
+  });
+});
