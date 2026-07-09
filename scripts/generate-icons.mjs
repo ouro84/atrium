@@ -36,14 +36,18 @@ async function main() {
     writeFileSync(`public/brand/atrium_logo-${name}.svg`, recolor(sourceSvg, hex));
   }
 
-  // 2. Extraction du path pour le composant React Logo.tsx
+  // 2. Extraction du path + viewBox pour le composant React Logo.tsx
   const pathMatch = sourceSvg.match(/\sd="([^"]+)"/);
   if (!pathMatch) {
     throw new Error(`Aucun attribut d= trouvé dans ${SOURCE_SVG}`);
   }
+  const viewBoxMatch = sourceSvg.match(/\sviewBox="([^"]+)"/);
+  if (!viewBoxMatch) {
+    throw new Error(`Aucun attribut viewBox= trouvé dans ${SOURCE_SVG}`);
+  }
   writeFileSync(
     'components/ui/logo-path.ts',
-    `// Généré depuis ${SOURCE_SVG} par scripts/generate-icons.mjs — ne pas éditer à la main.\nexport const LOGO_PATH = ${JSON.stringify(pathMatch[1])};\n`
+    `// Généré depuis ${SOURCE_SVG} par scripts/generate-icons.mjs — ne pas éditer à la main.\nexport const LOGO_PATH = ${JSON.stringify(pathMatch[1])};\nexport const LOGO_VIEW_BOX = ${JSON.stringify(viewBoxMatch[1])};\n`
   );
 
   // 3. Rasterisation des icônes (depuis la variante primary)

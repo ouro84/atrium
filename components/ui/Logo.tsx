@@ -1,4 +1,4 @@
-import { LOGO_PATH } from './logo-path';
+import { LOGO_PATH, LOGO_VIEW_BOX } from './logo-path';
 
 type LogoProps = {
   size?: number;
@@ -15,7 +15,7 @@ export function Logo({ size = 24, className, decorative = true }: LogoProps) {
       data-testid="logo"
       width={size}
       height={size}
-      viewBox="0 0 2528 2340"
+      viewBox={LOGO_VIEW_BOX}
       className={className}
       role={decorative ? undefined : 'img'}
       aria-hidden={decorative ? true : undefined}
