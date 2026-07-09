@@ -14,11 +14,25 @@ vi.mock('@/lib/gemini', async (importOriginal) => {
   return { ...actual, generateCard: vi.fn() };
 });
 vi.mock('@/lib/image-storage', () => ({ generateAndStoreCardImages: vi.fn() }));
+// after() ne fait rien seul (pas de request scope en test, cf. issue #94) : on
+// capture juste la tâche différée pour l'exécuter/l'attendre explicitement quand
+// un test a besoin de vérifier son contenu.
+vi.mock('next/server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('next/server')>();
+  return { ...actual, after: vi.fn() };
+});
 
 import { POST } from './route';
 import { createClient } from '@/lib/supabase/server';
 import { generateCard, SMOKE_TEST_MODEL } from '@/lib/gemini';
 import { generateAndStoreCardImages } from '@/lib/image-storage';
+import { after } from 'next/server';
+
+/** Exécute et attend la tâche passée au dernier appel de `after()` (mocké). */
+async function runDeferredAfterTask(): Promise<void> {
+  const task = (after as unknown as Mock).mock.calls.at(-1)?.[0] as (() => Promise<void>) | undefined;
+  await task?.();
+}
 
 const USER = { id: 'user-1' };
 
@@ -408,6 +422,7 @@ describe('POST /api/generate', () => {
       useSupabase(client);
 
       const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
+      await runDeferredAfterTask();
 
       expect(res.status).toBe(201);
       expect(generateAndStoreCardImages).toHaveBeenCalledWith(client, 'card-1', {
@@ -432,6 +447,7 @@ describe('POST /api/generate', () => {
       useSupabase(client);
 
       const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
+      await runDeferredAfterTask();
 
       expect(res.status).toBe(201);
       expect(await res.json()).toEqual({ cardId: 'card-1' });
@@ -452,9 +468,33 @@ describe('POST /api/generate', () => {
       useSupabase(client);
 
       const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
+      await runDeferredAfterTask();
 
       expect(res.status).toBe(201);
       expect(client._builder.update).not.toHaveBeenCalled();
+    });
+  });
+
+  // --- issue #94 : génération d'images différée après la réponse (évite le 504 Vercel) ---
+
+  describe('génération d’images différée via after() (issue #94)', () => {
+    it('la réponse 201 est renvoyée SANS attendre generateAndStoreCardImages', async () => {
+      const client = makeSupabase({
+        user: USER,
+        responses: [
+          { data: { element: 'FIRE' }, error: null }, // category lookup
+          { data: { id: 'card-1' }, error: null }, // insert card
+          { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests
+          { error: null }, // insert materials
+        ],
+      });
+      useSupabase(client);
+
+      const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
+
+      expect(res.status).toBe(201);
+      expect(generateAndStoreCardImages).not.toHaveBeenCalled();
+      expect(after).toHaveBeenCalledTimes(1);
     });
   });
 });
