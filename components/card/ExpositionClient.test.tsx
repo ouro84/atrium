@@ -4,7 +4,7 @@
 // bouton remiser présent par carte.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
@@ -64,5 +64,23 @@ describe('ExpositionClient', () => {
 
     await userEvent.click(screen.getByRole('button', { name: "Fermer l'inspecteur" }));
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  });
+
+  it('issue #98 : la carte sélectionnée reste affichée dans l’inspecteur même si initialCards ne la contient plus (post-archivage)', async () => {
+    const card = makeCard('c1', 'Alpha');
+    const { rerender } = render(<ExpositionClient initialCards={[card]} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /^Alpha — Feu/ }));
+    expect(screen.getByRole('complementary')).toBeInTheDocument();
+
+    // Simule le revalidatePath('/exposition') qui suit l'archivage : le
+    // Server Component refetch ne renvoie plus la carte (status devenu
+    // 'ARCHIVED', donc exclue du filtre status='HAND').
+    rerender(<ExpositionClient initialCards={[]} />);
+
+    expect(screen.getByRole('complementary')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('complementary')).getByRole('heading', { name: 'Alpha' })
+    ).toBeInTheDocument();
   });
 });
