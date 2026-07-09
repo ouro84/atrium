@@ -161,6 +161,28 @@ describe('buildPrompt (qualité créative & calibration — issue #21)', () => {
   });
 });
 
+describe('buildPrompt (seuil d\'omission nv2 distinct de nv1 — issue #89)', () => {
+  // nv1 se débloque à 4 quêtes cochées, nv2 à 10 (lib/card-evolution.ts,
+  // STAGE_UNLOCK_THRESHOLDS) : un projet de 4-9 quêtes au total ne pourra
+  // JAMAIS débloquer nv2 (le nombre de quêtes complétées est borné par le
+  // nombre de quêtes total). Avant le fix, le prompt n'omettait name_nv2/
+  // lore_nv2/image_prompt_nv2 que sous 4 quêtes (même seuil que nv1) —
+  // gaspillant tokens + génération d'image pour un stade inatteignable sur
+  // tout projet de 4 à 9 quêtes.
+  it('donne un seuil d\'omission de nv2 différent (10) de celui de nv1 (4)', () => {
+    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    expect(p).toContain('omets name_nv2/lore_nv2');
+    // Les deux seuils numériques doivent apparaître, et être différents.
+    expect(p).toMatch(/\b4\b/);
+    expect(p).toMatch(/\b10\b/);
+  });
+
+  it('précise que les prompts d\'image suivent la même règle par palier que les noms/lores', () => {
+    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    expect(p).toContain('même règle d\'omission par palier');
+  });
+});
+
 describe('applyOverrides (forçage utilisateur — issue #20)', () => {
   const card = { rarity: 'SR' as CardRarity, hp: 30, name_base: 'X' };
 

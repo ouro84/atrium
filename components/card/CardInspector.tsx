@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState, useTransition, type CSSProperties } from 'react';
 import { CardBase, TYPE_COLORS, STAGE_LABELS } from '@/components/card/CardBase';
-import { getStage, getProgressPercent, isStageUnlocked } from '@/lib/card-evolution';
+import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
 import { toggleQuest, toggleQuestStep, regenerateCardImage } from '@/lib/actions';
 import type { Card, CardStage, Quest, Material } from '@/types';
 import styles from './CardInspector.module.css';
@@ -52,7 +52,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
 
   const readOnly = card.status === 'ARCHIVED';
   const visibleStages: CardStage[] = (['base', 'nv1', 'nv2'] as const)
-    .filter(s => isStageUnlocked(s, questsCompleted) || !readOnly);
+    .filter(s => isStageReachable(s, questsTotal) && (isStageUnlocked(s, questsCompleted) || !readOnly));
 
   const prevStageRef = useRef(stage);
   // Une complétion finale (→ Panthéon) déclenche déjà sa propre célébration
@@ -197,11 +197,11 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                 </div>
                 <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
                   <p className={styles.backLore}>{card.lore_base}</p>
-                  <p className={[styles.backLore, card.lore_nv1 == null ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
-                    {card.lore_nv1 ?? 'Verrouillé — atteins le niveau 1.'}
+                  <p className={[styles.backLore, !isStageUnlocked('nv1', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
+                    {isStageUnlocked('nv1', questsCompleted) ? (card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 1.'}
                   </p>
-                  <p className={[styles.backLore, card.lore_nv2 == null ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
-                    {card.lore_nv2 ?? 'Verrouillé — atteins le niveau 2.'}
+                  <p className={[styles.backLore, !isStageUnlocked('nv2', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
+                    {isStageUnlocked('nv2', questsCompleted) ? (card.lore_nv2 ?? card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 2.'}
                   </p>
                 </div>
               </div>

@@ -1,5 +1,6 @@
 // lib/gemini.ts
 import { GoogleGenAI } from '@google/genai';
+import { STAGE_UNLOCK_THRESHOLDS } from '@/lib/card-evolution';
 import type { Card, CardRarity, Quest, QuestStep, Material } from '@/types';
 
 export type GeneratedCard = {
@@ -223,12 +224,16 @@ Génère une fiche monstre complète :
   - LR = maîtrise rare, quasi-professionnelle
 - HP = temps estimé × 10 (ex: 2h → 20 HP)
 - noms et lores CRÉATIFS et SPÉCIFIQUES au projet : évite les noms génériques passe-partout ("Le Titan", "Le Colosse") sans lien avec "${title}" — chaque nom doit référencer un trait concret du projet ou de la catégorie
-- 3 noms monstrisés progressifs (base, nv1, nv2) — omets name_nv1/lore_nv1/name_nv2/lore_nv2 si < 4 quêtes (ces champs doivent être absents du JSON, jamais une chaîne vide)
-- 3 lores narratifs correspondants
+- 3 noms monstrisés progressifs (base, nv1, nv2) — le nombre de quêtes que TU choisis pour ce projet détermine quels stades sont mécaniquement atteignables (le joueur débloque nv1 à ${STAGE_UNLOCK_THRESHOLDS.nv1} quêtes cochées, nv2 à ${STAGE_UNLOCK_THRESHOLDS.nv2} — impossible d'atteindre un stade si le total de quêtes du projet est inférieur à son seuil). Génère UNIQUEMENT les stades que ce total rend atteignables :
+  - < ${STAGE_UNLOCK_THRESHOLDS.nv1} quêtes → omets name_nv1/lore_nv1 ET name_nv2/lore_nv2 (nv1 et nv2 tous les deux inatteignables)
+  - entre ${STAGE_UNLOCK_THRESHOLDS.nv1} et ${STAGE_UNLOCK_THRESHOLDS.nv2 - 1} quêtes → génère name_nv1/lore_nv1, mais omets name_nv2/lore_nv2 (nv2 restera inatteignable pour CE projet précis, ne génère jamais de contenu pour un stade que le joueur ne pourra jamais débloquer)
+  - ${STAGE_UNLOCK_THRESHOLDS.nv2}+ quêtes → génère les 3 stades
+  Ces champs omis doivent être absents du JSON, jamais une chaîne vide
+- 3 lores narratifs correspondants (même règle d'omission selon le nombre de quêtes)
 - 2 attaques thématiques avec dégâts entiers
 - 3 à 15 quêtes tutorées (étapes concrètes, instruction_details = guide détaillé) — le nombre de quêtes reflète la granularité du projet (nombre d'étapes distinctes), INDÉPENDAMMENT de la rareté : un projet simple peut compter beaucoup d'étapes, un projet expert peut n'en compter que 3
 - sous-étapes (steps) = EXCEPTION rare, pas la norme : sur l'ensemble des quêtes, omets steps pour la grande majorité, ne les ajoute QUE sur 1 ou 2 quêtes maximum, et seulement si cette quête précise enchaîne plusieurs actions physiquement distinctes et non-triviales (ex: "poser le carrelage" = découper, encoller, poser, joint) qui méritent chacune leur propre case à cocher. Si une quête peut se décrire en une seule action (ex: "acheter les matériaux", "poncer la surface"), n'ajoute JAMAIS de steps. Préfère toujours découper un projet complexe en PLUS de quêtes (jusqu'à 15) plutôt qu'en ajoutant des sous-étapes à une quête existante — un projet qui a besoin de beaucoup de granularité doit avoir 7-10 quêtes avec peu ou pas de steps, jamais 3-4 quêtes chacune truffée de steps
-- 3 prompts d'illustration progressifs (image_prompt_base, image_prompt_nv1, image_prompt_nv2) décrivant une CRÉATURE/MONSTRE fantastique distinct — PAS une photo ou un rendu de l'objet/projet lui-même. Choisis d'abord UNE seule espèce/archétype de créature (ex : poisson, reptile, oiseau, insecte, mammifère...) cohérent avec le thème du projet/de la catégorie, et réutilise ce MÊME archétype dans les 3 prompts — chaque prompt doit répéter explicitement le type de créature et ses traits distinctifs de base (forme du corps, nombre de membres, texture de peau/écailles/fourrure/carapace) pour rester identifiable comme LA MÊME créature à chaque stade, jamais une espèce différente (un poisson reste un poisson à tous les stades, il ne devient pas un chat ou un oiseau). Seuls la taille, la posture, l'armure/les ornements et les détails doivent s'intensifier de base → nv1 → nv2. Chaque prompt = une phrase descriptive en anglais, sans indication de style de rendu (déjà géré en code) ; omets image_prompt_nv1/image_prompt_nv2 si < 4 quêtes, même règle que name_nv1/name_nv2
+- 3 prompts d'illustration progressifs (image_prompt_base, image_prompt_nv1, image_prompt_nv2) décrivant une CRÉATURE/MONSTRE fantastique distinct — PAS une photo ou un rendu de l'objet/projet lui-même. Choisis d'abord UNE seule espèce/archétype de créature (ex : poisson, reptile, oiseau, insecte, mammifère...) cohérent avec le thème du projet/de la catégorie, et réutilise ce MÊME archétype dans les 3 prompts — chaque prompt doit répéter explicitement le type de créature et ses traits distinctifs de base (forme du corps, nombre de membres, texture de peau/écailles/fourrure/carapace) pour rester identifiable comme LA MÊME créature à chaque stade, jamais une espèce différente (un poisson reste un poisson à tous les stades, il ne devient pas un chat ou un oiseau). Seuls la taille, la posture, l'armure/les ornements et les détails doivent s'intensifier de base → nv1 → nv2. Chaque prompt = une phrase descriptive en anglais, sans indication de style de rendu (déjà géré en code) ; applique EXACTEMENT la même règle d'omission par palier que name_nv1/name_nv2 ci-dessus à image_prompt_nv1/image_prompt_nv2 — ne décris jamais un stade que le nombre de quêtes choisi rend inatteignable
 - au moins 1 matériel nécessaire${hintBlock}`;
 }
 

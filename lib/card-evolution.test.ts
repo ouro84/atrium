@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getStage, getShineTier, getProgressPercent } from './card-evolution';
+import { getStage, getShineTier, getProgressPercent, isStageReachable } from './card-evolution';
 
 describe('getStage', () => {
   it('returns base when questsTotal is 0', () => {
@@ -100,6 +100,32 @@ describe('getStage — entrées adverses (U-06)', () => {
     expect(getStage(Number.NaN, 5)).toBe('base');
     // total NaN : NaN===0 est faux, donc les seuils sur completed s'appliquent.
     expect(getStage(5, Number.NaN)).toBe('nv1');
+  });
+});
+
+// issue #89 : distinguer "pas encore débloqué" (isStageUnlocked) de "jamais
+// atteignable avec ce total de quêtes" (isStageReachable).
+describe('isStageReachable', () => {
+  it('base toujours atteignable, quel que soit le total', () => {
+    expect(isStageReachable('base', 0)).toBe(true);
+    expect(isStageReachable('base', 3)).toBe(true);
+  });
+
+  it('nv1 atteignable seulement si total >= 4', () => {
+    expect(isStageReachable('nv1', 3)).toBe(false);
+    expect(isStageReachable('nv1', 4)).toBe(true);
+    expect(isStageReachable('nv1', 9)).toBe(true);
+  });
+
+  it('nv2 atteignable seulement si total >= 10, même avec un total >= 4', () => {
+    expect(isStageReachable('nv2', 4)).toBe(false);
+    expect(isStageReachable('nv2', 9)).toBe(false);
+    expect(isStageReachable('nv2', 10)).toBe(true);
+  });
+
+  it('projet de 8 quêtes : nv1 atteignable, nv2 jamais (même à 100%)', () => {
+    expect(isStageReachable('nv1', 8)).toBe(true);
+    expect(isStageReachable('nv2', 8)).toBe(false);
   });
 });
 
