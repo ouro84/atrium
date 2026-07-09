@@ -120,6 +120,7 @@ The palette has three layers: the ground (structural), the reliquary system (UI)
 
 - **Deep Slate Ink** (`oklch(0.15 0.012 278)`, token `ink`): All body text, card names, HP and damage numbers. Contrast against `void` ≈ 14.7:1 — comfortably above the 4.5:1 floor.
 - **Dusty Violet Gray** (`oklch(0.48 0.010 278)`, token `muted`): Metadata, lore text, secondary labels, attack names. Contrast against `void` ≈ 4.6:1 — passes AA for normal text but with little headroom; don't drop it further without rechecking.
+- **Danger Red** (`oklch(0.577 0.245 27.325)`, token `danger`): Error text (`role="alert"` messages) and destructive-action hover states (delete/supprimer buttons). Bit-identical to Tailwind's `red-600` — already AA on `surface` — tokenized rather than re-tuned, since the existing value already worked. Paired with **Danger Red Dim** (`oklch(0.808 0.114 19.571)`, token `danger-dim`, ≡ `red-300`) for the hover border on delete affordances. Distinct hue (27°) from `type-fire` (35°) so a danger state never reads as a FIRE-type card.
 
 ### Tertiary (Type Spectrum)
 
@@ -225,7 +226,7 @@ The core unit; every other component serves it or references it.
 - **Focus:** `border-primary`, `outline: none` — a border-color shift, not a ring or glow.
 - **Disabled:** `opacity-50`.
 - **Label:** Chakra Petch, `text-xs uppercase tracking-widest text-muted`, always paired above the field.
-- **Gap observed, not yet fixed:** the login form's error text uses raw `text-red-600` (`app/login/page.tsx`) — there is no semantic error token in the palette. Worth a follow-up token (`--color-danger`) rather than continuing to reach for an ungoverned Tailwind red.
+- **Error state:** `text-danger`, with `hover:border-danger-dim hover:text-danger` on destructive-action buttons (see Colors §2). Previously raw, ungoverned `text-red-600`/`hover:border-red-300` spread across 7 files (login, reset-password, AtelierForm, ReferentielsClient, Réserve, Panthéon, Référentiels) — now a token, fixed as part of a polish pass.
 
 ### Navigation
 - **Style:** Sticky header, `border-b border-surface-raised`, `bg-void/90` with `backdrop-blur-sm`. Horizontal link row on desktop (`md:flex`); a hamburger-triggered drawer below `md` (see `CLAUDE.md` — assert `aria-expanded`, never CSS visibility).

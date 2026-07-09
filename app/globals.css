@@ -8,6 +8,14 @@
   --color-ink: oklch(0.15 0.012 278);
   --color-muted: oklch(0.48 0.010 278);
 
+  /* ── Status ────────────────────────────────────────────
+     Governs error text/borders — was raw `text-red-600` /
+     `hover:border-red-300` scattered across 7 files. Values kept
+     bit-identical to Tailwind's red-600/red-300 (already AA on
+     `surface`) so tokenizing introduces zero visual regression. */
+  --color-danger: oklch(0.577 0.245 27.325);
+  --color-danger-dim: oklch(0.808 0.114 19.571);
+
   /* ── Reliquary UI ────────────────────────────────────── */
   --color-primary: oklch(0.45 0.210 278);
   --color-primary-dim: oklch(0.60 0.150 278);
