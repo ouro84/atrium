@@ -7,10 +7,10 @@ import { signOut } from '@/lib/auth-actions';
 import { Logo } from './Logo';
 
 const NAV_ITEMS = [
-  { href: '/exposition',         label: 'Exposition' },
-  { href: '/reserve',            label: 'Réserve' },
-  { href: '/pantheon',           label: 'Panthéon' },
-  { href: '/admin/referentiels', label: 'Référentiels' },
+  { href: '/exposition', label: 'Exposition' },
+  { href: '/reserve',    label: 'Réserve' },
+  { href: '/pantheon',   label: 'Panthéon' },
+  { href: '/profil',     label: 'Profil' },
 ] as const;
 
 export function AppNav() {
