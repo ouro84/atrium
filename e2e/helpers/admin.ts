@@ -81,6 +81,23 @@ export async function seedCardWithSteps(userId: string): Promise<string> {
   return cardId;
 }
 
+export async function seedArchivedCard(
+  userId: string,
+  opts: { name: string; questsTotal: number; questsCompleted: number }
+): Promise<string> {
+  const cardId = await insertCard(userId, { name_base: opts.name, status: 'ARCHIVED' });
+  const rows = Array.from({ length: opts.questsTotal }, (_, i) => ({
+    card_id: cardId,
+    title: `Étape ${i + 1}`,
+    instruction_details: 'Détail',
+    sequence_order: i + 1,
+    is_completed: i < opts.questsCompleted,
+  }));
+  const { error } = await admin().from('quests').insert(rows);
+  if (error) throw new Error(error.message);
+  return cardId;
+}
+
 export async function cleanupUserCards(userId: string): Promise<void> {
   const { error } = await admin().from('cards').delete().eq('user_id', userId);
   if (error) throw new Error(error.message);
