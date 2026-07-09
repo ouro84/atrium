@@ -43,7 +43,7 @@ describe('createCategory', () => {
     const res = await createCategory('Couture', 'PLANT');
     expect(res).toEqual({});
     expect(client._builder.insert).toHaveBeenCalledWith({ name: 'Couture', element: 'PLANT' });
-    expect(revalidatePath).toHaveBeenCalledWith('/admin/referentiels');
+    expect(revalidatePath).toHaveBeenCalledWith('/profil');
     expect(revalidatePath).toHaveBeenCalledWith('/atelier');
   });
 
@@ -70,7 +70,7 @@ describe('updateCategory', () => {
     expect(res).toEqual({});
     expect(client._builder.update).toHaveBeenCalledWith({ name: 'Couture', element: 'PLANT' });
     expect(client._builder.eq).toHaveBeenCalledWith('id', 'cat-1');
-    expect(revalidatePath).toHaveBeenCalledWith('/admin/referentiels');
+    expect(revalidatePath).toHaveBeenCalledWith('/profil');
   });
 
   it('R-07 : nom vide → erreur, pas d’update', async () => {
@@ -90,7 +90,7 @@ describe('toggleCategoryActive', () => {
     expect(res).toEqual({});
     expect(client._builder.update).toHaveBeenCalledWith({ is_active: false });
     expect(client._builder.eq).toHaveBeenCalledWith('id', 'cat-1');
-    expect(revalidatePath).toHaveBeenCalledWith('/admin/referentiels');
+    expect(revalidatePath).toHaveBeenCalledWith('/profil');
     expect(revalidatePath).toHaveBeenCalledWith('/atelier');
   });
 });
@@ -101,7 +101,7 @@ describe('deleteCategory', () => {
     useSupabase(client);
     const res = await deleteCategory('cat-1');
     expect(res).toEqual({});
-    expect(revalidatePath).toHaveBeenCalledWith('/admin/referentiels');
+    expect(revalidatePath).toHaveBeenCalledWith('/profil');
     expect(revalidatePath).toHaveBeenCalledWith('/atelier');
   });
 

@@ -57,6 +57,7 @@ export interface Material {
 
 export interface Category {
   id: string;
+  user_id: string;
   name: string;
   element: CardType;
   is_active: boolean;
