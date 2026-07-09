@@ -43,6 +43,13 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
   const stage = getStage(questsCompleted, questsTotal);
   const progress = getProgressPercent(questsCompleted, questsTotal);
 
+  const [viewStage, setViewStage] = useState<CardStage>(stage);
+  useEffect(() => { setViewStage(stage); }, [stage]);
+
+  const readOnly = card.status === 'ARCHIVED';
+  const visibleStages: CardStage[] = (['base', 'nv1', 'nv2'] as const)
+    .filter(s => isStageUnlocked(s, questsCompleted) || !readOnly);
+
   const prevStageRef = useRef(stage);
   // Une complétion finale (→ Panthéon) déclenche déjà sa propre célébration
   // 'complete' ; ce flag évite que l'effet de changement de stade générique
@@ -181,7 +188,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                     card={card}
                     questsCompleted={questsCompleted}
                     questsTotal={questsTotal}
-                    stage={stage}
+                    stage={viewStage}
                   />
                 </div>
                 <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
@@ -212,6 +219,39 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
               {flipped ? 'Revenir' : 'Retourner'}
             </span>
           </div>
+
+          {visibleStages.length > 1 && (
+            <div role="tablist" aria-label="Stade affiché" className="flex justify-center gap-1.5">
+              {visibleStages.map(s => {
+                const unlocked = isStageUnlocked(s, questsCompleted);
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    role="tab"
+                    aria-selected={viewStage === s}
+                    disabled={!unlocked}
+                    onClick={() => setViewStage(s)}
+                    className={[
+                      'flex min-h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors',
+                      viewStage === s
+                        ? 'border-primary bg-primary text-white'
+                        : 'border-surface-raised text-muted hover:text-ink',
+                      !unlocked ? 'cursor-not-allowed opacity-50' : '',
+                    ].filter(Boolean).join(' ')}
+                  >
+                    {!unlocked && (
+                      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="2.4" />
+                        <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" strokeWidth="2.4" />
+                      </svg>
+                    )}
+                    {STAGE_LABELS[s]}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Progress */}
           <div className="text-center">
