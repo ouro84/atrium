@@ -213,6 +213,8 @@ export function buildPrompt(title: string, category: string, opts?: GenerateOpti
   return `Tu es un générateur de fiches monstres pour un jeu de cartes à collectionner inspiré de Pokémon TCG Pocket.
 Le projet de l'utilisateur est : "${title}" dans la catégorie "${category}".
 
+RÈGLE ABSOLUE DE LANGUE : tout texte destiné à l'utilisateur (noms, lores, titres de quêtes, instruction_details, steps.label, noms de matériaux, noms d'attaques) DOIT être rédigé en FRANÇAIS, sans aucune exception, même si "${title}" ou "${category}" sont en anglais. Seuls les champs image_prompt_* restent en anglais (règle séparée, voir plus bas).
+
 Génère une fiche monstre complète :
 - rareté SR/SSR/UR/LR — évalue la DIFFICULTÉ TECHNIQUE, pas le nombre d'étapes :
   - SR = facile, compétence courante (ex: changer une ampoule)
@@ -225,7 +227,7 @@ Génère une fiche monstre complète :
 - 3 lores narratifs correspondants
 - 2 attaques thématiques avec dégâts entiers
 - 3 à 15 quêtes tutorées (étapes concrètes, instruction_details = guide détaillé) — le nombre de quêtes reflète la granularité du projet (nombre d'étapes distinctes), INDÉPENDAMMENT de la rareté : un projet simple peut compter beaucoup d'étapes, un projet expert peut n'en compter que 3
-- pour les quêtes complexes, décompose en sous-étapes (steps) concrètes et cochables ; sinon omets steps
+- sous-étapes (steps) = EXCEPTION rare, pas la norme : sur l'ensemble des quêtes, omets steps pour la grande majorité, ne les ajoute QUE sur 1 ou 2 quêtes maximum, et seulement si cette quête précise enchaîne plusieurs actions physiquement distinctes et non-triviales (ex: "poser le carrelage" = découper, encoller, poser, joint) qui méritent chacune leur propre case à cocher. Si une quête peut se décrire en une seule action (ex: "acheter les matériaux", "poncer la surface"), n'ajoute JAMAIS de steps. Préfère toujours découper un projet complexe en PLUS de quêtes (jusqu'à 15) plutôt qu'en ajoutant des sous-étapes à une quête existante — un projet qui a besoin de beaucoup de granularité doit avoir 7-10 quêtes avec peu ou pas de steps, jamais 3-4 quêtes chacune truffée de steps
 - 3 prompts d'illustration progressifs (image_prompt_base, image_prompt_nv1, image_prompt_nv2) décrivant une CRÉATURE/MONSTRE fantastique distinct — PAS une photo ou un rendu de l'objet/projet lui-même. Choisis d'abord UNE seule espèce/archétype de créature (ex : poisson, reptile, oiseau, insecte, mammifère...) cohérent avec le thème du projet/de la catégorie, et réutilise ce MÊME archétype dans les 3 prompts — chaque prompt doit répéter explicitement le type de créature et ses traits distinctifs de base (forme du corps, nombre de membres, texture de peau/écailles/fourrure/carapace) pour rester identifiable comme LA MÊME créature à chaque stade, jamais une espèce différente (un poisson reste un poisson à tous les stades, il ne devient pas un chat ou un oiseau). Seuls la taille, la posture, l'armure/les ornements et les détails doivent s'intensifier de base → nv1 → nv2. Chaque prompt = une phrase descriptive en anglais, sans indication de style de rendu (déjà géré en code) ; omets image_prompt_nv1/image_prompt_nv2 si < 4 quêtes, même règle que name_nv1/name_nv2
 - au moins 1 matériel nécessaire${hintBlock}`;
 }
