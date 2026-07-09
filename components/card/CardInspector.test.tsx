@@ -289,3 +289,97 @@ describe('CardInspector — retry illustration par stade (issue #25)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Aucun prompt disponible pour ce stade');
   });
 });
+
+describe('CardInspector — stage switcher (issue #84)', () => {
+  it('carte ARCHIVED avec 5 quêtes complétées → tabs Base/Nv.1 visibles, Nv.2 absent, Nv.1 sélectionné', () => {
+    const quests = Array.from({ length: 5 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: true })
+    );
+    render(
+      <CardInspector
+        card={{ ...CARD, status: 'ARCHIVED' }}
+        quests={quests}
+        materials={[]}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole('tab', { name: 'Base' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Nv. 1' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tab', { name: 'Nv. 2' })).not.toBeInTheDocument();
+  });
+
+  it('clic sur le tab Base affiche le nom du stade Base sans changer la progression affichée', async () => {
+    const quests = Array.from({ length: 5 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: true })
+    );
+    render(
+      <CardInspector
+        card={{ ...CARD, status: 'ARCHIVED', name_nv1: 'Forme Nv1', lore_nv1: 'Lore Nv1' }}
+        quests={quests}
+        materials={[]}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'Forme Nv1' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Base' }));
+
+    expect(screen.getByRole('heading', { name: 'Base' })).toBeInTheDocument();
+    expect(screen.getByText('5/5 quêtes · 100%')).toBeInTheDocument();
+  });
+
+  it('carte ARCHIVED avec 2 quêtes (jamais sortie de Base) → aucune barre de tabs', () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: true }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Q2', is_completed: true }),
+    ];
+    render(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+
+  it('carte HAND avec 1/5 quêtes → tab Nv. 1 visible mais désactivé (verrouillé)', () => {
+    const quests = Array.from({ length: 5 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i === 0 })
+    );
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    expect(screen.getByRole('tab', { name: 'Nv. 1' })).toBeDisabled();
+  });
+});
+
+describe('CardInspector — lecture seule pour une carte archivée (issue #84)', () => {
+  it('carte ARCHIVED → checkbox de quête désactivée même sans sous-étapes', () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: true })];
+    render(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    expect(screen.getByRole('checkbox', { name: 'Q1' })).toBeDisabled();
+  });
+
+  it('carte ARCHIVED avec sous-étapes → checkbox de sous-étape désactivée', () => {
+    const quests = [
+      quest({
+        id: 'q1',
+        sequence_order: 1,
+        title: 'Composée',
+        is_completed: true,
+        steps: [step({ id: 's1', sequence_order: 1, label: 'Sous 1', is_completed: true })],
+      }),
+    ];
+    render(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    expect(screen.getByRole('checkbox', { name: 'Sous 1' })).toBeDisabled();
+  });
+
+  it('carte HAND → checkbox de quête reste active (non régression)', () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Q2', is_completed: false }),
+    ];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    expect(screen.getByRole('checkbox', { name: 'Q1' })).not.toBeDisabled();
+  });
+});
