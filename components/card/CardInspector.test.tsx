@@ -138,6 +138,16 @@ describe('CardInspector', () => {
     expect(flipBtn).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('#91 : clic sur le libellé "Retourner" (pas la carte) bascule aussi aria-pressed', async () => {
+    render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    const flipBtn = screen.getByRole('button', { name: 'Retourner la carte' });
+    expect(flipBtn).toHaveAttribute('aria-pressed', 'false');
+
+    await userEvent.click(screen.getByText('Retourner'));
+
+    expect(flipBtn).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('C-26a : quête avec sous-étapes → checkbox parente désactivée, cochée seulement si toutes les steps le sont', () => {
     const quests = [
       quest({

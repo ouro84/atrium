@@ -168,7 +168,15 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
 
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
           {/* Card preview — flip recto/verso */}
-          <div className="mx-auto flex w-[200px] flex-col items-center gap-2">
+          <div
+            className="mx-auto flex w-[200px] cursor-pointer flex-col items-center gap-2"
+            role="button"
+            tabIndex={0}
+            aria-pressed={flipped}
+            aria-label="Retourner la carte"
+            onClick={() => setFlipped(f => !f)}
+            onKeyDown={handleFlipKeyDown}
+          >
             <div
               className={[
                 styles.flipScene,
@@ -176,17 +184,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                 celebration === 'complete' ? styles.celebrateComplete : '',
               ].filter(Boolean).join(' ')}
             >
-              <div
-                className={styles.flipCard}
-                data-flipped={flipped}
-                role="button"
-                tabIndex={0}
-                aria-pressed={flipped}
-                aria-label="Retourner la carte"
-                onClick={() => setFlipped(f => !f)}
-                onKeyDown={handleFlipKeyDown}
-                style={flipStyle}
-              >
+              <div className={styles.flipCard} data-flipped={flipped} style={flipStyle}>
                 <div className={styles.face}>
                   <CardBase
                     card={card}
