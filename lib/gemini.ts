@@ -226,7 +226,7 @@ Génère une fiche monstre complète :
 - 2 attaques thématiques avec dégâts entiers
 - 3 à 15 quêtes tutorées (étapes concrètes, instruction_details = guide détaillé) — le nombre de quêtes reflète la granularité du projet (nombre d'étapes distinctes), INDÉPENDAMMENT de la rareté : un projet simple peut compter beaucoup d'étapes, un projet expert peut n'en compter que 3
 - pour les quêtes complexes, décompose en sous-étapes (steps) concrètes et cochables ; sinon omets steps
-- 3 prompts d'illustration progressifs (image_prompt_base, image_prompt_nv1, image_prompt_nv2) décrivant visuellement le monstre à chaque stade — en anglais, factuel, sans indication de style (le style visuel de la carte est appliqué automatiquement après coup) ; omets image_prompt_nv1/image_prompt_nv2 si < 4 quêtes, même règle que name_nv1/name_nv2
+- 3 prompts d'illustration progressifs (image_prompt_base, image_prompt_nv1, image_prompt_nv2) décrivant une CRÉATURE/MONSTRE fantastique distinct — PAS une photo ou un rendu de l'objet/projet lui-même. Chaque prompt doit décrire une anatomie de monstre claire (silhouette, membres, tête, texture de peau/fourrure/écailles/carapace, yeux) dont les couleurs, motifs et matériaux évoquent le thème du projet/de la catégorie, en une phrase descriptive en anglais, sans indication de style de rendu (déjà géré en code). Le monstre doit paraître visuellement plus imposant/évolué à nv1 puis nv2 (taille, posture, détails) qu'à base ; omets image_prompt_nv1/image_prompt_nv2 si < 4 quêtes, même règle que name_nv1/name_nv2
 - au moins 1 matériel nécessaire${hintBlock}`;
 }
 

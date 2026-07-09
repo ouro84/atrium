@@ -278,4 +278,14 @@ describe('CardInspector — retry illustration par stade (issue #25)', () => {
 
     expect(regenerateCardImage).toHaveBeenCalledWith('card-1', 'base');
   });
+
+  it('échec de regenerateCardImage → message d’erreur affiché (role=alert)', async () => {
+    (regenerateCardImage as unknown as Mock).mockResolvedValue({ error: 'Aucun prompt disponible pour ce stade' });
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /Générer l'illustration \(Base\)/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Aucun prompt disponible pour ce stade');
+  });
 });

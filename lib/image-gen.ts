@@ -17,7 +17,9 @@ type ProviderOutcome =
 // RG-13 : suffixe de style fixe, appliqué ici (pas dans buildPrompt de
 // lib/gemini.ts, qui ne gère que le prompt "métier", pas le rendu visuel final).
 const STYLE_SUFFIX =
-  ', vibrant digital painting, fantasy creature trading card illustration, dramatic lighting, detailed, clean background';
+  ', creature monster design, single fantastical beast, clear body silhouette with limbs and head, ' +
+  'Pokemon-style monster illustration, dynamic pose, vibrant digital painting, trading card art, ' +
+  'dramatic lighting, detailed textures, centered composition, plain simple background';
 
 // Portrait proche du ratio de artZone ; object-fit: cover absorbe l'écart
 // exact. 768×1024 (3:4) équilibre qualité/poids stocké (Supabase Storage free

@@ -31,6 +31,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
   const [optimisticId, setOptimisticId] = useState<string | null>(null);
   const [imagePending, startImageTransition] = useTransition();
   const [regeneratingStage, setRegeneratingStage] = useState<CardStage | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
   // Pendant la célébration finale, une quête est comptée complétée dès que
   // l'utilisateur a coché sa dernière case (ou sa dernière sous-étape),
   // avant même que la mutation serveur ne confirme l'état — évite un
@@ -109,8 +110,10 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
 
   function handleRegenerateImage(imageStage: CardStage) {
     setRegeneratingStage(imageStage);
+    setImageError(null);
     startImageTransition(async () => {
-      await regenerateCardImage(card.id, imageStage);
+      const result = await regenerateCardImage(card.id, imageStage);
+      if (result.error) setImageError(result.error);
       setRegeneratingStage(null);
     });
   }
@@ -233,6 +236,11 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                   : `Générer l'illustration (${STAGE_LABELS[s]})`}
               </button>
             ))}
+          {imageError && (
+            <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
+              {imageError}
+            </p>
+          )}
 
           {/* Quests */}
           <section aria-label="Quêtes">
