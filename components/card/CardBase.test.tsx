@@ -118,6 +118,53 @@ describe('CardBase — data-attrs & progress', () => {
   });
 });
 
+describe('CardBase — illustration par stade (issue #25)', () => {
+  // alt="" (décoratif, RG : nom/type/rareté déjà exposés via aria-label sur
+  // l'article) retire le rôle "img" du DOM accessible — cibler <img> via le
+  // container plutôt que getByRole.
+
+  it('image_url_base renseignée → <img> rendue avec le bon src', () => {
+    const { container } = render(
+      <CardBase
+        card={makeCard({ image_url_base: 'https://cdn.test/base.png' })}
+        questsCompleted={0}
+        questsTotal={3}
+        stage="base"
+      />
+    );
+    expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/base.png');
+  });
+
+  it('toutes les URLs null → pas de <img>, gradient placeholder inchangé', () => {
+    const { container } = render(<CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" />);
+    expect(container.querySelector('img')).not.toBeInTheDocument();
+  });
+
+  it('stade nv2 sans image_url_nv2 → repli en cascade vers nv1', () => {
+    const { container } = render(
+      <CardBase
+        card={makeCard({ image_url_nv1: 'https://cdn.test/nv1.png' })}
+        questsCompleted={10}
+        questsTotal={12}
+        stage="nv2"
+      />
+    );
+    expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/nv1.png');
+  });
+
+  it('stade nv2 sans image_url_nv1/nv2 → repli en cascade jusqu’à base', () => {
+    const { container } = render(
+      <CardBase
+        card={makeCard({ image_url_base: 'https://cdn.test/base.png' })}
+        questsCompleted={10}
+        questsTotal={12}
+        stage="nv2"
+      />
+    );
+    expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/base.png');
+  });
+});
+
 describe('CardBase — habillage holo/holo-suprême par rareté (indépendant du stade)', () => {
   it('SR au stade Base → aucun habillage', () => {
     render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);

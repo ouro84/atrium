@@ -2,10 +2,10 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition, type CSSProperties } from 'react';
-import { CardBase, TYPE_COLORS } from '@/components/card/CardBase';
-import { getStage, getProgressPercent } from '@/lib/card-evolution';
-import { toggleQuest, toggleQuestStep } from '@/lib/actions';
-import type { Card, Quest, Material } from '@/types';
+import { CardBase, TYPE_COLORS, STAGE_LABELS } from '@/components/card/CardBase';
+import { getStage, getProgressPercent, isStageUnlocked } from '@/lib/card-evolution';
+import { toggleQuest, toggleQuestStep, regenerateCardImage } from '@/lib/actions';
+import type { Card, CardStage, Quest, Material } from '@/types';
 import styles from './CardInspector.module.css';
 
 interface CardInspectorProps {
@@ -29,6 +29,8 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
   const [flipped, setFlipped] = useState(false);
   const [celebration, setCelebration] = useState<'stage' | 'complete' | null>(null);
   const [optimisticId, setOptimisticId] = useState<string | null>(null);
+  const [imagePending, startImageTransition] = useTransition();
+  const [regeneratingStage, setRegeneratingStage] = useState<CardStage | null>(null);
   // Pendant la célébration finale, une quête est comptée complétée dès que
   // l'utilisateur a coché sa dernière case (ou sa dernière sous-étape),
   // avant même que la mutation serveur ne confirme l'état — évite un
@@ -102,6 +104,14 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
 
     startTransition(async () => {
       await toggleQuestStep(stepId, questId, card.id, !currentState);
+    });
+  }
+
+  function handleRegenerateImage(imageStage: CardStage) {
+    setRegeneratingStage(imageStage);
+    startImageTransition(async () => {
+      await regenerateCardImage(card.id, imageStage);
+      setRegeneratingStage(null);
     });
   }
 
@@ -206,6 +216,23 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
               {questsCompleted}/{questsTotal} quêtes &middot; {progress}%
             </span>
           </div>
+
+          {/* Retry illustrations (best-effort, issue #25) */}
+          {(['base', 'nv1', 'nv2'] as const)
+            .filter(s => isStageUnlocked(s, questsCompleted) && !card[`image_url_${s}`])
+            .map(s => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => handleRegenerateImage(s)}
+                disabled={imagePending && regeneratingStage === s}
+                className="flex min-h-11 items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink disabled:opacity-50"
+              >
+                {imagePending && regeneratingStage === s
+                  ? 'Génération en cours…'
+                  : `Générer l'illustration (${STAGE_LABELS[s]})`}
+              </button>
+            ))}
 
           {/* Quests */}
           <section aria-label="Quêtes">

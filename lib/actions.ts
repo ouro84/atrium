@@ -3,6 +3,8 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
+import { generateCardImage } from '@/lib/image-gen';
+import { uploadCardImage, type ImageStage } from '@/lib/image-storage';
 
 export async function getUserOrError(
   supabase: Awaited<ReturnType<typeof createClient>>
@@ -172,6 +174,47 @@ export async function toggleQuestStep(
   if (archiveResult.error) return archiveResult;
 
   revalidatePath('/exposition');
+  return {};
+}
+
+export async function regenerateCardImage(
+  cardId: string,
+  stage: ImageStage
+): Promise<{ error?: string }> {
+  const supabase = await createClient();
+
+  const auth = await getUserOrError(supabase);
+  if (auth.error) return { error: auth.error };
+
+  const promptColumn = `image_prompt_${stage}` as const;
+  const { data: cardRow, error: fetchError } = await supabase
+    .from('cards')
+    .select(promptColumn)
+    .eq('id', cardId)
+    .single();
+
+  if (fetchError || !cardRow) return { error: 'Carte introuvable' };
+  const prompt = (cardRow as Record<string, string | null>)[promptColumn];
+  if (!prompt) return { error: 'Aucun prompt disponible pour ce stade' };
+
+  const result = await generateCardImage(prompt);
+  if (!result.ok) return { error: 'Génération image échouée — réessaie plus tard' };
+
+  const url = await uploadCardImage(supabase, cardId, stage, result.buffer, result.contentType);
+  if (!url) return { error: "Échec de sauvegarde de l'image" };
+
+  const { error: updateError } = await supabase
+    .from('cards')
+    .update({ [`image_url_${stage}`]: url })
+    .eq('id', cardId);
+
+  if (updateError) {
+    console.error('[regenerateCardImage]', updateError);
+    return { error: 'Erreur base de données' };
+  }
+
+  revalidatePath('/exposition');
+  revalidatePath('/reserve');
   return {};
 }
 

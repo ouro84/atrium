@@ -23,7 +23,7 @@ export const TYPE_LABELS: Record<CardType, string> = {
   LIGHTNING: 'Foudre',
 };
 
-const STAGE_LABELS: Record<CardStage, string> = {
+export const STAGE_LABELS: Record<CardStage, string> = {
   base: 'Base',
   nv1:  'Nv. 1',
   nv2:  'Nv. 2',
@@ -41,6 +41,15 @@ export interface CardBaseProps {
   stage: CardStage;
   onClick?: () => void;
   className?: string;
+}
+
+// Repli progressif (nv2 → nv1 → base), cohérent avec getStageContent : une
+// carte < 4 quêtes n'a pas d'image nv1/nv2, mais peut avoir atteint nv2 via
+// une décompte de quêtes différent du nombre d'images générées.
+function getStageImageUrl(card: Card, stage: CardStage): string | null {
+  if (stage === 'nv2') return card.image_url_nv2 ?? card.image_url_nv1 ?? card.image_url_base ?? null;
+  if (stage === 'nv1') return card.image_url_nv1 ?? card.image_url_base ?? null;
+  return card.image_url_base ?? null;
 }
 
 function getStageContent(card: Card, stage: CardStage): { name: string; lore: string } {
@@ -86,6 +95,8 @@ export function CardBase({
     '--card-type-color': typeColor,
     '--progress-scale': `${progressPercent / 100}`,
   };
+
+  const imageUrl = getStageImageUrl(card, stage);
 
   const classNames = [
     styles.card,
@@ -139,6 +150,7 @@ export function CardBase({
     >
       {/* Art zone */}
       <div className={[styles.artZone, (isHolo || isHoloSupreme) ? styles.holoShimmer : ''].filter(Boolean).join(' ')}>
+        {imageUrl && <img src={imageUrl} alt="" className={styles.artImage} />}
         {isDeck && (
           <span className={styles.frozenBadge} aria-hidden="true">
             <svg width="8" height="8" viewBox="0 0 24 24" fill="none">

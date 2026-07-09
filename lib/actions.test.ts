@@ -9,7 +9,13 @@ import { makeSupabase, type MockSupabase } from './__tests__/supabase-mock';
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
-import { pickCard, pauseCard, toggleQuest, toggleQuestStep, deleteCard } from '@/lib/actions';
+const { generateCardImage } = vi.hoisted(() => ({ generateCardImage: vi.fn() }));
+vi.mock('@/lib/image-gen', () => ({ generateCardImage }));
+
+const { uploadCardImage } = vi.hoisted(() => ({ uploadCardImage: vi.fn() }));
+vi.mock('@/lib/image-storage', () => ({ uploadCardImage }));
+
+import { pickCard, pauseCard, toggleQuest, toggleQuestStep, deleteCard, regenerateCardImage } from '@/lib/actions';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
@@ -372,5 +378,85 @@ describe('deleteCard — RG-06 (suppression DECK uniquement)', () => {
     useSupabase(client);
     expect(await deleteCard('card-1')).toEqual({ error: 'Non authentifié' });
     expect(client.from).not.toHaveBeenCalled();
+  });
+});
+
+describe('regenerateCardImage — retry manuel par stade (issue #25)', () => {
+  beforeEach(() => {
+    generateCardImage.mockReset();
+    uploadCardImage.mockReset();
+  });
+
+  it('succès : prompt trouvé, génération + upload OK → update image_url_base, revalide', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: { image_prompt_base: 'a red birdhouse' }, error: null }, // fetch prompt
+        { error: null }, // update image_url_base
+      ],
+    });
+    useSupabase(client);
+    generateCardImage.mockResolvedValue({ ok: true, buffer: Buffer.from('x'), contentType: 'image/png' });
+    uploadCardImage.mockResolvedValue('https://cdn.test/card-1/base.png');
+
+    const res = await regenerateCardImage('card-1', 'base');
+
+    expect(res).toEqual({});
+    expect(generateCardImage).toHaveBeenCalledWith('a red birdhouse');
+    expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn.test/card-1/base.png' });
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
+    expect(revalidatePath).toHaveBeenCalledWith('/reserve');
+  });
+
+  it('prompt absent (colonne null) → erreur, génération jamais appelée', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [{ data: { image_prompt_nv1: null }, error: null }],
+    });
+    useSupabase(client);
+
+    const res = await regenerateCardImage('card-1', 'nv1');
+
+    expect(res.error).toBe('Aucun prompt disponible pour ce stade');
+    expect(generateCardImage).not.toHaveBeenCalled();
+  });
+
+  it('génération échouée → erreur, upload jamais appelé', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [{ data: { image_prompt_base: 'a red birdhouse' }, error: null }],
+    });
+    useSupabase(client);
+    generateCardImage.mockResolvedValue({ ok: false, error: 'tous providers down' });
+
+    const res = await regenerateCardImage('card-1', 'base');
+
+    expect(res.error).toBe('Génération image échouée — réessaie plus tard');
+    expect(uploadCardImage).not.toHaveBeenCalled();
+  });
+
+  it('upload échoué → erreur, pas d’update sur cards', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [{ data: { image_prompt_base: 'a red birdhouse' }, error: null }],
+    });
+    useSupabase(client);
+    generateCardImage.mockResolvedValue({ ok: true, buffer: Buffer.from('x'), contentType: 'image/png' });
+    uploadCardImage.mockResolvedValue(null);
+
+    const res = await regenerateCardImage('card-1', 'base');
+
+    expect(res.error).toBe("Échec de sauvegarde de l'image");
+    expect(client._builder.update).not.toHaveBeenCalled();
+  });
+
+  it('sans session → « Non authentifié », rien appelé', async () => {
+    const client = makeSupabase({ user: null });
+    useSupabase(client);
+
+    const res = await regenerateCardImage('card-1', 'base');
+
+    expect(res).toEqual({ error: 'Non authentifié' });
+    expect(generateCardImage).not.toHaveBeenCalled();
   });
 });
