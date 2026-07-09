@@ -1,5 +1,5 @@
 // app/api/generate/route.ts
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import {
   generateCard,
   isValidRarity,
@@ -163,24 +163,29 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Erreur base de données (matériaux)' }, { status: 500 });
   }
 
-  // Génération d'images best-effort (issue #25) : SYNCHRONE, en parallèle des
-  // 3 stades, mais dans un try/catch séparé — un échec ici ne doit JAMAIS
-  // déclencher le rollback `delete cards` (réservé aux échecs de données texte).
-  try {
-    const imageUpdates = await generateAndStoreCardImages(supabase, card.id, {
-      base: generated.card.image_prompt_base,
-      nv1: generated.card.image_prompt_nv1 ?? null,
-      nv2: generated.card.image_prompt_nv2 ?? null,
-    });
-    if (Object.keys(imageUpdates).length > 0) {
-      const { error: imageUpdateError } = await supabase.from('cards').update(imageUpdates).eq('id', card.id);
-      if (imageUpdateError) {
-        console.error('[generate] image url update error:', imageUpdateError);
+  // Génération d'images best-effort (issue #25) : DIFFÉRÉE via after() (issue #94)
+  // — exécutée après l'envoi de la réponse, jamais avant. Sur la route synchrone
+  // précédente, la cascade LLM + les 3 stades d'images pouvaient dépasser le
+  // timeout de 300s de la fonction Vercel (504 brut, quota gaspillé). Un échec
+  // ici ne doit JAMAIS déclencher le rollback `delete cards` (réservé aux échecs
+  // de données texte, déjà tous répondus à ce stade).
+  after(async () => {
+    try {
+      const imageUpdates = await generateAndStoreCardImages(supabase, card.id, {
+        base: generated.card.image_prompt_base,
+        nv1: generated.card.image_prompt_nv1 ?? null,
+        nv2: generated.card.image_prompt_nv2 ?? null,
+      });
+      if (Object.keys(imageUpdates).length > 0) {
+        const { error: imageUpdateError } = await supabase.from('cards').update(imageUpdates).eq('id', card.id);
+        if (imageUpdateError) {
+          console.error('[generate] image url update error:', imageUpdateError);
+        }
       }
+    } catch (err) {
+      console.error('[generate] image generation error (best-effort, carte conservée):', err);
     }
-  } catch (err) {
-    console.error('[generate] image generation error (best-effort, carte conservée):', err);
-  }
+  });
 
   return NextResponse.json({ cardId: card.id }, { status: 201 });
 }
