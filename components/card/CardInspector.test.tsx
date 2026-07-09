@@ -9,10 +9,14 @@ import { render, screen, cleanup, within, fireEvent, act } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn(), toggleQuestStep: vi.fn() }));
+vi.mock('@/lib/actions', () => ({
+  toggleQuest: vi.fn(),
+  toggleQuestStep: vi.fn(),
+  regenerateCardImage: vi.fn(),
+}));
 
 import { CardInspector } from './CardInspector';
-import { toggleQuest, toggleQuestStep } from '@/lib/actions';
+import { toggleQuest, toggleQuestStep, regenerateCardImage } from '@/lib/actions';
 import type { Card, Quest, Material, QuestStep } from '@/types';
 
 const CARD: Card = {
@@ -21,6 +25,7 @@ const CARD: Card = {
   type: 'FIRE',
   rarity: 'SSR',
   hp: 40,
+  image_prompt_base: 'a base monster',
   name_base: 'Base',
   lore_base: 'Lore',
   attack_1_name: 'Frappe',
@@ -39,6 +44,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   (toggleQuest as unknown as Mock).mockResolvedValue({});
   (toggleQuestStep as unknown as Mock).mockResolvedValue({});
+  (regenerateCardImage as unknown as Mock).mockResolvedValue({});
 });
 afterEach(() => cleanup());
 
@@ -223,5 +229,53 @@ describe('CardInspector', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('CardInspector — retry illustration par stade (issue #25)', () => {
+  it('stade base débloqué sans image → bouton de génération visible', () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: /Générer l'illustration \(Base\)/ })).toBeInTheDocument();
+  });
+
+  it('image_url_base déjà présente → bouton absent pour ce stade', () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
+    render(
+      <CardInspector
+        card={{ ...CARD, image_url_base: 'https://cdn.test/base.png' }}
+        quests={quests}
+        materials={[]}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: /Générer l'illustration \(Base\)/ })).not.toBeInTheDocument();
+  });
+
+  it('stade nv1 verrouillé (< 4 quêtes complétées) → bouton absent', () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    expect(screen.queryByRole('button', { name: /Générer l'illustration \(Nv\. 1\)/ })).not.toBeInTheDocument();
+  });
+
+  it('stade nv1 débloqué (≥ 4 quêtes complétées) sans image → bouton visible', () => {
+    const quests = Array.from({ length: 5 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i < 4 })
+    );
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: /Générer l'illustration \(Nv\. 1\)/ })).toBeInTheDocument();
+  });
+
+  it('clic sur le bouton → appelle regenerateCardImage(cardId, stade)', async () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /Générer l'illustration \(Base\)/ }));
+
+    expect(regenerateCardImage).toHaveBeenCalledWith('card-1', 'base');
   });
 });

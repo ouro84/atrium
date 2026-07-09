@@ -29,6 +29,7 @@ async function insertCard(userId: string, overrides: Partial<SeedCard>): Promise
       type: 'METAL',
       rarity: 'SR',
       hp: 10,
+      image_prompt_base: 'a metal creature',
       name_base: overrides.name_base ?? 'Carte e2e',
       lore_base: 'Générée pour les tests e2e.',
       attack_1_name: 'Coup de test',

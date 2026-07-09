@@ -1,0 +1,160 @@
+// lib/image-gen.ts
+// Cascade de providers gratuits d'images (issue #25). Même philosophie que
+// lib/gemini.ts (bascule immédiate sur quota/404/503, 1 retry/2s sur erreur
+// transitoire, sinon bascule) mais appliquée à 3 fournisseurs hétérogènes
+// (JSON+base64 / binaire brut / GET simple) au lieu de N modèles homogènes
+// d'un même SDK — chaque provider connaît son propre format d'erreur et
+// décide lui-même s'il faut basculer immédiatement.
+
+export type ImageGenResult =
+  | { ok: true; buffer: Buffer; contentType: string }
+  | { ok: false; error: string };
+
+type ProviderOutcome =
+  | { ok: true; buffer: Buffer; contentType: string }
+  | { ok: false; switchNow: boolean; message: string };
+
+// RG-13 : suffixe de style fixe, appliqué ici (pas dans buildPrompt de
+// lib/gemini.ts, qui ne gère que le prompt "métier", pas le rendu visuel final).
+const STYLE_SUFFIX =
+  ', vibrant digital painting, fantasy creature trading card illustration, dramatic lighting, detailed, clean background';
+
+// Portrait proche du ratio de artZone ; object-fit: cover absorbe l'écart
+// exact. 768×1024 (3:4) équilibre qualité/poids stocké (Supabase Storage free
+// tier : 1 Go stockage / 2 Go bande passante).
+const WIDTH = 768;
+const HEIGHT = 1024;
+
+type ProviderName = 'cloudflare' | 'huggingface' | 'pollinations';
+const DEFAULT_PROVIDERS: ProviderName[] = ['cloudflare', 'huggingface', 'pollinations'];
+
+function resolveProviders(): ProviderName[] {
+  const single = process.env.IMAGE_PROVIDER?.trim() as ProviderName | undefined;
+  if (single && (DEFAULT_PROVIDERS as string[]).includes(single)) return [single];
+  return DEFAULT_PROVIDERS;
+}
+
+function isDisabled(): boolean {
+  return process.env.IMAGE_GEN_DISABLE === 'true';
+}
+
+// --- Cloudflare Workers AI (@cf/black-forest-labs/flux-1-schnell) ----------
+type CloudflareResponse = {
+  success: boolean;
+  result?: { image?: string };
+  errors?: Array<{ code: number; message: string }>;
+};
+
+async function callCloudflare(prompt: string): Promise<ProviderOutcome> {
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  if (!accountId || !token) {
+    return { ok: false, switchNow: true, message: 'Cloudflare non configuré (clés absentes)' };
+  }
+  try {
+    const res = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: prompt.slice(0, 2048), steps: 4 }),
+      }
+    );
+    const body = (await res.json().catch(() => null)) as CloudflareResponse | null;
+    if (!res.ok || !body?.success || !body.result?.image) {
+      const errMsg = body?.errors?.map(e => `${e.code}:${e.message}`).join('; ') ?? `HTTP ${res.status}`;
+      const switchNow =
+        res.status === 429 ||
+        res.status === 404 ||
+        res.status === 503 ||
+        /quota|limit|exceeded|not.?found|unavailable/i.test(errMsg);
+      return { ok: false, switchNow, message: `Cloudflare: ${errMsg}` };
+    }
+    return { ok: true, buffer: Buffer.from(body.result.image, 'base64'), contentType: 'image/png' };
+  } catch (err) {
+    return { ok: false, switchNow: false, message: `Cloudflare: ${(err as Error).message}` };
+  }
+}
+
+// --- Hugging Face Inference Providers (FLUX.1-schnell, hf-inference) -------
+async function callHuggingFace(prompt: string): Promise<ProviderOutcome> {
+  const token = process.env.HUGGINGFACE_API_TOKEN;
+  if (!token) return { ok: false, switchNow: true, message: 'Hugging Face non configuré (clé absente)' };
+  try {
+    const res = await fetch('https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        inputs: prompt,
+        parameters: { width: WIDTH, height: HEIGHT, num_inference_steps: 4 },
+      }),
+    });
+    const contentType = res.headers.get('content-type') ?? '';
+    if (!res.ok || contentType.includes('application/json')) {
+      const text = await res.text().catch(() => '');
+      const switchNow =
+        res.status === 429 || res.status === 404 || res.status === 503 || /loading|quota|rate.?limit/i.test(text);
+      return { ok: false, switchNow, message: `Hugging Face: HTTP ${res.status} ${text.slice(0, 200)}` };
+    }
+    const arrayBuffer = await res.arrayBuffer();
+    return { ok: true, buffer: Buffer.from(arrayBuffer), contentType: contentType || 'image/jpeg' };
+  } catch (err) {
+    return { ok: false, switchNow: false, message: `Hugging Face: ${(err as Error).message}` };
+  }
+}
+
+// --- Pollinations.ai (filet de sécurité, sans clé, GET) --------------------
+async function callPollinations(prompt: string): Promise<ProviderOutcome> {
+  try {
+    const url =
+      `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}` +
+      `?width=${WIDTH}&height=${HEIGHT}&model=flux`;
+    // Clé optionnelle (sk_/pk_, cf. enter.pollinations.ai) : sans elle, le
+    // modèle flux reste gratuit et sans limite documentée ; avec elle, on
+    // évite tout throttling par IP mutualisée (header préféré côté serveur,
+    // cf. APIDOCS.md — ?key= n'est qu'un fallback pour les flux navigateur).
+    const key = process.env.POLLINATION_API_KEY;
+    const res = await fetch(url, key ? { headers: { Authorization: `Bearer ${key}` } } : undefined);
+    if (!res.ok) {
+      return { ok: false, switchNow: true, message: `Pollinations: HTTP ${res.status}` };
+    }
+    const arrayBuffer = await res.arrayBuffer();
+    const contentType = res.headers.get('content-type') ?? 'image/jpeg';
+    return { ok: true, buffer: Buffer.from(arrayBuffer), contentType };
+  } catch (err) {
+    return { ok: false, switchNow: false, message: `Pollinations: ${(err as Error).message}` };
+  }
+}
+
+const PROVIDER_FN: Record<ProviderName, (prompt: string) => Promise<ProviderOutcome>> = {
+  cloudflare: callCloudflare,
+  huggingface: callHuggingFace,
+  pollinations: callPollinations,
+};
+
+export async function generateCardImage(prompt: string): Promise<ImageGenResult> {
+  if (isDisabled()) return { ok: false, error: "Génération d'images désactivée (IMAGE_GEN_DISABLE)" };
+
+  const styledPrompt = `${prompt}${STYLE_SUFFIX}`;
+  let lastMessage = 'Aucun fournisseur disponible';
+
+  for (const name of resolveProviders()) {
+    const fn = PROVIDER_FN[name];
+    const first = await fn(styledPrompt);
+    if (first.ok) return first;
+    lastMessage = first.message;
+
+    if (first.switchNow) {
+      console.warn(`[image-gen] ${name} indisponible (${first.message}) — bascule sur le fournisseur suivant`);
+      continue;
+    }
+
+    await new Promise(r => setTimeout(r, 2000));
+    const second = await fn(styledPrompt);
+    if (second.ok) return second;
+    lastMessage = second.message;
+    console.warn(`[image-gen] ${name} indisponible après retry (${second.message}) — bascule sur le fournisseur suivant`);
+  }
+
+  return { ok: false, error: lastMessage };
+}

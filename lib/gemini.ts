@@ -146,9 +146,11 @@ export const RESPONSE_SCHEMA = {
         attack_1_dmg: { type: 'integer' },
         attack_2_name:{ type: 'string' },
         attack_2_dmg: { type: 'integer' },
-        image_prompt: { type: 'string' },
+        image_prompt_base: { type: 'string' },
+        image_prompt_nv1:  { type: 'string' },
+        image_prompt_nv2:  { type: 'string' },
       },
-      required: ['rarity', 'hp', 'name_base', 'lore_base', 'attack_1_name', 'attack_1_dmg'],
+      required: ['rarity', 'hp', 'name_base', 'lore_base', 'attack_1_name', 'attack_1_dmg', 'image_prompt_base'],
     },
     quests: {
       type: 'array',
@@ -224,6 +226,7 @@ Génère une fiche monstre complète :
 - 2 attaques thématiques avec dégâts entiers
 - 3 à 15 quêtes tutorées (étapes concrètes, instruction_details = guide détaillé) — le nombre de quêtes reflète la granularité du projet (nombre d'étapes distinctes), INDÉPENDAMMENT de la rareté : un projet simple peut compter beaucoup d'étapes, un projet expert peut n'en compter que 3
 - pour les quêtes complexes, décompose en sous-étapes (steps) concrètes et cochables ; sinon omets steps
+- 3 prompts d'illustration progressifs (image_prompt_base, image_prompt_nv1, image_prompt_nv2) décrivant visuellement le monstre à chaque stade — en anglais, factuel, sans indication de style (le style visuel de la carte est appliqué automatiquement après coup) ; omets image_prompt_nv1/image_prompt_nv2 si < 4 quêtes, même règle que name_nv1/name_nv2
 - au moins 1 matériel nécessaire${hintBlock}`;
 }
 
