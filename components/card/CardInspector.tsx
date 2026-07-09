@@ -44,7 +44,11 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
   const progress = getProgressPercent(questsCompleted, questsTotal);
 
   const [viewStage, setViewStage] = useState<CardStage>(stage);
-  useEffect(() => { setViewStage(stage); }, [stage]);
+  const [trackedStage, setTrackedStage] = useState<CardStage>(stage);
+  if (stage !== trackedStage) {
+    setTrackedStage(stage);
+    setViewStage(stage);
+  }
 
   const readOnly = card.status === 'ARCHIVED';
   const visibleStages: CardStage[] = (['base', 'nv1', 'nv2'] as const)
