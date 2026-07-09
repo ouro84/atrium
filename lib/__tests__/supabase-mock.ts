@@ -17,15 +17,24 @@ export type QueryResult = {
   count?: number | null;
 };
 
+export type MockUser = {
+  id: string;
+  email?: string;
+  created_at?: string;
+  user_metadata?: Record<string, unknown>;
+};
+
 export type MockSupabaseOptions = {
   /** Utilisateur retourné par auth.getUser (null = non authentifié). */
-  user?: { id: string } | null;
+  user?: MockUser | null;
   /** File FIFO des résultats renvoyés à chaque `await` sur le query builder. */
   responses?: QueryResult[];
   /** Erreur renvoyée par auth.signOut. */
   signOutError?: unknown;
   /** Erreur renvoyée par auth.verifyOtp. */
   verifyOtpError?: unknown;
+  /** Erreur renvoyée par auth.updateUser. */
+  updateUserError?: unknown;
 };
 
 const CHAIN_METHODS = [
@@ -68,6 +77,7 @@ export function makeSupabase(opts: MockSupabaseOptions = {}) {
     getUser: vi.fn(async () => ({ data: { user: opts.user ?? null } })),
     signOut: vi.fn(async () => ({ error: opts.signOutError ?? null })),
     verifyOtp: vi.fn(async () => ({ error: opts.verifyOtpError ?? null })),
+    updateUser: vi.fn(async () => ({ error: opts.updateUserError ?? null })),
   };
 
   return {
