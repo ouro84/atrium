@@ -71,6 +71,7 @@ atrium/
 │   ├── exposition/page.tsx     # Écran Exposition (5 cartes actives) — Server Component
 │   ├── reserve/page.tsx        # Écran Réserve (idées en attente) — Server Component
 │   ├── pantheon/page.tsx       # Écran Panthéon (cartes ARCHIVED, stade réel + habillage Holo/Holo Suprême) — Server Component
+│   ├── profil/page.tsx         # Écran Profil (identité + mdp + catégories per-user) — Server Component
 │   ├── atelier/page.tsx        # Écran Atelier (création) — Client Component
 │   ├── login/page.tsx          # Connexion email/mdp + mot de passe oublié — Client Component
 │   ├── reset-password/page.tsx # Définir un nouveau mot de passe — Client Component
@@ -81,12 +82,15 @@ atrium/
 ├── components/
 │   ├── ui/
 │   │   └── AppNav.tsx          # Navigation globale sticky (Client Component)
-│   └── card/
-│       ├── CardBase.tsx             # Rendu visuel carte (tous états/stades)
-│       ├── CardBase.module.css      # Effets visuels CSS
-│       ├── CardInspector.tsx        # Drawer slide-over — flip recto/verso + quêtes/sous-étapes + matériel (Client Component)
-│       ├── CardInspector.module.css # Effets flip recto/verso (CSS pur, issue #23)
-│       └── ExpositionClient.tsx     # Grille Exposition avec state drawer (Client Component)
+│   ├── card/
+│   │   ├── CardBase.tsx             # Rendu visuel carte (tous états/stades)
+│   │   ├── CardBase.module.css      # Effets visuels CSS
+│   │   ├── CardInspector.tsx        # Drawer slide-over — flip recto/verso + quêtes/sous-étapes + matériel (Client Component)
+│   │   ├── CardInspector.module.css # Effets flip recto/verso (CSS pur, issue #23)
+│   │   └── ExpositionClient.tsx     # Grille Exposition avec state drawer (Client Component)
+│   └── profil/
+│       ├── IdentiteClient.tsx       # Identité + mdp + avatar + stats (Client Component, issue #88)
+│       └── ReferentielsClient.tsx   # CRUD catégories per-user (déplacé depuis components/admin/, issue #88)
 ├── lib/
 │   ├── supabase/
 │   │   ├── client.ts           # createBrowserClient
@@ -99,6 +103,8 @@ atrium/
 │   ├── exposition-actions.ts   # Wrapper void Server Actions pour ExpositionClient (voir piège ci-dessous)
 │   ├── gemini.ts               # Client Gemini + validation + retry
 │   ├── card-evolution.ts       # Calcul stade d'évolution (logique pure, testable)
+│   ├── profile.ts              # Initiales + couleur d'avatar (logique pure, testable, issue #88)
+│   ├── profile-actions.ts      # Server Actions updateProfile/updatePassword (issue #88)
 │   ├── image-gen.ts            # Cascade providers image (Cloudflare/HF/Pollinations, issue #25)
 │   └── image-storage.ts        # Upload Supabase Storage + orchestration multi-stades (issue #25)
 ├── types/
@@ -187,7 +193,9 @@ Format : `type: description courte`
 
 **`current_progression` n'existe pas en base** — La progression d'une carte n'est jamais stockée. Elle se calcule toujours depuis `quests` : `COUNT(*) FILTER (WHERE is_completed = true) / COUNT(*)`. Ne jamais créer ce champ ni le cacher dans un state React non synchronisé.
 
-**Type de carte = résolu depuis `categories`, plus décidé par le LLM (issue #35, RG-04c)** — `public.categories` (globale, RLS `auth.uid() is not null`, pas de scope par utilisateur) associe chaque catégorie à un `element` (`CardType`) figé, géré via l'écran `/admin/referentiels` (`lib/referentiels-actions.ts`). `app/atelier/page.tsx` (Server Component) fetch les catégories actives et les passe en props à `AtelierForm.tsx` (Client Component) — plus de `const CATEGORIES` hardcodé. `lib/gemini.ts` ne demande plus `type` au LLM (`RESPONSE_SCHEMA`/`buildPrompt` ne le mentionnent plus). `app/api/generate/route.ts` résout `category → element` juste après la garde d'auth, avant tout appel LLM (catégorie inconnue/désactivée → 400 `Catégorie invalide`), et injecte `type` sur la carte juste avant l'insert. Ne jamais réintroduire `type` dans le schema Gemini ou dans `buildPrompt`.
+**Type de carte = résolu depuis `categories`, plus décidé par le LLM (issue #35, RG-04c)** — `public.categories` associe chaque catégorie à un `element` (`CardType`) figé, géré via la section Catégories de l'écran `/profil` (`lib/referentiels-actions.ts`) — **devenu scopé par utilisateur depuis l'issue #88, voir l'entrée dédiée ci-dessous**. `app/atelier/page.tsx` (Server Component) fetch les catégories actives et les passe en props à `AtelierForm.tsx` (Client Component) — plus de `const CATEGORIES` hardcodé. `lib/gemini.ts` ne demande plus `type` au LLM (`RESPONSE_SCHEMA`/`buildPrompt` ne le mentionnent plus). `app/api/generate/route.ts` résout `category → element` juste après la garde d'auth, avant tout appel LLM (catégorie inconnue/désactivée → 400 `Catégorie invalide`), et injecte `type` sur la carte juste avant l'insert. Ne jamais réintroduire `type` dans le schema Gemini ou dans `buildPrompt`.
+
+**Catégories scopées par utilisateur, seed automatique à l'inscription (issue #88)** — Depuis la migration `20260709000000_categories_per_user.sql`, `categories` porte un `user_id` obligatoire (comme `cards`/`quests`/`materials`), l'unicité du nom est `(user_id, name)` (plus globale), et la policy RLS `categories_owner_all` remplace la policy `categories_authenticated_all` de l'issue #35 — un utilisateur ne voit et ne modifie que ses propres catégories. Un trigger `on_auth_user_created_categories` (fonction `security definer`, sinon la policy RLS bloquerait l'insert du seed lui-même) seed automatiquement les 10 catégories par défaut à l'inscription (`auth.users`). Aucun changement requis dans `app/api/generate/route.ts` ou `lib/referentiels-actions.ts` : les requêtes `.eq(...)` existantes restent identiques, RLS filtre déjà sur `auth.uid()` de façon transparente. `/admin/referentiels` a disparu ; la gestion des catégories vit désormais dans la section Catégories de `/profil` (`components/profil/ReferentielsClient.tsx`), aux côtés de l'identité (prénom/nom en `user_metadata`, changement de mot de passe sans re-saisie de l'ancien) — voir `docs/superpowers/specs/2026-07-09-profil-categories-per-user-design.md`.
 
 **Stade d'évolution = nombre absolu de quêtes cochées** — Pas un pourcentage. Seuils : 0–3 cochées = Base, 4–9 = Nv1, 10+ = Nv2. Il n'y a pas de 4e stade : la complétion à 100% déclenche l'archivage (`ARCHIVED`) mais n'altère pas le stade affiché — une carte archivée garde son stade réel. La logique est dans `lib/card-evolution.ts` (`getStage`), elle est la seule source de vérité. Ne pas recalculer inline dans les composants.
 
@@ -278,7 +286,7 @@ Détail complet dans `SPECS_FONCTIONNELLES.md`.
 - **RG-05** : HP fixes, indexés sur le temps estimé (10 HP = 1h). **Overridable** : durée saisie au Labo → `hp = round(durée × 10)` forcé, LLM = fallback (issue #20).
 - **RG-07** : Une quête peut avoir 0..N sous-étapes (`quest_steps`). Avec sous-étapes → `is_completed` **dérivé** (toutes cochées ⇔ quête complète, réversible). Sans sous-étape → comportement manuel inchangé.
 - **RG-04c** : Type (élément) déterminé par la catégorie via le référentiel `categories`, jamais par le LLM.
-- **RG-09** : Référentiel des catégories global (`public.categories`), pas de scope par utilisateur, géré via `/admin/referentiels`.
+- **RG-09** : Référentiel des catégories scopé par utilisateur (`public.categories`, RLS propriétaire, seed automatique à l'inscription), géré via la section Catégories de `/profil`.
 - **RG-10 à RG-14** : Illustrations de carte (issue #25) — best-effort jamais bloquant, 3 stades (pas de 4e « shiny »), indépendance par stade, retry manuel, style imposé en code.
 
 ---
