@@ -116,6 +116,24 @@ function isValidQuestSteps(steps: unknown): boolean {
   );
 }
 
+function isNonEmptyString(v: unknown): boolean {
+  return typeof v === 'string' && v.length > 0;
+}
+
+// name_nvX/lore_nvX/image_prompt_nvX doivent être générés ensemble par palier
+// (buildPrompt le demande, cf. lib/gemini.ts) — le schéma Gemini les type
+// indépendamment, donc rien ne garantit ça côté LLM. Un triplet incohérent
+// (ex: name_nv1 présent, lore_nv1/image_prompt_nv1 absents) est traité comme
+// une réponse invalide, ce qui déclenche le retry existant (issue #92).
+function isStageTripletConsistent(card: Record<string, unknown>, stage: 'nv1' | 'nv2'): boolean {
+  const present = [
+    isNonEmptyString(card[`name_${stage}`]),
+    isNonEmptyString(card[`lore_${stage}`]),
+    isNonEmptyString(card[`image_prompt_${stage}`]),
+  ];
+  return present.every(Boolean) || present.every(p => !p);
+}
+
 export function validateGeneratedCard(data: unknown): data is GeneratedCard {
   if (!data || typeof data !== 'object') return false;
   const d = data as Record<string, unknown>;
@@ -123,6 +141,8 @@ export function validateGeneratedCard(data: unknown): data is GeneratedCard {
   const card = d.card as Record<string, unknown>;
   if (!(VALID_RARITIES as readonly unknown[]).includes(card.rarity)) return false;
   if (typeof card.hp !== 'number' || card.hp <= 0) return false;
+  if (!isStageTripletConsistent(card, 'nv1')) return false;
+  if (!isStageTripletConsistent(card, 'nv2')) return false;
   if (!Array.isArray(d.quests) || d.quests.length < 3 || d.quests.length > 15) return false;
   if (!d.quests.every(q => isValidQuestSteps((q as Record<string, unknown>)?.steps))) return false;
   if (!Array.isArray(d.materials) || d.materials.length < 1) return false;
