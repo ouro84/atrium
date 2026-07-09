@@ -202,43 +202,73 @@ describe('CardInspector', () => {
     expect(toggleQuest).toHaveBeenCalledWith('q1', 'card-1', true);
   });
 
-  it('C-27a : dernière quête de la carte → mutation retardée, case cochée immédiatement (issue #44)', async () => {
-    vi.useFakeTimers();
-    try {
-      const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Dernière', is_completed: false })];
-      render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+  it('C-27a (révisé issues #97/#98) : dernière quête → coche instantanée + mutation immédiate (plus de délai)', () => {
+    // Assertion synchrone (fireEvent+act, pas userEvent) : useOptimistic ne
+    // maintient son état que pendant que la transition est en vol — une fois
+    // la Server Action mockée résolue (attendre via userEvent la ferait
+    // retomber sur le prop `quests` statique, non ré-alimenté ici par un
+    // revalidatePath réel). On vérifie ici l'instantanéité, pas l'état après
+    // résolution complète.
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Dernière', is_completed: false })];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
-      const cb = screen.getByRole('checkbox', { name: 'Dernière' });
-      act(() => { fireEvent.click(cb); });
+    const cb = screen.getByRole('checkbox', { name: 'Dernière' });
+    act(() => { fireEvent.click(cb); });
 
-      // Retardé : pas d'appel immédiat, mais la case reflète déjà l'état complété.
-      expect(toggleQuest).not.toHaveBeenCalled();
-      expect(cb).toBeChecked();
-
-      await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
-      expect(toggleQuest).toHaveBeenCalledWith('q1', 'card-1', true);
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(cb).toBeChecked();
+    expect(toggleQuest).toHaveBeenCalledWith('q1', 'card-1', true);
   });
 
-  it('C-27b : pendant la célébration finale, les checkboxes restent désactivées', async () => {
-    vi.useFakeTimers();
-    try {
-      const quests = [
-        quest({ id: 'q1', sequence_order: 1, title: 'Dernière', is_completed: false }),
-        quest({ id: 'q2', sequence_order: 2, title: 'Autre', is_completed: true }),
-      ];
-      render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+  it('C-27b (révisé) : dès la complétion optimiste à 100%, les autres checkboxes passent en lecture seule', async () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Dernière', is_completed: false }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Autre', is_completed: true }),
+    ];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
-      act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Dernière' })); });
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Dernière' }));
 
-      expect(screen.getByRole('checkbox', { name: 'Autre' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: 'Autre' })).toBeDisabled();
+  });
 
-      await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
-    } finally {
-      vi.useRealTimers();
-    }
+  it('issue #97 : coche visuelle instantanée avant résolution de la Server Action (optimistic UI)', async () => {
+    let resolveToggle: (value: { error?: string }) => void = () => {};
+    (toggleQuest as unknown as Mock).mockReturnValue(
+      new Promise(resolve => { resolveToggle = resolve; })
+    );
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Quête A', is_completed: false }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Quête B', is_completed: false }),
+    ];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Quête A' })); });
+
+    expect(screen.getByRole('checkbox', { name: 'Quête A' })).toBeChecked();
+
+    await act(async () => { resolveToggle({}); });
+  });
+
+  it('issue #98 : questsCompleted===questsTotal (optimiste) → readOnly même si card.status reste HAND', async () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Dernière', is_completed: false })];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Dernière' }));
+
+    expect(screen.getByRole('checkbox', { name: 'Dernière' })).toBeDisabled();
+  });
+
+  it('issue #97 : échec de toggleQuest → message d’erreur affiché (role=alert)', async () => {
+    (toggleQuest as unknown as Mock).mockResolvedValue({ error: 'Erreur base de données' });
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Quête A', is_completed: false }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Quête B', is_completed: false }),
+    ];
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Quête A' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur base de données');
   });
 });
 
