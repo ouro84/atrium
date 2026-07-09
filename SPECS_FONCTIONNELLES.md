@@ -101,6 +101,13 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 ### Référentiel des catégories
 * **RG-09 — Référentiel des catégories :** Les catégories de projet sont gérées dans une table `categories`, globale (pas de scope par utilisateur, contrairement à `cards`/`quests`/`materials`). Chaque catégorie a un nom unique, un élément associé (fixe) et un statut actif/inactif. Seules les catégories actives apparaissent dans le select de l'Atelier. Aucune FK depuis `cards` — la catégorie n'est jamais persistée sur une carte, seul l'élément résultant l'est.
 
+### Illustrations de carte (issue #25)
+* **RG-10 — Génération best-effort, jamais bloquante :** Contrairement au texte (règle « tout ou rien »), un échec de génération d'image n'empêche pas la création de la carte — `image_url_{stade}` reste `null`, la carte existe avec son texte complet.
+* **RG-11 — 3 illustrations par carte, un stade d'évolution :** Une carte possède 3 illustrations (`base`/`nv1`/`nv2`), générées **au moment de la création** (même timing que le texte). Pas de 4e illustration « shiny » : Shiny (issue #53) est un habillage CSS de rareté indépendant du stade, appliqué par-dessus l'illustration réelle — jamais une image séparée.
+* **RG-12 — Indépendance par stade :** Chaque stade est généré et peut échouer indépendamment des autres. Un échec sur `nv2` n'affecte pas `base`/`nv1`.
+* **RG-13 — Retry manuel par stade :** En cas d'échec, l'utilisateur peut déclencher un retry manuel par stade depuis l'Inspecteur, sans regénérer le texte ni les autres images. Visible uniquement quand le stade est débloqué (seuils RG-04) et son image encore absente.
+* **RG-14 — Style visuel imposé :** Un suffixe de style fixe (rendu carte à collectionner, couleurs vives, composition centrée) est appliqué en code à chaque prompt d'illustration avant envoi au provider, indépendamment de ce que le LLM rédige — garantit une cohérence visuelle entre toutes les cartes.
+
 ---
 
 ## 🗄️ Modèle de Données (Database)

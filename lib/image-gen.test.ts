@@ -139,6 +139,31 @@ describe('generateCardImage — retry transitoire', () => {
   });
 });
 
+describe('generateCardImage — Pollinations, clé optionnelle', () => {
+  afterEach(() => {
+    delete process.env.POLLINATION_API_KEY;
+  });
+
+  it('POLLINATION_API_KEY absente → requête sans header Authorization', async () => {
+    process.env.IMAGE_PROVIDER = 'pollinations';
+    fetchMock.mockResolvedValueOnce(POLLINATIONS_OK);
+
+    await generateCardImage('a red birdhouse');
+
+    expect(fetchMock.mock.calls[0][1]).toBeUndefined();
+  });
+
+  it('POLLINATION_API_KEY présente → Authorization: Bearer <clé>', async () => {
+    process.env.IMAGE_PROVIDER = 'pollinations';
+    process.env.POLLINATION_API_KEY = 'sk_test123';
+    fetchMock.mockResolvedValueOnce(POLLINATIONS_OK);
+
+    await generateCardImage('a red birdhouse');
+
+    expect(fetchMock.mock.calls[0][1]).toEqual({ headers: { Authorization: 'Bearer sk_test123' } });
+  });
+});
+
 describe('generateCardImage — config', () => {
   it('IMAGE_PROVIDER force un seul fournisseur', async () => {
     process.env.IMAGE_PROVIDER = 'huggingface';

@@ -108,8 +108,13 @@ async function callPollinations(prompt: string): Promise<ProviderOutcome> {
   try {
     const url =
       `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}` +
-      `?width=${WIDTH}&height=${HEIGHT}&model=flux&nologo=true`;
-    const res = await fetch(url);
+      `?width=${WIDTH}&height=${HEIGHT}&model=flux`;
+    // Clé optionnelle (sk_/pk_, cf. enter.pollinations.ai) : sans elle, le
+    // modèle flux reste gratuit et sans limite documentée ; avec elle, on
+    // évite tout throttling par IP mutualisée (header préféré côté serveur,
+    // cf. APIDOCS.md — ?key= n'est qu'un fallback pour les flux navigateur).
+    const key = process.env.POLLINATION_API_KEY;
+    const res = await fetch(url, key ? { headers: { Authorization: `Bearer ${key}` } } : undefined);
     if (!res.ok) {
       return { ok: false, switchNow: true, message: `Pollinations: HTTP ${res.status}` };
     }

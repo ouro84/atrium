@@ -29,7 +29,8 @@
 ## ADR-04 — LLM de Génération de Cartes
 * **Contexte :** La génération de la fiche carte (nom monstrisé, lore, quêtes, matériel, rareté) est le cœur du produit. Elle nécessite un LLM appelé côté serveur, avec un format de sortie structuré et exploitable directement en base.
 * **Décision :** **Google Gemini Flash** (API gratuite).
-* **Justification :** Free tier suffisant pour un usage solo personnel. Le même compte Google donne accès à **Imagen (Nano Banana)** pour la génération d'images en V2 — un seul fournisseur, une seule clé API, zéro coût.
+* **Justification :** Free tier suffisant pour un usage solo personnel.
+* **Note (issue #25) :** La génération d'images n'utilise finalement **pas** Imagen/Google — voir ADR-08 (cascade de providers gratuits externes, décision prise faute de free tier Imagen confortable au moment de l'implémentation).
 * **Alternatives écartées :**
   * *Anthropic Claude / OpenAI GPT-4o-mini* : payants au token, inadaptés à un projet perso sans budget.
 * **Contraintes d'implémentation :**
@@ -87,6 +88,20 @@
   * Reset password via `resetPasswordForEmail` → `/auth/confirm` (`verifyOtp`) → `/reset-password` : **exige** la config du template email + Redirect URLs Supabase (voir Prérequis de déploiement).
   * **Anti open-redirect (PR #28) :** le paramètre `next` de `/auth/confirm` n'est accepté que s'il est un chemin relatif même-origine (commence par `/` et pas par `//`) ; sinon fallback `/exposition`. Empêche un `next=//evil.com` ou une URL absolue de détourner la redirection post-`verifyOtp`.
   * Migration d'activation destructive (PURGE de `cards`) — voir Prérequis de déploiement.
+
+## ADR-08 — Génération d'Illustrations de Cartes (issue #25)
+* **Contexte :** `cards.image_prompt` existait depuis la v1 (prévu pour une future génération d'image, jamais consommé). Contrainte forte : aucun abonnement payant (ni Gemini/Imagen, ni ChatGPT/DALL-E).
+* **Décision :** Cascade de 3 providers d'images **gratuits**, sur le même principe de bascule que la cascade texte Gemini (ADR-04) : **Cloudflare Workers AI** (`flux-1-schnell`, 10k neurons/jour) → **Hugging Face Inference Providers** (`FLUX.1-schnell`, free tier) → **Pollinations.ai** (`flux`, gratuit et illimité, sans clé — filet de sécurité final). Stockage dans **Supabase Storage** (bucket `card-art`, public). 3 illustrations par carte (`base`/`nv1`/`nv2`, pas de 4e « shiny » — voir `SPECS_FONCTIONNELLES.md` RG-11), générées **best-effort** (RG-10) au moment de la création.
+* **Justification :** Aucun des 3 providers ne nécessite de carte bancaire. Cloudflare (10k neurons/j) couvre largement un usage solo ; HF et Pollinations absorbent les pics/pannes du premier. Contrats API des 3 providers **validés en réel** (`npm run check:image-gen`) avant mise en service, pas seulement déduits de la documentation (le contrat Hugging Face en particulier n'était pas confirmé à 100% par la doc officielle scrappée).
+* **Alternatives écartées :**
+  * *Google Imagen (« Nano Banana »)* — mentionné comme piste V2 dans ADR-04, mais pas de free tier confortable au moment de l'implémentation ; aurait de toute façon nécessité une cascade de secours (pas de garantie de disponibilité gratuite à long terme).
+  * *Génération asynchrone (job/queue en arrière-plan)* — pas d'infrastructure de ce type dans ce repo (pas de queue, pas de cron applicatif) ; la génération synchrone en parallèle des 3 stades (`Promise.allSettled`) reste dans le budget de la requête `POST /api/generate` sans complexité d'orchestration supplémentaire.
+* **Contraintes d'implémentation :**
+  * `lib/image-gen.ts` (cascade providers, pur, sans dépendance Supabase) est séparé de `lib/image-storage.ts` (upload + orchestration) pour rester mockable indépendamment en tests.
+  * Bascule immédiate sur 429/404/503 (ou équivalent détecté dans le corps de réponse) ; 1 retry/2s sur erreur transitoire, même provider — logique identique à `shouldSwitchModel` de `lib/gemini.ts`, mais évaluée par provider (contrats hétérogènes : JSON+base64 pour Cloudflare, binaire brut pour HF, GET simple pour Pollinations).
+  * Un échec image ne déclenche **jamais** le rollback `delete cards` de `app/api/generate/route.ts` (réservé aux échecs de données texte) — bloc `try/catch` séparé, après l'insert `materials`.
+  * `IMAGE_GEN_DISABLE=true` (job `e2e` de `ci.yml`) coupe la génération en CI — évite une dépendance réseau réelle à 3 fournisseurs externes pendant les tests automatisés.
+  * Détection avant déploiement : `npm run check:image-gen` (vrai appel, auto-skip sans `CLOUDFLARE_API_TOKEN`/`HUGGINGFACE_API_TOKEN`).
 
 ---
 
