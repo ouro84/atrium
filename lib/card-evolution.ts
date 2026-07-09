@@ -14,6 +14,18 @@ export function isStageUnlocked(stage: CardStage, questsCompleted: number): bool
   return questsCompleted >= STAGE_UNLOCK_THRESHOLDS[stage];
 }
 
+// Un stade peut être verrouillé (pas encore assez de quêtes cochées) OU
+// carrément inatteignable (le projet n'a pas assez de quêtes AU TOTAL pour
+// jamais atteindre ce seuil : nv2 exige 10 quêtes complétées, impossible sur
+// un projet de 8 quêtes). isStageUnlocked seul ne distingue pas les deux cas
+// (issue #89) — utiliser isStageReachable pour décider si un stade doit même
+// être PROPOSÉ (tab visible, génération LLM/image), indépendamment de la
+// progression actuelle.
+export function isStageReachable(stage: CardStage, questsTotal: number): boolean {
+  if (stage === 'base') return true;
+  return questsTotal >= STAGE_UNLOCK_THRESHOLDS[stage];
+}
+
 export function getShineTier(rarity: CardRarity): ShineTier {
   if (rarity === 'LR') return 'holo-supreme';
   if (rarity === 'UR') return 'holo';

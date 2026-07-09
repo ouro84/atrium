@@ -121,3 +121,18 @@ Avant d'appliquer la migration `20260702120000_auth_rls.sql` et de déployer l'a
 3. **Comptes créés manuellement** dans Supabase (pas de signup public) : compte perso + comptes e2e `E2E_USER_*` et `E2E_USER_B_*` (confirmés).
 4. **GitHub Secrets** ajoutés pour le job e2e : `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, `E2E_USER_B_EMAIL`, `E2E_USER_B_PASSWORD`.
 5. **`smoke.yml`** : vérifier que `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_SECRET_KEY` pointent sur le MÊME projet Supabase que la prod (le cleanup s'y connecte directement).
+
+---
+
+## Prérequis de déploiement — issue #89 (reprise nv1/nv2 inatteignables)
+
+Avant ce fix, `buildPrompt` (`lib/gemini.ts`) ne gênait pas la génération de contenu nv2
+(nom/lore/prompt d'image) pour un projet de 4 à 9 quêtes — un total pourtant insuffisant
+pour jamais débloquer nv2 (10 quêtes complétées requises, cf. CLAUDE.md). Les cartes déjà
+générées en prod ont donc potentiellement du contenu nv1/nv2 mort (jamais affichable) —
+texte en base ET illustration dans le bucket Storage `card-art`.
+
+1. **Backup recommandé** de la table `cards` avant application (purge irréversible de colonnes + suppression d'objets Storage).
+2. Lancer en **dry-run** d'abord pour vérifier le volume concerné : `SUPABASE_SECRET_KEY=... NEXT_PUBLIC_SUPABASE_URL=... node scripts/backfill-purge-unreachable-stages.mjs` (n'écrit rien, log ce qui serait purgé).
+3. Une fois vérifié, relancer avec `--apply` pour purger réellement (Storage puis colonnes DB).
+4. `SUPABASE_SECRET_KEY`/`NEXT_PUBLIC_SUPABASE_URL` doivent pointer sur le projet Supabase de **production** — ce script n'est pas exécuté par la CI ni par un déploiement Vercel, exécution manuelle uniquement.

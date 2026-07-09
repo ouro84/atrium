@@ -330,6 +330,36 @@ describe('CardInspector — stage switcher (issue #84)', () => {
     expect(screen.getByText('5/5 quêtes · 100%')).toBeInTheDocument();
   });
 
+  // issue #89 : le filtre isStageReachable ne doit pas régresser le Panthéon
+  // — une carte archivée avec assez de quêtes doit toujours pouvoir afficher
+  // et switcher les 3 stades (questsCompleted === questsTotal pour toute
+  // carte ARCHIVED, donc isStageReachable(s, questsTotal) et
+  // isStageUnlocked(s, questsCompleted) valent la même chose ici).
+  it('carte ARCHIVED avec 10 quêtes complétées (100%) → tabs Base/Nv.1/Nv.2 tous visibles et switchables', async () => {
+    const quests = Array.from({ length: 10 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: true })
+    );
+    render(
+      <CardInspector
+        card={{ ...CARD, status: 'ARCHIVED', name_nv1: 'Forme Nv1', name_nv2: 'Forme Nv2' }}
+        quests={quests}
+        materials={[]}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole('tab', { name: 'Base' })).toBeEnabled();
+    expect(screen.getByRole('tab', { name: 'Nv. 1' })).toBeEnabled();
+    expect(screen.getByRole('tab', { name: 'Nv. 2' })).toBeEnabled();
+    expect(screen.getByRole('tab', { name: 'Nv. 2' })).toHaveAttribute('aria-selected', 'true');
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Nv. 1' }));
+    expect(screen.getByRole('heading', { name: 'Forme Nv1' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Base' }));
+    expect(screen.getByRole('heading', { name: 'Base' })).toBeInTheDocument();
+  });
+
   it('carte ARCHIVED avec 2 quêtes (jamais sortie de Base) → aucune barre de tabs', () => {
     const quests = [
       quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: true }),
@@ -347,6 +377,69 @@ describe('CardInspector — stage switcher (issue #84)', () => {
     render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     expect(screen.getByRole('tab', { name: 'Nv. 1' })).toBeDisabled();
+  });
+
+  // issue #89 : un projet de 4 à 9 quêtes AU TOTAL ne peut jamais débloquer
+  // nv2 (seuil = 10 quêtes complétées, borné par le total) — le tab ne doit
+  // même pas être proposé, verrouillé ou pas, plutôt qu'affiché comme
+  // "à débloquer plus tard" alors que c'est mécaniquement impossible.
+  it('carte HAND avec 6 quêtes au total (nv2 mécaniquement inatteignable) → tab Nv. 2 absent', () => {
+    const quests = Array.from({ length: 6 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: false })
+    );
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    expect(screen.getByRole('tab', { name: 'Nv. 1' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Nv. 2' })).not.toBeInTheDocument();
+  });
+
+  it('carte HAND avec 3 quêtes au total (nv1 et nv2 tous les deux inatteignables) → aucune barre de tabs', () => {
+    const quests = Array.from({ length: 3 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: false })
+    );
+    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+});
+
+describe('CardInspector — lore du verso verrouillé sur la vraie progression (issue #89)', () => {
+  it('lore_nv1 déjà généré par le LLM mais < 4 quêtes complétées → message verrouillé, pas le vrai lore', async () => {
+    const quests = Array.from({ length: 9 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i === 0 })
+    );
+    render(
+      <CardInspector
+        card={{ ...CARD, lore_nv1: 'Lore Nv1 déjà écrit' }}
+        quests={quests}
+        materials={[]}
+        onClose={vi.fn()}
+      />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+
+    expect(screen.getByText('Verrouillé — atteins le niveau 1.')).toBeInTheDocument();
+    expect(screen.queryByText('Lore Nv1 déjà écrit')).not.toBeInTheDocument();
+  });
+
+  it('4 quêtes complétées (Nv.1 débloqué) → le vrai lore_nv1 s\'affiche au verso', async () => {
+    const quests = Array.from({ length: 9 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i < 4 })
+    );
+    render(
+      <CardInspector
+        card={{ ...CARD, lore_nv1: 'Lore Nv1 déjà écrit' }}
+        quests={quests}
+        materials={[]}
+        onClose={vi.fn()}
+      />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+
+    expect(screen.getAllByText('Lore Nv1 déjà écrit').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Verrouillé — atteins le niveau 1.')).not.toBeInTheDocument();
   });
 });
 
