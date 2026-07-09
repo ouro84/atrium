@@ -21,7 +21,7 @@ export async function createCategory(name: string, element: CardType): Promise<{
     return { error: (error as { code?: string }).code === '23505' ? 'Ce nom existe déjà' : 'Erreur base de données' };
   }
 
-  revalidatePath('/admin/referentiels');
+  revalidatePath('/profil');
   revalidatePath('/atelier');
   return {};
 }
@@ -45,7 +45,7 @@ export async function updateCategory(
     return { error: (error as { code?: string }).code === '23505' ? 'Ce nom existe déjà' : 'Erreur base de données' };
   }
 
-  revalidatePath('/admin/referentiels');
+  revalidatePath('/profil');
   revalidatePath('/atelier');
   return {};
 }
@@ -62,7 +62,7 @@ export async function toggleCategoryActive(id: string, isActive: boolean): Promi
     return { error: 'Erreur base de données' };
   }
 
-  revalidatePath('/admin/referentiels');
+  revalidatePath('/profil');
   revalidatePath('/atelier');
   return {};
 }
@@ -85,7 +85,7 @@ export async function deleteCategory(id: string): Promise<{ error?: string }> {
     return { error: 'Catégorie introuvable' };
   }
 
-  revalidatePath('/admin/referentiels');
+  revalidatePath('/profil');
   revalidatePath('/atelier');
   return {};
 }

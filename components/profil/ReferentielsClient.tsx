@@ -1,4 +1,4 @@
-// components/admin/ReferentielsClient.tsx
+// components/profil/ReferentielsClient.tsx
 'use client';
 
 import { useState, useTransition, type FormEvent } from 'react';

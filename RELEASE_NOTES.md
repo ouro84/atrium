@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+### Page Profil + catégories per-user (issue #88)
+
+- Nouvelle page `/profil` (remplace `/admin/referentiels`) : identité (prénom/nom en `user_metadata`, changement de mot de passe), avatar à initiales, stats perso (cartes archivées, catégories actives), et gestion des catégories.
+- `categories` devient scopée par utilisateur (`user_id`, RLS propriétaire) au lieu de globale — chaque utilisateur existant a reçu sa propre copie des 10 catégories par défaut ; tout nouvel utilisateur les reçoit automatiquement via un trigger à l'inscription.
+
 ### Atelier — catégories dynamiques depuis le référentiel (issue #35, 3/3)
 
 - `app/atelier/page.tsx` devient un Server Component qui fetch les catégories actives depuis `categories` et les passe à `AtelierForm.tsx` (Client Component extrait) — retire le `const CATEGORIES` hardcodé pour de bon.

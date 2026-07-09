@@ -82,15 +82,17 @@ describe.skipIf(!RUN)('RLS isolation', () => {
   });
 });
 
-describe.skipIf(!RUN)('RLS categories (global, authenticated-only)', () => {
-  let user: { id: string; client: SupabaseClient };
+describe.skipIf(!RUN)('RLS categories (per-user, issue #88)', () => {
+  let userA: { id: string; client: SupabaseClient };
+  let userB: { id: string; client: SupabaseClient };
   let categoryId: string;
 
   beforeAll(async () => {
-    user = await makeUser(`cat-${Date.now()}@test.local`);
-    const { data, error } = await user.client
+    userA = await makeUser(`cat-a-${Date.now()}@test.local`);
+    userB = await makeUser(`cat-b-${Date.now()}@test.local`);
+    const { data, error } = await userA.client
       .from('categories')
-      .insert({ name: `Test-${Date.now()}`, element: 'METAL' })
+      .insert({ name: `Test-${Date.now()}`, element: 'METAL', user_id: userA.id })
       .select()
       .single();
     if (error || !data) throw new Error(error?.message ?? 'insert failed');
@@ -99,16 +101,35 @@ describe.skipIf(!RUN)('RLS categories (global, authenticated-only)', () => {
 
   afterAll(async () => {
     const a = admin();
-    await a.from('categories').delete().eq('id', categoryId);
-    await a.auth.admin.deleteUser(user.id);
+    await a.from('categories').delete().eq('user_id', userA.id);
+    await a.from('categories').delete().eq('user_id', userB.id);
+    await a.auth.admin.deleteUser(userA.id);
+    await a.auth.admin.deleteUser(userB.id);
   });
 
-  it('un utilisateur authentifié peut lire les catégories', async () => {
-    const { data } = await user.client.from('categories').select('*').eq('id', categoryId);
+  it('un nouvel utilisateur reçoit automatiquement les 10 catégories par défaut (trigger de seed)', async () => {
+    const { data } = await userB.client.from('categories').select('name');
+    expect(data?.length).toBe(10);
+    expect(data?.map((c: { name: string }) => c.name)).toContain('Bricolage');
+  });
+
+  it('A peut lire sa propre catégorie créée manuellement', async () => {
+    const { data } = await userA.client.from('categories').select('*').eq('id', categoryId);
     expect(data?.length).toBe(1);
   });
 
-  it('un client anonyme (non authentifié) ne peut pas lire les catégories', async () => {
+  it('B ne peut pas lire la catégorie de A', async () => {
+    const { data } = await userB.client.from('categories').select('*').eq('id', categoryId);
+    expect(data).toEqual([]);
+  });
+
+  it('B ne peut pas modifier la catégorie de A', async () => {
+    await userB.client.from('categories').update({ is_active: false }).eq('id', categoryId);
+    const { data } = await userA.client.from('categories').select('is_active').eq('id', categoryId).single();
+    expect(data?.is_active).toBe(true);
+  });
+
+  it('un client anonyme ne peut pas lire les catégories', async () => {
     const anonClient = createClient(URL, ANON);
     const { data } = await anonClient.from('categories').select('*').eq('id', categoryId);
     expect(data).toEqual([]);

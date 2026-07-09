@@ -11,8 +11,8 @@ import { AtelierForm } from './AtelierForm';
 import type { Category } from '@/types';
 
 const CATEGORIES: Category[] = [
-  { id: 'cat-1', name: 'Bricolage', element: 'EARTH', is_active: true },
-  { id: 'cat-2', name: 'Tech', element: 'LIGHTNING', is_active: true },
+  { id: 'cat-1', user_id: 'user-1', name: 'Bricolage', element: 'EARTH', is_active: true },
+  { id: 'cat-2', user_id: 'user-1', name: 'Tech', element: 'LIGHTNING', is_active: true },
 ];
 
 const push = vi.fn();

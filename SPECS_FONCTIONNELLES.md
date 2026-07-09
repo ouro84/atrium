@@ -74,7 +74,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 
   La rareté pilote aussi un **habillage cosmétique**, indépendant du stade et de la progression ([issue #53](https://github.com/ouro84/atrium/issues/53)) : `SR`/`SSR` → aucun habillage ; `UR` → habillage **Holo** ; `LR` → habillage **Holo Suprême** (aura à deux couches + parallaxe). Visible dès la création de la carte (stade Base compris), sur tous les écrans où elle est rendue, sans dépendre d'une quête cochée. Voir `getShineTier` (`lib/card-evolution.ts`).
 
-  > **RG-04c (issue #35)** : Le `type` (élément) n'est plus décidé par le LLM. Il est résolu depuis le référentiel `categories` (nom → élément figé), géré via `/admin/referentiels`. Une catégorie inconnue ou désactivée bloque la génération (400), avant tout appel LLM.
+  > **RG-04c (issue #35)** : Le `type` (élément) n'est plus décidé par le LLM. Il est résolu depuis le référentiel `categories` (nom → élément figé) de l'utilisateur courant, géré via la section Catégories de `/profil` (issue #88). Une catégorie inconnue ou désactivée bloque la génération (400), avant tout appel LLM.
 
 * **RG-04b — Le Nombre de Quêtes = Granularité du Projet :** Le LLM génère entre **3 et ~15 quêtes** selon le nombre d'étapes distinctes du projet, **indépendamment de sa difficulté**. Exemples : "Faire de l'enduit" → SSR mais 3 quêtes. "Monter une cuisine IKEA" → SSR mais 10–12 quêtes.
   * Le nombre de quêtes détermine les stades d'évolution accessibles (voir RG-04 ci-dessous).
@@ -99,7 +99,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 * **RG-08 — Isolation par utilisateur :** Toute `card` / `quest` / `material` est liée à `user_id = auth.uid()`. RLS active sur les 3 tables (policies `for all using/with check`). Aucune requête ne retourne les données d'un autre utilisateur. Insert sans session = refusé. Migration d'activation : PURGE complète de la table `cards` (suppression inconditionnelle — cascade sur `quests`/`materials`) avant activation de RLS ; les données v1 (`user_id` NULL) sont jetables.
 
 ### Référentiel des catégories
-* **RG-09 — Référentiel des catégories :** Les catégories de projet sont gérées dans une table `categories`, globale (pas de scope par utilisateur, contrairement à `cards`/`quests`/`materials`). Chaque catégorie a un nom unique, un élément associé (fixe) et un statut actif/inactif. Seules les catégories actives apparaissent dans le select de l'Atelier. Aucune FK depuis `cards` — la catégorie n'est jamais persistée sur une carte, seul l'élément résultant l'est.
+* **RG-09 — Référentiel des catégories (per-user, issue #88) :** Les catégories de projet sont gérées dans une table `categories`, scopée par utilisateur (`user_id`, RLS propriétaire — comme `cards`/`quests`/`materials`). Chaque catégorie a un nom unique par utilisateur, un élément associé (fixe) et un statut actif/inactif. Un nouvel utilisateur reçoit automatiquement une copie des 10 catégories par défaut à l'inscription (trigger sur `auth.users`). Seules les catégories actives de l'utilisateur courant apparaissent dans le select de l'Atelier. Aucune FK depuis `cards` — la catégorie n'est jamais persistée sur une carte, seul l'élément résultant l'est.
 
 ### Illustrations de carte (issue #25)
 * **RG-10 — Génération best-effort, jamais bloquante :** Contrairement au texte (règle « tout ou rien »), un échec de génération d'image n'empêche pas la création de la carte — `image_url_{stade}` reste `null`, la carte existe avec son texte complet.

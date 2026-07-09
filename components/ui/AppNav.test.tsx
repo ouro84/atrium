@@ -46,9 +46,9 @@ describe('AppNav — responsive', () => {
     expect(screen.getAllByRole('link', { name: 'Panthéon' }).length).toBeGreaterThan(0);
   });
 
-  it('le lien Référentiels est présent (desktop + drawer)', () => {
+  it('le lien Profil est présent (desktop + drawer)', () => {
     render(<AppNav />);
-    expect(screen.getAllByRole('link', { name: 'Référentiels' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'Profil' }).length).toBeGreaterThan(0);
   });
 
   it('affiche le logo à côté du texte "Atrium"', () => {

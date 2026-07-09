@@ -1,4 +1,4 @@
-// components/admin/ReferentielsClient.test.tsx
+// components/profil/ReferentielsClient.test.tsx
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach, type Mock } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
@@ -18,8 +18,8 @@ import { createCategory, toggleCategoryActive, deleteCategory } from '@/lib/refe
 import type { Category } from '@/types';
 
 const CATEGORIES: Category[] = [
-  { id: 'cat-1', name: 'Bricolage', element: 'EARTH', is_active: true },
-  { id: 'cat-2', name: 'Menuiserie', element: 'EARTH', is_active: false },
+  { id: 'cat-1', user_id: 'user-1', name: 'Bricolage', element: 'EARTH', is_active: true },
+  { id: 'cat-2', user_id: 'user-1', name: 'Menuiserie', element: 'EARTH', is_active: false },
 ];
 
 beforeEach(() => {

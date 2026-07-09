@@ -1,0 +1,49 @@
+import { createClient } from '@/lib/supabase/server';
+import { IdentiteClient } from '@/components/profil/IdentiteClient';
+import { ReferentielsClient } from '@/components/profil/ReferentielsClient';
+import type { Category } from '@/types';
+
+export default async function ProfilPage() {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    throw new Error('Non authentifié');
+  }
+
+  const [{ data: categories, error: categoriesError }, archivedResult, activeResult] = await Promise.all([
+    supabase.from('categories').select('*').order('name'),
+    supabase.from('cards').select('*', { count: 'exact', head: true }).eq('status', 'ARCHIVED'),
+    supabase.from('categories').select('*', { count: 'exact', head: true }).eq('is_active', true),
+  ]);
+
+  if (categoriesError) {
+    throw new Error(categoriesError.message);
+  }
+
+  const metadata = (user.user_metadata ?? {}) as { first_name?: string; last_name?: string };
+
+  return (
+    <div className="mx-auto flex max-w-page flex-col gap-12 px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
+      <div>
+        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Profil</h1>
+        <IdentiteClient
+          email={user.email ?? ''}
+          createdAt={user.created_at}
+          firstName={metadata.first_name ?? ''}
+          lastName={metadata.last_name ?? ''}
+          archivedCount={archivedResult.count ?? 0}
+          activeCategoriesCount={activeResult.count ?? 0}
+        />
+      </div>
+
+      <div>
+        <h2 className="font-display mb-6 text-lg font-semibold text-ink">Catégories</h2>
+        <ReferentielsClient initialCategories={(categories ?? []) as Category[]} />
+      </div>
+    </div>
+  );
+}
