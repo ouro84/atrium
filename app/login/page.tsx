@@ -96,7 +96,7 @@ export default function LoginPage() {
         )}
 
         {error && (
-          <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-red-600">
+          <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
             {error}
           </p>
         )}

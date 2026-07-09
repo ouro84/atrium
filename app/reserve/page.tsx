@@ -114,7 +114,7 @@ export default async function ReservePage() {
                 <button
                   type="submit"
                   aria-label={`Supprimer ${card.name_base}`}
-                  className="flex min-h-11 w-full items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:border-red-300 hover:text-red-600"
+                  className="flex min-h-11 w-full items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:border-danger-dim hover:text-danger"
                 >
                   Supprimer
                 </button>

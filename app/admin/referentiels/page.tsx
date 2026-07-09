@@ -14,7 +14,7 @@ export default async function ReferentielsPage() {
     return (
       <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
         <h1 className="font-display mb-8 text-xl font-semibold text-ink">Référentiels</h1>
-        <p role="alert" className="text-sm text-red-600">Erreur de chargement. Réessaie.</p>
+        <p role="alert" className="text-sm text-danger">Erreur de chargement. Réessaie.</p>
       </div>
     );
   }

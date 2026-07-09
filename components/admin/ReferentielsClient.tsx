@@ -95,7 +95,7 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
       </form>
 
       {error && (
-        <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-red-600">
+        <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
           {error}
         </p>
       )}
@@ -131,7 +131,7 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
                     onClick={() => handleDelete(cat)}
                     disabled={isPending}
                     aria-label={`Supprimer ${cat.name}`}
-                    className="rounded-md border border-surface-raised px-2 py-1 text-xs text-muted transition-colors hover:border-red-300 hover:text-red-600 disabled:opacity-50"
+                    className="rounded-md border border-surface-raised px-2 py-1 text-xs text-muted transition-colors hover:border-danger-dim hover:text-danger disabled:opacity-50"
                   >
                     Supprimer
                   </button>
