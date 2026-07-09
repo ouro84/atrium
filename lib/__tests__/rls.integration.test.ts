@@ -38,6 +38,7 @@ describe.skipIf(!RUN)('RLS isolation', () => {
         type: 'METAL',
         rarity: 'SR',
         hp: 10,
+        image_prompt_base: 'a metal creature',
         name_base: 'Carte de A',
         lore_base: 'lore',
         attack_1_name: 'Coup',
