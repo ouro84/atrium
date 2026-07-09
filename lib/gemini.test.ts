@@ -20,6 +20,8 @@ const VALID: unknown = {
     attack_2_name: null,
     attack_2_dmg: null,
     image_prompt_base: 'A fire monster',
+    image_prompt_nv1: 'A fire monster, larger',
+    image_prompt_nv2: 'A fire monster, largest',
   },
   quests: Array.from({ length: 3 }, (_, i) => ({
     sequence_order: i + 1,
@@ -81,7 +83,11 @@ describe('validateGeneratedCard', () => {
   });
 
   it('U-38b : name_nv1/name_nv2 null (projet < 4 quêtes) accepté', () => {
-    const card = { ...(VALID as ValidShape).card, name_nv1: null, lore_nv1: null, name_nv2: null, lore_nv2: null };
+    const card = {
+      ...(VALID as ValidShape).card,
+      name_nv1: null, lore_nv1: null, image_prompt_nv1: null,
+      name_nv2: null, lore_nv2: null, image_prompt_nv2: null,
+    };
     expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(true);
   });
 
@@ -128,6 +134,49 @@ describe('validateGeneratedCard', () => {
       steps: 'nope',
     }));
     expect(validateGeneratedCard({ ...(VALID as object), quests: withBadSteps })).toBe(false);
+  });
+
+  // Issue #92 : sur un projet ≥ 10 quêtes (nv2 atteignable), Gemini a renvoyé
+  // name_nv1/name_nv2 remplis mais lore_nv1/nv2 + image_prompt_nv1/nv2 à null —
+  // repro réelle en prod (2 générations indépendantes). name/lore/image_prompt
+  // d'un même palier doivent être générés ensemble, jamais en triplet incohérent.
+  describe('cohérence du triplet name/lore/image_prompt par palier (issue #92)', () => {
+    const base = (VALID as ValidShape).card;
+
+    it('rejette name_nv1 présent avec lore_nv1 et image_prompt_nv1 absents (repro issue #92)', () => {
+      const card = { ...base, name_nv1: 'Décodeur de Nœuds', lore_nv1: null, image_prompt_nv1: undefined };
+      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(false);
+    });
+
+    it('rejette lore_nv1 présent seul (name_nv1 absent)', () => {
+      const card = { ...base, name_nv1: null, lore_nv1: 'Lore Nv1', image_prompt_nv1: undefined };
+      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(false);
+    });
+
+    it('rejette image_prompt_nv1 présent seul (name_nv1/lore_nv1 absents)', () => {
+      const card = { ...base, name_nv1: null, lore_nv1: null, image_prompt_nv1: 'a small robot' };
+      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(false);
+    });
+
+    it('accepte name_nv1/lore_nv1/image_prompt_nv1 tous les trois présents', () => {
+      const card = { ...base, name_nv1: 'Décodeur de Nœuds', lore_nv1: 'Lore Nv1', image_prompt_nv1: 'a small robot' };
+      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(true);
+    });
+
+    it('accepte name_nv1/lore_nv1/image_prompt_nv1 tous les trois absents (projet < 4 quêtes)', () => {
+      const card = { ...base, name_nv1: null, lore_nv1: null, image_prompt_nv1: undefined };
+      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(true);
+    });
+
+    it('rejette name_nv2 présent avec lore_nv2 et image_prompt_nv2 absents (même règle sur nv2)', () => {
+      const card = { ...base, name_nv2: 'Architecte de Synthèse', lore_nv2: null, image_prompt_nv2: undefined };
+      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(false);
+    });
+
+    it('accepte name_nv2/lore_nv2/image_prompt_nv2 tous les trois présents', () => {
+      const card = { ...base, name_nv2: 'Architecte de Synthèse', lore_nv2: 'Lore Nv2', image_prompt_nv2: 'a large robot' };
+      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(true);
+    });
   });
 });
 
