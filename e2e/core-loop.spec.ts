@@ -33,16 +33,23 @@ test('expose une carte, coche la quête, la carte rejoint le Panthéon', async (
 
   // 3. Cocher l'unique quête → archivage automatique (toggleQuest, useTransition côté client)
   // `.click()` et non `.check()` : la checkbox est *contrôlée* (`checked={is_completed}`)
-  // et pilotée par une Server Action async — le clic déclenche onChange (toggleQuest) mais
-  // l'état `checked` ne bascule qu'après revalidation. `.check()` échouerait
-  // ("clicking did not change its state") ; on s'appuie sur le départ de la carte (l.41).
+  // et pilotée par une Server Action async — le clic déclenche onChange (toggleQuest).
   const questCheckbox = page.getByRole('checkbox', { name: 'Unique étape' });
-  await questCheckbox.click();
 
-  // La Server Action toggleQuest est asynchrone (useTransition) et revalide /exposition + /pantheon.
-  // On attend que la carte quitte l'Exposition (revalidatePath('/exposition')) avant de naviguer,
-  // pour éviter une course où /pantheon serait consulté avant la fin de l'archivage.
-  await expect(page.getByText('Carte à finir')).toHaveCount(0);
+  // toggleQuest est optimiste côté client (issue #97, coche instantanée) et l'inspecteur
+  // reste ouvert sur la carte archivée (issue #98) — le texte "Carte à finir" ne disparaît
+  // plus de la page (il reste visible dans l'inspecteur), donc on ne peut plus s'appuyer
+  // dessus pour détecter la fin de la mutation. On attend directement la réponse de la
+  // Server Action (POST vers /exposition) avant de naviguer vers /pantheon.
+  await Promise.all([
+    page.waitForResponse(
+      resp => resp.request().method() === 'POST' && resp.url().includes('/exposition') && resp.status() === 200
+    ),
+    questCheckbox.click(),
+  ]);
+
+  // La grille (hors inspecteur) ne montre plus la carte archivée.
+  await expect(page.locator('ul.grid').getByText('Carte à finir')).toHaveCount(0);
 
   // 4. La carte apparaît au Panthéon
   // Assertion discriminante : le texte "Aucune carte terminée..." de l'état vide

@@ -33,11 +33,19 @@ test('cocher toutes les sous-étapes complète la quête et archive la carte (RG
   await expect(parent).not.toBeChecked();
 
   // Dernière sous-étape cochée → auto-complétion de la quête → archivage de la carte.
-  await step2.click();
+  // toggleQuestStep est optimiste côté client (issue #97) et l'inspecteur reste ouvert sur
+  // la carte archivée (issue #98, texte plus retiré de la page) : on attend directement la
+  // réponse de la Server Action (POST vers /exposition) avant de naviguer (même principe que
+  // core-loop.spec.ts).
+  await Promise.all([
+    page.waitForResponse(
+      resp => resp.request().method() === 'POST' && resp.url().includes('/exposition') && resp.status() === 200
+    ),
+    step2.click(),
+  ]);
 
-  // toggleQuestStep est async (useTransition) + revalide /exposition et /pantheon : on attend
-  // que la carte quitte l'Exposition avant de naviguer (même précaution que core-loop.spec.ts).
-  await expect(page.getByText('Carte à sous-étapes')).toHaveCount(0);
+  // La grille (hors inspecteur) ne montre plus la carte archivée.
+  await expect(page.locator('ul.grid').getByText('Carte à sous-étapes')).toHaveCount(0);
 
   await page.goto('/pantheon');
   await expect(page.getByRole('listitem', { name: 'Carte à sous-étapes' })).toBeVisible();

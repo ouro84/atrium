@@ -1,7 +1,7 @@
 // components/card/CardInspector.tsx
 'use client';
 
-import { useEffect, useRef, useState, useTransition, type CSSProperties } from 'react';
+import { useEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react';
 import { CardBase, TYPE_COLORS, STAGE_LABELS } from '@/components/card/CardBase';
 import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
 import { toggleQuest, toggleQuestStep, regenerateCardImage } from '@/lib/actions';
@@ -19,27 +19,41 @@ interface FlipStyle extends CSSProperties {
   '--card-type-color'?: string;
 }
 
-// Durées de célébration (issue #44) — doivent correspondre aux keyframes CSS
-// (celebrateStagePulse / celebrateCompletePulse) dans CardInspector.module.css.
+// Durées de célébration (issue #44) — le timer ne fait plus que retirer la
+// classe d'animation CSS (issues #97/#98 : la mutation serveur part
+// immédiatement, elle n'attend plus la fin de la célébration).
 const STAGE_CELEBRATION_MS = 1400;
 const COMPLETE_CELEBRATION_MS = 1600;
+
+type QuestOptimisticAction =
+  | { type: 'toggleQuest'; questId: string; completed: boolean }
+  | { type: 'toggleStep'; stepId: string; questId: string; completed: boolean };
+
+function applyQuestOptimisticAction(state: Quest[], action: QuestOptimisticAction): Quest[] {
+  if (action.type === 'toggleQuest') {
+    return state.map(q => (q.id === action.questId ? { ...q, is_completed: action.completed } : q));
+  }
+  return state.map(q => {
+    if (q.id !== action.questId) return q;
+    const steps = (q.steps ?? []).map(s =>
+      s.id === action.stepId ? { ...s, is_completed: action.completed } : s
+    );
+    return { ...q, steps, is_completed: steps.length > 0 ? steps.every(s => s.is_completed) : q.is_completed };
+  });
+}
 
 export function CardInspector({ card, quests, materials, onClose }: CardInspectorProps) {
   const [isPending, startTransition] = useTransition();
   const [flipped, setFlipped] = useState(false);
   const [celebration, setCelebration] = useState<'stage' | 'complete' | null>(null);
-  const [optimisticId, setOptimisticId] = useState<string | null>(null);
+  const [toggleError, setToggleError] = useState<string | null>(null);
+  const [optimisticQuests, applyOptimisticToggle] = useOptimistic(quests, applyQuestOptimisticAction);
   const [imagePending, startImageTransition] = useTransition();
   const [regeneratingStage, setRegeneratingStage] = useState<CardStage | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
-  // Pendant la célébration finale, une quête est comptée complétée dès que
-  // l'utilisateur a coché sa dernière case (ou sa dernière sous-étape),
-  // avant même que la mutation serveur ne confirme l'état — évite un
-  // compteur "1/2" incohérent alors que les deux cases paraissent cochées.
-  const questsCompleted = quests.filter(q =>
-    q.is_completed || optimisticId === q.id || (q.steps ?? []).some(s => s.id === optimisticId)
-  ).length;
-  const questsTotal = quests.length;
+
+  const questsCompleted = optimisticQuests.filter(q => q.is_completed).length;
+  const questsTotal = optimisticQuests.length;
   const stage = getStage(questsCompleted, questsTotal);
   const progress = getProgressPercent(questsCompleted, questsTotal);
 
@@ -50,7 +64,10 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
     setViewStage(stage);
   }
 
-  const readOnly = card.status === 'ARCHIVED';
+  // Une carte à 100% de quêtes est toujours archivée (RG-04) : on le déduit
+  // localement dès la coche optimiste, sans attendre la confirmation serveur
+  // (issue #98 — l'inspecteur reste ouvert, il ne dépend plus d'un refetch).
+  const readOnly = card.status === 'ARCHIVED' || (questsTotal > 0 && questsCompleted === questsTotal);
   const visibleStages: CardStage[] = (['base', 'nv1', 'nv2'] as const)
     .filter(s => isStageReachable(s, questsTotal) && (isStageUnlocked(s, questsCompleted) || !readOnly));
 
@@ -74,28 +91,27 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
   function handleToggleQuest(questId: string, currentState: boolean) {
     const willComplete = !currentState;
     const isFinal = willComplete && questsTotal > 0 && questsCompleted + 1 === questsTotal;
+    setToggleError(null);
 
     if (isFinal) {
       suppressStagePulseRef.current = true;
-      setOptimisticId(questId);
       setCelebration('complete');
-      setTimeout(() => {
-        startTransition(async () => {
-          await toggleQuest(questId, card.id, true);
-        });
-      }, COMPLETE_CELEBRATION_MS);
-      return;
+      setTimeout(() => setCelebration(null), COMPLETE_CELEBRATION_MS);
     }
 
     startTransition(async () => {
-      await toggleQuest(questId, card.id, !currentState);
+      applyOptimisticToggle({ type: 'toggleQuest', questId, completed: willComplete });
+      const result = await toggleQuest(questId, card.id, willComplete);
+      if (result.error) setToggleError(result.error);
     });
   }
 
   function handleToggleStep(stepId: string, questId: string, currentState: boolean) {
     const willComplete = !currentState;
+    setToggleError(null);
+
     if (willComplete) {
-      const quest = quests.find(q => q.id === questId);
+      const quest = optimisticQuests.find(q => q.id === questId);
       const steps = quest?.steps ?? [];
       const otherStepsCompleted = steps.filter(s => s.id !== stepId).every(s => s.is_completed);
       const willCompleteQuest = otherStepsCompleted && quest?.is_completed !== true;
@@ -103,19 +119,15 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
 
       if (isFinal) {
         suppressStagePulseRef.current = true;
-        setOptimisticId(stepId);
         setCelebration('complete');
-        setTimeout(() => {
-          startTransition(async () => {
-            await toggleQuestStep(stepId, questId, card.id, true);
-          });
-        }, COMPLETE_CELEBRATION_MS);
-        return;
+        setTimeout(() => setCelebration(null), COMPLETE_CELEBRATION_MS);
       }
     }
 
     startTransition(async () => {
-      await toggleQuestStep(stepId, questId, card.id, !currentState);
+      applyOptimisticToggle({ type: 'toggleStep', stepId, questId, completed: willComplete });
+      const result = await toggleQuestStep(stepId, questId, card.id, willComplete);
+      if (result.error) setToggleError(result.error);
     });
   }
 
@@ -168,7 +180,15 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
 
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
           {/* Card preview — flip recto/verso */}
-          <div className="mx-auto flex w-[200px] flex-col items-center gap-2">
+          <div
+            className="mx-auto flex w-[200px] cursor-pointer flex-col items-center gap-2"
+            role="button"
+            tabIndex={0}
+            aria-pressed={flipped}
+            aria-label="Retourner la carte"
+            onClick={() => setFlipped(f => !f)}
+            onKeyDown={handleFlipKeyDown}
+          >
             <div
               className={[
                 styles.flipScene,
@@ -176,17 +196,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                 celebration === 'complete' ? styles.celebrateComplete : '',
               ].filter(Boolean).join(' ')}
             >
-              <div
-                className={styles.flipCard}
-                data-flipped={flipped}
-                role="button"
-                tabIndex={0}
-                aria-pressed={flipped}
-                aria-label="Retourner la carte"
-                onClick={() => setFlipped(f => !f)}
-                onKeyDown={handleFlipKeyDown}
-                style={flipStyle}
-              >
+              <div className={styles.flipCard} data-flipped={flipped} style={flipStyle}>
                 <div className={styles.face}>
                   <CardBase
                     card={card}
@@ -286,18 +296,24 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
             </p>
           )}
 
+          {toggleError && (
+            <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
+              {toggleError}
+            </p>
+          )}
+
           {/* Quests */}
           <section aria-label="Quêtes">
             <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-widest text-muted">
               Quêtes
             </h2>
             <ul className="flex flex-col gap-2" role="list">
-              {[...quests]
+              {[...optimisticQuests]
                 .sort((a, b) => a.sequence_order - b.sequence_order)
                 .flatMap((quest, index) => {
                   const steps = quest.steps ?? [];
                   const hasSteps = steps.length > 0;
-                  const questChecked = quest.is_completed || optimisticId === quest.id;
+                  const questChecked = quest.is_completed;
                   const nodes = [];
 
                   // Regroupement visuel des listes longues (issue #42, RG-04b
@@ -349,7 +365,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                           {[...steps]
                             .sort((a, b) => a.sequence_order - b.sequence_order)
                             .map(s => {
-                              const stepChecked = s.is_completed || optimisticId === s.id;
+                              const stepChecked = s.is_completed;
                               return (
                                 <li key={s.id}>
                                   <label className="flex cursor-pointer items-start gap-2 rounded-md p-1 transition-colors hover:bg-surface">

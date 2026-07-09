@@ -12,68 +12,65 @@ import type { Card, Quest, Material } from '@/types';
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
 
 export function ExpositionClient({ initialCards }: { initialCards: CardFull[] }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = initialCards.find(c => c.id === selectedId) ?? null;
-
-  if (initialCards.length === 0) {
-    return (
-      <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Exposition</h1>
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-sm text-muted">Ton exposition est vide.</p>
-          <Link
-            href="/reserve"
-            className="flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-          >
-            Expose une carte depuis ta Réserve
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const [selectedCard, setSelectedCard] = useState<CardFull | null>(null);
 
   return (
     <>
-      <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-        <div className="mb-8 flex items-center justify-between">
-          <h1 className="font-display text-xl font-semibold text-ink">Exposition</h1>
-          <span className="font-mono text-xs text-muted">{initialCards.length}/5 cartes actives</span>
+      {initialCards.length === 0 ? (
+        <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
+          <h1 className="font-display mb-8 text-xl font-semibold text-ink">Exposition</h1>
+          <div className="flex flex-col items-start gap-3">
+            <p className="text-sm text-muted">Ton exposition est vide.</p>
+            <Link
+              href="/reserve"
+              className="flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            >
+              Expose une carte depuis ta Réserve
+            </Link>
+          </div>
         </div>
+      ) : (
+        <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
+          <div className="mb-8 flex items-center justify-between">
+            <h1 className="font-display text-xl font-semibold text-ink">Exposition</h1>
+            <span className="font-mono text-xs text-muted">{initialCards.length}/5 cartes actives</span>
+          </div>
 
-        <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" role="list">
-          {initialCards.map(card => {
-            const questsCompleted = card.quests.filter(q => q.is_completed).length;
-            const questsTotal = card.quests.length;
-            return (
-              <li key={card.id} className="flex flex-col gap-3">
-                <CardBase
-                  card={card}
-                  questsCompleted={questsCompleted}
-                  questsTotal={questsTotal}
-                  stage={getStage(questsCompleted, questsTotal)}
-                  onClick={() => setSelectedId(card.id)}
-                />
-                <form action={remiserCardAction.bind(null, card.id)}>
-                  <button
-                    type="submit"
-                    aria-label={`Remiser ${card.name_base}`}
-                    className="flex min-h-11 w-full items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink"
-                  >
-                    Remiser
-                  </button>
-                </form>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+          <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" role="list">
+            {initialCards.map(card => {
+              const questsCompleted = card.quests.filter(q => q.is_completed).length;
+              const questsTotal = card.quests.length;
+              return (
+                <li key={card.id} className="flex flex-col gap-3">
+                  <CardBase
+                    card={card}
+                    questsCompleted={questsCompleted}
+                    questsTotal={questsTotal}
+                    stage={getStage(questsCompleted, questsTotal)}
+                    onClick={() => setSelectedCard(card)}
+                  />
+                  <form action={remiserCardAction.bind(null, card.id)}>
+                    <button
+                      type="submit"
+                      aria-label={`Remiser ${card.name_base}`}
+                      className="flex min-h-11 w-full items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink"
+                    >
+                      Remiser
+                    </button>
+                  </form>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
-      {selected && (
+      {selectedCard && (
         <CardInspector
-          card={selected}
-          quests={selected.quests}
-          materials={selected.materials}
-          onClose={() => setSelectedId(null)}
+          card={selectedCard}
+          quests={selectedCard.quests}
+          materials={selectedCard.materials}
+          onClose={() => setSelectedCard(null)}
         />
       )}
     </>
