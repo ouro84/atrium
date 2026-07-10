@@ -113,6 +113,7 @@ describe('POST /api/generate', () => {
         user: USER,
         responses: [
           { data: { element: 'FIRE' }, error: null }, // category lookup
+        { count: 0, error: null }, // HAND count (RG-01/RG-02, issue #104)
           { data: null, error: { message: 'x' } }, // insert card
         ],
       })
@@ -129,6 +130,7 @@ describe('POST /api/generate', () => {
       user: USER,
       responses: [
         { data: { element: 'FIRE' }, error: null }, // category lookup
+        { count: 0, error: null }, // HAND count (RG-01/RG-02, issue #104)
         { data: { id: 'card-1' }, error: null }, // insert card .select().single()
         { error: { message: 'quests fail' } }, // insert quests .select()
         { error: null }, // delete card (compensation)
@@ -148,6 +150,7 @@ describe('POST /api/generate', () => {
       user: USER,
       responses: [
         { data: { element: 'FIRE' }, error: null }, // category lookup
+        { count: 0, error: null }, // HAND count (RG-01/RG-02, issue #104)
         { data: { id: 'card-1' }, error: null }, // insert card
         { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests .select()
         { error: { message: 'mat fail' } }, // insert materials
@@ -163,11 +166,12 @@ describe('POST /api/generate', () => {
     expect(client._builder.delete).toHaveBeenCalled();
   });
 
-  it('I-47 : succès → 201 { cardId }, statut DECK + user_id + type (référentiel) attachés', async () => {
+  it('I-47 : succès, Exposition non pleine → 201 { cardId, status: HAND }, user_id + type (référentiel) attachés (issue #104)', async () => {
     const client = makeSupabase({
       user: USER,
       responses: [
         { data: { element: 'FIRE' }, error: null }, // category lookup
+        { count: 0, error: null }, // HAND count (RG-01/RG-02, issue #104)
         { data: { id: 'card-1' }, error: null },
         { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
         { error: null },
@@ -178,11 +182,33 @@ describe('POST /api/generate', () => {
     const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
 
     expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({ cardId: 'card-1' });
+    expect(await res.json()).toEqual({ cardId: 'card-1', status: 'HAND' });
+    expect(client._builder.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'HAND', user_id: 'user-1', type: 'FIRE' })
+    );
+    expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', {});
+  });
+
+  it('I-64 : Exposition pleine (5 cartes HAND) → carte insérée en DECK, réponse { status: DECK } (issue #104)', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: { element: 'FIRE' }, error: null }, // category lookup
+        { count: 5, error: null }, // HAND count (RG-01/RG-02, issue #104)
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: null },
+      ],
+    });
+    useSupabase(client);
+
+    const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
+
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ cardId: 'card-1', status: 'DECK' });
     expect(client._builder.insert).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'DECK', user_id: 'user-1', type: 'FIRE' })
     );
-    expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', {});
   });
 
   it('I-51 : carte avec sous-étapes → insert quest_steps mappé par sequence_order', async () => {
@@ -204,6 +230,7 @@ describe('POST /api/generate', () => {
       user: USER,
       responses: [
         { data: { element: 'FIRE' }, error: null }, // category lookup
+        { count: 0, error: null }, // HAND count (RG-01/RG-02, issue #104)
         { data: { id: 'card-1' }, error: null }, // insert card
         { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests .select()
         { error: null }, // insert quest_steps
@@ -237,6 +264,7 @@ describe('POST /api/generate', () => {
       user: USER,
       responses: [
         { data: { element: 'FIRE' }, error: null }, // category lookup
+        { count: 0, error: null }, // HAND count (RG-01/RG-02, issue #104)
         { data: { id: 'card-1' }, error: null },
         { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
         { error: { message: 'steps fail' } }, // insert quest_steps
@@ -287,6 +315,7 @@ describe('POST /api/generate', () => {
       user: USER,
       responses: [
         { data: { element: 'FIRE' }, error: null }, // category lookup
+        { count: 0, error: null }, // HAND count (RG-01/RG-02, issue #104)
         { data: { id: 'card-1' }, error: null },
         { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
         { error: null },
@@ -311,6 +340,7 @@ describe('POST /api/generate', () => {
       user: USER,
       responses: [
         { data: { element: 'FIRE' }, error: null }, // category lookup
+        { count: 0, error: null }, // HAND count (RG-01/RG-02, issue #104)
         { data: { id: 'card-1' }, error: null },
         { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
         { error: null },
@@ -409,6 +439,7 @@ describe('POST /api/generate', () => {
         user: USER,
         responses: [
           { data: { element: 'FIRE' }, error: null }, // category lookup
+        { count: 0, error: null }, // HAND count (RG-01/RG-02, issue #104)
           { data: { id: 'card-1' }, error: null }, // insert card
           { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests
           { error: null }, // insert materials
@@ -439,6 +470,7 @@ describe('POST /api/generate', () => {
         user: USER,
         responses: [
           { data: { element: 'FIRE' }, error: null }, // category lookup
+        { count: 0, error: null }, // HAND count (RG-01/RG-02, issue #104)
           { data: { id: 'card-1' }, error: null }, // insert card
           { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests
           { error: null }, // insert materials
@@ -450,7 +482,7 @@ describe('POST /api/generate', () => {
       await runDeferredAfterTask();
 
       expect(res.status).toBe(201);
-      expect(await res.json()).toEqual({ cardId: 'card-1' });
+      expect(await res.json()).toEqual({ cardId: 'card-1', status: 'HAND' });
       expect(client._builder.delete).not.toHaveBeenCalled();
     });
 
@@ -460,6 +492,7 @@ describe('POST /api/generate', () => {
         user: USER,
         responses: [
           { data: { element: 'FIRE' }, error: null }, // category lookup
+        { count: 0, error: null }, // HAND count (RG-01/RG-02, issue #104)
           { data: { id: 'card-1' }, error: null }, // insert card
           { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests
           { error: null }, // insert materials
@@ -483,6 +516,7 @@ describe('POST /api/generate', () => {
         user: USER,
         responses: [
           { data: { element: 'FIRE' }, error: null }, // category lookup
+        { count: 0, error: null }, // HAND count (RG-01/RG-02, issue #104)
           { data: { id: 'card-1' }, error: null }, // insert card
           { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests
           { error: null }, // insert materials

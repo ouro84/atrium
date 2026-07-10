@@ -62,6 +62,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 ### Gestion de l'Exposition & Anti-Triche
 * **RG-01 — Limite de l'Exposition :** L'état `HAND` ne peut contenir que 5 cartes simultanément au maximum.
 * **RG-02 — Exposition pleine :** Pour exposer une carte de la Réserve quand l'Exposition est pleine, l'utilisateur doit d'abord libérer un emplacement en **remisant une carte** (HAND → DECK) ou en **la complétant** (HAND → ARCHIVED à 100%). Il n'y a pas d'autre option — pas de suppression depuis l'Exposition.
+* **RG-01a — Placement à la génération (issue #104) :** Une carte nouvellement générée est placée directement en `HAND` si l'Exposition contient moins de 5 cartes actives au moment de la génération, sinon elle part en `DECK` (Réserve) — comportement RG-02 inchangé pour le cas plein.
 * **RG-03 — Gel de la Réserve :** Une carte en état `DECK` a ses quêtes et son matériel gelés. Aucune interaction possible sans l'exposer.
 * **RG-06 — Suppression :** Une carte ne peut être supprimée définitivement **que depuis la Réserve** (`DECK`). Une carte en `HAND` ou en `ARCHIVED` ne peut pas être supprimée. Cette contrainte protège contre le misclic sur un projet actif et rend le Panthéon immuable.
 

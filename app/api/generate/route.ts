@@ -108,9 +108,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // RG-01/RG-02 (issue #104) : la carte s'expose directement si une place HAND
+  // est libre, sinon elle part en DECK (comportement historique). Même requête
+  // de comptage que pickCard (lib/actions.ts) — RLS scope déjà sur auth.uid().
+  const { count: handCount } = await supabase
+    .from('cards')
+    .select('*', { count: 'exact', head: true })
+    .eq('status', 'HAND');
+  const initialStatus: 'HAND' | 'DECK' = (handCount ?? 0) < 5 ? 'HAND' : 'DECK';
+
   const { data: card, error: cardError } = await supabase
     .from('cards')
-    .insert({ ...generated.card, type: element, status: 'DECK', user_id: userId })
+    .insert({ ...generated.card, type: element, status: initialStatus, user_id: userId })
     .select()
     .single();
 
@@ -187,5 +196,5 @@ export async function POST(req: NextRequest) {
     }
   });
 
-  return NextResponse.json({ cardId: card.id }, { status: 201 });
+  return NextResponse.json({ cardId: card.id, status: initialStatus }, { status: 201 });
 }
