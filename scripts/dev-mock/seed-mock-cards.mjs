@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // scripts/dev-mock/seed-mock-cards.mjs
 //
-// Duplique les 4 fixtures (une par rareté SR/SSR/UR/LR, cartes réelles
-// capturées en prod — voir mock-cards.json) dans le compte donné, EN PLUS
-// des cartes existantes, pour évaluer le rendu holo/CardInspector en grille
-// (Exposition/Réserve) sans consommer de quota Gemini/image-gen. Contrairement
-// au mode GENERATE_MOCK_MODE (lib/mock-generate.ts), qui repart de zéro
-// (is_completed: false) pour rejouer un reveal "frais", ce script préserve la
-// progression d'origine des fixtures pour voir directement les stades nv1/nv2.
+// Duplique les 4 fixtures (une par rareté SR/SSR/UR/LR, texte Lorem Ipsum +
+// logo Atrium en guise d'illustration — voir mock-cards.json) dans le compte
+// donné, EN PLUS des cartes existantes, pour évaluer le rendu holo/
+// CardInspector en grille (Exposition/Réserve) sans consommer de quota
+// Gemini/image-gen. Contrairement au mode GENERATE_MOCK_MODE
+// (lib/mock-generate.ts), qui repart de zéro (is_completed: false) pour
+// rejouer un reveal "frais", ce script préserve la progression d'origine des
+// fixtures pour voir directement les stades nv1/nv2.
 //
 // Usage :
 //   set -a && source .env.local && set +a   # charge NEXT_PUBLIC_SUPABASE_URL/SUPABASE_SECRET_KEY

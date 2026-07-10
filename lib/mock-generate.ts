@@ -1,9 +1,10 @@
 // lib/mock-generate.ts
 // Mode mock dev de /api/generate (GENERATE_MOCK_MODE=true, jamais actif en
 // build de prod — voir app/api/generate/route.ts) : duplique un fixture
-// réel (scripts/dev-mock/mock-cards.json, cartes réelles capturées en prod)
-// au lieu d'appeler Gemini/image-gen. Permet de rejouer le reveal (Atelier)
-// et d'évaluer le rendu holo/holo-suprême sans consommer de quota LLM/image.
+// synthétique (scripts/dev-mock/mock-cards.json, texte Lorem Ipsum + logo
+// Atrium en guise d'illustration — un par rareté SR/SSR/UR/LR) au lieu
+// d'appeler Gemini/image-gen. Permet de rejouer le reveal (Atelier) et
+// d'évaluer le rendu holo/holo-suprême sans consommer de quota LLM/image.
 import mockCards from '@/scripts/dev-mock/mock-cards.json';
 import type { createClient } from '@/lib/supabase/server';
 
