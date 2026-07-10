@@ -41,7 +41,7 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
               const questsCompleted = card.quests.filter(q => q.is_completed).length;
               const questsTotal = card.quests.length;
               return (
-                <li key={card.id} className="flex flex-col gap-3">
+                <li key={card.id} className="flex flex-col gap-1.5 rounded-lg bg-surface p-2">
                   <CardBase
                     card={card}
                     questsCompleted={questsCompleted}
@@ -53,7 +53,7 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
                     <button
                       type="submit"
                       aria-label={`Remiser ${card.name_base}`}
-                      className="flex min-h-11 w-full items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink"
+                      className="flex min-h-11 w-full items-center justify-center rounded-md bg-primary/10 px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
                     >
                       Remiser
                     </button>
