@@ -33,13 +33,18 @@ test('@smoke prod : login → création réelle → visible à la Réserve → c
   await page.getByLabel('Catégorie').selectOption('Tech');
   await page.getByRole('button', { name: 'Invoquer la carte' }).click();
 
-  // 3. Reveal gacha (issue #110) : "Passer" n'apparaît que si l'image met du
-  // temps à arriver — sinon le poll a déjà résolu et on passe direct à "Continuer".
+  // 3. Reveal gacha (issue #110) : vérifie que la séquence d'étapes cosmétiques
+  // est bien affichée (pas juste un clic à l'aveugle sur Passer/Continuer plus bas).
+  await expect(page.getByRole('status')).toBeVisible({ timeout: 10_000 });
+
+  // "Passer" n'apparaît que si l'image met du temps à arriver — sinon le poll a
+  // déjà résolu et on passe direct à "Continuer".
   await page.getByRole('button', { name: 'Passer' }).click({ timeout: 15_000 }).catch(() => {});
   await page.getByRole('button', { name: 'Continuer' }).click({ timeout: 90_000 });
 
-  // 4. Redirection Réserve + carte visible
-  await page.waitForURL('**/reserve', { timeout: 60_000 });
+  // 4. Redirection Exposition ou Réserve (RG-01a : HAND si une place est libre —
+  // toujours le cas ici, compte nettoyé juste avant) + carte visible.
+  await page.waitForURL(/\/(exposition|reserve)/, { timeout: 60_000 });
   await expect(page.locator('[role="list"] li').first()).toBeVisible({ timeout: 60_000 });
 });
 
@@ -70,8 +75,9 @@ test('@smoke prod : formulaire avancé → rareté + HP forcés (issue #20)', as
   await page.getByRole('button', { name: 'Passer' }).click({ timeout: 15_000 }).catch(() => {});
   await page.getByRole('button', { name: 'Continuer' }).click({ timeout: 90_000 });
 
-  // 4. Réserve : la carte porte rarity=UR et 50 HP quelle que soit la sortie LLM
-  await page.waitForURL('**/reserve', { timeout: 60_000 });
+  // 4. Exposition ou Réserve (RG-01a) : la carte porte rarity=UR et 50 HP quelle
+  // que soit la sortie LLM.
+  await page.waitForURL(/\/(exposition|reserve)/, { timeout: 60_000 });
   const card = page.locator('[role="list"] li [data-rarity="ur"]').first();
   await expect(card).toBeVisible({ timeout: 60_000 });
   await expect(card).toContainText('50 HP');
