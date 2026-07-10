@@ -13,6 +13,7 @@ vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn() }));
 
 import { ExpositionClient } from './ExpositionClient';
 import { remiserCardAction } from '@/lib/exposition-actions';
+import { toggleQuest } from '@/lib/actions';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material } from '@/types';
 
@@ -102,5 +103,36 @@ describe('ExpositionClient', () => {
 
     expect(remiserCardAction).toHaveBeenCalledWith('c1');
     expect(await screen.findByRole('status')).toHaveTextContent('Carte remisée en Réserve');
+  });
+
+  it('issue #110 : cocher une quête ne revient pas en arrière une fois la Server Action résolue', async () => {
+    let resolveToggle: () => void;
+    (toggleQuest as ReturnType<typeof vi.fn>).mockReturnValue(
+      new Promise(resolve => {
+        resolveToggle = () => resolve({});
+      })
+    );
+
+    const card = makeCard('c1', 'Alpha');
+    const { rerender } = renderWithToast(<ExpositionClient initialCards={[card]} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /^Alpha — Feu/ }));
+    const checkbox = screen.getByRole('checkbox', { name: 'Q' });
+
+    await userEvent.click(checkbox);
+    expect(checkbox).toBeChecked();
+
+    // Simule la résolution de la Server Action + le revalidatePath('/exposition')
+    // qui suit : le Server Component refetch renvoie la quête déjà cochée.
+    const updatedCard = makeCard('c1', 'Alpha');
+    updatedCard.quests[0].is_completed = true;
+    resolveToggle!();
+    rerender(
+      <ToastProvider>
+        <ExpositionClient initialCards={[updatedCard]} />
+      </ToastProvider>
+    );
+
+    expect(await screen.findByRole('checkbox', { name: 'Q' })).toBeChecked();
   });
 });

@@ -13,9 +13,26 @@ import type { Card, Quest, Material } from '@/types';
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
 
 export function ExpositionClient({ initialCards }: { initialCards: CardFull[] }) {
-  const [selectedCard, setSelectedCard] = useState<CardFull | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Snapshot de secours (issue #98) : une fois la carte archivée, elle
+  // disparaît de `initialCards` (filtre status='HAND') après revalidation —
+  // sans ce filet, l'inspecteur se fermerait tout seul en pleine célébration.
+  // Tant que la carte reste listée, on la resynchronise à chaque revalidation
+  // (issue #110) pour que `useOptimistic` reparte d'une base à jour au lieu
+  // d'un snapshot figé au moment du clic, qui faisait revenir la coche en
+  // arrière une fois la Server Action résolue.
+  const [snapshot, setSnapshot] = useState<CardFull | null>(null);
   const [, startTransition] = useTransition();
   const { showToast } = useToast();
+
+  const liveCard = selectedId ? (initialCards.find(c => c.id === selectedId) ?? null) : null;
+  if (selectedId && liveCard && liveCard !== snapshot) {
+    setSnapshot(liveCard);
+  }
+  if (!selectedId && snapshot) {
+    setSnapshot(null);
+  }
+  const selectedCard = selectedId ? (liveCard ?? snapshot) : null;
 
   function handleRemiser(cardId: string) {
     startTransition(async () => {
@@ -57,7 +74,7 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
                     questsCompleted={questsCompleted}
                     questsTotal={questsTotal}
                     stage={getStage(questsCompleted, questsTotal)}
-                    onClick={() => setSelectedCard(card)}
+                    onClick={() => setSelectedId(card.id)}
                   />
                   <button
                     type="button"
@@ -79,7 +96,7 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
           card={selectedCard}
           quests={selectedCard.quests}
           materials={selectedCard.materials}
-          onClose={() => setSelectedCard(null)}
+          onClose={() => setSelectedId(null)}
         />
       )}
     </>
