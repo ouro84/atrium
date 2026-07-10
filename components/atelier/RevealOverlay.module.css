@@ -84,20 +84,35 @@
   75%      { transform: translate(var(--shake-amplitude, 0px), 0); }
 }
 
-/* ── Rarity banner ────────────────────────────────────────────────────────── */
+/* ── Rarity banner — impact zoom (part du fond, envahit l'écran, se pose
+   en diagonale) ──────────────────────────────────────────────────────────── */
+/* Sorti du flux (position: absolute sur .overlay, position: fixed) pour
+   pouvoir traverser tout l'écran sans pousser les autres éléments de la
+   pile flex (message, card slot). Le -50%/-50% initial centre sur sa
+   propre boîte (constant quelle que soit l'échelle appliquée ensuite dans
+   le même transform) ; le décalage final (vw/vh, indépendant de l'échelle
+   de l'élément) l'amène en diagonale au-dessus du centre. */
 
 .rarityBanner {
-  font-size: 1.6rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   text-align: center;
-  animation: bannerPop 400ms cubic-bezier(0.16, 1, 0.3, 1);
+  white-space: nowrap;
+  text-shadow: 0 0 28px currentColor, 0 4px 14px oklch(0 0 0 / 0.55);
+  pointer-events: none;
+  animation: bannerImpact 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes bannerPop {
-  0%   { transform: scale(0.6); opacity: 0; }
-  100% { transform: scale(1); opacity: 1; }
+@keyframes bannerImpact {
+  0%   { transform: translate(-50%, -50%) scale(0.05) rotate(-10deg); opacity: 0; }
+  35%  { transform: translate(-50%, -50%) scale(9) rotate(4deg); opacity: 1; }
+  55%  { transform: translate(-50%, -50%) scale(7.5) rotate(-2deg); opacity: 1; }
+  100% { transform: translate(-50%, -50%) translate(22vw, -30vh) scale(0.9) rotate(-6deg); opacity: 1; }
 }
 
 /* ── Flip reveal (skeleton → carte, même technique que CardInspector) ───────
@@ -142,6 +157,10 @@
   .cardSlot { animation: none; opacity: 1; }
   .cardSlotAura::before { animation: none; opacity: 0.6; }
   .cardSlotImpact { animation: none; }
-  .rarityBanner { animation: none; }
+  .rarityBanner {
+    animation: none;
+    transform: translate(-50%, -50%) translate(22vw, -30vh) scale(0.9) rotate(-6deg);
+    opacity: 1;
+  }
   .flipCard { transition: none; }
 }

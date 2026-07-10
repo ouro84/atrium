@@ -557,7 +557,7 @@
   border: 2px solid oklch(0.935 0.008 278); /* surface-raised */
   background-color: oklch(0.990 0.004 278); /* surface */
   overflow: hidden;
-  animation: skeletonPulse 1.5s ease-in-out infinite;
+  animation: skeletonPulse 2.8s ease-in-out infinite;
 }
 
 .skeletonArt {
@@ -580,7 +580,7 @@
 
 @keyframes skeletonPulse {
   0%, 100% { opacity: 1; }
-  50%       { opacity: 0.45; }
+  50%       { opacity: 0.65; }
 }
 
 @media (prefers-reduced-motion: reduce) {
