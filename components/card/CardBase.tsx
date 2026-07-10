@@ -129,6 +129,7 @@ export function CardBase({
     isArchived     && styles.cardArchived,
     isHolo         && styles.cardHolo,
     isHoloSupreme  && styles.cardHoloSupreme,
+    (isHolo || isHoloSupreme) && styles.holoShimmer,
     richEffects && isHolo        && styles.richHolo,
     richEffects && isHoloSupreme && styles.richHoloSupreme,
     className,
@@ -178,7 +179,6 @@ export function CardBase({
       <div
         className={[
           styles.artZone,
-          (isHolo || isHoloSupreme) ? styles.holoShimmer : '',
           flashing ? styles.evolutionFlash : '',
         ].filter(Boolean).join(' ')}
       >

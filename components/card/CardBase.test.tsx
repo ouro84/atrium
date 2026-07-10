@@ -225,6 +225,23 @@ describe('CardBase — habillage holo/holo-suprême par rareté (indépendant du
     const article = screen.getByRole('article', { hidden: true });
     expect(article.className).not.toMatch(/richHolo/);
   });
+
+  it("le balayage (holoShimmer) est sur la carte entière, pas sur l'artZone seule (itération 2, issue #125)", () => {
+    const { container } = render(
+      <CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" />
+    );
+    const article = screen.getByRole('article', { hidden: true });
+    expect(article.className).toMatch(/holoShimmer/);
+
+    const artZone = container.querySelector('article > div');
+    expect(artZone?.className).not.toMatch(/holoShimmer/);
+  });
+
+  it('SR/SSR ne portent jamais le balayage holoShimmer', () => {
+    render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    const article = screen.getByRole('article', { hidden: true });
+    expect(article.className).not.toMatch(/holoShimmer/);
+  });
 });
 
 describe('CardBase — flash d\'évolution au changement de stade (issue #109)', () => {

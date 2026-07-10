@@ -184,14 +184,30 @@
   content: '';
   position: absolute;
   inset: 0;
+  pointer-events: none;
+  background-size: 300% 300%;
+  animation: holoMove 4s ease-in-out infinite;
+}
+
+/* UR : reflet métallisé teinté par l'élément de la carte. */
+.cardHolo.holoShimmer::after {
   background: linear-gradient(
     125deg,
     transparent 30%,
-    color-mix(in oklch, oklch(0.55 0.180 55) 22%, transparent) 50%,
+    color-mix(in oklch, var(--card-type-color) 35%, oklch(0.92 0.01 278)) 50%,
     transparent 70%
   );
-  background-size: 300% 300%;
-  animation: holoMove 4s ease-in-out infinite;
+}
+
+/* LR : balayage prismatique dédié (or → violet), distinct du métal UR. */
+.cardHoloSupreme.holoShimmer::after {
+  background: linear-gradient(
+    125deg,
+    transparent 25%,
+    color-mix(in oklch, oklch(0.55 0.180 55) 30%, transparent) 42%,
+    color-mix(in oklch, oklch(0.45 0.210 278) 55%, transparent) 58%,
+    transparent 75%
+  );
 }
 
 @keyframes holoMove {
@@ -203,8 +219,13 @@
 @media (prefers-reduced-motion: reduce) {
   .holoShimmer::after {
     animation: none;
-    background: color-mix(in oklch, oklch(0.55 0.180 55) 10%, transparent);
     background-size: auto;
+  }
+  .cardHolo.holoShimmer::after {
+    background: color-mix(in oklch, var(--card-type-color) 12%, transparent);
+  }
+  .cardHoloSupreme.holoShimmer::after {
+    background: color-mix(in oklch, oklch(0.45 0.210 278) 12%, transparent);
   }
 }
 
