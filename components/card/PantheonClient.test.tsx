@@ -14,7 +14,7 @@ vi.mock('@/lib/actions', () => ({
   regenerateCard: vi.fn(),
 }));
 
-import { PantheonClient } from './PantheonClient';
+import { PantheonClient, groupByRarity, RARITY_SECTION_ORDER } from './PantheonClient';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { CardStats } from '@/lib/stats';
 import type { Card, Quest, Material } from '@/types';
@@ -79,7 +79,7 @@ describe('PantheonClient', () => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   });
 
-  it('issue #106 : trie par rareté (SR < SSR < UR < LR)', async () => {
+  it('issue #106 puis #113 : trie par rareté → sections groupées LR → UR → SR (prestige décroissant)', async () => {
     renderWithToast(
       <PantheonClient
         initialCards={[
@@ -94,7 +94,7 @@ describe('PantheonClient', () => {
     await userEvent.selectOptions(screen.getByLabelText('Trier par'), 'rarity');
 
     const names = screen.getAllByRole('listitem').map(li => li.getAttribute('aria-label'));
-    expect(names).toEqual(['Beta', 'Gamma', 'Alpha']);
+    expect(names).toEqual(['Alpha', 'Gamma', 'Beta']);
   });
 
   it('issue #106 : filtre par catégorie + option "Sans catégorie"', async () => {
@@ -148,5 +148,70 @@ describe('PantheonClient — bandeau stats (issue #112)', () => {
     expect(screen.getByText('SR')).toBeInTheDocument();
     expect(screen.getByText('LR')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
+  });
+});
+
+describe('groupByRarity', () => {
+  it('regroupe les cartes par rareté dans l\'ordre LR → UR → SSR → SR', () => {
+    const cards = [
+      makeCard('1', 'A', { rarity: 'SR' }),
+      makeCard('2', 'B', { rarity: 'LR' }),
+      makeCard('3', 'C', { rarity: 'UR' }),
+    ];
+    const groups = groupByRarity(cards);
+    expect(groups.map(g => g.rarity)).toEqual(['LR', 'UR', 'SR']);
+  });
+
+  it('masque les raretés sans aucune carte', () => {
+    const cards = [makeCard('1', 'A', { rarity: 'SR' })];
+    const groups = groupByRarity(cards);
+    expect(groups).toEqual([{ rarity: 'SR', cards: [cards[0]] }]);
+  });
+
+  it('retourne un tableau vide sur une collection vide', () => {
+    expect(groupByRarity([])).toEqual([]);
+  });
+
+  it('RARITY_SECTION_ORDER est bien LR, UR, SSR, SR', () => {
+    expect(RARITY_SECTION_ORDER).toEqual(['LR', 'UR', 'SSR', 'SR']);
+  });
+});
+
+describe('PantheonClient — sections par rareté (issue #113)', () => {
+  const CARDS = [
+    makeCard('1', 'Carte SR', { rarity: 'SR', category: 'Jardinage' }),
+    makeCard('2', 'Carte LR', { rarity: 'LR', category: 'Tech' }),
+  ];
+
+  it('grille plate par défaut (tri archived_desc), pas d\'en-tête de section', () => {
+    renderWithToast(<PantheonClient initialCards={CARDS} stats={EMPTY_STATS} />);
+    expect(screen.queryByText('Légendaires (LR)')).not.toBeInTheDocument();
+  });
+
+  it('tri "Rareté" affiche des sections avec en-têtes, dans l\'ordre LR puis SR', async () => {
+    renderWithToast(<PantheonClient initialCards={CARDS} stats={EMPTY_STATS} />);
+    await userEvent.selectOptions(screen.getByLabelText('Trier par'), 'rarity');
+
+    // getAllByRole('heading') matcherait aussi le <h2> du nom de chaque carte
+    // (CardBase.tsx) — même pattern que ReserveClient (groupes par catégorie),
+    // on filtre donc par le texte propre aux en-têtes de section.
+    const sectionHeaders = screen.getAllByText(/^(Légendaires|Ultra Rares|Super Rares)/);
+    expect(sectionHeaders.map(h => h.textContent)).toEqual(['Légendaires (LR)', 'Super Rares (SR)']);
+  });
+
+  it('une rareté absente de la collection filtrée n\'affiche pas sa section', async () => {
+    renderWithToast(<PantheonClient initialCards={CARDS} stats={EMPTY_STATS} />);
+    await userEvent.selectOptions(screen.getByLabelText('Trier par'), 'rarity');
+
+    expect(screen.queryByText('Ultra Rares (UR)')).not.toBeInTheDocument();
+  });
+
+  it('le filtre catégorie s\'applique avant le sectionnement', async () => {
+    renderWithToast(<PantheonClient initialCards={CARDS} stats={EMPTY_STATS} />);
+    await userEvent.selectOptions(screen.getByLabelText('Trier par'), 'rarity');
+    await userEvent.selectOptions(screen.getByLabelText('Filtrer'), 'Tech');
+
+    expect(screen.queryByText('Super Rares (SR)')).not.toBeInTheDocument();
+    expect(screen.getByText('Légendaires (LR)')).toBeInTheDocument();
   });
 });
