@@ -6,6 +6,8 @@
 // d'un même SDK — chaque provider connaît son propre format d'erreur et
 // décide lui-même s'il faut basculer immédiatement.
 
+import sharp from 'sharp';
+
 export type ImageGenResult =
   | { ok: true; buffer: Buffer; contentType: string }
   | { ok: false; error: string };
@@ -21,11 +23,23 @@ const STYLE_SUFFIX =
   'Pokemon-style monster illustration, dynamic pose, vibrant digital painting, trading card art, ' +
   'dramatic lighting, detailed textures, centered composition, plain simple background';
 
-// Portrait proche du ratio de artZone ; object-fit: cover absorbe l'écart
-// exact. 768×1024 (3:4) équilibre qualité/poids stocké (Supabase Storage free
-// tier : 1 Go stockage / 2 Go bande passante).
-const WIDTH = 768;
-const HEIGHT = 1024;
+// Ratio exact de .artZone (CardBase.module.css) : carte en aspect-ratio 5/7,
+// artZone = flex 0 0 50% de la hauteur → 5 / (7 × 0.5) = 10/7 ≈ 1.4286
+// (paysage). Demander ce ratio en sortie évite le bug des bandes verticales
+// (issue #<image-format>) : Cloudflare (flux-1-schnell) n'expose AUCUN
+// paramètre width/height (juste prompt/steps, cf. doc Cloudflare Workers AI)
+// et renvoie un carré natif ; HF/Pollinations honorent WIDTH/HEIGHT mais pas
+// forcément exactement. Avec l'ancien portrait 768×1024 (3:4), object-fit:
+// cover sur artZone (paysage) ne recadrait JAMAIS horizontalement (scaleX >
+// scaleY dans ce sens de désaccord) — toute marge de fond laissée par le
+// modèle sur les côtés de son sujet centré restait donc visible telle quelle.
+// `normalizeToCardArt` (plus bas) recadre TOUJOURS le résultat final à ce
+// ratio via sharp, quel que soit le provider — source de vérité unique,
+// plus robuste qu'un simple ajustement de WIDTH/HEIGHT par provider.
+export const CARD_ART_WIDTH = 1024;
+export const CARD_ART_HEIGHT = 720;
+const WIDTH = CARD_ART_WIDTH;
+const HEIGHT = CARD_ART_HEIGHT;
 
 type ProviderName = 'cloudflare' | 'huggingface' | 'pollinations';
 const DEFAULT_PROVIDERS: ProviderName[] = ['cloudflare', 'huggingface', 'pollinations'];
@@ -134,6 +148,31 @@ const PROVIDER_FN: Record<ProviderName, (prompt: string) => Promise<ProviderOutc
   pollinations: callPollinations,
 };
 
+// Recadre le résultat au ratio exact de artZone (CARD_ART_WIDTH/HEIGHT),
+// quel que soit le provider et quelles que soient ses dimensions natives
+// réelles. `fit: 'cover'` = même stratégie que object-fit: cover côté CSS,
+// appliquée une fois pour toutes côté serveur avant stockage, plutôt que de
+// dépendre du recadrage CSS au runtime (qui ne peut pas rattraper un
+// désaccord d'orientation — voir commentaire sur CARD_ART_WIDTH/HEIGHT).
+// Best-effort (RG-10) : un buffer non-image (ex. fixtures de test, provider
+// renvoyant un format exotique que sharp ne décode pas) ne doit jamais faire
+// échouer toute la génération — on retombe sur le buffer brut.
+async function normalizeToCardArt(result: {
+  ok: true;
+  buffer: Buffer;
+  contentType: string;
+}): Promise<{ ok: true; buffer: Buffer; contentType: string }> {
+  try {
+    const buffer = await sharp(result.buffer)
+      .resize(CARD_ART_WIDTH, CARD_ART_HEIGHT, { fit: 'cover', position: 'centre' })
+      .toBuffer();
+    return { ...result, buffer };
+  } catch (err) {
+    console.warn(`[image-gen] normalisation du format échouée (${(err as Error).message}) — buffer brut conservé`);
+    return result;
+  }
+}
+
 export async function generateCardImage(prompt: string): Promise<ImageGenResult> {
   if (isDisabled()) return { ok: false, error: "Génération d'images désactivée (IMAGE_GEN_DISABLE)" };
 
@@ -143,7 +182,7 @@ export async function generateCardImage(prompt: string): Promise<ImageGenResult>
   for (const name of resolveProviders()) {
     const fn = PROVIDER_FN[name];
     const first = await fn(styledPrompt);
-    if (first.ok) return first;
+    if (first.ok) return normalizeToCardArt(first);
     lastMessage = first.message;
 
     if (first.switchNow) {
@@ -153,7 +192,7 @@ export async function generateCardImage(prompt: string): Promise<ImageGenResult>
 
     await new Promise(r => setTimeout(r, 2000));
     const second = await fn(styledPrompt);
-    if (second.ok) return second;
+    if (second.ok) return normalizeToCardArt(second);
     lastMessage = second.message;
     console.warn(`[image-gen] ${name} indisponible après retry (${second.message}) — bascule sur le fournisseur suivant`);
   }
