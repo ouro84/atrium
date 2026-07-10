@@ -43,6 +43,8 @@
 | `components/card/CardBase.module.css` | Modified | Tier-tinted whole-card sweep; richer `richHolo`/`richHoloSupreme`; click-pulse keyframes |
 | `components/card/CardBase.test.tsx` | Modified | New assertions for the above |
 | `e2e/smoke.spec.ts` | Modified | "Passer" now redirects immediately (no more "Continuer" after it) |
+| `e2e/helpers/admin.ts` | Modified | New `setCardImageUrl` helper (simulate the background image arriving) |
+| `e2e/pending-card-art.spec.ts` | New | Real-browser proof that a card without an image shows a skeleton in Exposition, then switches to the real illustration once it lands in DB — deterministic, no Gemini/image-gen call |
 
 ---
 
@@ -1802,6 +1804,79 @@ git commit -m "test: smoke prod suit le nouveau skip immédiat du reveal (issue 
 
 ---
 
+### Task 10: e2e — skeleton vivant en grille (déterministe, sans Gemini/image-gen)
+
+**Why not e2e the reveal overlay itself:** `RevealOverlay`'s own timeline (messages/skeleton/aura/banner/flip/skip) is fully covered by Task 3's unit tests, and `e2e/smoke.spec.ts` (Task 9, real Gemini, runs on `smoke.yml` not on every PR) already exercises the full real flow end-to-end. This codebase's convention (see `e2e/core-loop.spec.ts`) is to **seed data directly** rather than drive `/atelier` in the per-PR `e2e` CI job, specifically to avoid consuming LLM quota / flakiness on every push. `PendingCardArt`'s poll-driven skeleton, on the other hand, is pure DB-state + Supabase realtime-poll — testable in a real browser with zero external API cost by seeding a card with no image and then writing the image URL directly via the service-role admin client.
+
+**Files:**
+- Modify: `e2e/helpers/admin.ts`
+- Create: `e2e/pending-card-art.spec.ts`
+
+**Interfaces:**
+- Consumes: `seedCard`, `cleanupUserCards`, `getUserIdByEmail` (existing, `e2e/helpers/admin.ts`).
+- Produces: `setCardImageUrl(cardId: string, imageUrl: string): Promise<void>` (new export, `e2e/helpers/admin.ts`).
+
+- [ ] **Step 1: Add the `setCardImageUrl` helper**
+
+In `e2e/helpers/admin.ts`, add after `seedCard`:
+
+```ts
+export async function setCardImageUrl(cardId: string, imageUrl: string): Promise<void> {
+  const { error } = await admin().from('cards').update({ image_url_base: imageUrl }).eq('id', cardId);
+  if (error) throw new Error(error.message);
+}
+```
+
+- [ ] **Step 2: Write the e2e spec**
+
+Create `e2e/pending-card-art.spec.ts`:
+
+```ts
+// e2e/pending-card-art.spec.ts
+import { test, expect } from '@playwright/test';
+import { seedCard, setCardImageUrl, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+
+let userId: string;
+
+test.beforeAll(async () => {
+  userId = await getUserIdByEmail(process.env.E2E_USER_EMAIL!);
+  await cleanupUserCards(userId);
+});
+
+test.afterAll(async () => {
+  await cleanupUserCards(userId);
+});
+
+test('carte sans illustration → skeleton en grille, puis bascule sur la vraie image dès qu\'elle arrive (issue #125)', async ({ page }) => {
+  // insertCard() ne renseigne jamais image_url_base : une carte fraîchement
+  // seedée est déjà dans l'état "en attente" ciblé par PendingCardArt.
+  const cardId = await seedCard(userId, { name_base: 'Carte en attente', status: 'HAND' });
+
+  await page.goto('/exposition');
+  await expect(page.getByRole('status', { name: 'Chargement de la carte…' })).toBeVisible();
+  await expect(page.getByText('Carte en attente')).toHaveCount(0);
+
+  await setCardImageUrl(cardId, 'https://picsum.photos/seed/e2e125/400/560');
+
+  await expect(page.getByRole('status', { name: 'Chargement de la carte…' })).toHaveCount(0, { timeout: 5_000 });
+  await expect(page.getByText('Carte en attente')).toBeVisible();
+});
+```
+
+- [ ] **Step 3: Run the new spec locally against a running dev server**
+
+Run: `npx playwright test e2e/pending-card-art.spec.ts`
+Expected: PASS — requires `npm run dev` running locally with `E2E_USER_EMAIL`/`E2E_BASE_URL` configured per `.env.example`; in CI this runs as part of the existing `e2e` job in `ci.yml` (no new workflow needed, it's picked up automatically as a `*.spec.ts` file).
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add e2e/helpers/admin.ts e2e/pending-card-art.spec.ts
+git commit -m "test: e2e du skeleton vivant en grille (issue #125), sans dépendance Gemini/image-gen"
+```
+
+---
+
 ## Post-plan checklist
 
 - [ ] `npm run test:run` — full suite green
@@ -1809,3 +1884,5 @@ git commit -m "test: smoke prod suit le nouveau skip immédiat du reveal (issue 
 - [ ] `npm run build` — green
 - [ ] Manual check in the browser (`npm run dev`): submit a card at `/atelier`, watch the message loop (dev-humor lines included), the 3s/8s/13s milestones, the rarity banner text, the flip, then try "Passer" and confirm the grid shows a skeleton that resolves into the real card.
 - [ ] Manual check in `CardInspector`: open a UR and an LR card, confirm the whole-card metallic/prismatic sweep, the enriched border + particles, the foil highlight following the pointer on LR, and the click pulse — with and without `prefers-reduced-motion: reduce` (browser dev tools → Rendering → emulate CSS media feature).
+- [ ] `npx playwright test e2e/pending-card-art.spec.ts` — green locally (requires `npm run dev` + e2e env vars)
+- [ ] Full e2e suite (`npm run test:e2e` or the project's e2e script) — green, including the updated `smoke.spec.ts` semantics (not run automatically here — validated by CI's `e2e` job on the PR)
