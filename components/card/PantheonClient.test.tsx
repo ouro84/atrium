@@ -24,7 +24,8 @@ function renderWithToast(ui: React.ReactElement) {
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
 
-function makeCard(id: string, name: string, questsTotal = 2): CardFull {
+function makeCard(id: string, name: string, overrides: Partial<CardFull> = {}): CardFull {
+  const questsTotal = overrides.quests?.length ?? 2;
   return {
     id,
     status: 'ARCHIVED',
@@ -45,6 +46,7 @@ function makeCard(id: string, name: string, questsTotal = 2): CardFull {
       is_completed: true,
     })),
     materials: [],
+    ...overrides,
   };
 }
 
@@ -66,5 +68,57 @@ describe('PantheonClient', () => {
 
     await userEvent.click(screen.getByRole('button', { name: "Fermer l'inspecteur" }));
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  });
+
+  it('issue #106 : trie par rareté (SR < SSR < UR < LR)', async () => {
+    renderWithToast(
+      <PantheonClient
+        initialCards={[
+          makeCard('c1', 'Alpha', { rarity: 'LR' }),
+          makeCard('c2', 'Beta', { rarity: 'SR' }),
+          makeCard('c3', 'Gamma', { rarity: 'UR' }),
+        ]}
+      />
+    );
+
+    await userEvent.selectOptions(screen.getByLabelText('Trier par'), 'rarity');
+
+    const names = screen.getAllByRole('listitem').map(li => li.getAttribute('aria-label'));
+    expect(names).toEqual(['Beta', 'Gamma', 'Alpha']);
+  });
+
+  it('issue #106 : filtre par catégorie + option "Sans catégorie"', async () => {
+    renderWithToast(
+      <PantheonClient
+        initialCards={[
+          makeCard('c1', 'Alpha', { category: 'Bricolage' }),
+          makeCard('c2', 'Beta', { category: 'Jardinage' }),
+          makeCard('c3', 'Gamma', { category: null }),
+        ]}
+      />
+    );
+
+    await userEvent.selectOptions(screen.getByLabelText('Filtrer'), 'Bricolage');
+    expect(screen.getByRole('listitem', { name: 'Alpha' })).toBeInTheDocument();
+    expect(screen.queryByRole('listitem', { name: 'Beta' })).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText('Filtrer'), '__none__');
+    expect(screen.getByRole('listitem', { name: 'Gamma' })).toBeInTheDocument();
+  });
+
+  it('issue #106 : trie par date d\'archivage, repli sur created_at si archived_at absent', async () => {
+    renderWithToast(
+      <PantheonClient
+        initialCards={[
+          makeCard('c1', 'Alpha', { archived_at: '2026-01-01T00:00:00Z' }),
+          makeCard('c2', 'Beta', { archived_at: null, created_at: '2026-06-01T00:00:00Z' }),
+        ]}
+      />
+    );
+
+    await userEvent.selectOptions(screen.getByLabelText('Trier par'), 'archived_desc');
+
+    const names = screen.getAllByRole('listitem').map(li => li.getAttribute('aria-label'));
+    expect(names).toEqual(['Beta', 'Alpha']);
   });
 });
