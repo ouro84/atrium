@@ -43,6 +43,8 @@ export interface CardBaseProps {
   stage: CardStage;
   onClick?: () => void;
   className?: string;
+  /** Rendu enrichi (gradient conique + particules) — réservé au contexte CardInspector, jamais en grille (perf). */
+  richEffects?: boolean;
 }
 
 // Repli progressif (nv2 → nv1 → base), cohérent avec getStageContent : une
@@ -78,6 +80,7 @@ export function CardBase({
   stage,
   onClick,
   className,
+  richEffects = false,
 }: CardBaseProps) {
   const typeColor = TYPE_COLORS[card.type];
   const progressPercent = questsTotal > 0
@@ -126,6 +129,8 @@ export function CardBase({
     isArchived     && styles.cardArchived,
     isHolo         && styles.cardHolo,
     isHoloSupreme  && styles.cardHoloSupreme,
+    richEffects && isHolo        && styles.richHolo,
+    richEffects && isHoloSupreme && styles.richHoloSupreme,
     className,
   ].filter(Boolean).join(' ');
 

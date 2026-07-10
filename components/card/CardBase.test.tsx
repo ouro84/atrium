@@ -200,6 +200,31 @@ describe('CardBase — habillage holo/holo-suprême par rareté (indépendant du
     expect(article).toHaveAttribute('data-stage', 'base');
     expect(article).toHaveAttribute('data-shine', 'none');
   });
+
+  it("n'ajoute pas le rendu enrichi par défaut (richEffects absent)", () => {
+    render(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    const article = screen.getByRole('article', { hidden: true });
+    expect(article.className).not.toMatch(/richHolo/);
+  });
+
+  it('ajoute le rendu enrichi UR quand richEffects=true', () => {
+    render(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />);
+    const article = screen.getByRole('article', { hidden: true });
+    expect(article.className).toMatch(/_richHolo_/);
+    expect(article.className).not.toMatch(/richHoloSupreme/);
+  });
+
+  it('ajoute le rendu enrichi LR (holo-supreme) quand richEffects=true, distinct de UR', () => {
+    render(<CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />);
+    const article = screen.getByRole('article', { hidden: true });
+    expect(article.className).toMatch(/richHoloSupreme/);
+  });
+
+  it("n'ajoute aucun rendu enrichi pour une rareté sans shine (SR) même avec richEffects=true", () => {
+    render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />);
+    const article = screen.getByRole('article', { hidden: true });
+    expect(article.className).not.toMatch(/richHolo/);
+  });
 });
 
 describe('CardBase — flash d\'évolution au changement de stade (issue #109)', () => {

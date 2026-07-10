@@ -208,6 +208,14 @@
   }
 }
 
+/* ── Rendu enrichi (CardInspector uniquement, issue #111) — Task 2 complète ── */
+
+.richHolo {
+}
+
+.richHoloSupreme {
+}
+
 /* ── Stage badge ──────────────────────────────────────────────────────────── */
 
 .stageBadge {
