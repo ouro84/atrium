@@ -10,6 +10,9 @@ import '@testing-library/jest-dom/vitest';
 
 vi.mock('@/lib/exposition-actions', () => ({ remiserCardAction: vi.fn() }));
 vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn() }));
+vi.mock('./useCardImagePoll', () => ({
+  useCardImagePoll: () => ({ ready: true, card: null, skip: vi.fn() }),
+}));
 
 import { ExpositionClient } from './ExpositionClient';
 import { remiserCardAction } from '@/lib/exposition-actions';

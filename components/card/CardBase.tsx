@@ -122,6 +122,9 @@ export function CardBase({
     return () => clearTimeout(t);
   }, [imageUrl]);
 
+  const [pulsing, setPulsing] = useState(false);
+  const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const classNames = [
     styles.card,
     isHand         && styles.cardHand,
@@ -129,8 +132,10 @@ export function CardBase({
     isArchived     && styles.cardArchived,
     isHolo         && styles.cardHolo,
     isHoloSupreme  && styles.cardHoloSupreme,
+    (isHolo || isHoloSupreme) && styles.holoShimmer,
     richEffects && isHolo        && styles.richHolo,
     richEffects && isHoloSupreme && styles.richHoloSupreme,
+    pulsing && styles.pulse,
     className,
   ].filter(Boolean).join(' ');
 
@@ -141,8 +146,20 @@ export function CardBase({
     }
   }
 
-  // Holo Suprême (LR) only: pointer-driven tilt. Bypassed under prefers-reduced-motion
-  // (spec requires a static fallback — aura without parallax).
+  function handleClickPulse() {
+    if (!richEffects || shineTier === 'none') return;
+    setPulsing(true);
+    if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+    pulseTimerRef.current = setTimeout(() => setPulsing(false), 500);
+  }
+
+  function handleArticleClick() {
+    handleClickPulse();
+    if (isClickable) onClick?.();
+  }
+
+  // Holo Suprême (LR) only: pointer-driven tilt + foil highlight. Bypassed under
+  // prefers-reduced-motion (spec requires a static fallback — aura without parallax).
   function handlePointerMove(e: React.PointerEvent<HTMLElement>) {
     if (!isHoloSupreme || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -150,12 +167,16 @@ export function CardBase({
     const py = (e.clientY - rect.top) / rect.height;
     e.currentTarget.style.setProperty('--tilt-x', `${((0.5 - py) * 14).toFixed(2)}deg`);
     e.currentTarget.style.setProperty('--tilt-y', `${((px - 0.5) * 14).toFixed(2)}deg`);
+    e.currentTarget.style.setProperty('--foil-x', `${(px * 100).toFixed(1)}%`);
+    e.currentTarget.style.setProperty('--foil-y', `${(py * 100).toFixed(1)}%`);
   }
 
   function handlePointerLeave(e: React.PointerEvent<HTMLElement>) {
     if (!isHoloSupreme) return;
     e.currentTarget.style.setProperty('--tilt-x', '0deg');
     e.currentTarget.style.setProperty('--tilt-y', '0deg');
+    e.currentTarget.style.setProperty('--foil-x', '50%');
+    e.currentTarget.style.setProperty('--foil-y', '50%');
   }
 
   return (
@@ -166,7 +187,7 @@ export function CardBase({
       data-rarity={card.rarity.toLowerCase()}
       data-shine={shineTier}
       className={classNames}
-      onClick={isClickable ? onClick : undefined}
+      onClick={handleArticleClick}
       role={isClickable && onClick ? 'button' : undefined}
       tabIndex={isClickable && onClick ? 0 : undefined}
       onKeyDown={isClickable ? handleKeyDown : undefined}
@@ -178,7 +199,6 @@ export function CardBase({
       <div
         className={[
           styles.artZone,
-          (isHolo || isHoloSupreme) ? styles.holoShimmer : '',
           flashing ? styles.evolutionFlash : '',
         ].filter(Boolean).join(' ')}
       >

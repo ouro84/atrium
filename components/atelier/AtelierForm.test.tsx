@@ -28,6 +28,7 @@ let lastOverlayProps: {
   request: Promise<GenerateResponse>;
   onComplete: (status: 'HAND' | 'DECK') => void;
   onError: (message: string) => void;
+  onSkip: (status: 'HAND' | 'DECK') => void;
 } | null = null;
 
 vi.mock('./RevealOverlay', () => ({
@@ -35,6 +36,7 @@ vi.mock('./RevealOverlay', () => ({
     request: Promise<GenerateResponse>;
     onComplete: (status: 'HAND' | 'DECK') => void;
     onError: (message: string) => void;
+    onSkip: (status: 'HAND' | 'DECK') => void;
   }) => {
     lastOverlayProps = props;
     return <div data-testid="reveal-overlay" />;
@@ -165,6 +167,32 @@ describe('AtelierForm — délégation à RevealOverlay (issue #110)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Invoquer la carte' }));
 
     act(() => lastOverlayProps!.onComplete('DECK'));
+
+    expect(push).toHaveBeenCalledWith('/reserve');
+  });
+
+  it('onSkip(HAND) redirige immédiatement vers /exposition (itération 2, issue #125)', async () => {
+    mockFetchOk('HAND');
+    render(<AtelierForm categories={CATEGORIES} />);
+
+    await userEvent.type(screen.getByLabelText('Titre du projet'), 'Etagère');
+    await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Bricolage');
+    await userEvent.click(screen.getByRole('button', { name: 'Invoquer la carte' }));
+
+    act(() => lastOverlayProps!.onSkip('HAND'));
+
+    expect(push).toHaveBeenCalledWith('/exposition');
+  });
+
+  it('onSkip(DECK) redirige immédiatement vers /reserve', async () => {
+    mockFetchOk('DECK');
+    render(<AtelierForm categories={CATEGORIES} />);
+
+    await userEvent.type(screen.getByLabelText('Titre du projet'), 'Etagère');
+    await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Bricolage');
+    await userEvent.click(screen.getByRole('button', { name: 'Invoquer la carte' }));
+
+    act(() => lastOverlayProps!.onSkip('DECK'));
 
     expect(push).toHaveBeenCalledWith('/reserve');
   });

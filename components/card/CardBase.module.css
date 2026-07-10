@@ -184,14 +184,30 @@
   content: '';
   position: absolute;
   inset: 0;
+  pointer-events: none;
+  background-size: 300% 300%;
+  animation: holoMove 4s ease-in-out infinite;
+}
+
+/* UR : reflet métallisé teinté par l'élément de la carte. */
+.cardHolo.holoShimmer::after {
   background: linear-gradient(
     125deg,
     transparent 30%,
-    color-mix(in oklch, oklch(0.55 0.180 55) 22%, transparent) 50%,
+    color-mix(in oklch, var(--card-type-color) 35%, oklch(0.92 0.01 278)) 50%,
     transparent 70%
   );
-  background-size: 300% 300%;
-  animation: holoMove 4s ease-in-out infinite;
+}
+
+/* LR : balayage prismatique dédié (or → violet), distinct du métal UR. */
+.cardHoloSupreme.holoShimmer::after {
+  background: linear-gradient(
+    125deg,
+    transparent 25%,
+    color-mix(in oklch, oklch(0.55 0.180 55) 30%, transparent) 42%,
+    color-mix(in oklch, oklch(0.45 0.210 278) 55%, transparent) 58%,
+    transparent 75%
+  );
 }
 
 @keyframes holoMove {
@@ -203,8 +219,13 @@
 @media (prefers-reduced-motion: reduce) {
   .holoShimmer::after {
     animation: none;
-    background: color-mix(in oklch, oklch(0.55 0.180 55) 10%, transparent);
     background-size: auto;
+  }
+  .cardHolo.holoShimmer::after {
+    background: color-mix(in oklch, var(--card-type-color) 12%, transparent);
+  }
+  .cardHoloSupreme.holoShimmer::after {
+    background: color-mix(in oklch, oklch(0.45 0.210 278) 12%, transparent);
   }
 }
 
@@ -222,11 +243,11 @@
   padding: 2px;
   background: conic-gradient(
     from var(--rich-angle, 0deg),
-    color-mix(in oklch, oklch(0.55 0.180 55) 15%, transparent),
-    oklch(0.55 0.180 55),
-    color-mix(in oklch, oklch(0.55 0.180 55) 15%, transparent),
-    color-mix(in oklch, oklch(0.55 0.180 55) 60%, transparent),
-    color-mix(in oklch, oklch(0.55 0.180 55) 15%, transparent)
+    color-mix(in oklch, var(--card-type-color) 20%, oklch(0.95 0.01 278)),
+    oklch(0.98 0.01 278),
+    color-mix(in oklch, var(--card-type-color) 55%, oklch(0.55 0.02 278)),
+    oklch(0.98 0.01 278),
+    color-mix(in oklch, var(--card-type-color) 20%, oklch(0.95 0.01 278))
   );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
@@ -281,13 +302,14 @@
   inset: 0;
   pointer-events: none;
   background-image:
-    radial-gradient(circle, oklch(0.98 0.02 90) 1px, transparent 1.5px),
+    radial-gradient(circle at var(--foil-x, 50%) var(--foil-y, 50%), oklch(0.95 0.05 300 / 0.55) 0%, transparent 35%),
+    radial-gradient(circle, oklch(0.98 0.02 90) 1.5px, transparent 2px),
+    radial-gradient(circle, oklch(0.90 0.05 280) 2px, transparent 2.5px),
+    radial-gradient(circle, oklch(0.85 0.09 320) 1px, transparent 1.5px),
     radial-gradient(circle, oklch(0.90 0.05 280) 1px, transparent 1.5px),
-    radial-gradient(circle, oklch(0.98 0.02 90) 1px, transparent 1.5px),
-    radial-gradient(circle, oklch(0.90 0.05 280) 1px, transparent 1.5px),
-    radial-gradient(circle, oklch(0.98 0.02 90) 1px, transparent 1.5px);
-  background-size: 30% 30%, 45% 45%, 25% 25%, 50% 50%, 35% 35%;
-  background-position: 10% 15%, 75% 25%, 45% 55%, 20% 80%, 85% 70%;
+    radial-gradient(circle, oklch(0.85 0.12 200) 1px, transparent 1.5px);
+  background-size: 140% 140%, 30% 30%, 8% 8%, 25% 25%, 50% 50%, 35% 35%;
+  background-position: 0 0, 10% 15%, 75% 25%, 45% 55%, 20% 80%, 85% 70%;
   background-repeat: no-repeat;
   animation: richSparkle 1.6s ease-in-out infinite;
 }
@@ -307,6 +329,15 @@
   inherits: false;
 }
 
+.pulse {
+  animation: clickFlash 500ms ease-out;
+}
+
+@keyframes clickFlash {
+  0%   { filter: brightness(1.35) saturate(1.3); }
+  100% { filter: brightness(1) saturate(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .richHolo::before,
   .richHoloSupreme::before {
@@ -316,6 +347,10 @@
   .richHoloSupreme::after {
     animation: none;
     opacity: 0.6;
+  }
+  .pulse {
+    animation: none;
+    filter: brightness(1.15);
   }
 }
 

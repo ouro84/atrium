@@ -2,7 +2,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, act } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { RevealOverlay, STEP_MS, SUSPENSE_MS } from './RevealOverlay';
+import {
+  RevealOverlay,
+  MESSAGE_STEP_MAX_MS,
+  SKELETON_AT_MS,
+  BANNER_AT_MS,
+  FLIP_MS,
+} from './RevealOverlay';
 
 const pollState: { ready: boolean; card: unknown; skip: ReturnType<typeof vi.fn> } = {
   ready: false,
@@ -10,7 +16,7 @@ const pollState: { ready: boolean; card: unknown; skip: ReturnType<typeof vi.fn>
   skip: vi.fn(),
 };
 
-vi.mock('./useCardImagePoll', () => ({
+vi.mock('@/components/card/useCardImagePoll', () => ({
   useCardImagePoll: () => ({ ...pollState }),
 }));
 
@@ -24,23 +30,35 @@ function pending<T>() {
   return { promise, resolve };
 }
 
-describe('RevealOverlay — phase steps', () => {
-  beforeEach(() => vi.useFakeTimers());
+function makeCard(rarity: 'SR' | 'SSR' | 'UR' | 'LR') {
+  return {
+    id: 'card-1', status: 'HAND', type: 'FIRE', rarity, hp: 40,
+    image_prompt_base: 'x', name_base: 'Test', lore_base: 'Lore',
+    attack_1_name: 'Coup', attack_1_dmg: 10,
+  };
+}
+
+describe('RevealOverlay — messages en boucle', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    pollState.ready = false;
+    pollState.card = null;
+  });
   afterEach(() => vi.useRealTimers());
 
-  it('affiche une première étape au montage', () => {
+  it('affiche un premier message au montage', () => {
     const { promise } = pending<{ cardId: string; status: 'HAND' }>();
-    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} />);
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
     expect(screen.getByRole('status')).toHaveTextContent(/\.\.\.$/);
   });
 
-  it("avance d'étape toutes les STEP_MS", () => {
+  it('change de message après MESSAGE_STEP_MAX_MS, sans jamais afficher deux fois le même de suite', () => {
     const { promise } = pending<{ cardId: string; status: 'HAND' }>();
-    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} />);
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
     const first = screen.getByRole('status').textContent;
 
     act(() => {
-      vi.advanceTimersByTime(STEP_MS);
+      vi.advanceTimersByTime(MESSAGE_STEP_MAX_MS);
     });
 
     expect(screen.getByRole('status').textContent).not.toBe(first);
@@ -49,35 +67,27 @@ describe('RevealOverlay — phase steps', () => {
   it("termine l'étape en cours puis remonte l'erreur (ne coupe pas en plein milieu)", async () => {
     const { promise, resolve } = pending<{ error: string }>();
     const onError = vi.fn();
-    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={onError} />);
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={onError} onSkip={vi.fn()} />);
 
     act(() => {
-      vi.advanceTimersByTime(500); // en plein milieu de la 1ère étape
+      vi.advanceTimersByTime(500); // en plein milieu du 1er message
     });
     resolve({ error: 'Quota dépassé' });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
 
-    expect(onError).not.toHaveBeenCalled(); // pas encore, l'étape n'est pas finie
+    expect(onError).not.toHaveBeenCalled(); // pas encore, le message n'est pas fini
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(STEP_MS);
+      await vi.advanceTimersByTimeAsync(MESSAGE_STEP_MAX_MS);
     });
 
     expect(onError).toHaveBeenCalledWith('Quota dépassé');
   });
 });
 
-function makeCard(rarity: 'SR' | 'UR' | 'LR') {
-  return {
-    id: 'card-1', status: 'HAND', type: 'FIRE', rarity, hp: 40,
-    image_prompt_base: 'x', name_base: 'Test', lore_base: 'Lore',
-    attack_1_name: 'Coup', attack_1_dmg: 10,
-  };
-}
-
-describe('RevealOverlay — polling, suspense, reveal', () => {
+describe('RevealOverlay — paliers skeleton/aura/bandeau', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     pollState.ready = false;
@@ -85,21 +95,106 @@ describe('RevealOverlay — polling, suspense, reveal', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('passe en polling puis suspense puis reveal une fois poll.ready', async () => {
+  it('skeleton absent avant SKELETON_AT_MS, présent après (aria-hidden, décoratif)', async () => {
+    const { promise } = pending<{ cardId: string; status: 'HAND' }>();
+    const { container } = render(
+      <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
+    );
+    expect(container.querySelector('[aria-hidden="true"]')).not.toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SKELETON_AT_MS);
+    });
+    expect(container.querySelector('[aria-hidden="true"]')).toBeInTheDocument();
+  });
+
+  it("aura/bandeau attendent la rareté si le fetch n'a pas encore résolu, même après AURA_AT_MS/BANNER_AT_MS", async () => {
+    const { promise } = pending<{ cardId: string; status: 'HAND' }>();
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BANNER_AT_MS);
+    });
+    expect(screen.queryByText(/RARE|LÉGENDAIRE/)).not.toBeInTheDocument();
+  });
+
+  it('bandeau affiche le bon libellé une fois la rareté connue et BANNER_AT_MS écoulé', async () => {
     const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
-    const { rerender } = render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} />);
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
 
     resolve({ cardId: 'card-1', status: 'HAND' });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(STEP_MS * 5);
-    });
-    expect(screen.getByRole('status')).toHaveTextContent("Révélation de l'illustration...");
+    pollState.card = makeCard('UR');
 
-    pollState.ready = true;
-    pollState.card = makeCard('LR');
-    rerender(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} />);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(SUSPENSE_MS);
+      await vi.advanceTimersByTimeAsync(BANNER_AT_MS);
+    });
+
+    expect(screen.getByText('ULTRA RARE !')).toBeInTheDocument();
+  });
+
+  it('bouton Passer absent avant que cardId soit connu', () => {
+    const { promise } = pending<{ cardId: string; status: 'HAND' }>();
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Passer' })).not.toBeInTheDocument();
+  });
+
+  it('bouton Passer présent dès que cardId connu, appelle onSkip avec le bon status', async () => {
+    const onSkip = vi.fn();
+    const { promise, resolve } = pending<{ cardId: string; status: 'DECK' }>();
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={onSkip} />);
+
+    resolve({ cardId: 'card-1', status: 'DECK' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const button = screen.getByRole('button', { name: 'Passer' });
+    act(() => button.click());
+    expect(onSkip).toHaveBeenCalledWith('DECK');
+  });
+});
+
+describe('RevealOverlay — flip et reveal final', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    pollState.ready = false;
+    pollState.card = null;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("ne bascule pas en reveal tant que le bandeau n'a pas eu son palier, même si l'image est prête", async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('SR');
+    pollState.ready = true;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BANNER_AT_MS - 1000);
+    });
+
+    expect(screen.queryByRole('button', { name: 'Continuer' })).not.toBeInTheDocument();
+  });
+
+  it('bascule en reveal (bouton Continuer) une fois image prête ET bandeau affiché, après FLIP_MS', async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('LR');
+    pollState.ready = true;
+
+    // Deux avances distinctes : la 1ère laisse React flusher le palier
+    // bandeau (et donc programmer le timer de flip qui en dépend) avant
+    // que la 2nde n'avance jusqu'à son échéance.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BANNER_AT_MS);
+    });
+    expect(screen.getByText('LÉGENDAIRE !')).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FLIP_MS);
     });
 
     expect(screen.getByRole('button', { name: 'Continuer' })).toBeInTheDocument();
@@ -108,18 +203,17 @@ describe('RevealOverlay — polling, suspense, reveal', () => {
   it('le clic sur Continuer appelle onComplete avec le bon status', async () => {
     const onComplete = vi.fn();
     const { promise, resolve } = pending<{ cardId: string; status: 'DECK' }>();
-    const { rerender } = render(<RevealOverlay request={promise} onComplete={onComplete} onError={vi.fn()} />);
+    render(<RevealOverlay request={promise} onComplete={onComplete} onError={vi.fn()} onSkip={vi.fn()} />);
 
     resolve({ cardId: 'card-1', status: 'DECK' });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(STEP_MS * 5);
-    });
-
-    pollState.ready = true;
     pollState.card = makeCard('SR');
-    rerender(<RevealOverlay request={promise} onComplete={onComplete} onError={vi.fn()} />);
+    pollState.ready = true;
+
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(SUSPENSE_MS);
+      await vi.advanceTimersByTimeAsync(BANNER_AT_MS);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FLIP_MS);
     });
 
     screen.getByRole('button', { name: 'Continuer' }).click();

@@ -3,7 +3,7 @@
 
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
-import { CardBase } from '@/components/card/CardBase';
+import { PendingCardArt } from '@/components/card/PendingCardArt';
 import { CardInspector } from '@/components/card/CardInspector';
 import { getStage } from '@/lib/card-evolution';
 import { remiserCardAction } from '@/lib/exposition-actions';
@@ -69,7 +69,7 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
               const questsTotal = card.quests.length;
               return (
                 <li key={card.id} className="flex flex-col gap-1.5 rounded-lg bg-surface p-2">
-                  <CardBase
+                  <PendingCardArt
                     card={card}
                     questsCompleted={questsCompleted}
                     questsTotal={questsTotal}
