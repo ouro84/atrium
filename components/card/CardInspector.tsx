@@ -220,6 +220,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                     questsCompleted={questsCompleted}
                     questsTotal={questsTotal}
                     stage={viewStage}
+                    richEffects
                   />
                 </div>
                 <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
