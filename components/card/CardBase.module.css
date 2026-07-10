@@ -214,6 +214,7 @@
   position: absolute;
   top: 7px;
   right: 7px;
+  z-index: 2;
   font-family: var(--font-display);
   font-size: 0.4375rem;
   font-weight: 700;
@@ -440,5 +441,60 @@
   .skeleton {
     animation: none;
     opacity: 0.6;
+  }
+}
+
+/* ── Evolution flash (transition entre illustrations de stade — issue #109) ── */
+
+.artImagePrev {
+  animation: evolutionFadeOut 800ms ease-in forwards;
+}
+
+.artImageEntering {
+  animation: evolutionFadeIn 800ms ease-out forwards;
+}
+
+@keyframes evolutionFadeOut {
+  0%   { opacity: 1; }
+  40%  { opacity: 1; }
+  55%  { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+@keyframes evolutionFadeIn {
+  0%   { opacity: 0; }
+  45%  { opacity: 0; }
+  60%  { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+.evolutionFlash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 35%,
+    color-mix(in oklch, var(--card-type-color) 70%, white) 0%,
+    transparent 70%
+  );
+  animation: evolutionFlashPulse 800ms ease-out forwards;
+}
+
+@keyframes evolutionFlashPulse {
+  0%   { opacity: 0; }
+  45%  { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .artImagePrev,
+  .artImageEntering {
+    animation: none;
+  }
+  .evolutionFlash::before {
+    animation: none;
+    opacity: 0;
   }
 }

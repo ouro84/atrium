@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Card, CardStage, CardType } from '@/types';
 import { getShineTier } from '@/lib/card-evolution';
 import styles from './CardBase.module.css';
@@ -28,6 +28,8 @@ export const STAGE_LABELS: Record<CardStage, string> = {
   nv1:  'Nv. 1',
   nv2:  'Nv. 2',
 };
+
+const EVOLUTION_FLASH_MS = 800;
 
 interface CardStyle extends CSSProperties {
   '--card-type-color'?: string;
@@ -98,6 +100,25 @@ export function CardBase({
 
   const imageUrl = getStageImageUrl(card, stage);
 
+  const [prevImageUrl, setPrevImageUrl] = useState<string | null>(null);
+  const [flashing, setFlashing] = useState(false);
+  const imageUrlRef = useRef(imageUrl);
+
+  useEffect(() => {
+    const previous = imageUrlRef.current;
+    imageUrlRef.current = imageUrl;
+    if (previous === imageUrl || previous === null) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    setPrevImageUrl(previous);
+    setFlashing(true);
+    const t = setTimeout(() => {
+      setFlashing(false);
+      setPrevImageUrl(null);
+    }, EVOLUTION_FLASH_MS);
+    return () => clearTimeout(t);
+  }, [imageUrl]);
+
   const classNames = [
     styles.card,
     isHand         && styles.cardHand,
@@ -149,8 +170,23 @@ export function CardBase({
       aria-label={`${name} — ${TYPE_LABELS[card.type]}, ${card.rarity}, ${card.hp} HP`}
     >
       {/* Art zone */}
-      <div className={[styles.artZone, (isHolo || isHoloSupreme) ? styles.holoShimmer : ''].filter(Boolean).join(' ')}>
-        {imageUrl && <img src={imageUrl} alt="" className={styles.artImage} />}
+      <div
+        className={[
+          styles.artZone,
+          (isHolo || isHoloSupreme) ? styles.holoShimmer : '',
+          flashing ? styles.evolutionFlash : '',
+        ].filter(Boolean).join(' ')}
+      >
+        {flashing && prevImageUrl && (
+          <img src={prevImageUrl} alt="" className={`${styles.artImage} ${styles.artImagePrev}`} />
+        )}
+        {imageUrl && (
+          <img
+            src={imageUrl}
+            alt=""
+            className={[styles.artImage, flashing ? styles.artImageEntering : ''].filter(Boolean).join(' ')}
+          />
+        )}
         <span className={styles.stageBadge} aria-hidden="true">
           {STAGE_LABELS[stage]}
         </span>

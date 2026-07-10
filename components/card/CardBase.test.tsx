@@ -4,7 +4,7 @@
 // clavier, bloc attaque 2 conditionnel, skeleton (état loading), attrs data-*.
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { CardBase, CardBaseSkeleton } from './CardBase';
@@ -199,6 +199,51 @@ describe('CardBase — habillage holo/holo-suprême par rareté (indépendant du
     const article = screen.getByRole('button');
     expect(article).toHaveAttribute('data-stage', 'base');
     expect(article).toHaveAttribute('data-shine', 'none');
+  });
+});
+
+describe('CardBase — flash d\'évolution au changement de stade (issue #109)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('changement d\'image entre deux rendus → calque de transition monté puis retiré après le délai', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+    vi.useFakeTimers();
+    const card = makeCard({ image_url_base: 'a.png', image_url_nv1: 'b.png' });
+    const { container, rerender } = render(
+      <CardBase card={card} questsCompleted={0} questsTotal={5} stage="base" />
+    );
+    rerender(<CardBase card={card} questsCompleted={4} questsTotal={5} stage="nv1" />);
+
+    expect(container.querySelectorAll('img').length).toBe(2);
+
+    act(() => {
+      vi.advanceTimersByTime(800);
+    });
+    expect(container.querySelectorAll('img').length).toBe(1);
+  });
+
+  it('sous prefers-reduced-motion → aucun calque de transition, swap direct', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+    const card = makeCard({ image_url_base: 'a.png', image_url_nv1: 'b.png' });
+    const { container, rerender } = render(
+      <CardBase card={card} questsCompleted={0} questsTotal={5} stage="base" />
+    );
+    rerender(<CardBase card={card} questsCompleted={4} questsTotal={5} stage="nv1" />);
+
+    expect(container.querySelectorAll('img').length).toBe(1);
+  });
+
+  it('pas de changement d\'image (même URL résolue) → aucun calque de transition', () => {
+    const card = makeCard({ image_url_base: 'a.png' });
+    const { container, rerender } = render(
+      <CardBase card={card} questsCompleted={0} questsTotal={5} stage="base" />
+    );
+    rerender(<CardBase card={card} questsCompleted={1} questsTotal={5} stage="base" />);
+
+    expect(container.querySelectorAll('img').length).toBe(1);
   });
 });
 
