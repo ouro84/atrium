@@ -143,12 +143,6 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
 
   return (
     <div className={styles.overlay}>
-      {phase === 'sequence' && (
-        <p role="status" aria-live="polite" className={styles.stepText}>
-          {message}
-        </p>
-      )}
-
       {showSkeleton && (
         <div
           // aria-hidden tant que non révélée (skeleton = décoratif) ; retiré au
@@ -185,6 +179,12 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
             </div>
           </div>
         </div>
+      )}
+
+      {phase === 'sequence' && (
+        <p role="status" aria-live="polite" className={styles.stepText}>
+          {message}
+        </p>
       )}
 
       {phase === 'sequence' && showBanner && rarity && (

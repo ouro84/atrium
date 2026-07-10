@@ -103,8 +103,13 @@
   text-transform: uppercase;
   text-align: center;
   white-space: nowrap;
-  text-shadow: 0 0 28px currentColor, 0 4px 14px oklch(0 0 0 / 0.55);
+  /* Un seul text-shadow, flou modéré : à scale ~9 un flou large (28px) se
+     recalcule sur une zone énorme à chaque frame — coût réel de repaint,
+     pas juste une histoire de machine lente. will-change promeut l'élément
+     sur son propre calque dès le départ (évite un repaint tardif au 1er frame). */
+  text-shadow: 0 2px 10px oklch(0 0 0 / 0.55);
   pointer-events: none;
+  will-change: transform, opacity;
   animation: bannerImpact 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
