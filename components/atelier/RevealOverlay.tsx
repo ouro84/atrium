@@ -12,7 +12,6 @@ import styles from './RevealOverlay.module.css';
 export const MESSAGE_STEP_MIN_MS = 3000;
 export const MESSAGE_STEP_MAX_MS = 4000;
 export const SKELETON_AT_MS = 3000;
-export const AURA_AT_MS = 8000;
 export const BANNER_AT_MS = 13000;
 // Doit couvrir la durée de l'animation du bandeau de rareté (bannerImpact,
 // RevealOverlay.module.css) : sinon le flip démarre pendant que le bandeau
@@ -52,7 +51,6 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
   const [cycle] = useState(() => createRevealCycle());
   const [message, setMessage] = useState(() => cycle());
   const [showSkeleton, setShowSkeleton] = useState(false);
-  const [auraTimerDone, setAuraTimerDone] = useState(false);
   const [bannerTimerDone, setBannerTimerDone] = useState(false);
   const [generateResult, setGenerateResult] = useState<{ cardId: string; status: 'HAND' | 'DECK' } | null>(null);
   const stepEndAtRef = useRef(0);
@@ -60,7 +58,9 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
   const poll = useCardImagePoll(generateResult?.cardId ?? null);
   const revealed = phase === 'reveal';
 
-  const showAura = auraTimerDone && poll.card != null;
+  // Le glow derrière le skeleton accompagne le skeleton dès qu'il apparaît
+  // (pas de palier séparé) — dès que le type de la carte est connu.
+  const showAura = showSkeleton && poll.card != null;
   const showBanner = bannerTimerDone && poll.card != null;
   const rarity = poll.card?.rarity;
 
@@ -110,10 +110,6 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
   // Paliers fixes, ancrés sur le montage (indépendants de la latence réseau).
   useEffect(() => {
     const t = setTimeout(() => setShowSkeleton(true), SKELETON_AT_MS);
-    return () => clearTimeout(t);
-  }, []);
-  useEffect(() => {
-    const t = setTimeout(() => setAuraTimerDone(true), AURA_AT_MS);
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
@@ -190,7 +186,9 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
         </p>
       )}
 
-      {phase === 'sequence' && showBanner && rarity && (
+      {/* Reste affiché après le flip (pas de guard de phase) : le temps de
+          lecture pendant le zoom seul était trop court (feedback). */}
+      {showBanner && rarity && (
         <p className={styles.rarityBanner}>{RARITY_BANNER_LABEL[rarity]}</p>
       )}
 

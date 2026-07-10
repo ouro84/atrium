@@ -108,7 +108,7 @@ describe('RevealOverlay — paliers skeleton/aura/bandeau', () => {
     expect(container.querySelector('[aria-hidden="true"]')).toBeInTheDocument();
   });
 
-  it("aura/bandeau attendent la rareté si le fetch n'a pas encore résolu, même après AURA_AT_MS/BANNER_AT_MS", async () => {
+  it("le bandeau attend la rareté si le fetch n'a pas encore résolu, même après BANNER_AT_MS", async () => {
     const { promise } = pending<{ cardId: string; status: 'HAND' }>();
     render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
 
@@ -130,6 +130,41 @@ describe('RevealOverlay — paliers skeleton/aura/bandeau', () => {
     });
 
     expect(screen.getByText('ULTRA RARE !')).toBeInTheDocument();
+  });
+
+  it('le glow derrière le skeleton apparaît dès showSkeleton, sans attendre de palier séparé', async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    const { container } = render(
+      <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
+    );
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('SR');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SKELETON_AT_MS);
+    });
+
+    expect(container.querySelector('[class*="cardSlotAura"]')).toBeInTheDocument();
+  });
+
+  it('le bandeau de rareté reste affiché après le flip (pas juste pendant le zoom)', async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('LR');
+    pollState.ready = true;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BANNER_AT_MS);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FLIP_MS);
+    });
+
+    expect(screen.getByRole('button', { name: 'Continuer' })).toBeInTheDocument();
+    expect(screen.getByText('LÉGENDAIRE !')).toBeInTheDocument();
   });
 
   it('bouton Passer absent avant que cardId soit connu', () => {

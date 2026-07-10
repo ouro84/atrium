@@ -61,7 +61,9 @@
     color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 45%, transparent) 0%,
     transparent 70%
   );
-  animation: auraPulse 2.4s ease-in-out infinite;
+  /* Même rythme que le pulse du skeleton (skeletonPulse, CardBase.module.css,
+     2.8s) — les deux doivent respirer ensemble derrière la carte. */
+  animation: auraPulse 2.8s ease-in-out infinite;
 }
 
 @keyframes auraPulse {
