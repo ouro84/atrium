@@ -7,6 +7,12 @@
 alter table public.categories
   add column user_id uuid references auth.users(id) on delete cascade;
 
+-- 1b. L'ancienne contrainte d'unicité globale sur `name` doit tomber AVANT le
+--     backfill : dès qu'il existe 2+ utilisateurs déjà inscrits, le cross join
+--     ci-dessous insère plusieurs fois le même nom de catégorie (une copie par
+--     utilisateur) et violerait sinon cette contrainte globale.
+alter table public.categories drop constraint categories_name_key;
+
 -- 2. Backfill : chaque utilisateur existant reçoit sa propre copie
 --    des catégories globales actuelles (cross join volontaire).
 insert into public.categories (name, element, is_active, user_id)
@@ -22,7 +28,6 @@ delete from public.categories where user_id is null;
 alter table public.categories alter column user_id set not null;
 
 -- 5. Unicité du nom par utilisateur, plus globale
-alter table public.categories drop constraint categories_name_key;
 alter table public.categories add constraint categories_user_id_name_key unique (user_id, name);
 
 -- 6. RLS : scope propriétaire, remplace la policy globale de l'issue #35
