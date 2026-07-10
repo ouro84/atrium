@@ -4,6 +4,7 @@
 import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Category } from '@/types';
+import { RevealOverlay, type GenerateResponse } from './RevealOverlay';
 
 const RARITIES = [
   { value: 'SR', label: 'SR — Facile' },
@@ -16,13 +17,12 @@ const COMMENT_MAX = 500;
 
 export function AtelierForm({ categories }: { categories: Category[] }) {
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
+  const [request, setRequest] = useState<Promise<GenerateResponse> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
-    setLoading(true);
 
     const form = e.currentTarget;
     const title = (form.elements.namedItem('title') as HTMLInputElement).value.trim();
@@ -44,26 +44,32 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
     if (durationRaw) payload.durationHours = Number(durationRaw);
     if (comment) payload.comment = comment;
 
-    try {
-      const res = await fetch('/api/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+    const req = fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+      .then(async res => {
+        const data = (await res.json()) as { cardId?: string; status?: 'HAND' | 'DECK'; error?: string };
+        if (!res.ok) return { error: data.error ?? 'Erreur inconnue' };
+        return { cardId: data.cardId!, status: data.status! };
+      })
+      .catch(() => ({ error: 'Impossible de contacter le serveur. Vérifie ta connexion.' }));
 
-      const data = await res.json() as { cardId?: string; status?: 'HAND' | 'DECK'; error?: string };
+    setRequest(req);
+  }
 
-      if (!res.ok) {
-        setError(data.error ?? 'Erreur inconnue');
-        return;
-      }
+  function handleOverlayComplete(status: 'HAND' | 'DECK') {
+    router.push(status === 'HAND' ? '/exposition' : '/reserve');
+  }
 
-      router.push(data.status === 'HAND' ? '/exposition' : '/reserve');
-    } catch {
-      setError('Impossible de contacter le serveur. Vérifie ta connexion.');
-    } finally {
-      setLoading(false);
-    }
+  function handleOverlayError(message: string) {
+    setError(message);
+    setRequest(null);
+  }
+
+  if (request) {
+    return <RevealOverlay request={request} onComplete={handleOverlayComplete} onError={handleOverlayError} />;
   }
 
   return (
@@ -86,7 +92,6 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
             type="text"
             required
             placeholder="ex: Monter une cuisine IKEA"
-            disabled={loading}
             className="rounded-md border border-surface-raised bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
           />
         </div>
@@ -99,7 +104,6 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
             id="category"
             name="category"
             required
-            disabled={loading}
             className="rounded-md border border-surface-raised bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
           >
             <option value="">Sélectionner…</option>
@@ -121,8 +125,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
               <select
                 id="rarity"
                 name="rarity"
-                disabled={loading}
-                defaultValue=""
+                    defaultValue=""
                 className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
               >
                 <option value="">Laisser le LLM décider</option>
@@ -144,8 +147,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
                 step="0.5"
                 inputMode="decimal"
                 placeholder="Laisser vide = LLM décide (10 HP = 1h)"
-                disabled={loading}
-                className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
+                    className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
               />
             </div>
 
@@ -159,8 +161,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
                 rows={3}
                 maxLength={COMMENT_MAX}
                 placeholder="ex: J'ai déjà les outils, cuisine de 12m²…"
-                disabled={loading}
-                className="resize-y rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
+                    className="resize-y rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
               />
             </div>
           </div>
@@ -174,10 +175,9 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
 
         <button
           type="submit"
-          disabled={loading}
-          className="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
         >
-          {loading ? 'Invocation en cours…' : 'Invoquer la carte'}
+          Invoquer la carte
         </button>
       </form>
     </div>
