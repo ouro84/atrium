@@ -47,7 +47,7 @@ export default async function ProfilPage() {
         />
       </div>
 
-      <div>
+      <div role="region" aria-label="Statistiques">
         <h2 className="font-display mb-6 text-lg font-semibold text-ink">Statistiques</h2>
         <StatsClient stats={stats} />
       </div>
