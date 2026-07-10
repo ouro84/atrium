@@ -6,7 +6,6 @@ import {
   RevealOverlay,
   MESSAGE_STEP_MAX_MS,
   SKELETON_AT_MS,
-  AURA_AT_MS,
   BANNER_AT_MS,
   FLIP_MS,
 } from './RevealOverlay';

@@ -46,13 +46,13 @@ export interface RevealOverlayProps {
 
 export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOverlayProps) {
   const [phase, setPhase] = useState<Phase>('sequence');
-  const cycleRef = useRef(createRevealCycle());
-  const [message, setMessage] = useState(() => cycleRef.current());
+  const [cycle] = useState(() => createRevealCycle());
+  const [message, setMessage] = useState(() => cycle());
   const [showSkeleton, setShowSkeleton] = useState(false);
   const [auraTimerDone, setAuraTimerDone] = useState(false);
   const [bannerTimerDone, setBannerTimerDone] = useState(false);
   const [generateResult, setGenerateResult] = useState<{ cardId: string; status: 'HAND' | 'DECK' } | null>(null);
-  const stepEndAtRef = useRef(Date.now() + MESSAGE_STEP_MIN_MS);
+  const stepEndAtRef = useRef(0);
 
   const poll = useCardImagePoll(generateResult?.cardId ?? null);
 
@@ -71,7 +71,7 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
       stepEndAtRef.current = Date.now() + delay;
       timer = setTimeout(() => {
         if (cancelled) return;
-        setMessage(cycleRef.current());
+        setMessage(cycle());
         scheduleNext();
       }, delay);
     }
@@ -81,7 +81,7 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [phase]);
+  }, [phase, cycle]);
 
   // Résolution du fetch /api/generate — indépendante des paliers cosmétiques.
   useEffect(() => {
