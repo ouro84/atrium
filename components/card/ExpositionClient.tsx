@@ -1,18 +1,28 @@
 // components/card/ExpositionClient.tsx
 'use client';
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { CardBase } from '@/components/card/CardBase';
 import { CardInspector } from '@/components/card/CardInspector';
 import { getStage } from '@/lib/card-evolution';
 import { remiserCardAction } from '@/lib/exposition-actions';
+import { useToast } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material } from '@/types';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
 
 export function ExpositionClient({ initialCards }: { initialCards: CardFull[] }) {
   const [selectedCard, setSelectedCard] = useState<CardFull | null>(null);
+  const [, startTransition] = useTransition();
+  const { showToast } = useToast();
+
+  function handleRemiser(cardId: string) {
+    startTransition(async () => {
+      await remiserCardAction(cardId);
+      showToast('Carte remisée en Réserve');
+    });
+  }
 
   return (
     <>
@@ -41,7 +51,7 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
               const questsCompleted = card.quests.filter(q => q.is_completed).length;
               const questsTotal = card.quests.length;
               return (
-                <li key={card.id} className="flex flex-col gap-3">
+                <li key={card.id} className="flex flex-col gap-1.5 rounded-lg bg-surface p-2">
                   <CardBase
                     card={card}
                     questsCompleted={questsCompleted}
@@ -49,15 +59,14 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
                     stage={getStage(questsCompleted, questsTotal)}
                     onClick={() => setSelectedCard(card)}
                   />
-                  <form action={remiserCardAction.bind(null, card.id)}>
-                    <button
-                      type="submit"
-                      aria-label={`Remiser ${card.name_base}`}
-                      className="flex min-h-11 w-full items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink"
-                    >
-                      Remiser
-                    </button>
-                  </form>
+                  <button
+                    type="button"
+                    onClick={() => handleRemiser(card.id)}
+                    aria-label={`Remiser ${card.name_base}`}
+                    className="flex min-h-11 w-full items-center justify-center rounded-md bg-primary/10 px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
+                  >
+                    Remiser
+                  </button>
                 </li>
               );
             })}

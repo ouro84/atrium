@@ -51,14 +51,14 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json() as { cardId?: string; error?: string };
+      const data = await res.json() as { cardId?: string; status?: 'HAND' | 'DECK'; error?: string };
 
       if (!res.ok) {
         setError(data.error ?? 'Erreur inconnue');
         return;
       }
 
-      router.push('/reserve');
+      router.push(data.status === 'HAND' ? '/exposition' : '/reserve');
     } catch {
       setError('Impossible de contacter le serveur. Vérifie ta connexion.');
     } finally {

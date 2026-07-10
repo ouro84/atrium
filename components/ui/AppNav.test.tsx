@@ -3,6 +3,8 @@
 // Nav responsive (issue #22) : hamburger sous md, drawer togglable via aria-expanded —
 // pas un test de visibilité CSS (jsdom n'évalue pas les media queries, même piège que
 // le flip recto/verso de CardInspector documenté dans CLAUDE.md).
+// Avatar (issue #100) : seul point d'entrée vers /profil, aria-label "Profil" en desktop
+// ET dans le drawer mobile.
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
@@ -18,12 +20,12 @@ afterEach(() => cleanup());
 
 describe('AppNav — responsive', () => {
   it('le hamburger est fermé par défaut (aria-expanded=false)', () => {
-    render(<AppNav />);
+    render(<AppNav email="test@atrium.dev" />);
     expect(screen.getByRole('button', { name: 'Ouvrir le menu' })).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('cliquer le hamburger l’ouvre et affiche le drawer', async () => {
-    render(<AppNav />);
+    render(<AppNav email="test@atrium.dev" />);
     await userEvent.click(screen.getByRole('button', { name: 'Ouvrir le menu' }));
 
     expect(screen.getByRole('button', { name: 'Fermer le menu' })).toHaveAttribute('aria-expanded', 'true');
@@ -31,7 +33,7 @@ describe('AppNav — responsive', () => {
   });
 
   it('cliquer un lien du drawer le referme', async () => {
-    render(<AppNav />);
+    render(<AppNav email="test@atrium.dev" />);
     await userEvent.click(screen.getByRole('button', { name: 'Ouvrir le menu' }));
 
     const drawerLinks = screen.getAllByRole('link', { name: 'Réserve' });
@@ -41,18 +43,35 @@ describe('AppNav — responsive', () => {
   });
 
   it('les liens de nav principaux sont toujours présents dans le DOM', () => {
-    render(<AppNav />);
+    render(<AppNav email="test@atrium.dev" />);
     expect(screen.getAllByRole('link', { name: 'Exposition' }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: 'Panthéon' }).length).toBeGreaterThan(0);
   });
 
-  it('le lien Profil est présent (desktop + drawer)', () => {
-    render(<AppNav />);
-    expect(screen.getAllByRole('link', { name: 'Profil' }).length).toBeGreaterThan(0);
+  it('affiche le logo à côté du texte "Atrium"', () => {
+    render(<AppNav email="test@atrium.dev" />);
+    expect(screen.getByTestId('logo')).toBeInTheDocument();
+  });
+});
+
+describe('AppNav — avatar (issue #100)', () => {
+  it('l’avatar (lien Profil) est présent en desktop, et un second apparaît dans le drawer une fois ouvert', async () => {
+    render(<AppNav email="ada@atrium.dev" firstName="Ada" lastName="Lovelace" />);
+
+    expect(screen.getAllByRole('link', { name: 'Profil' }).length).toBe(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir le menu' }));
+
+    expect(screen.getAllByRole('link', { name: 'Profil' }).length).toBe(2);
   });
 
-  it('affiche le logo à côté du texte "Atrium"', () => {
-    render(<AppNav />);
-    expect(screen.getByTestId('logo')).toBeInTheDocument();
+  it('l’avatar affiche les initiales prénom/nom', () => {
+    render(<AppNav email="ada@atrium.dev" firstName="Ada" lastName="Lovelace" />);
+    expect(screen.getByRole('link', { name: 'Profil' })).toHaveTextContent('AL');
+  });
+
+  it('sans prénom/nom, l’avatar retombe sur les 2 premières lettres de l’email', () => {
+    render(<AppNav email="zed@atrium.dev" />);
+    expect(screen.getByRole('link', { name: 'Profil' })).toHaveTextContent('ZE');
   });
 });

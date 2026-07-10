@@ -20,10 +20,10 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
 }));
 
-function mockFetchOk() {
+function mockFetchOk(status: 'HAND' | 'DECK' = 'DECK') {
   const fetchMock = vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ cardId: 'card-1' }),
+    json: async () => ({ cardId: 'card-1', status }),
   });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
@@ -105,5 +105,16 @@ describe('AtelierForm — formulaire avancé', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Rareté invalide');
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('Exposition non pleine (status HAND retourné) → redirige vers /exposition (issue #104)', async () => {
+    mockFetchOk('HAND');
+    render(<AtelierForm categories={CATEGORIES} />);
+
+    await userEvent.type(screen.getByLabelText('Titre du projet'), 'Etagère');
+    await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Bricolage');
+    await userEvent.click(screen.getByRole('button', { name: 'Invoquer la carte' }));
+
+    expect(push).toHaveBeenCalledWith('/exposition');
   });
 });

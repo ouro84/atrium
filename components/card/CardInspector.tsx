@@ -161,7 +161,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
 
       {/* Drawer */}
       <aside
-        className="fixed inset-y-0 right-0 z-[40] flex w-full max-w-md flex-col bg-void shadow-xl"
+        className="fixed inset-y-0 right-0 z-[40] flex w-full max-w-md flex-col bg-void shadow-xl md:max-w-2xl"
         role="complementary"
         aria-label={`Inspecteur : ${card.name_base}`}
       >

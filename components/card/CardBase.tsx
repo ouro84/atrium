@@ -151,15 +151,6 @@ export function CardBase({
       {/* Art zone */}
       <div className={[styles.artZone, (isHolo || isHoloSupreme) ? styles.holoShimmer : ''].filter(Boolean).join(' ')}>
         {imageUrl && <img src={imageUrl} alt="" className={styles.artImage} />}
-        {isDeck && (
-          <span className={styles.frozenBadge} aria-hidden="true">
-            <svg width="8" height="8" viewBox="0 0 24 24" fill="none">
-              <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="2.4" />
-              <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" strokeWidth="2.4" />
-            </svg>
-            Gelé
-          </span>
-        )}
         <span className={styles.stageBadge} aria-hidden="true">
           {STAGE_LABELS[stage]}
         </span>
