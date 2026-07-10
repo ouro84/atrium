@@ -10,8 +10,8 @@ import mockCards from '../scripts/dev-mock/mock-cards.json';
 const NO_STEPS_INDEX = mockCards.findIndex(f => f.steps.length === 0);
 const WITH_STEPS_INDEX = mockCards.findIndex(f => f.steps.length > 0);
 
-function forceFixtureIndex(index: number) {
-  vi.spyOn(Math, 'random').mockReturnValue(index / mockCards.length);
+function forceFixtureIndex(index: number, poolSize = mockCards.length) {
+  vi.spyOn(Math, 'random').mockReturnValue(index / poolSize);
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -28,7 +28,9 @@ describe('createMockCardRecord', () => {
       ],
     });
 
-    const res = await createMockCardRecord(client as unknown as Parameters<typeof createMockCardRecord>[0], 'user-1');
+    const res = await createMockCardRecord(
+      client as unknown as Parameters<typeof createMockCardRecord>[0], 'user-1', 'Bricolage', 'FIRE'
+    );
 
     expect(res).toEqual({ cardId: 'mock-card-1', status: 'HAND' });
   });
@@ -44,9 +46,50 @@ describe('createMockCardRecord', () => {
       ],
     });
 
-    const res = await createMockCardRecord(client as unknown as Parameters<typeof createMockCardRecord>[0], 'user-1');
+    const res = await createMockCardRecord(
+      client as unknown as Parameters<typeof createMockCardRecord>[0], 'user-1', 'Bricolage', 'FIRE'
+    );
 
     expect(res).toEqual({ cardId: 'mock-card-2', status: 'DECK' });
+  });
+
+  it('la carte insérée porte le type (catégorie) et la catégorie soumis par l’utilisateur, pas ceux du fixture', async () => {
+    forceFixtureIndex(NO_STEPS_INDEX);
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'mock-card-5' }, error: null },
+        { data: [{ id: 'q1', sequence_order: 1 }], error: null },
+        { error: null },
+      ],
+    });
+
+    await createMockCardRecord(
+      client as unknown as Parameters<typeof createMockCardRecord>[0], 'user-1', 'Jardinage', 'PLANT'
+    );
+
+    const cardsBuilder = client.from('cards');
+    expect(cardsBuilder.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'PLANT', category: 'Jardinage' })
+    );
+  });
+
+  it('rareté forcée → pioche le fixture de cette rareté (déterministe, un seul fixture par rareté)', async () => {
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'mock-card-6' }, error: null },
+        { data: [{ id: 'q1', sequence_order: 1 }], error: null },
+        { error: null },
+      ],
+    });
+
+    await createMockCardRecord(
+      client as unknown as Parameters<typeof createMockCardRecord>[0], 'user-1', 'Bricolage', 'FIRE', 'LR'
+    );
+
+    const cardsBuilder = client.from('cards');
+    expect(cardsBuilder.insert).toHaveBeenCalledWith(expect.objectContaining({ rarity: 'LR' }));
   });
 
   it('fixture avec sous-étapes → insert quest_steps entre quêtes et matériaux', async () => {
@@ -66,7 +109,9 @@ describe('createMockCardRecord', () => {
       ],
     });
 
-    const res = await createMockCardRecord(client as unknown as Parameters<typeof createMockCardRecord>[0], 'user-1');
+    const res = await createMockCardRecord(
+      client as unknown as Parameters<typeof createMockCardRecord>[0], 'user-1', 'Bricolage', 'FIRE'
+    );
 
     expect(res).toEqual({ cardId: 'mock-card-3', status: 'HAND' });
     expect(client.from).toHaveBeenCalledWith('quest_steps');
@@ -78,7 +123,9 @@ describe('createMockCardRecord', () => {
       responses: [{ count: 0 }, { data: null, error: { message: 'x' } }],
     });
 
-    const res = await createMockCardRecord(client as unknown as Parameters<typeof createMockCardRecord>[0], 'user-1');
+    const res = await createMockCardRecord(
+      client as unknown as Parameters<typeof createMockCardRecord>[0], 'user-1', 'Bricolage', 'FIRE'
+    );
 
     expect(res).toEqual({ error: 'Mock : insert carte échoué' });
   });
@@ -93,7 +140,9 @@ describe('createMockCardRecord', () => {
       ],
     });
 
-    const res = await createMockCardRecord(client as unknown as Parameters<typeof createMockCardRecord>[0], 'user-1');
+    const res = await createMockCardRecord(
+      client as unknown as Parameters<typeof createMockCardRecord>[0], 'user-1', 'Bricolage', 'FIRE'
+    );
 
     expect(res).toEqual({ error: 'Mock : insert quêtes échoué' });
     expect(client.from).toHaveBeenCalledWith('cards');

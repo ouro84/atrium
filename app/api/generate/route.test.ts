@@ -209,22 +209,31 @@ describe('POST /api/generate', () => {
       vi.unstubAllEnvs();
     });
 
-    it('GENERATE_MOCK_MODE=true → délègue à createMockCardRecord, jamais createCardRecord ni la résolution catégorie', async () => {
+    it('GENERATE_MOCK_MODE=true → délègue à createMockCardRecord (type/catégorie résolus), jamais createCardRecord', async () => {
       process.env.GENERATE_MOCK_MODE = 'true';
-      useSupabase(makeSupabase({ user: USER }));
+      useSupabase(makeSupabase({ user: USER, responses: [{ data: { element: 'FIRE' }, error: null }] }));
 
       const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
 
       expect(res.status).toBe(201);
       expect(await res.json()).toEqual({ cardId: 'mock-1', status: 'HAND' });
-      expect(createMockCardRecord).toHaveBeenCalledWith(expect.anything(), 'user-1');
+      expect(createMockCardRecord).toHaveBeenCalledWith(expect.anything(), 'user-1', 'Bricolage', 'FIRE', undefined);
       expect(createCardRecord).not.toHaveBeenCalled();
+    });
+
+    it('rareté forcée (Options avancées) → transmise à createMockCardRecord', async () => {
+      process.env.GENERATE_MOCK_MODE = 'true';
+      useSupabase(makeSupabase({ user: USER, responses: [{ data: { element: 'FIRE' }, error: null }] }));
+
+      await POST(req({ title: 'Etagère', category: 'Bricolage', rarity: 'LR' }));
+
+      expect(createMockCardRecord).toHaveBeenCalledWith(expect.anything(), 'user-1', 'Bricolage', 'FIRE', 'LR');
     });
 
     it('createMockCardRecord en erreur → 500', async () => {
       process.env.GENERATE_MOCK_MODE = 'true';
       (createMockCardRecord as unknown as Mock).mockResolvedValue({ error: 'Mock : insert carte échoué' });
-      useSupabase(makeSupabase({ user: USER }));
+      useSupabase(makeSupabase({ user: USER, responses: [{ data: { element: 'FIRE' }, error: null }] }));
 
       const res = await POST(req({ title: 'Etagère', category: 'Bricolage' }));
 

@@ -7,6 +7,7 @@
 // d'évaluer le rendu holo/holo-suprême sans consommer de quota LLM/image.
 import mockCards from '@/scripts/dev-mock/mock-cards.json';
 import type { createClient } from '@/lib/supabase/server';
+import type { CardType, CardRarity } from '@/types';
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -14,8 +15,18 @@ export type MockCardResult =
   | { cardId: string; status: 'HAND' | 'DECK' }
   | { error: string };
 
-export async function createMockCardRecord(supabase: SupabaseClient, userId: string): Promise<MockCardResult> {
-  const fixture = mockCards[Math.floor(Math.random() * mockCards.length)];
+export async function createMockCardRecord(
+  supabase: SupabaseClient,
+  userId: string,
+  category: string,
+  element: CardType,
+  rarity?: CardRarity
+): Promise<MockCardResult> {
+  // Respecte la rareté forcée par l'utilisateur (Options avancées) si fournie —
+  // un seul fixture par rareté, donc le tirage devient déterministe dans ce cas.
+  const candidates = rarity ? mockCards.filter(f => f.card.rarity === rarity) : mockCards;
+  const pool = candidates.length > 0 ? candidates : mockCards;
+  const fixture = pool[Math.floor(Math.random() * pool.length)];
 
   // Même règle RG-01a que createCardRecord (lib/card-creation.ts).
   const { count: handCount } = await supabase
@@ -26,7 +37,7 @@ export async function createMockCardRecord(supabase: SupabaseClient, userId: str
 
   const { data: card, error: cardError } = await supabase
     .from('cards')
-    .insert({ ...fixture.card, status, user_id: userId })
+    .insert({ ...fixture.card, type: element, category, status, user_id: userId })
     .select()
     .single();
   if (cardError || !card) return { error: 'Mock : insert carte échoué' };

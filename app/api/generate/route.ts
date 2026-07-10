@@ -69,17 +69,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Non authentifié' }, { status: 401 });
   }
 
-  // Mode mock dev (jamais actif en build de prod, cf. NODE_ENV) : ignore
-  // entièrement Gemini/image-gen et duplique un fixture réel (scripts/dev-mock)
-  // pour rejouer le reveal gratuitement quand le quota LLM/image est épuisé.
-  if (process.env.GENERATE_MOCK_MODE === 'true' && process.env.NODE_ENV !== 'production') {
-    const mockResult = await createMockCardRecord(supabase, userId);
-    if ('error' in mockResult) {
-      return NextResponse.json({ error: mockResult.error }, { status: 500 });
-    }
-    return NextResponse.json({ cardId: mockResult.cardId, status: mockResult.status }, { status: 201 });
-  }
-
   // Résout catégorie → élément AVANT tout appel LLM (RG-04c, issue #35).
   const { data: categoryRow, error: categoryError } = await supabase
     .from('categories')
@@ -96,6 +85,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Catégorie invalide' }, { status: 400 });
   }
   const element = (categoryRow as { element: CardType }).element;
+
+  // Mode mock dev (jamais actif en build de prod, cf. NODE_ENV) : ignore
+  // entièrement Gemini/image-gen et duplique un fixture (scripts/dev-mock)
+  // pour rejouer le reveal gratuitement quand le quota LLM/image est épuisé.
+  // Respecte le type (catégorie choisie) et la rareté forcée si fournis.
+  if (process.env.GENERATE_MOCK_MODE === 'true' && process.env.NODE_ENV !== 'production') {
+    const mockResult = await createMockCardRecord(supabase, userId, category.trim(), element, opts.rarity ?? undefined);
+    if ('error' in mockResult) {
+      return NextResponse.json({ error: mockResult.error }, { status: 500 });
+    }
+    return NextResponse.json({ cardId: mockResult.cardId, status: mockResult.status }, { status: 201 });
+  }
 
   // Smoke test prod (issue #58) : force SMOKE_TEST_MODEL pour CETTE requête.
   const smokeToken = process.env.SMOKE_TEST_TOKEN;
