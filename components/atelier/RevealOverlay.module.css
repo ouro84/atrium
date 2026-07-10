@@ -103,20 +103,25 @@
   text-transform: uppercase;
   text-align: center;
   white-space: nowrap;
-  /* Un seul text-shadow, flou modéré : à scale ~9 un flou large (28px) se
-     recalcule sur une zone énorme à chaque frame — coût réel de repaint,
-     pas juste une histoire de machine lente. will-change promeut l'élément
-     sur son propre calque dès le départ (évite un repaint tardif au 1er frame). */
+  /* Un seul text-shadow, flou modéré. will-change promeut l'élément sur son
+     propre calque dès le départ (évite un repaint tardif au 1er frame). */
   text-shadow: 0 2px 10px oklch(0 0 0 / 0.55);
   pointer-events: none;
   will-change: transform, opacity;
-  animation: bannerImpact 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Durée alignée sur FLIP_MS (RevealOverlay.tsx) : le flip n'est déclenché
+     qu'une fois cette animation terminée, pour ne pas être caché dessous
+     pendant que le bandeau est encore géant à l'écran. */
+  animation: bannerImpact 1300ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Échelle max ramenée de x9 à x4.2 : au-delà, le calque rasterisé (texte
+   scalé à la taille de l'écran) devient trop lourd à recomposer à chaque
+   frame sur du matériel modeste — le vrai coût du lag, indépendant du
+   text-shadow déjà allégé plus haut. */
 @keyframes bannerImpact {
   0%   { transform: translate(-50%, -50%) scale(0.05) rotate(-10deg); opacity: 0; }
-  35%  { transform: translate(-50%, -50%) scale(9) rotate(4deg); opacity: 1; }
-  55%  { transform: translate(-50%, -50%) scale(7.5) rotate(-2deg); opacity: 1; }
+  35%  { transform: translate(-50%, -50%) scale(4.2) rotate(4deg); opacity: 1; }
+  55%  { transform: translate(-50%, -50%) scale(3.6) rotate(-2deg); opacity: 1; }
   100% { transform: translate(-50%, -50%) translate(22vw, -30vh) scale(0.9) rotate(-6deg); opacity: 1; }
 }
 

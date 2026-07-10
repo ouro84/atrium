@@ -14,7 +14,10 @@ export const MESSAGE_STEP_MAX_MS = 4000;
 export const SKELETON_AT_MS = 3000;
 export const AURA_AT_MS = 8000;
 export const BANNER_AT_MS = 13000;
-export const FLIP_MS = 900;
+// Doit couvrir la durée de l'animation du bandeau de rareté (bannerImpact,
+// RevealOverlay.module.css) : sinon le flip démarre pendant que le bandeau
+// est encore géant à l'écran et le cache visuellement (issue #125, feedback).
+export const FLIP_MS = 1300;
 
 export type GenerateResponse =
   | { cardId: string; status: 'HAND' | 'DECK' }
