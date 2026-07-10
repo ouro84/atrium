@@ -71,9 +71,18 @@
 
 /* Choc à l'impact (shake + halo) — porté par .cardSlot, PAS par .flipCard qui
    porte déjà le rotateY(...) du flip : les deux transforms cohabiteraient sur
-   la même propriété sinon. */
+   la même propriété sinon.
+   Le raccourci `animation` ne fusionne PAS entre deux classes : il est posé
+   ici en plus de skeletonFadeIn (jamais fusionné avec, remplacé) — sans
+   reprendre skeletonFadeIn dans la même déclaration, l'opacité retombait à 0
+   (état de base de .cardSlot) pile au moment du reveal, rendant la carte
+   invisible (issue #125, feedback). skeletonFadeIn est terminée depuis
+   longtemps à ce stade (~13s après SKELETON_AT_MS=3s) : la rejouer ici est
+   sans effet visible, juste une garantie que l'opacité reste bien à 1. */
 .cardSlotImpact {
-  animation: revealShake 900ms ease-in-out;
+  animation:
+    skeletonFadeIn 400ms ease-out forwards,
+    revealShake 900ms ease-in-out;
   box-shadow: 0 0 40px 8px var(--halo-color, transparent);
   border-radius: 10px;
 }
