@@ -6,6 +6,7 @@ import { CardBase } from '@/components/card/CardBase';
 import { CardInspector } from '@/components/card/CardInspector';
 import { getStage } from '@/lib/card-evolution';
 import { VALID_RARITIES } from '@/lib/gemini';
+import type { CardStats } from '@/lib/stats';
 import type { Card, Quest, Material } from '@/types';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
@@ -35,7 +36,9 @@ function sortCards(cards: CardFull[], sortKey: SortKey): CardFull[] {
   return sorted;
 }
 
-export function PantheonClient({ initialCards }: { initialCards: CardFull[] }) {
+const RARITY_ORDER_BADGES = ['SR', 'SSR', 'UR', 'LR'] as const;
+
+export function PantheonClient({ initialCards, stats }: { initialCards: CardFull[]; stats: CardStats }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>('archived_desc');
   const [filterCategory, setFilterCategory] = useState(ALL_CATEGORIES);
@@ -66,6 +69,14 @@ export function PantheonClient({ initialCards }: { initialCards: CardFull[] }) {
           <span className="font-mono text-xs text-muted">
             {initialCards.length} carte{initialCards.length > 1 ? 's' : ''} terminée{initialCards.length > 1 ? 's' : ''}
           </span>
+        </div>
+
+        <div className="mb-6 flex flex-wrap gap-3">
+          {RARITY_ORDER_BADGES.map(r => (
+            <span key={r} className="rounded-md border border-surface-raised bg-surface px-2.5 py-1 text-xs text-muted">
+              <span className="font-mono font-semibold text-ink">{stats.byRarity[r]}</span> {r}
+            </span>
+          ))}
         </div>
 
         <div className="mb-8 flex flex-wrap items-center gap-3">

@@ -10,6 +10,9 @@ function admin(): SupabaseClient {
 export type SeedCard = {
   name_base: string;
   status: 'DECK' | 'HAND' | 'ARCHIVED';
+  rarity: 'SR' | 'SSR' | 'UR' | 'LR';
+  category: string | null;
+  hp: number;
 };
 
 export async function getUserIdByEmail(email: string): Promise<string> {
@@ -27,8 +30,9 @@ async function insertCard(userId: string, overrides: Partial<SeedCard>): Promise
       user_id: userId,
       status: overrides.status ?? 'DECK',
       type: 'METAL',
-      rarity: 'SR',
-      hp: 10,
+      rarity: overrides.rarity ?? 'SR',
+      category: overrides.category ?? null,
+      hp: overrides.hp ?? 10,
       image_prompt_base: 'a metal creature',
       name_base: overrides.name_base ?? 'Carte e2e',
       lore_base: 'Générée pour les tests e2e.',
@@ -83,9 +87,22 @@ export async function seedCardWithSteps(userId: string): Promise<string> {
 
 export async function seedArchivedCard(
   userId: string,
-  opts: { name: string; questsTotal: number; questsCompleted: number }
+  opts: {
+    name: string;
+    questsTotal: number;
+    questsCompleted: number;
+    rarity?: 'SR' | 'SSR' | 'UR' | 'LR';
+    category?: string | null;
+    hp?: number;
+  }
 ): Promise<string> {
-  const cardId = await insertCard(userId, { name_base: opts.name, status: 'ARCHIVED' });
+  const cardId = await insertCard(userId, {
+    name_base: opts.name,
+    status: 'ARCHIVED',
+    rarity: opts.rarity,
+    category: opts.category,
+    hp: opts.hp,
+  });
   const rows = Array.from({ length: opts.questsTotal }, (_, i) => ({
     card_id: cardId,
     title: `Étape ${i + 1}`,

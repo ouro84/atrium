@@ -1,6 +1,7 @@
 // app/pantheon/page.tsx
 import { createClient } from '@/lib/supabase/server';
 import { PantheonClient } from '@/components/card/PantheonClient';
+import { computeCardStats } from '@/lib/stats';
 import type { Card, Quest, QuestStep, Material } from '@/types';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
@@ -69,5 +70,5 @@ export default async function PantheonPage() {
     );
   }
 
-  return <PantheonClient initialCards={cards} />;
+  return <PantheonClient initialCards={cards} stats={computeCardStats(cards)} />;
 }

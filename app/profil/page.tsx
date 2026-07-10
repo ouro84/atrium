@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { IdentiteClient } from '@/components/profil/IdentiteClient';
 import { ReferentielsClient } from '@/components/profil/ReferentielsClient';
+import { StatsClient } from '@/components/profil/StatsClient';
+import { computeCardStats } from '@/lib/stats';
 import type { Category } from '@/types';
 
 export default async function ProfilPage() {
@@ -14,17 +16,22 @@ export default async function ProfilPage() {
     throw new Error('Non authentifié');
   }
 
-  const [{ data: categories, error: categoriesError }, archivedResult, activeResult] = await Promise.all([
+  const [{ data: categories, error: categoriesError }, archivedResult, activeResult, statsCardsResult] = await Promise.all([
     supabase.from('categories').select('*').order('name'),
     supabase.from('cards').select('*', { count: 'exact', head: true }).eq('status', 'ARCHIVED'),
     supabase.from('categories').select('*', { count: 'exact', head: true }).eq('is_active', true),
+    supabase.from('cards').select('status, rarity, hp, category'),
   ]);
 
   if (categoriesError) {
     throw new Error(categoriesError.message);
   }
+  if (statsCardsResult.error) {
+    throw new Error(statsCardsResult.error.message);
+  }
 
   const metadata = (user.user_metadata ?? {}) as { first_name?: string; last_name?: string };
+  const stats = computeCardStats(statsCardsResult.data ?? []);
 
   return (
     <div className="mx-auto flex max-w-page flex-col gap-12 px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
@@ -38,6 +45,11 @@ export default async function ProfilPage() {
           archivedCount={archivedResult.count ?? 0}
           activeCategoriesCount={activeResult.count ?? 0}
         />
+      </div>
+
+      <div role="region" aria-label="Statistiques">
+        <h2 className="font-display mb-6 text-lg font-semibold text-ink">Statistiques</h2>
+        <StatsClient stats={stats} />
       </div>
 
       <div>
