@@ -576,3 +576,14 @@ describe('CardInspector — bouton "Régénérer toute la carte" (issue #107)', 
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe('CardInspector — rendu holo enrichi (issue #111)', () => {
+  it('active richEffects sur la CardBase recto', () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1' })];
+    renderWithToast(
+      <CardInspector card={{ ...CARD, rarity: 'UR' }} quests={quests} materials={[]} onClose={vi.fn()} />
+    );
+    const article = screen.getAllByRole('article', { hidden: true })[0];
+    expect(article.className).toMatch(/_richHolo_/);
+  });
+});
