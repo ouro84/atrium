@@ -4,7 +4,7 @@
 // clavier, bloc attaque 2 conditionnel, skeleton (état loading), attrs data-*.
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, act } from '@testing-library/react';
+import { render, screen, cleanup, act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { CardBase, CardBaseSkeleton } from './CardBase';
@@ -242,7 +242,46 @@ describe('CardBase — habillage holo/holo-suprême par rareté (indépendant du
     const article = screen.getByRole('article', { hidden: true });
     expect(article.className).not.toMatch(/holoShimmer/);
   });
+
+  it('pointermove en contexte richEffects LR pose --foil-x/--foil-y en plus de --tilt-x/--tilt-y', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+    render(
+      <CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />
+    );
+    const article = screen.getByRole('article', { hidden: true });
+    fireEventPointerMove(article, 60, 40, 200, 100);
+    expect(article.style.getPropertyValue('--foil-x')).not.toBe('');
+    expect(article.style.getPropertyValue('--foil-y')).not.toBe('');
+    vi.unstubAllGlobals();
+  });
+
+  it('clic sur une carte UR/LR en richEffects déclenche un pulse (classe temporaire)', () => {
+    vi.useFakeTimers();
+    render(
+      <CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />
+    );
+    const article = screen.getByRole('article', { hidden: true });
+    fireEvent.click(article);
+    expect(article.className).toMatch(/pulse/);
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(article.className).not.toMatch(/pulse/);
+    vi.useRealTimers();
+  });
+
+  it('clic sur une carte SR (pas de shine) ne déclenche jamais de pulse', () => {
+    render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />);
+    const article = screen.getByRole('article', { hidden: true });
+    fireEvent.click(article);
+    expect(article.className).not.toMatch(/pulse/);
+  });
 });
+
+function fireEventPointerMove(el: Element, clientX: number, clientY: number, width: number, height: number) {
+  vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+    left: 0, top: 0, width, height, right: width, bottom: height, x: 0, y: 0, toJSON() {},
+  } as DOMRect);
+  fireEvent.pointerMove(el, { clientX, clientY });
+}
 
 describe('CardBase — flash d\'évolution au changement de stade (issue #109)', () => {
   afterEach(() => {
