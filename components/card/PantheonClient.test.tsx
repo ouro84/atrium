@@ -11,10 +11,16 @@ vi.mock('@/lib/actions', () => ({
   toggleQuest: vi.fn(),
   toggleQuestStep: vi.fn(),
   regenerateCardImage: vi.fn(),
+  regenerateCard: vi.fn(),
 }));
 
 import { PantheonClient } from './PantheonClient';
+import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material } from '@/types';
+
+function renderWithToast(ui: React.ReactElement) {
+  return render(<ToastProvider>{ui}</ToastProvider>);
+}
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
 
@@ -46,12 +52,12 @@ afterEach(() => cleanup());
 
 describe('PantheonClient', () => {
   it('compteur de cartes terminées (pluriel)', () => {
-    render(<PantheonClient initialCards={[makeCard('c1', 'Alpha'), makeCard('c2', 'Beta')]} />);
+    renderWithToast(<PantheonClient initialCards={[makeCard('c1', 'Alpha'), makeCard('c2', 'Beta')]} />);
     expect(screen.getByText('2 cartes terminées')).toBeInTheDocument();
   });
 
   it('clic sur une carte ouvre l’inspecteur, fermeture le retire', async () => {
-    render(<PantheonClient initialCards={[makeCard('c1', 'Alpha')]} />);
+    renderWithToast(<PantheonClient initialCards={[makeCard('c1', 'Alpha')]} />);
 
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
 

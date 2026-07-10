@@ -7,11 +7,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn() }));
+vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn(), regenerateCard: vi.fn() }));
 
 import { CardBase } from './CardBase';
 import { CardInspector } from './CardInspector';
+import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material } from '@/types';
+
+function renderWithToast(ui: React.ReactElement) {
+  return render(<ToastProvider>{ui}</ToastProvider>);
+}
 
 function makeCard(overrides: Partial<Card> = {}): Card {
   return {
@@ -66,7 +71,7 @@ describe('CardInspector — a11y (N-02)', () => {
   const CARD = makeCard();
 
   it('région complémentaire nommée + bouton fermer accessible', () => {
-    render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
     expect(screen.getByRole('complementary', { name: /Inspecteur/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: "Fermer l'inspecteur" })).toBeInTheDocument();
   });
@@ -75,18 +80,18 @@ describe('CardInspector — a11y (N-02)', () => {
     const quests: Quest[] = [
       { id: 'q1', card_id: 'c1', title: 'Poncer', instruction_details: 'D', sequence_order: 1, is_completed: false },
     ];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
     expect(screen.getByRole('checkbox', { name: 'Poncer' })).toBeInTheDocument();
   });
 
   it('les listes quêtes/matériaux exposent role=list', () => {
     const materials: Material[] = [{ id: 'm1', card_id: 'c1', name: 'Vis', quantity: '20', is_acquired: false }];
-    render(<CardInspector card={CARD} quests={[]} materials={materials} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={materials} onClose={vi.fn()} />);
     expect(screen.getAllByRole('list').length).toBeGreaterThanOrEqual(2);
   });
 
   it('le déclencheur de flip est un bouton nommé avec aria-pressed', () => {
-    render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
     const flipBtn = screen.getByRole('button', { name: 'Retourner la carte' });
     expect(flipBtn).toHaveAttribute('aria-pressed', 'false');
   });
@@ -103,7 +108,7 @@ describe('CardInspector — a11y (N-02)', () => {
         steps: [{ id: 's1', quest_id: 'q1', sequence_order: 1, label: 'Poncer le bord', is_completed: false }],
       },
     ];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
     expect(screen.getByRole('checkbox', { name: 'Poncer le bord' })).toBeInTheDocument();
   });
 });

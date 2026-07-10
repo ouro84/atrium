@@ -15,7 +15,18 @@ vi.mock('@/lib/image-gen', () => ({ generateCardImage }));
 const { uploadCardImage } = vi.hoisted(() => ({ uploadCardImage: vi.fn() }));
 vi.mock('@/lib/image-storage', () => ({ uploadCardImage }));
 
-import { pickCard, pauseCard, toggleQuest, toggleQuestStep, deleteCard, regenerateCardImage } from '@/lib/actions';
+const { createCardRecord } = vi.hoisted(() => ({ createCardRecord: vi.fn() }));
+vi.mock('@/lib/card-creation', () => ({ createCardRecord }));
+
+import {
+  pickCard,
+  pauseCard,
+  toggleQuest,
+  toggleQuestStep,
+  deleteCard,
+  regenerateCardImage,
+  regenerateCard,
+} from '@/lib/actions';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
@@ -164,7 +175,10 @@ describe('toggleQuest (progression + auto-archive)', () => {
     const res = await toggleQuest('quest-3', 'card-1', true);
 
     expect(res).toEqual({});
-    expect(client._builder.update).toHaveBeenCalledWith({ status: 'ARCHIVED' });
+    expect(client._builder.update).toHaveBeenCalledWith({
+      status: 'ARCHIVED',
+      archived_at: expect.any(String),
+    });
     expect(revalidatePath).toHaveBeenCalledWith('/pantheon');
     expect(revalidatePath).toHaveBeenCalledWith('/reserve');
     expect(revalidatePath).toHaveBeenCalledWith('/exposition');
@@ -268,7 +282,10 @@ describe('toggleQuestStep (sous-étapes — RG-07, issue #23)', () => {
 
     expect(res).toEqual({});
     expect(client._builder.update).toHaveBeenCalledWith({ is_completed: true });
-    expect(client._builder.update).toHaveBeenCalledWith({ status: 'ARCHIVED' });
+    expect(client._builder.update).toHaveBeenCalledWith({
+      status: 'ARCHIVED',
+      archived_at: expect.any(String),
+    });
     expect(revalidatePath).toHaveBeenCalledWith('/pantheon');
     expect(revalidatePath).toHaveBeenCalledWith('/exposition');
   });
@@ -458,5 +475,138 @@ describe('regenerateCardImage — retry manuel par stade (issue #25)', () => {
 
     expect(res).toEqual({ error: 'Non authentifié' });
     expect(generateCardImage).not.toHaveBeenCalled();
+  });
+});
+
+describe('regenerateCard (issue #107 — régénération complète, 0 quête cochée)', () => {
+  const cardRow = {
+    category: 'Bricolage',
+    origin_title: 'Etagère',
+    origin_rarity_override: null,
+    origin_duration_hours: null,
+    origin_comment: null,
+    user_id: 'user-1',
+  };
+
+  beforeEach(() => {
+    createCardRecord.mockReset();
+  });
+
+  it('succès : 0 quête cochée, catégorie active, delete + createCardRecord OK → revalide', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: cardRow, error: null }, // fetch card
+        { count: 0 }, // completed quests
+        { data: { element: 'EARTH' }, error: null }, // category lookup
+        { error: null, count: 1 }, // delete cards
+      ],
+    });
+    useSupabase(client);
+    createCardRecord.mockResolvedValue({ cardId: 'card-2', status: 'HAND' });
+
+    const res = await regenerateCard('card-1');
+
+    expect(res).toEqual({});
+    expect(createCardRecord).toHaveBeenCalledWith(client, 'user-1', 'Etagère', 'Bricolage', 'EARTH', {
+      rarity: null,
+      durationHours: null,
+      comment: null,
+    });
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
+    expect(revalidatePath).toHaveBeenCalledWith('/reserve');
+  });
+
+  it('refuse si au moins une quête est cochée', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [{ data: cardRow, error: null }, { count: 1 }],
+    });
+    useSupabase(client);
+
+    const res = await regenerateCard('card-1');
+
+    expect(res.error).toBe('Impossible de régénérer : au moins une quête est déjà cochée.');
+    expect(createCardRecord).not.toHaveBeenCalled();
+  });
+
+  it('refuse si origin_title absent (carte pré-migration)', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [{ data: { ...cardRow, origin_title: null }, error: null }],
+    });
+    useSupabase(client);
+
+    const res = await regenerateCard('card-1');
+
+    expect(res.error).toBe('Cette carte a été créée avant la fonctionnalité de régénération.');
+    expect(createCardRecord).not.toHaveBeenCalled();
+  });
+
+  it('refuse si catégorie introuvable/désactivée', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: cardRow, error: null },
+        { count: 0 },
+        { data: null, error: null }, // category lookup vide
+      ],
+    });
+    useSupabase(client);
+
+    const res = await regenerateCard('card-1');
+
+    expect(res.error).toBe("Catégorie d'origine introuvable ou désactivée.");
+    expect(createCardRecord).not.toHaveBeenCalled();
+  });
+
+  it('erreur de suppression → erreur, createCardRecord jamais appelé', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: cardRow, error: null },
+        { count: 0 },
+        { data: { element: 'EARTH' }, error: null },
+        { error: { message: 'boom' }, count: null },
+      ],
+    });
+    useSupabase(client);
+
+    const res = await regenerateCard('card-1');
+
+    expect(res.error).toBe('Erreur base de données (suppression)');
+    expect(createCardRecord).not.toHaveBeenCalled();
+  });
+
+  it('createCardRecord échoue → erreur transmise', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: cardRow, error: null },
+        { count: 0 },
+        { data: { element: 'EARTH' }, error: null },
+        { error: null, count: 1 },
+      ],
+    });
+    useSupabase(client);
+    createCardRecord.mockResolvedValue({
+      error: 'Génération échouée après 2 tentatives. Réessaie dans quelques secondes.',
+      step: 'llm',
+    });
+
+    const res = await regenerateCard('card-1');
+
+    expect(res.error).toBe('Génération échouée après 2 tentatives. Réessaie dans quelques secondes.');
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('sans session → Non authentifié, aucune requête', async () => {
+    const client = makeSupabase({ user: null });
+    useSupabase(client);
+
+    const res = await regenerateCard('card-1');
+
+    expect(res).toEqual({ error: 'Non authentifié' });
+    expect(client.from).not.toHaveBeenCalled();
   });
 });

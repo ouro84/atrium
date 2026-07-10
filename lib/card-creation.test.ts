@@ -60,7 +60,7 @@ describe('createCardRecord', () => {
     (generateCard as unknown as Mock).mockRejectedValue(new Error('LLM down'));
     const client = makeSupabase({});
 
-    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    const res = await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
 
     expect(res).toEqual({ error: expect.stringContaining('Génération échouée'), step: 'llm' });
     expect(client.from).not.toHaveBeenCalled();
@@ -71,7 +71,7 @@ describe('createCardRecord', () => {
       responses: [{ count: 0 }, { data: null, error: { message: 'x' } }],
     });
 
-    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    const res = await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
 
     expect(res).toEqual({ error: 'Erreur base de données (carte)', step: 'card' });
   });
@@ -86,7 +86,7 @@ describe('createCardRecord', () => {
       ],
     });
 
-    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {
+    const res = await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {
       rarity: 'UR',
       durationHours: 5,
       comment: 'contexte',
@@ -117,7 +117,7 @@ describe('createCardRecord', () => {
       ],
     });
 
-    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    const res = await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
 
     expect(res).toEqual({ cardId: 'card-1', status: 'DECK' });
   });
@@ -132,7 +132,7 @@ describe('createCardRecord', () => {
       ],
     });
 
-    await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
 
     expect(client._builder.insert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -153,7 +153,7 @@ describe('createCardRecord', () => {
       ],
     });
 
-    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    const res = await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
 
     expect(res).toEqual({ error: 'Erreur base de données (quêtes)', step: 'quests' });
     expect(client._builder.delete).toHaveBeenCalled();
@@ -170,7 +170,7 @@ describe('createCardRecord', () => {
       ],
     });
 
-    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    const res = await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
 
     expect(res).toEqual({ error: 'Erreur base de données (matériaux)', step: 'materials' });
     expect(client._builder.delete).toHaveBeenCalled();
@@ -201,7 +201,7 @@ describe('createCardRecord', () => {
       ],
     });
 
-    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    const res = await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
 
     expect(res).toEqual({ cardId: 'card-1', status: 'HAND' });
     expect(client._builder.insert).toHaveBeenCalledWith([
@@ -232,7 +232,7 @@ describe('createCardRecord', () => {
       ],
     });
 
-    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    const res = await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
 
     expect(res).toEqual({ error: 'Erreur base de données (sous-étapes)', step: 'quest_steps' });
     expect(client._builder.delete).toHaveBeenCalled();
@@ -248,7 +248,7 @@ describe('createCardRecord', () => {
       ],
     });
 
-    await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {}, ['gemini-3.1-flash-lite']);
+    await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {}, ['gemini-3.1-flash-lite']);
 
     expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', {}, ['gemini-3.1-flash-lite']);
   });
@@ -265,7 +265,7 @@ describe('createCardRecord', () => {
       ],
     });
 
-    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    const res = await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
     expect(generateAndStoreCardImages).not.toHaveBeenCalled(); // différé (issue #94)
 
     await runDeferredAfterTask();
@@ -290,7 +290,7 @@ describe('createCardRecord', () => {
       ],
     });
 
-    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    const res = await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
     await runDeferredAfterTask();
 
     expect(res).toEqual({ cardId: 'card-1', status: 'HAND' });
