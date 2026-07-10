@@ -16,11 +16,18 @@ export interface CardImagePoll {
 export function useCardImagePoll(cardId: string | null): CardImagePoll {
   const [card, setCard] = useState<Card | null>(null);
   const [ready, setReady] = useState(false);
+  const [trackedCardId, setTrackedCardId] = useState(cardId);
   const skippedRef = useRef(false);
 
-  useEffect(() => {
+  // Reset synchrone pendant le rendu (pas dans l'effet, qui déclencherait des
+  // renders en cascade — même pattern que viewStage dans CardInspector.tsx).
+  if (cardId !== trackedCardId) {
+    setTrackedCardId(cardId);
     setCard(null);
     setReady(false);
+  }
+
+  useEffect(() => {
     if (!cardId) return;
 
     skippedRef.current = false;
