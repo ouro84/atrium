@@ -3,7 +3,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { CardBase } from '@/components/card/CardBase';
+import { PendingCardArt } from '@/components/card/PendingCardArt';
 import { getStage } from '@/lib/card-evolution';
 import { exposeCardAction, deleteCardAction } from '@/lib/reserve-actions';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -93,7 +93,7 @@ export function ReserveClient({
   function renderCard(card: CardWithProgress) {
     return (
       <li key={card.id} className="flex flex-col gap-3">
-        <CardBase
+        <PendingCardArt
           card={card}
           questsCompleted={card.questsCompleted}
           questsTotal={card.questsTotal}

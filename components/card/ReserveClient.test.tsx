@@ -9,6 +9,9 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
 vi.mock('@/lib/reserve-actions', () => ({ exposeCardAction: vi.fn(), deleteCardAction: vi.fn() }));
+vi.mock('./useCardImagePoll', () => ({
+  useCardImagePoll: () => ({ ready: true, card: null, skip: vi.fn() }),
+}));
 
 import { ReserveClient } from './ReserveClient';
 import { exposeCardAction } from '@/lib/reserve-actions';
