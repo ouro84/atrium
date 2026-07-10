@@ -63,13 +63,24 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
     router.push(status === 'HAND' ? '/exposition' : '/reserve');
   }
 
+  function handleOverlaySkip(status: 'HAND' | 'DECK') {
+    router.push(status === 'HAND' ? '/exposition' : '/reserve');
+  }
+
   function handleOverlayError(message: string) {
     setError(message);
     setRequest(null);
   }
 
   if (request) {
-    return <RevealOverlay request={request} onComplete={handleOverlayComplete} onError={handleOverlayError} />;
+    return (
+      <RevealOverlay
+        request={request}
+        onComplete={handleOverlayComplete}
+        onError={handleOverlayError}
+        onSkip={handleOverlaySkip}
+      />
+    );
   }
 
   return (
