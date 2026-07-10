@@ -1,0 +1,299 @@
+// lib/card-creation.test.ts
+// createCardRecord : orchestration de création de carte (LLM → insert card/
+// quests/quest_steps/materials, tout-ou-rien, placement HAND/DECK — RG-01/
+// RG-02, issue #104 — écriture des colonnes category/origin_* pour le futur
+// bouton Régénérer — issue #107, génération d'images différée via after() —
+// issue #94). Extrait de app/api/generate/route.ts pour être réutilisable
+// par regenerateCard (lib/actions.ts).
+
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
+import { makeSupabase } from './__tests__/supabase-mock';
+
+vi.mock('@/lib/gemini', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/gemini')>();
+  return { ...actual, generateCard: vi.fn() };
+});
+vi.mock('@/lib/image-storage', () => ({ generateAndStoreCardImages: vi.fn() }));
+vi.mock('next/server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('next/server')>();
+  return { ...actual, after: vi.fn() };
+});
+
+import { createCardRecord } from './card-creation';
+import { generateCard } from '@/lib/gemini';
+import { generateAndStoreCardImages } from '@/lib/image-storage';
+import { after } from 'next/server';
+
+async function runDeferredAfterTask(): Promise<void> {
+  const task = (after as unknown as Mock).mock.calls.at(-1)?.[0] as (() => Promise<void>) | undefined;
+  await task?.();
+}
+
+const GENERATED = {
+  card: {
+    rarity: 'SSR',
+    hp: 40,
+    name_base: 'Titan',
+    lore_base: 'Lore',
+    name_nv1: null,
+    lore_nv1: null,
+    name_nv2: null,
+    lore_nv2: null,
+    attack_1_name: 'Frappe',
+    attack_1_dmg: 20,
+    attack_2_name: null,
+    attack_2_dmg: null,
+    image_prompt_base: 'img',
+  },
+  quests: [{ sequence_order: 1, title: 'Q', instruction_details: 'D' }],
+  materials: [{ name: 'Perceuse', quantity: '1' }],
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  (generateCard as unknown as Mock).mockResolvedValue(GENERATED);
+  (generateAndStoreCardImages as unknown as Mock).mockResolvedValue({});
+});
+
+describe('createCardRecord', () => {
+  it('generateCard échoue → { error, step: "llm" }, aucune requête DB', async () => {
+    (generateCard as unknown as Mock).mockRejectedValue(new Error('LLM down'));
+    const client = makeSupabase({});
+
+    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(res).toEqual({ error: expect.stringContaining('Génération échouée'), step: 'llm' });
+    expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it('insert carte échoue → { error, step: "card" }', async () => {
+    const client = makeSupabase({
+      responses: [{ count: 0 }, { data: null, error: { message: 'x' } }],
+    });
+
+    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(res).toEqual({ error: 'Erreur base de données (carte)', step: 'card' });
+  });
+
+  it('succès, Exposition non pleine → { cardId, status: HAND }, insert avec category/origin_*', async () => {
+    const client = makeSupabase({
+      responses: [
+        { count: 0 }, // HAND count
+        { data: { id: 'card-1' }, error: null }, // insert card
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null }, // insert quests
+        { error: null }, // insert materials
+      ],
+    });
+
+    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {
+      rarity: 'UR',
+      durationHours: 5,
+      comment: 'contexte',
+    });
+
+    expect(res).toEqual({ cardId: 'card-1', status: 'HAND' });
+    expect(client._builder.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'HAND',
+        user_id: 'user-1',
+        type: 'FIRE',
+        category: 'Bricolage',
+        origin_title: 'Etagère',
+        origin_rarity_override: 'UR',
+        origin_duration_hours: 5,
+        origin_comment: 'contexte',
+      })
+    );
+  });
+
+  it('Exposition pleine (5 HAND) → { cardId, status: DECK }', async () => {
+    const client = makeSupabase({
+      responses: [
+        { count: 5 },
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: null },
+      ],
+    });
+
+    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(res).toEqual({ cardId: 'card-1', status: 'DECK' });
+  });
+
+  it('sans options avancées → origin_rarity_override/origin_duration_hours/origin_comment = null', async () => {
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: null },
+      ],
+    });
+
+    await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(client._builder.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        origin_rarity_override: null,
+        origin_duration_hours: null,
+        origin_comment: null,
+      })
+    );
+  });
+
+  it('insert quêtes échoue → carte supprimée + { error, step: "quests" }', async () => {
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'card-1' }, error: null },
+        { error: { message: 'quests fail' } },
+        { error: null }, // delete card (compensation)
+      ],
+    });
+
+    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(res).toEqual({ error: 'Erreur base de données (quêtes)', step: 'quests' });
+    expect(client._builder.delete).toHaveBeenCalled();
+  });
+
+  it('insert matériaux échoue → carte supprimée + { error, step: "materials" }', async () => {
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: { message: 'mat fail' } },
+        { error: null },
+      ],
+    });
+
+    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(res).toEqual({ error: 'Erreur base de données (matériaux)', step: 'materials' });
+    expect(client._builder.delete).toHaveBeenCalled();
+  });
+
+  it('quêtes avec sous-étapes → insert quest_steps mappé par sequence_order', async () => {
+    (generateCard as unknown as Mock).mockResolvedValue({
+      ...GENERATED,
+      quests: [
+        {
+          sequence_order: 1,
+          title: 'Q',
+          instruction_details: 'D',
+          steps: [
+            { sequence_order: 1, label: 'Sous-étape 1' },
+            { sequence_order: 2, label: 'Sous-étape 2' },
+          ],
+        },
+      ],
+    });
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: null }, // insert quest_steps
+        { error: null }, // insert materials
+      ],
+    });
+
+    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(res).toEqual({ cardId: 'card-1', status: 'HAND' });
+    expect(client._builder.insert).toHaveBeenCalledWith([
+      { sequence_order: 1, label: 'Sous-étape 1', quest_id: 'quest-1' },
+      { sequence_order: 2, label: 'Sous-étape 2', quest_id: 'quest-1' },
+    ]);
+  });
+
+  it('insert quest_steps échoue → carte supprimée + { error, step: "quest_steps" }', async () => {
+    (generateCard as unknown as Mock).mockResolvedValue({
+      ...GENERATED,
+      quests: [
+        {
+          sequence_order: 1,
+          title: 'Q',
+          instruction_details: 'D',
+          steps: [{ sequence_order: 1, label: 'Sous-étape 1' }],
+        },
+      ],
+    });
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: { message: 'steps fail' } },
+        { error: null },
+      ],
+    });
+
+    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(res).toEqual({ error: 'Erreur base de données (sous-étapes)', step: 'quest_steps' });
+    expect(client._builder.delete).toHaveBeenCalled();
+  });
+
+  it('modelsOverride transmis à generateCard', async () => {
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: null },
+      ],
+    });
+
+    await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {}, ['gemini-3.1-flash-lite']);
+
+    expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', {}, ['gemini-3.1-flash-lite']);
+  });
+
+  it('images générées avec succès (différé après la réponse) → update appelé', async () => {
+    (generateAndStoreCardImages as unknown as Mock).mockResolvedValue({ image_url_base: 'https://cdn/x.png' });
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: null },
+        { error: null }, // update cards (image_url_*)
+      ],
+    });
+
+    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    expect(generateAndStoreCardImages).not.toHaveBeenCalled(); // différé (issue #94)
+
+    await runDeferredAfterTask();
+
+    expect(res).toEqual({ cardId: 'card-1', status: 'HAND' });
+    expect(generateAndStoreCardImages).toHaveBeenCalledWith(client, 'card-1', {
+      base: 'img',
+      nv1: null,
+      nv2: null,
+    });
+    expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn/x.png' });
+  });
+
+  it('génération d’images throw → PAS de rollback (delete)', async () => {
+    (generateAndStoreCardImages as unknown as Mock).mockRejectedValue(new Error('tous providers down'));
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: null },
+      ],
+    });
+
+    const res = await createCardRecord(client, 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    await runDeferredAfterTask();
+
+    expect(res).toEqual({ cardId: 'card-1', status: 'HAND' });
+    expect(client._builder.delete).not.toHaveBeenCalled();
+  });
+});
