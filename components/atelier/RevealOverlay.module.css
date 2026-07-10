@@ -50,25 +50,34 @@
   to { opacity: 1; }
 }
 
-.cardSlotAura::before {
-  content: '';
-  position: absolute;
-  inset: -28px;
+/* box-shadow, pas un ::before en radial-gradient : un gradient centré sur la
+   boîte a sa zone colorée (0-70%) entièrement recouverte par le skeleton
+   opaque qui remplit exactement cette même boîte (CardBase.module.css,
+   .skeleton en width:100%/aspect-ratio identique) — seule la queue déjà
+   quasi-transparente (70-100%) dépassait dans la marge, glow invisible en
+   pratique (feedback). box-shadow peint toujours à l'extérieur du border-box,
+   jamais recouvert par le contenu. */
+/* `animation` ne fusionne PAS entre .cardSlot et .cardSlotAura (même piège que
+   .cardSlotImpact plus bas) : sans reprendre skeletonFadeIn ici, auraPulse
+   remplacerait entièrement l'animation de .cardSlot et l'opacité resterait
+   bloquée à 0 (état de départ de .cardSlot) — carte invisible. Reproduit puis
+   corrigé pendant cette itération (feedback : "je ne vois pas le glow"). */
+.cardSlotAura {
   border-radius: 10px;
-  z-index: -1;
-  background: radial-gradient(
-    circle,
-    color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 45%, transparent) 0%,
-    transparent 70%
-  );
-  /* Même rythme que le pulse du skeleton (skeletonPulse, CardBase.module.css,
-     2.8s) — les deux doivent respirer ensemble derrière la carte. */
-  animation: auraPulse 2.8s ease-in-out infinite;
+  animation:
+    skeletonFadeIn 400ms ease-out forwards,
+    /* Même rythme que le pulse du skeleton (skeletonPulse, CardBase.module.css,
+       2.8s) — les deux doivent respirer ensemble derrière la carte. */
+    auraPulse 2.8s ease-in-out infinite;
 }
 
 @keyframes auraPulse {
-  0%, 100% { opacity: 0.35; transform: scale(0.94); }
-  50%      { opacity: 0.85; transform: scale(1.05); }
+  0%, 100% {
+    box-shadow: 0 0 24px 6px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 40%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 55px 16px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 75%, transparent);
+  }
 }
 
 /* Choc à l'impact (shake + halo) — porté par .cardSlot, PAS par .flipCard qui
@@ -176,7 +185,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cardSlot { animation: none; opacity: 1; }
-  .cardSlotAura::before { animation: none; opacity: 0.6; }
+  .cardSlotAura {
+    animation: none;
+    box-shadow: 0 0 24px 6px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 40%, transparent);
+  }
   .cardSlotImpact { animation: none; }
   .rarityBanner {
     animation: none;
