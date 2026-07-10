@@ -115,6 +115,11 @@ export async function seedArchivedCard(
   return cardId;
 }
 
+export async function setCardImageUrl(cardId: string, imageUrl: string): Promise<void> {
+  const { error } = await admin().from('cards').update({ image_url_base: imageUrl }).eq('id', cardId);
+  if (error) throw new Error(error.message);
+}
+
 export async function cleanupUserCards(userId: string): Promise<void> {
   const { error } = await admin().from('cards').delete().eq('user_id', userId);
   if (error) throw new Error(error.message);
