@@ -14,7 +14,7 @@ test.afterAll(async () => {
 });
 
 test('@smoke prod : login → création réelle → visible à la Réserve → cleanup', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const email = process.env.E2E_USER_EMAIL!;
   const password = process.env.E2E_USER_PASSWORD!;
   userId = await getUserIdByEmail(email);
@@ -33,13 +33,18 @@ test('@smoke prod : login → création réelle → visible à la Réserve → c
   await page.getByLabel('Catégorie').selectOption('Tech');
   await page.getByRole('button', { name: 'Invoquer la carte' }).click();
 
-  // 3. Redirection Réserve + carte visible (timeout large : génération LLM + retry éventuel)
+  // 3. Reveal gacha (issue #110) : "Passer" n'apparaît que si l'image met du
+  // temps à arriver — sinon le poll a déjà résolu et on passe direct à "Continuer".
+  await page.getByRole('button', { name: 'Passer' }).click({ timeout: 15_000 }).catch(() => {});
+  await page.getByRole('button', { name: 'Continuer' }).click({ timeout: 90_000 });
+
+  // 4. Redirection Réserve + carte visible
   await page.waitForURL('**/reserve', { timeout: 60_000 });
   await expect(page.locator('[role="list"] li').first()).toBeVisible({ timeout: 60_000 });
 });
 
 test('@smoke prod : formulaire avancé → rareté + HP forcés (issue #20)', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const email = process.env.E2E_USER_EMAIL!;
   const password = process.env.E2E_USER_PASSWORD!;
   userId = await getUserIdByEmail(email);
@@ -61,7 +66,11 @@ test('@smoke prod : formulaire avancé → rareté + HP forcés (issue #20)', as
   await page.getByLabel('Durée estimée (heures)').fill('5');
   await page.getByRole('button', { name: 'Invoquer la carte' }).click();
 
-  // 3. Réserve : la carte porte rarity=UR et 50 HP quelle que soit la sortie LLM
+  // 3. Reveal gacha (issue #110) : "Passer" si l'image met du temps, sinon direct "Continuer".
+  await page.getByRole('button', { name: 'Passer' }).click({ timeout: 15_000 }).catch(() => {});
+  await page.getByRole('button', { name: 'Continuer' }).click({ timeout: 90_000 });
+
+  // 4. Réserve : la carte porte rarity=UR et 50 HP quelle que soit la sortie LLM
   await page.waitForURL('**/reserve', { timeout: 60_000 });
   const card = page.locator('[role="list"] li [data-rarity="ur"]').first();
   await expect(card).toBeVisible({ timeout: 60_000 });

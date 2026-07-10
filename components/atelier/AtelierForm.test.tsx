@@ -3,12 +3,16 @@
 // Formulaire avancé (issue #20) + catégories dynamiques (issue #35) : section
 // repliée par défaut, champs facultatifs, payload envoyé à /api/generate,
 // select catégorie alimenté par les props (plus de CATEGORIES hardcodé).
+// Depuis l'issue #110, le submit ne redirige/n'affiche plus l'erreur
+// directement : il délègue à RevealOverlay via une promesse `request` et les
+// callbacks onComplete/onError — RevealOverlay est mocké ici pour tester
+// cette délégation sans dépendre de son timing interne (voir RevealOverlay.test.tsx).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
-import { AtelierForm } from './AtelierForm';
 import type { Category } from '@/types';
+import type { GenerateResponse } from './RevealOverlay';
 
 const CATEGORIES: Category[] = [
   { id: 'cat-1', user_id: 'user-1', name: 'Bricolage', element: 'EARTH', is_active: true },
@@ -19,6 +23,25 @@ const push = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
 }));
+
+let lastOverlayProps: {
+  request: Promise<GenerateResponse>;
+  onComplete: (status: 'HAND' | 'DECK') => void;
+  onError: (message: string) => void;
+} | null = null;
+
+vi.mock('./RevealOverlay', () => ({
+  RevealOverlay: (props: {
+    request: Promise<GenerateResponse>;
+    onComplete: (status: 'HAND' | 'DECK') => void;
+    onError: (message: string) => void;
+  }) => {
+    lastOverlayProps = props;
+    return <div data-testid="reveal-overlay" />;
+  },
+}));
+
+import { AtelierForm } from './AtelierForm';
 
 function mockFetchOk(status: 'HAND' | 'DECK' = 'DECK') {
   const fetchMock = vi.fn().mockResolvedValue({
@@ -35,6 +58,7 @@ function bodyOf(fetchMock: ReturnType<typeof vi.fn>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  lastOverlayProps = null;
 });
 
 afterEach(() => {
@@ -59,7 +83,7 @@ describe('AtelierForm — formulaire avancé', () => {
     expect(details).not.toHaveAttribute('open');
   });
 
-  it('parcours nominal : titre + catégorie seuls (aucun champ avancé)', async () => {
+  it('parcours nominal : titre + catégorie seuls (aucun champ avancé) → construit le payload', async () => {
     const fetchMock = mockFetchOk();
     render(<AtelierForm categories={CATEGORIES} />);
 
@@ -69,7 +93,6 @@ describe('AtelierForm — formulaire avancé', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(bodyOf(fetchMock)).toEqual({ title: 'Etagère', category: 'Bricolage' });
-    expect(push).toHaveBeenCalledWith('/reserve');
   });
 
   it('champs avancés renseignés → envoyés dans le payload', async () => {
@@ -91,23 +114,36 @@ describe('AtelierForm — formulaire avancé', () => {
       comment: 'cuisine 12m²',
     });
   });
+});
 
-  it('affiche l’erreur retournée par l’API', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: false,
-      json: async () => ({ error: 'Rareté invalide' }),
-    }));
+describe('AtelierForm — délégation à RevealOverlay (issue #110)', () => {
+  it('monte RevealOverlay au submit, avec une request qui résout {cardId, status}', async () => {
+    mockFetchOk('DECK');
+    render(<AtelierForm categories={CATEGORIES} />);
+
+    await userEvent.type(screen.getByLabelText('Titre du projet'), 'Etagère');
+    await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Bricolage');
+    await userEvent.click(screen.getByRole('button', { name: 'Invoquer la carte' }));
+
+    expect(screen.getByTestId('reveal-overlay')).toBeInTheDocument();
+    await expect(lastOverlayProps!.request).resolves.toEqual({ cardId: 'card-1', status: 'DECK' });
+  });
+
+  it('la request résout en {error} quand l’API répond en erreur', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'Rareté invalide' }) })
+    );
     render(<AtelierForm categories={CATEGORIES} />);
 
     await userEvent.type(screen.getByLabelText('Titre du projet'), 'X');
     await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Tech');
     await userEvent.click(screen.getByRole('button', { name: 'Invoquer la carte' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Rareté invalide');
-    expect(push).not.toHaveBeenCalled();
+    await expect(lastOverlayProps!.request).resolves.toEqual({ error: 'Rareté invalide' });
   });
 
-  it('Exposition non pleine (status HAND retourné) → redirige vers /exposition (issue #104)', async () => {
+  it('onComplete(HAND) redirige vers /exposition (issue #104)', async () => {
     mockFetchOk('HAND');
     render(<AtelierForm categories={CATEGORIES} />);
 
@@ -115,6 +151,36 @@ describe('AtelierForm — formulaire avancé', () => {
     await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Bricolage');
     await userEvent.click(screen.getByRole('button', { name: 'Invoquer la carte' }));
 
+    act(() => lastOverlayProps!.onComplete('HAND'));
+
     expect(push).toHaveBeenCalledWith('/exposition');
+  });
+
+  it('onComplete(DECK) redirige vers /reserve', async () => {
+    mockFetchOk('DECK');
+    render(<AtelierForm categories={CATEGORIES} />);
+
+    await userEvent.type(screen.getByLabelText('Titre du projet'), 'Etagère');
+    await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Bricolage');
+    await userEvent.click(screen.getByRole('button', { name: 'Invoquer la carte' }));
+
+    act(() => lastOverlayProps!.onComplete('DECK'));
+
+    expect(push).toHaveBeenCalledWith('/reserve');
+  });
+
+  it('onError démonte RevealOverlay et réaffiche le formulaire avec le message', async () => {
+    mockFetchOk();
+    render(<AtelierForm categories={CATEGORIES} />);
+
+    await userEvent.type(screen.getByLabelText('Titre du projet'), 'Etagère');
+    await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Bricolage');
+    await userEvent.click(screen.getByRole('button', { name: 'Invoquer la carte' }));
+
+    act(() => lastOverlayProps!.onError('Quota dépassé'));
+
+    expect(screen.queryByTestId('reveal-overlay')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Quota dépassé');
+    expect(push).not.toHaveBeenCalled();
   });
 });

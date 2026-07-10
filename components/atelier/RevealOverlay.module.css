@@ -1,0 +1,51 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  background: oklch(0.15 0.012 278 / 0.96);
+  color: oklch(0.98 0.004 278);
+}
+
+.stepText {
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.skipButton {
+  position: absolute;
+  bottom: 2rem;
+  right: 2rem;
+  border: 1px solid oklch(0.98 0.004 278 / 0.35);
+  border-radius: 10px;
+  padding: 0.5rem 1rem;
+  font-size: 0.8rem;
+  color: inherit;
+  background: transparent;
+}
+
+.suspense {
+  animation: suspenseShake var(--shake-duration, 260ms) ease-in-out infinite;
+}
+
+.suspenseHalo {
+  box-shadow: 0 0 var(--halo-blur, 40px) var(--halo-spread, 8px) var(--halo-color, transparent);
+}
+
+@keyframes suspenseShake {
+  0%, 100% { transform: translate(0, 0); }
+  25%      { transform: translate(calc(var(--shake-amplitude, 0px) * -1), 0); }
+  75%      { transform: translate(var(--shake-amplitude, 0px), 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suspense {
+    animation: none;
+  }
+}
