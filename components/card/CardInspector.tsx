@@ -4,7 +4,8 @@
 import { useEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react';
 import { CardBase, TYPE_COLORS, STAGE_LABELS } from '@/components/card/CardBase';
 import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
-import { toggleQuest, toggleQuestStep, regenerateCardImage } from '@/lib/actions';
+import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard } from '@/lib/actions';
+import { useToast } from '@/components/ui/ToastProvider';
 import type { Card, CardStage, Quest, Material } from '@/types';
 import styles from './CardInspector.module.css';
 
@@ -51,6 +52,22 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
   const [imagePending, startImageTransition] = useTransition();
   const [regeneratingStage, setRegeneratingStage] = useState<CardStage | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
+  const { showToast } = useToast();
+  const [regeneratePending, startRegenerateTransition] = useTransition();
+  const [regenerateError, setRegenerateError] = useState<string | null>(null);
+
+  function handleRegenerate() {
+    setRegenerateError(null);
+    startRegenerateTransition(async () => {
+      const result = await regenerateCard(card.id);
+      if (result.error) {
+        setRegenerateError(result.error);
+        return;
+      }
+      showToast('Carte régénérée');
+      onClose();
+    });
+  }
 
   const questsCompleted = optimisticQuests.filter(q => q.is_completed).length;
   const questsTotal = optimisticQuests.length;
@@ -293,6 +310,22 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
           {imageError && (
             <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
               {imageError}
+            </p>
+          )}
+
+          {card.origin_title != null && questsCompleted === 0 && (
+            <button
+              type="button"
+              onClick={handleRegenerate}
+              disabled={regeneratePending}
+              className="flex min-h-11 items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink disabled:opacity-50"
+            >
+              {regeneratePending ? 'Régénération en cours…' : 'Régénérer toute la carte'}
+            </button>
+          )}
+          {regenerateError && (
+            <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
+              {regenerateError}
             </p>
           )}
 

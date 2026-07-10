@@ -45,8 +45,11 @@ test('E-08 — Gel de la Réserve (RG-03) : carte DECK non interactive', async (
   await expect(page.getByText('Gelée')).toBeVisible();
 
   // La carte n'est pas cliquable (pas de role=button sur l'article) et aucune quête exposée.
+  // Scopé à la grille de cartes (pas toute la page) : le toolbar de tri/filtre/
+  // groupement de Réserve (issue #105) a sa propre checkbox "Grouper par catégorie",
+  // sans rapport avec l'interactivité de la carte elle-même.
   await expect(page.getByRole('button', { name: /^Gelée — / })).toHaveCount(0);
-  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.locator('main [role="list"] > li').getByRole('checkbox')).toHaveCount(0);
 });
 
 test('E-09a — Suppression (RG-06) : possible depuis la Réserve', async ({ page }) => {

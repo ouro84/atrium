@@ -298,6 +298,25 @@ describe('buildPrompt (hints — issue #20)', () => {
   });
 });
 
+describe('buildPrompt (calibrage des paliers de quêtes — issue #108)', () => {
+  it('donne des paliers de granularité explicites (simple/modéré/complexe)', () => {
+    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    expect(p).toContain('3 à 5 quêtes');
+    expect(p).toContain('6 à 9');
+    expect(p).toContain('10 à 15');
+  });
+
+  it('demande explicitement le nombre minimal de quêtes (anti-remplissage)', () => {
+    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    expect(p).toContain('nombre MINIMAL de quêtes');
+  });
+
+  it('ne touche pas au rappel d\'indépendance rareté/granularité (RG-04b, non-régression)', () => {
+    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    expect(p).toContain('INDÉPENDAMMENT de la rareté');
+  });
+});
+
 describe('RESPONSE_SCHEMA (durcissement format — issue #21)', () => {
   it('borne quests entre 3 et 15 (minItems/maxItems)', () => {
     expect(RESPONSE_SCHEMA.properties.quests.minItems).toBe(3);

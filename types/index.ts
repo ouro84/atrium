@@ -9,6 +9,7 @@ export interface Card {
   user_id?: string | null;
   status: CardStatus;
   type: CardType;
+  category?: string | null;
   rarity: CardRarity;
   hp: number;
   image_prompt_base: string;
@@ -27,6 +28,12 @@ export interface Card {
   attack_1_dmg: number;
   attack_2_name?: string | null;
   attack_2_dmg?: number | null;
+  created_at?: string;
+  archived_at?: string | null;
+  origin_title?: string | null;
+  origin_rarity_override?: CardRarity | null;
+  origin_duration_hours?: number | null;
+  origin_comment?: string | null;
 }
 
 export interface Quest {

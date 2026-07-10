@@ -5,6 +5,9 @@ import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { generateCardImage } from '@/lib/image-gen';
 import { uploadCardImage, type ImageStage } from '@/lib/image-storage';
+import { createCardRecord } from '@/lib/card-creation';
+import type { GenerateOptions } from '@/lib/gemini';
+import type { CardRarity, CardType } from '@/types';
 
 export async function getUserOrError(
   supabase: Awaited<ReturnType<typeof createClient>>
@@ -87,7 +90,7 @@ async function maybeArchiveCard(
   if (total !== null && done !== null && done >= total && total > 0) {
     const { error: archiveError } = await supabase
       .from('cards')
-      .update({ status: 'ARCHIVED' })
+      .update({ status: 'ARCHIVED', archived_at: new Date().toISOString() })
       .eq('id', cardId);
     if (archiveError) {
       console.error('[maybeArchiveCard]', archiveError);
@@ -238,6 +241,89 @@ export async function deleteCard(cardId: string): Promise<{ error?: string }> {
     return { error: 'Carte introuvable ou non supprimable depuis la Réserve.' };
   }
 
+  revalidatePath('/reserve');
+  return {};
+}
+
+export async function regenerateCard(cardId: string): Promise<{ error?: string }> {
+  const supabase = await createClient();
+
+  const auth = await getUserOrError(supabase);
+  if (auth.error) return { error: auth.error };
+
+  const { data: cardRow, error: fetchError } = await supabase
+    .from('cards')
+    .select('category, origin_title, origin_rarity_override, origin_duration_hours, origin_comment, user_id')
+    .eq('id', cardId)
+    .single();
+
+  if (fetchError || !cardRow) return { error: 'Carte introuvable' };
+
+  const card = cardRow as {
+    category: string | null;
+    origin_title: string | null;
+    origin_rarity_override: CardRarity | null;
+    origin_duration_hours: number | null;
+    origin_comment: string | null;
+    user_id: string;
+  };
+
+  if (!card.origin_title || !card.category) {
+    return { error: 'Cette carte a été créée avant la fonctionnalité de régénération.' };
+  }
+
+  const { count: completedCount } = await supabase
+    .from('quests')
+    .select('*', { count: 'exact', head: true })
+    .eq('card_id', cardId)
+    .eq('is_completed', true);
+
+  if ((completedCount ?? 0) > 0) {
+    return { error: 'Impossible de régénérer : au moins une quête est déjà cochée.' };
+  }
+
+  // Re-résout catégorie → élément (RG-04c) : la catégorie a pu être renommée/
+  // désactivée/supprimée depuis la création d'origine.
+  const { data: categoryRow, error: categoryError } = await supabase
+    .from('categories')
+    .select('element')
+    .eq('name', card.category)
+    .eq('is_active', true)
+    .maybeSingle();
+
+  if (categoryError) {
+    console.error('[regenerateCard] category lookup error:', categoryError);
+    return { error: 'Erreur base de données (catégorie)' };
+  }
+  if (!categoryRow) {
+    return { error: "Catégorie d'origine introuvable ou désactivée." };
+  }
+  const element = (categoryRow as { element: CardType }).element;
+
+  // Cascade FK existante (quests/quest_steps/materials on delete cascade) :
+  // rien à nettoyer manuellement. Le bucket Storage card-art n'est pas purgé
+  // (même comportement que deleteCard existant, pas une régression).
+  const { error: deleteError, count: deleteCount } = await supabase
+    .from('cards')
+    .delete({ count: 'exact' })
+    .eq('id', cardId);
+
+  if (deleteError || !deleteCount) {
+    console.error('[regenerateCard] delete error:', deleteError);
+    return { error: 'Erreur base de données (suppression)' };
+  }
+
+  const opts: GenerateOptions = {
+    rarity: card.origin_rarity_override,
+    durationHours: card.origin_duration_hours,
+    comment: card.origin_comment,
+  };
+
+  const result = await createCardRecord(supabase, card.user_id, card.origin_title, card.category, element, opts);
+
+  if ('error' in result) return { error: result.error };
+
+  revalidatePath('/exposition');
   revalidatePath('/reserve');
   return {};
 }

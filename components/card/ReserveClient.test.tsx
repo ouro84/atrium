@@ -17,7 +17,7 @@ import type { Card } from '@/types';
 
 type CardWithProgress = Card & { questsTotal: number; questsCompleted: number };
 
-function makeCard(id: string, name: string): CardWithProgress {
+function makeCard(id: string, name: string, overrides: Partial<CardWithProgress> = {}): CardWithProgress {
   return {
     id,
     status: 'DECK',
@@ -31,6 +31,7 @@ function makeCard(id: string, name: string): CardWithProgress {
     attack_1_dmg: 20,
     questsTotal: 1,
     questsCompleted: 0,
+    ...overrides,
   };
 }
 
@@ -68,5 +69,61 @@ describe('ReserveClient', () => {
 
     expect(exposeCardAction).toHaveBeenCalledWith('c1');
     expect(await screen.findByRole('status')).toHaveTextContent('Carte exposée en Exposition');
+  });
+
+  it('issue #105 : trie par rareté (SR < SSR < UR < LR)', async () => {
+    renderWithToast(
+      <ReserveClient
+        initialCards={[
+          makeCard('c1', 'Alpha', { rarity: 'LR' }),
+          makeCard('c2', 'Beta', { rarity: 'SR' }),
+          makeCard('c3', 'Gamma', { rarity: 'UR' }),
+        ]}
+        expositionFull={false}
+      />
+    );
+
+    await userEvent.selectOptions(screen.getByLabelText('Trier par'), 'rarity');
+
+    const names = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
+    expect(names).toEqual(['Beta', 'Gamma', 'Alpha']);
+  });
+
+  it('issue #105 : filtre par catégorie + option "Sans catégorie"', async () => {
+    renderWithToast(
+      <ReserveClient
+        initialCards={[
+          makeCard('c1', 'Alpha', { category: 'Bricolage' }),
+          makeCard('c2', 'Beta', { category: 'Jardinage' }),
+          makeCard('c3', 'Gamma', { category: null }),
+        ]}
+        expositionFull={false}
+      />
+    );
+
+    await userEvent.selectOptions(screen.getByLabelText('Filtrer'), 'Bricolage');
+    expect(screen.getByRole('heading', { name: 'Alpha' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Beta' })).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText('Filtrer'), '__none__');
+    expect(screen.getByRole('heading', { name: 'Gamma' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Alpha' })).not.toBeInTheDocument();
+  });
+
+  it('issue #105 : grouper par catégorie affiche un header par groupe', async () => {
+    renderWithToast(
+      <ReserveClient
+        initialCards={[
+          makeCard('c1', 'Alpha', { category: 'Bricolage' }),
+          makeCard('c2', 'Beta', { category: 'Jardinage' }),
+        ]}
+        expositionFull={false}
+      />
+    );
+
+    await userEvent.click(screen.getByLabelText('Grouper par catégorie'));
+
+    expect(screen.getByRole('heading', { name: 'Bricolage' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Jardinage' })).toBeInTheDocument();
   });
 });

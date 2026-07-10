@@ -13,11 +13,17 @@ vi.mock('@/lib/actions', () => ({
   toggleQuest: vi.fn(),
   toggleQuestStep: vi.fn(),
   regenerateCardImage: vi.fn(),
+  regenerateCard: vi.fn(),
 }));
 
 import { CardInspector } from './CardInspector';
-import { toggleQuest, toggleQuestStep, regenerateCardImage } from '@/lib/actions';
+import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard } from '@/lib/actions';
+import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material, QuestStep } from '@/types';
+
+function renderWithToast(ui: React.ReactElement) {
+  return render(<ToastProvider>{ui}</ToastProvider>);
+}
 
 const CARD: Card = {
   id: 'card-1',
@@ -45,6 +51,7 @@ beforeEach(() => {
   (toggleQuest as unknown as Mock).mockResolvedValue({});
   (toggleQuestStep as unknown as Mock).mockResolvedValue({});
   (regenerateCardImage as unknown as Mock).mockResolvedValue({});
+  (regenerateCard as unknown as Mock).mockResolvedValue({});
 });
 afterEach(() => cleanup());
 
@@ -57,7 +64,7 @@ describe('CardInspector', () => {
       quest({ id: 'q1', sequence_order: 1, title: 'Quête A', is_completed: false }),
       quest({ id: 'q2', sequence_order: 2, title: 'Quête B', is_completed: false }),
     ];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Quête A' }));
 
@@ -70,7 +77,7 @@ describe('CardInspector', () => {
       quest({ id: 'q1', sequence_order: 1, title: 'Première' }),
       quest({ id: 'q3', sequence_order: 3, title: 'Troisième' }),
     ];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     const titles = screen.getAllByRole('checkbox').map(cb => cb.getAttribute('aria-label'));
     expect(titles).toEqual(['Première', 'Deuxième', 'Troisième']);
@@ -78,7 +85,7 @@ describe('CardInspector', () => {
 
   it('C-23a : quête complétée → line-through + instruction masquée', () => {
     const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Faite', is_completed: true, instruction_details: 'secret' })];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     expect(screen.getByText('Faite')).toHaveClass('line-through');
     expect(screen.queryByText('secret')).not.toBeInTheDocument();
@@ -89,7 +96,7 @@ describe('CardInspector', () => {
       { id: 'm1', card_id: 'card-1', name: 'Vis', quantity: '20', is_acquired: true },
       { id: 'm2', card_id: 'card-1', name: 'Colle', quantity: '1', is_acquired: false },
     ];
-    render(<CardInspector card={CARD} quests={[]} materials={materials} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={materials} onClose={vi.fn()} />);
 
     expect(screen.getByText('Vis')).toHaveClass('line-through');
     expect(screen.getByText('Colle')).not.toHaveClass('line-through');
@@ -97,32 +104,32 @@ describe('CardInspector', () => {
 
   it('C-24a : bouton fermer appelle onClose', async () => {
     const onClose = vi.fn();
-    render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={onClose} />);
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={onClose} />);
     await userEvent.click(screen.getByRole('button', { name: "Fermer l'inspecteur" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('C-24b : clic sur le backdrop appelle onClose', async () => {
     const onClose = vi.fn();
-    const { container } = render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={onClose} />);
+    const { container } = renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={onClose} />);
     const backdrop = container.querySelector('[aria-hidden="true"]') as HTMLElement;
     await userEvent.click(backdrop);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('C-inspector : préview carte présente (complémentaire)', () => {
-    render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
     // La préview CardBase rend le nom de la carte comme titre.
     expect(within(screen.getByRole('complementary')).getByRole('heading', { name: 'Base' })).toBeInTheDocument();
   });
 
   it('C-25a : flip fermé par défaut (aria-pressed=false)', () => {
-    render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Retourner la carte' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('C-25b : clic sur la preview bascule aria-pressed', async () => {
-    render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
     const flipBtn = screen.getByRole('button', { name: 'Retourner la carte' });
     await userEvent.click(flipBtn);
     expect(flipBtn).toHaveAttribute('aria-pressed', 'true');
@@ -131,7 +138,7 @@ describe('CardInspector', () => {
   });
 
   it('C-25c : touche Entrée bascule le flip', async () => {
-    render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
     const flipBtn = screen.getByRole('button', { name: 'Retourner la carte' });
     flipBtn.focus();
     await userEvent.keyboard('{Enter}');
@@ -139,7 +146,7 @@ describe('CardInspector', () => {
   });
 
   it('#91 : clic sur le libellé "Retourner" (pas la carte) bascule aussi aria-pressed', async () => {
-    render(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
     const flipBtn = screen.getByRole('button', { name: 'Retourner la carte' });
     expect(flipBtn).toHaveAttribute('aria-pressed', 'false');
 
@@ -161,7 +168,7 @@ describe('CardInspector', () => {
         ],
       }),
     ];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     const parent = screen.getByRole('checkbox', { name: 'Composée' });
     expect(parent).toBeDisabled();
@@ -182,7 +189,7 @@ describe('CardInspector', () => {
       }),
       quest({ id: 'q2', sequence_order: 2, title: 'Autre', is_completed: false }),
     ];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Sous 1' }));
 
@@ -194,7 +201,7 @@ describe('CardInspector', () => {
       quest({ id: 'q1', sequence_order: 1, title: 'Simple', is_completed: false }),
       quest({ id: 'q2', sequence_order: 2, title: 'Autre', is_completed: false }),
     ];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     const cb = screen.getByRole('checkbox', { name: 'Simple' });
     expect(cb).not.toBeDisabled();
@@ -210,7 +217,7 @@ describe('CardInspector', () => {
     // revalidatePath réel). On vérifie ici l'instantanéité, pas l'état après
     // résolution complète.
     const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Dernière', is_completed: false })];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     const cb = screen.getByRole('checkbox', { name: 'Dernière' });
     act(() => { fireEvent.click(cb); });
@@ -224,7 +231,7 @@ describe('CardInspector', () => {
       quest({ id: 'q1', sequence_order: 1, title: 'Dernière', is_completed: false }),
       quest({ id: 'q2', sequence_order: 2, title: 'Autre', is_completed: true }),
     ];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Dernière' }));
 
@@ -240,7 +247,7 @@ describe('CardInspector', () => {
       quest({ id: 'q1', sequence_order: 1, title: 'Quête A', is_completed: false }),
       quest({ id: 'q2', sequence_order: 2, title: 'Quête B', is_completed: false }),
     ];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Quête A' })); });
 
@@ -251,7 +258,7 @@ describe('CardInspector', () => {
 
   it('issue #98 : questsCompleted===questsTotal (optimiste) → readOnly même si card.status reste HAND', async () => {
     const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Dernière', is_completed: false })];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Dernière' }));
 
@@ -264,7 +271,7 @@ describe('CardInspector', () => {
       quest({ id: 'q1', sequence_order: 1, title: 'Quête A', is_completed: false }),
       quest({ id: 'q2', sequence_order: 2, title: 'Quête B', is_completed: false }),
     ];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Quête A' }));
 
@@ -275,14 +282,14 @@ describe('CardInspector', () => {
 describe('CardInspector — retry illustration par stade (issue #25)', () => {
   it('stade base débloqué sans image → bouton de génération visible', () => {
     const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     expect(screen.getByRole('button', { name: /Générer l'illustration \(Base\)/ })).toBeInTheDocument();
   });
 
   it('image_url_base déjà présente → bouton absent pour ce stade', () => {
     const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
-    render(
+    renderWithToast(
       <CardInspector
         card={{ ...CARD, image_url_base: 'https://cdn.test/base.png' }}
         quests={quests}
@@ -296,7 +303,7 @@ describe('CardInspector — retry illustration par stade (issue #25)', () => {
 
   it('stade nv1 verrouillé (< 4 quêtes complétées) → bouton absent', () => {
     const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     expect(screen.queryByRole('button', { name: /Générer l'illustration \(Nv\. 1\)/ })).not.toBeInTheDocument();
   });
@@ -305,14 +312,14 @@ describe('CardInspector — retry illustration par stade (issue #25)', () => {
     const quests = Array.from({ length: 5 }, (_, i) =>
       quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i < 4 })
     );
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     expect(screen.getByRole('button', { name: /Générer l'illustration \(Nv\. 1\)/ })).toBeInTheDocument();
   });
 
   it('clic sur le bouton → appelle regenerateCardImage(cardId, stade)', async () => {
     const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     await userEvent.click(screen.getByRole('button', { name: /Générer l'illustration \(Base\)/ }));
 
@@ -322,7 +329,7 @@ describe('CardInspector — retry illustration par stade (issue #25)', () => {
   it('échec de regenerateCardImage → message d’erreur affiché (role=alert)', async () => {
     (regenerateCardImage as unknown as Mock).mockResolvedValue({ error: 'Aucun prompt disponible pour ce stade' });
     const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     await userEvent.click(screen.getByRole('button', { name: /Générer l'illustration \(Base\)/ }));
 
@@ -335,7 +342,7 @@ describe('CardInspector — stage switcher (issue #84)', () => {
     const quests = Array.from({ length: 5 }, (_, i) =>
       quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: true })
     );
-    render(
+    renderWithToast(
       <CardInspector
         card={{ ...CARD, status: 'ARCHIVED' }}
         quests={quests}
@@ -353,7 +360,7 @@ describe('CardInspector — stage switcher (issue #84)', () => {
     const quests = Array.from({ length: 5 }, (_, i) =>
       quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: true })
     );
-    render(
+    renderWithToast(
       <CardInspector
         card={{ ...CARD, status: 'ARCHIVED', name_nv1: 'Forme Nv1', lore_nv1: 'Lore Nv1' }}
         quests={quests}
@@ -379,7 +386,7 @@ describe('CardInspector — stage switcher (issue #84)', () => {
     const quests = Array.from({ length: 10 }, (_, i) =>
       quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: true })
     );
-    render(
+    renderWithToast(
       <CardInspector
         card={{ ...CARD, status: 'ARCHIVED', name_nv1: 'Forme Nv1', name_nv2: 'Forme Nv2' }}
         quests={quests}
@@ -405,7 +412,7 @@ describe('CardInspector — stage switcher (issue #84)', () => {
       quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: true }),
       quest({ id: 'q2', sequence_order: 2, title: 'Q2', is_completed: true }),
     ];
-    render(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
   });
@@ -414,7 +421,7 @@ describe('CardInspector — stage switcher (issue #84)', () => {
     const quests = Array.from({ length: 5 }, (_, i) =>
       quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i === 0 })
     );
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     expect(screen.getByRole('tab', { name: 'Nv. 1' })).toBeDisabled();
   });
@@ -427,7 +434,7 @@ describe('CardInspector — stage switcher (issue #84)', () => {
     const quests = Array.from({ length: 6 }, (_, i) =>
       quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: false })
     );
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     expect(screen.getByRole('tab', { name: 'Nv. 1' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Nv. 2' })).not.toBeInTheDocument();
@@ -437,7 +444,7 @@ describe('CardInspector — stage switcher (issue #84)', () => {
     const quests = Array.from({ length: 3 }, (_, i) =>
       quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: false })
     );
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
   });
@@ -448,7 +455,7 @@ describe('CardInspector — lore du verso verrouillé sur la vraie progression (
     const quests = Array.from({ length: 9 }, (_, i) =>
       quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i === 0 })
     );
-    render(
+    renderWithToast(
       <CardInspector
         card={{ ...CARD, lore_nv1: 'Lore Nv1 déjà écrit' }}
         quests={quests}
@@ -467,7 +474,7 @@ describe('CardInspector — lore du verso verrouillé sur la vraie progression (
     const quests = Array.from({ length: 9 }, (_, i) =>
       quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i < 4 })
     );
-    render(
+    renderWithToast(
       <CardInspector
         card={{ ...CARD, lore_nv1: 'Lore Nv1 déjà écrit' }}
         quests={quests}
@@ -486,7 +493,7 @@ describe('CardInspector — lore du verso verrouillé sur la vraie progression (
 describe('CardInspector — lecture seule pour une carte archivée (issue #84)', () => {
   it('carte ARCHIVED → checkbox de quête désactivée même sans sous-étapes', () => {
     const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: true })];
-    render(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     expect(screen.getByRole('checkbox', { name: 'Q1' })).toBeDisabled();
   });
@@ -501,7 +508,7 @@ describe('CardInspector — lecture seule pour une carte archivée (issue #84)',
         steps: [step({ id: 's1', sequence_order: 1, label: 'Sous 1', is_completed: true })],
       }),
     ];
-    render(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     expect(screen.getByRole('checkbox', { name: 'Sous 1' })).toBeDisabled();
   });
@@ -511,8 +518,61 @@ describe('CardInspector — lecture seule pour une carte archivée (issue #84)',
       quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false }),
       quest({ id: 'q2', sequence_order: 2, title: 'Q2', is_completed: false }),
     ];
-    render(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
     expect(screen.getByRole('checkbox', { name: 'Q1' })).not.toBeDisabled();
+  });
+});
+
+describe('CardInspector — bouton "Régénérer toute la carte" (issue #107)', () => {
+  it('visible si 0 quête cochée et origin_title présent', () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
+    renderWithToast(
+      <CardInspector card={{ ...CARD, origin_title: 'Etagère' }} quests={quests} materials={[]} onClose={vi.fn()} />
+    );
+    expect(screen.getByRole('button', { name: 'Régénérer toute la carte' })).toBeInTheDocument();
+  });
+
+  it('absent si au moins une quête cochée', () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: true })];
+    renderWithToast(
+      <CardInspector card={{ ...CARD, origin_title: 'Etagère' }} quests={quests} materials={[]} onClose={vi.fn()} />
+    );
+    expect(screen.queryByRole('button', { name: 'Régénérer toute la carte' })).not.toBeInTheDocument();
+  });
+
+  it('absent si origin_title null (carte pré-migration)', () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Régénérer toute la carte' })).not.toBeInTheDocument();
+  });
+
+  it('clic → appelle regenerateCard, toast succès puis onClose', async () => {
+    (regenerateCard as unknown as Mock).mockResolvedValue({});
+    const onClose = vi.fn();
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
+    renderWithToast(
+      <CardInspector card={{ ...CARD, origin_title: 'Etagère' }} quests={quests} materials={[]} onClose={onClose} />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Régénérer toute la carte' }));
+
+    expect(regenerateCard).toHaveBeenCalledWith('card-1');
+    expect(await screen.findByRole('status')).toHaveTextContent('Carte régénérée');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('échec → message d’erreur affiché, onClose pas appelé', async () => {
+    (regenerateCard as unknown as Mock).mockResolvedValue({ error: 'Erreur base de données (suppression)' });
+    const onClose = vi.fn();
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
+    renderWithToast(
+      <CardInspector card={{ ...CARD, origin_title: 'Etagère' }} quests={quests} materials={[]} onClose={onClose} />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Régénérer toute la carte' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur base de données (suppression)');
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
