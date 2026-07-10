@@ -41,11 +41,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  const metadata = (user?.user_metadata ?? {}) as { first_name?: string; last_name?: string };
 
   return (
     <html lang="fr" className={`${chakraPetch.variable} ${onest.variable} ${geistMono.variable}`}>
       <body>
-        {user && <AppNav />}
+        {user && (
+          <AppNav email={user.email ?? ''} firstName={metadata.first_name} lastName={metadata.last_name} />
+        )}
         <main>{children}</main>
         <UpdateToast />
       </body>

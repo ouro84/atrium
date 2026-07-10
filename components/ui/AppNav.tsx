@@ -4,18 +4,28 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut } from '@/lib/auth-actions';
+import { getInitials, getAvatarColor } from '@/lib/profile';
 import { Logo } from './Logo';
 
 const NAV_ITEMS = [
   { href: '/exposition', label: 'Exposition' },
   { href: '/reserve',    label: 'Réserve' },
   { href: '/pantheon',   label: 'Panthéon' },
-  { href: '/profil',     label: 'Profil' },
 ] as const;
 
-export function AppNav() {
+interface AppNavProps {
+  email: string;
+  firstName?: string;
+  lastName?: string;
+}
+
+export function AppNav({ email, firstName, lastName }: AppNavProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+
+  const initials = getInitials(firstName, lastName, email);
+  const avatarColor = getAvatarColor(email);
+  const onProfil = pathname.startsWith('/profil');
 
   return (
     <header className="sticky top-0 z-[var(--z-sticky)] border-b border-surface-raised bg-void/90 backdrop-blur-sm">
@@ -50,7 +60,7 @@ export function AppNav() {
           })}
         </ul>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-3 md:flex">
           <Link
             href="/atelier"
             className="rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
@@ -66,6 +76,14 @@ export function AppNav() {
               Déconnexion
             </button>
           </form>
+          <Link
+            href="/profil"
+            aria-label="Profil"
+            aria-current={onProfil ? 'page' : undefined}
+            className={`flex h-9 w-9 items-center justify-center rounded-full font-display text-xs font-semibold text-white transition-opacity hover:opacity-90 ${avatarColor}`}
+          >
+            {initials}
+          </Link>
         </div>
 
         <button
@@ -111,6 +129,20 @@ export function AppNav() {
             })}
           </ul>
           <div className="mt-3 flex flex-col gap-2 border-t border-surface-raised pt-3">
+            <Link
+              href="/profil"
+              aria-current={onProfil ? 'page' : undefined}
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted transition-colors hover:text-ink"
+            >
+              <span
+                className={`flex h-7 w-7 items-center justify-center rounded-full font-display text-[0.65rem] font-semibold text-white ${avatarColor}`}
+                aria-hidden="true"
+              >
+                {initials}
+              </span>
+              Profil
+            </Link>
             <Link
               href="/atelier"
               onClick={() => setOpen(false)}
