@@ -16,11 +16,20 @@ vi.mock('@/lib/actions', () => ({
 
 import { PantheonClient } from './PantheonClient';
 import { ToastProvider } from '@/components/ui/ToastProvider';
+import type { CardStats } from '@/lib/stats';
 import type { Card, Quest, Material } from '@/types';
 
 function renderWithToast(ui: React.ReactElement) {
   return render(<ToastProvider>{ui}</ToastProvider>);
 }
+
+const EMPTY_STATS: CardStats = {
+  totalCreated: 0,
+  totalArchived: 0,
+  byRarity: { SR: 0, SSR: 0, UR: 0, LR: 0 },
+  byCategory: [],
+  totalHours: 0,
+};
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
 
@@ -54,12 +63,12 @@ afterEach(() => cleanup());
 
 describe('PantheonClient', () => {
   it('compteur de cartes terminées (pluriel)', () => {
-    renderWithToast(<PantheonClient initialCards={[makeCard('c1', 'Alpha'), makeCard('c2', 'Beta')]} />);
+    renderWithToast(<PantheonClient initialCards={[makeCard('c1', 'Alpha'), makeCard('c2', 'Beta')]} stats={EMPTY_STATS} />);
     expect(screen.getByText('2 cartes terminées')).toBeInTheDocument();
   });
 
   it('clic sur une carte ouvre l’inspecteur, fermeture le retire', async () => {
-    renderWithToast(<PantheonClient initialCards={[makeCard('c1', 'Alpha')]} />);
+    renderWithToast(<PantheonClient initialCards={[makeCard('c1', 'Alpha')]} stats={EMPTY_STATS} />);
 
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
 
@@ -78,6 +87,7 @@ describe('PantheonClient', () => {
           makeCard('c2', 'Beta', { rarity: 'SR' }),
           makeCard('c3', 'Gamma', { rarity: 'UR' }),
         ]}
+        stats={EMPTY_STATS}
       />
     );
 
@@ -95,6 +105,7 @@ describe('PantheonClient', () => {
           makeCard('c2', 'Beta', { category: 'Jardinage' }),
           makeCard('c3', 'Gamma', { category: null }),
         ]}
+        stats={EMPTY_STATS}
       />
     );
 
@@ -113,6 +124,7 @@ describe('PantheonClient', () => {
           makeCard('c1', 'Alpha', { archived_at: '2026-01-01T00:00:00Z' }),
           makeCard('c2', 'Beta', { archived_at: null, created_at: '2026-06-01T00:00:00Z' }),
         ]}
+        stats={EMPTY_STATS}
       />
     );
 
@@ -120,5 +132,21 @@ describe('PantheonClient', () => {
 
     const names = screen.getAllByRole('listitem').map(li => li.getAttribute('aria-label'));
     expect(names).toEqual(['Beta', 'Alpha']);
+  });
+});
+
+describe('PantheonClient — bandeau stats (issue #112)', () => {
+  it('affiche le total de cartes et la répartition par rareté', () => {
+    const stats: CardStats = {
+      totalCreated: 5,
+      totalArchived: 5,
+      byRarity: { SR: 3, SSR: 1, UR: 1, LR: 0 },
+      byCategory: [],
+      totalHours: 12,
+    };
+    renderWithToast(<PantheonClient initialCards={[]} stats={stats} />);
+    expect(screen.getByText('SR')).toBeInTheDocument();
+    expect(screen.getByText('LR')).toBeInTheDocument();
+    expect(screen.getByText('3')).toBeInTheDocument();
   });
 });
