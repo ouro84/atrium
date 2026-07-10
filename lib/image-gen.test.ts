@@ -5,7 +5,8 @@
 // coupe-circuit IMAGE_GEN_DISABLE. Mock du `fetch` global.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { generateCardImage } from './image-gen';
+import sharp from 'sharp';
+import { generateCardImage, CARD_ART_WIDTH, CARD_ART_HEIGHT } from './image-gen';
 
 const fetchMock = vi.fn();
 
@@ -161,6 +162,54 @@ describe('generateCardImage — Pollinations, clé optionnelle', () => {
     await generateCardImage('a red birdhouse');
 
     expect(fetchMock.mock.calls[0][1]).toEqual({ headers: { Authorization: 'Bearer sk_test123' } });
+  });
+});
+
+describe('generateCardImage — issue #<image-format> : format normalisé au ratio de artZone', () => {
+  it('Cloudflare renvoie un carré natif (pas de contrôle width/height) → recadré au ratio carte, sans bande', async () => {
+    const squarePng = await sharp({
+      create: { width: 1024, height: 1024, channels: 3, background: { r: 10, g: 20, b: 30 } },
+    })
+      .png()
+      .toBuffer();
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ success: true, result: { image: squarePng.toString('base64') } })
+    );
+
+    const result = await generateCardImage('a red birdhouse');
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const meta = await sharp(result.buffer).metadata();
+    expect(meta.width).toBe(CARD_ART_WIDTH);
+    expect(meta.height).toBe(CARD_ART_HEIGHT);
+  });
+
+  it('image déjà au bon ratio (Pollinations) → dimensions inchangées, pas de recadrage inutile', async () => {
+    process.env.IMAGE_PROVIDER = 'pollinations';
+    const alreadyRightRatio = await sharp({
+      create: { width: CARD_ART_WIDTH, height: CARD_ART_HEIGHT, channels: 3, background: { r: 1, g: 2, b: 3 } },
+    })
+      .jpeg()
+      .toBuffer();
+    fetchMock.mockResolvedValueOnce(binaryResponse(new Uint8Array(alreadyRightRatio), 200, 'image/jpeg'));
+
+    const result = await generateCardImage('a red birdhouse');
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const meta = await sharp(result.buffer).metadata();
+    expect(meta.width).toBe(CARD_ART_WIDTH);
+    expect(meta.height).toBe(CARD_ART_HEIGHT);
+  });
+
+  it('buffer non-image (fixture de test) → normalisation échoue silencieusement, buffer brut renvoyé tel quel', async () => {
+    fetchMock.mockResolvedValueOnce(CF_OK);
+
+    const result = await generateCardImage('a red birdhouse');
+
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.buffer.toString()).toBe('cf-image');
   });
 });
 
