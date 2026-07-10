@@ -33,12 +33,15 @@
   background: transparent;
 }
 
-/* ── Card slot (skeleton + aura, phase "sequence") ───────────────────────── */
+/* ── Card slot (skeleton + aura + flip) ──────────────────────────────────── */
+/* Largeur figée explicitement (pas de % dépendant du parent flex) : garantit
+   que le skeleton et la carte réelle occupent exactement le même gabarit,
+   puisque CardBase (width: 100%; max-width: 320px) résout son "100%" contre
+   ce conteneur. */
 
 .cardSlot {
   position: relative;
-  width: 220px;
-  max-width: 60vw;
+  width: min(320px, 90vw);
   opacity: 0;
   animation: skeletonFadeIn 400ms ease-out forwards;
 }
@@ -66,6 +69,21 @@
   50%      { opacity: 0.85; transform: scale(1.05); }
 }
 
+/* Choc à l'impact (shake + halo) — porté par .cardSlot, PAS par .flipCard qui
+   porte déjà le rotateY(...) du flip : les deux transforms cohabiteraient sur
+   la même propriété sinon. */
+.cardSlotImpact {
+  animation: revealShake 900ms ease-in-out;
+  box-shadow: 0 0 40px 8px var(--halo-color, transparent);
+  border-radius: 10px;
+}
+
+@keyframes revealShake {
+  0%, 100% { transform: translate(0, 0); }
+  25%      { transform: translate(calc(var(--shake-amplitude, 0px) * -1), 0); }
+  75%      { transform: translate(var(--shake-amplitude, 0px), 0); }
+}
+
 /* ── Rarity banner ────────────────────────────────────────────────────────── */
 
 .rarityBanner {
@@ -82,34 +100,48 @@
   100% { transform: scale(1); opacity: 1; }
 }
 
-/* ── Flip reveal ──────────────────────────────────────────────────────────── */
+/* ── Flip reveal (skeleton → carte, même technique que CardInspector) ───────
+   .flipScene porte la perspective ; .flipCard tourne (transform-style
+   preserve-3d) ; chaque .face est absolument positionnée avec
+   backface-visibility: hidden, donc une seule face est visible à la fois.
+   .cardFace est pré-tournée à 180° pour devenir "face avant" une fois le
+   conteneur retourné. ────────────────────────────────────────────────────── */
 
-.flip {
-  animation: flipIn 900ms cubic-bezier(0.4, 0, 0.2, 1);
+.flipScene {
+  perspective: 1200px;
+  width: 100%;
 }
 
-.flipHalo {
-  animation:
-    flipIn 900ms cubic-bezier(0.4, 0, 0.2, 1),
-    suspenseShake 900ms ease-in-out;
-  box-shadow: 0 0 var(--halo-blur, 40px) var(--halo-spread, 8px) var(--halo-color, transparent);
+.flipCard {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  transform-style: preserve-3d;
+  transition: transform 900ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-@keyframes flipIn {
-  0%   { transform: rotateY(180deg); opacity: 0; }
-  60%  { opacity: 1; }
-  100% { transform: rotateY(0deg); opacity: 1; }
+.flipCardRevealed {
+  transform: rotateY(180deg);
 }
 
-@keyframes suspenseShake {
-  0%, 100% { transform: translate(0, 0); }
-  25%      { transform: translate(calc(var(--shake-amplitude, 0px) * -1), 0); }
-  75%      { transform: translate(var(--shake-amplitude, 0px), 0); }
+.face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.skeletonFace {
+  display: flex;
+}
+
+.cardFace {
+  transform: rotateY(180deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cardSlot { animation: none; opacity: 1; }
   .cardSlotAura::before { animation: none; opacity: 0.6; }
+  .cardSlotImpact { animation: none; }
   .rarityBanner { animation: none; }
-  .flip, .flipHalo { animation: none; }
+  .flipCard { transition: none; }
 }

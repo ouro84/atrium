@@ -55,9 +55,11 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
   const stepEndAtRef = useRef(0);
 
   const poll = useCardImagePoll(generateResult?.cardId ?? null);
+  const revealed = phase === 'reveal';
 
   const showAura = auraTimerDone && poll.card != null;
   const showBanner = bannerTimerDone && poll.card != null;
+  const rarity = poll.card?.rarity;
 
   // Boucle de messages — tourne tant que la phase est 'sequence', s'arrête d'elle-même
   // (via le `return` en tête d'effet) une fois passé en 'reveal'.
@@ -131,71 +133,78 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
     onSkip(generateResult.status);
   }
 
-  if (phase === 'sequence') {
-    const rarity = poll.card?.rarity;
-    const auraStyle = poll.card
-      ? ({ '--card-type-color': TYPE_COLORS[poll.card.type] } as CSSProperties)
-      : undefined;
-
-    return (
-      <div className={styles.overlay}>
-        <p role="status" aria-live="polite" className={styles.stepText}>
-          {message}
-        </p>
-
-        {showSkeleton && (
-          // Skeleton décoratif dédié (pas CardBaseSkeleton, dont le role="status"
-          // entrerait en conflit avec le message ci-dessus qui porte déjà ce rôle).
-          <div
-            aria-hidden="true"
-            style={auraStyle}
-            className={[styles.cardSlot, showAura ? styles.cardSlotAura : ''].filter(Boolean).join(' ')}
-          >
-            <div className={cardStyles.skeleton}>
-              <div className={cardStyles.skeletonArt} />
-              <div className={cardStyles.skeletonContent}>
-                <div className={cardStyles.skeletonLine} style={{ width: '55%' }} />
-                <div className={cardStyles.skeletonLine} style={{ width: '88%' }} />
-                <div className={cardStyles.skeletonLine} style={{ width: '70%' }} />
-                <div className={cardStyles.skeletonLine} style={{ width: '45%' }} />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {showBanner && rarity && <p className={styles.rarityBanner}>{RARITY_BANNER_LABEL[rarity]}</p>}
-
-        {generateResult && (
-          <button type="button" className={styles.skipButton} onClick={handleSkip}>
-            Passer
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  if (!generateResult) return null; // ne devrait pas arriver (reveal ⇒ generateResult défini)
-
-  const rarity = poll.card?.rarity ?? 'SR';
-  const shakeStyle = {
-    '--shake-amplitude': `${SHAKE_AMPLITUDE_PX[rarity]}px`,
-    '--halo-color': HALO_COLOR[rarity],
+  const auraStyle = poll.card
+    ? ({ '--card-type-color': TYPE_COLORS[poll.card.type] } as CSSProperties)
+    : undefined;
+  const impactStyle = {
+    '--shake-amplitude': `${SHAKE_AMPLITUDE_PX[rarity ?? 'SR']}px`,
+    '--halo-color': HALO_COLOR[rarity ?? 'SR'],
   } as CSSProperties;
 
   return (
     <div className={styles.overlay}>
-      <div className={`${styles.flip} ${styles.flipHalo}`} style={shakeStyle}>
-        {poll.card && (
-          <CardBase card={poll.card} questsCompleted={0} questsTotal={0} stage={getStage(0, 0)} />
-        )}
-      </div>
-      <button
-        type="button"
-        className={styles.skipButton}
-        onClick={() => onComplete(generateResult.status)}
-      >
-        Continuer
-      </button>
+      {phase === 'sequence' && (
+        <p role="status" aria-live="polite" className={styles.stepText}>
+          {message}
+        </p>
+      )}
+
+      {showSkeleton && (
+        <div
+          // aria-hidden tant que non révélée (skeleton = décoratif) ; retiré au
+          // reveal pour laisser l'aria-label de CardBase devenir accessible.
+          aria-hidden={revealed ? undefined : true}
+          style={{ ...auraStyle, ...(revealed ? impactStyle : {}) }}
+          className={[
+            styles.cardSlot,
+            showAura && !revealed ? styles.cardSlotAura : '',
+            revealed ? styles.cardSlotImpact : '',
+          ].filter(Boolean).join(' ')}
+        >
+          <div className={styles.flipScene}>
+            <div className={[styles.flipCard, revealed ? styles.flipCardRevealed : ''].filter(Boolean).join(' ')}>
+              {/* Face avant : skeleton, visible tant que non révélée. */}
+              <div className={[styles.face, styles.skeletonFace].join(' ')} aria-hidden="true">
+                <div className={cardStyles.skeleton}>
+                  <div className={cardStyles.skeletonArt} />
+                  <div className={cardStyles.skeletonContent}>
+                    <div className={cardStyles.skeletonLine} style={{ width: '55%' }} />
+                    <div className={cardStyles.skeletonLine} style={{ width: '88%' }} />
+                    <div className={cardStyles.skeletonLine} style={{ width: '70%' }} />
+                    <div className={cardStyles.skeletonLine} style={{ width: '45%' }} />
+                  </div>
+                </div>
+              </div>
+              {/* Face arrière : la vraie carte, pré-tournée à 180° — devient
+                  face avant une fois flipCardRevealed appliqué au conteneur. */}
+              <div className={[styles.face, styles.cardFace].join(' ')}>
+                {poll.card && (
+                  <CardBase card={poll.card} questsCompleted={0} questsTotal={0} stage={getStage(0, 0)} />
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {phase === 'sequence' && showBanner && rarity && (
+        <p className={styles.rarityBanner}>{RARITY_BANNER_LABEL[rarity]}</p>
+      )}
+
+      {phase === 'sequence' && generateResult && (
+        <button type="button" className={styles.skipButton} onClick={handleSkip}>
+          Passer
+        </button>
+      )}
+      {revealed && generateResult && (
+        <button
+          type="button"
+          className={styles.skipButton}
+          onClick={() => onComplete(generateResult.status)}
+        >
+          Continuer
+        </button>
+      )}
     </div>
   );
 }

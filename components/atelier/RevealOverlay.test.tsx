@@ -200,6 +200,43 @@ describe('RevealOverlay — flip et reveal final', () => {
     expect(screen.getByRole('button', { name: 'Continuer' })).toBeInTheDocument();
   });
 
+  it('le flip 3D (skeleton → carte) : même conteneur skeleton/carte, classe "retournée" posée au reveal, aria-hidden retiré (issue #125, feedback utilisateur)', async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    const { container } = render(
+      <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
+    );
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('UR');
+    pollState.ready = true;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SKELETON_AT_MS);
+    });
+    const cardSlot = container.querySelector('[aria-hidden="true"]');
+    expect(cardSlot).toBeInTheDocument(); // skeleton décoratif avant reveal
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BANNER_AT_MS - SKELETON_AT_MS);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FLIP_MS);
+    });
+
+    // Une fois révélée : le wrapper externe n'est plus aria-hidden, donc
+    // l'article CardBase (aria-label) redevient accessible — le skeleton,
+    // lui, reste aria-hidden en permanence (seconde face du flip, jamais
+    // retirée du DOM, juste masquée visuellement par backface-visibility).
+    // toBeVisible() tient compte des aria-hidden posés sur les ancêtres.
+    const article = container.querySelector('article');
+    expect(article).toBeVisible();
+
+    // Le conteneur de flip a basculé vers sa classe "retournée" (module CSS
+    // → suffixe de hash, on matche le préfixe plutôt que l'égalité stricte).
+    const flipCard = container.querySelector('[class*="flipCard"]');
+    expect(flipCard?.className).toMatch(/flipCardRevealed/);
+  });
+
   it('le clic sur Continuer appelle onComplete avec le bon status', async () => {
     const onComplete = vi.fn();
     const { promise, resolve } = pending<{ cardId: string; status: 'DECK' }>();
