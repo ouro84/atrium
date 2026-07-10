@@ -1,0 +1,528 @@
+[
+  {
+    "card": {
+      "type": "EARTH",
+      "category": "Bricolage",
+      "rarity": "LR",
+      "hp": 2500,
+      "image_prompt_base": "A sturdy golem, made of compacted earth and rough-hewn foundation stones, with rebar protruding like small spikes. It stands firmly on rocky ground.",
+      "image_prompt_nv1": "A larger, more defined golem, with a body composed of concrete blocks and strong wooden beams as limbs. Its head resembles a simple peaked roof, standing amidst a partially framed structure.",
+      "image_prompt_nv2": "A colossal and majestic golem, constructed from polished wood, finished plaster, and gleaming metal pipes. Its eyes glow with a soft light, and intricate electrical conduits run along its body. It holds a stylized blueprint in one hand, standing in a fully completed, comfortable room.",
+      "image_url_base": "https://jduhixeapzwojkqcxgpe.supabase.co/storage/v1/object/public/card-art/d21b9246-2ec9-4c6a-942b-0950811ec919/base.jpg",
+      "image_url_nv1": "https://jduhixeapzwojkqcxgpe.supabase.co/storage/v1/object/public/card-art/d21b9246-2ec9-4c6a-942b-0950811ec919/nv1.jpg",
+      "image_url_nv2": "https://jduhixeapzwojkqcxgpe.supabase.co/storage/v1/object/public/card-art/d21b9246-2ec9-4c6a-942b-0950811ec919/nv2.jpg",
+      "name_base": "Le Maître des Fondations",
+      "lore_base": "Émanation tellurique des sols vierges, ce gardien minéral veille à la stabilité. Il assure que chaque pierre posée pour l'agrandissement sera un socle inébranlable, prêt à supporter les rêves des bâtisseurs. Sans sa bénédiction, toute structure est vouée à l'effondrement.",
+      "name_nv1": "L'Édificateur de Murs",
+      "lore_nv1": "Ayant absorbé la force des premières poutres et des murs naissants, cette entité prend une forme plus structurée. Ses membres de bois et de briques symbolisent la montée en puissance de la construction, offrant protection et silhouette aux futurs espaces.",
+      "name_nv2": "L'Architecte des Havres",
+      "lore_nv2": "Culminant en une œuvre d'art fonctionnelle, il incarne l'achèvement et l'intégration. Chaque surface lisse, chaque circuit parfait, chaque pièce chaude reflète sa maîtrise absolue de l'habitat. Il est l'esprit même du foyer agrandi, offrant confort et sécurité.",
+      "attack_1_name": "Impact de Béton",
+      "attack_1_dmg": 120,
+      "attack_2_name": "Coup de Charpente",
+      "attack_2_dmg": 180
+    },
+    "quests": [
+      {
+        "sequence_order": 1,
+        "title": "Obtenir les Permis Nécessaires",
+        "instruction_details": "Consultez les services d'urbanisme locaux pour comprendre les régulations, déposez un dossier complet avec les plans d'architecte et attendez l'approbation avant tout début de travaux. Une extension de 30m² avec de nouvelles pièces demande une attention particulière.",
+        "is_completed": true
+      },
+      {
+        "sequence_order": 2,
+        "title": "Préparer le Site et l'Excavation",
+        "instruction_details": "Marquez précisément l'emplacement de l'extension selon les plans. Procédez à l'excavation du terrain pour les fondations, en veillant à respecter les profondeurs requises pour éviter les problèmes de gel et d'instabilité.",
+        "is_completed": true
+      },
+      {
+        "sequence_order": 3,
+        "title": "Mettre en Place les Fondations",
+        "instruction_details": "Après l'excavation, installez les semelles de fondation et les murs de soubassement. Assurez-vous d'une bonne évacuation de l'eau (drainage) et d'une isolation périphérique avant de passer à la dalle.",
+        "is_completed": true
+      },
+      {
+        "sequence_order": 4,
+        "title": "Couler la Dalle de Béton",
+        "instruction_details": "Préparez le lit de pose avec un hérisson et un film polyane. Installez le treillis soudé pour renforcer la dalle. Procédez au coulage du béton et au lissage de la surface, en respectant le temps de séchage.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 5,
+        "title": "Ériger l'Ossature et la Charpente",
+        "instruction_details": "Montez les murs porteurs de l'extension à l'aide de l'ossature bois ou des parpaings. Installez ensuite la charpente du toit, en vous assurant de sa solidité et de sa conformité aux plans.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 6,
+        "title": "Installer la Toiture Étanche",
+        "instruction_details": "Posez les panneaux de couverture, l'écran sous-toiture et les liteaux. Procédez ensuite à la pose des tuiles ou de tout autre revêtement de toiture, en garantissant une parfaite étanchéité. N'oubliez pas les gouttières.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 7,
+        "title": "Effectuer le Gros Œuvre de Plomberie",
+        "instruction_details": "Réalisez le réseau de plomberie pour les deux nouvelles chambres (si présence de points d'eau) et les toilettes. Installez les évacuations et les arrivées d'eau, en prévoyant les raccordements nécessaires aux équipements futurs.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 8,
+        "title": "Mettre en Place le Gros Œuvre Électrique",
+        "instruction_details": "Passez les gaines électriques, installez les boîtes de dérivation et préparez les emplacements pour les prises, interrupteurs et points lumineux dans les nouvelles chambres et les toilettes. Raccordez au tableau électrique principal.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 9,
+        "title": "Poser les Fenêtres, Portes et l'Isolation",
+        "instruction_details": "Installez les menuiseries extérieures (fenêtres et porte d'accès, le cas échéant). Remplissez les murs et le toit avec l'isolant thermique et phonique choisi pour garantir le confort et la performance énergétique des nouvelles pièces.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 10,
+        "title": "Installer les Cloisons Sèches",
+        "instruction_details": "Posez les rails et montants pour les cloisons intérieures des chambres et des toilettes. Fixez les plaques de plâtre sur ces structures et réalisez les bandes à joint pour une finition lisse.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 11,
+        "title": "Appliquer les Finitions Intérieures",
+        "instruction_details": "Préparez les surfaces (ponçage, sous-couche) puis appliquez la peinture sur les murs et plafonds. Posez le revêtement de sol choisi (carrelage, parquet, etc.) dans les deux chambres et les toilettes.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 12,
+        "title": "Installer les Équipements Sanitaires et Électriques",
+        "instruction_details": "Connectez les toilettes, lavabos et douches/baignoires (si applicable). Installez les interrupteurs, prises de courant, luminaires et appareils de chauffage. Vérifiez le bon fonctionnement de toutes les installations.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 13,
+        "title": "Réaliser les Aménagements Extérieurs Mineurs",
+        "instruction_details": "Finalisez l'esthétique extérieure de l'extension. Cela peut inclure l'application d'un crépi ou d'un revêtement, l'aménagement des abords immédiats et la connexion aux chemins existants.",
+        "is_completed": true
+      }
+    ],
+    "steps": [
+      {
+        "quest_sequence_order": 11,
+        "sequence_order": 1,
+        "label": "Préparer et poncer les surfaces",
+        "is_completed": false
+      },
+      {
+        "quest_sequence_order": 10,
+        "sequence_order": 1,
+        "label": "Monter les ossatures métalliques",
+        "is_completed": true
+      },
+      {
+        "quest_sequence_order": 10,
+        "sequence_order": 2,
+        "label": "Découper et visser les plaques de plâtre",
+        "is_completed": false
+      },
+      {
+        "quest_sequence_order": 11,
+        "sequence_order": 2,
+        "label": "Appliquer la peinture et/ou le papier peint",
+        "is_completed": false
+      },
+      {
+        "quest_sequence_order": 10,
+        "sequence_order": 3,
+        "label": "Réaliser les bandes et enduits de joint",
+        "is_completed": false
+      },
+      {
+        "quest_sequence_order": 11,
+        "sequence_order": 3,
+        "label": "Poser le revêtement de sol (carrelage, parquet, etc.)",
+        "is_completed": false
+      }
+    ],
+    "materials": [
+      {
+        "name": "Sacs de Ciment",
+        "quantity": "500 kg",
+        "is_acquired": false
+      },
+      {
+        "name": "Bois d'Ossature",
+        "quantity": "1 m³",
+        "is_acquired": false
+      },
+      {
+        "name": "Plaques de Plâtre",
+        "quantity": "50 unités",
+        "is_acquired": false
+      },
+      {
+        "name": "Rouleaux d'Isolation",
+        "quantity": "100 m²",
+        "is_acquired": false
+      },
+      {
+        "name": "Tuiles de Toiture",
+        "quantity": "500 unités",
+        "is_acquired": false
+      },
+      {
+        "name": "Fenêtres Double Vitrage",
+        "quantity": "3 unités",
+        "is_acquired": false
+      },
+      {
+        "name": "Kit Plomberie Salle de Bains",
+        "quantity": "1 unité",
+        "is_acquired": false
+      },
+      {
+        "name": "Câbles Électriques",
+        "quantity": "200 mètres",
+        "is_acquired": false
+      }
+    ]
+  },
+  {
+    "card": {
+      "type": "LIGHTNING",
+      "category": null,
+      "rarity": "UR",
+      "hp": 450,
+      "image_prompt_base": "A floating glowing cubic frame made of blue neon lines, empty inside, hovering over a motherboard pattern background",
+      "image_prompt_nv1": "A semi-assembled metallic tower with glowing green data streams flowing like waterfalls through its structural pillars, database icons hovering around",
+      "image_prompt_nv2": "A massive architectural digital cathedral with a central glowing core of energy, intricate networks of gold and neon light connecting numerous floating platforms",
+      "image_url_base": "https://jduhixeapzwojkqcxgpe.supabase.co/storage/v1/object/public/card-art/a6737a1e-8965-4dc6-8643-497ef8d5d203/base.png",
+      "image_url_nv1": "https://jduhixeapzwojkqcxgpe.supabase.co/storage/v1/object/public/card-art/a6737a1e-8965-4dc6-8643-497ef8d5d203/nv1.png",
+      "image_url_nv2": "https://jduhixeapzwojkqcxgpe.supabase.co/storage/v1/object/public/card-art/a6737a1e-8965-4dc6-8643-497ef8d5d203/nv2.png",
+      "name_base": "Architryon-01",
+      "lore_base": "Né d'une simple ligne de commande, ce golem de code commence à structurer le vide pour accueillir les futures idées.",
+      "name_nv1": "Atrium-Gigaframe",
+      "lore_nv1": "Il s'est étendu, ses piliers de données soutiennent désormais des flux complexes de tâches ordonnées par priorité.",
+      "name_nv2": "Atriarch-Overlord",
+      "lore_nv2": "Maître incontesté de l'organisation, il orchestre la production en continu sans jamais faillir sous la charge.",
+      "attack_1_name": "Compilation Éclair",
+      "attack_1_dmg": 60,
+      "attack_2_name": "Déploiement Continu",
+      "attack_2_dmg": 130
+    },
+    "quests": [
+      {
+        "sequence_order": 1,
+        "title": "Déployer la stack technique",
+        "instruction_details": "Configurer l'environnement de développement complet, configurer Docker pour les conteneurs locaux et valider l'initialisation du dépôt Git.",
+        "is_completed": true
+      },
+      {
+        "sequence_order": 2,
+        "title": "Créer le backlog",
+        "instruction_details": "Structurer l'ensemble des tâches et des user stories dans un outil de gestion visuel comme GitHub Projects ou Trello.",
+        "is_completed": true
+      },
+      {
+        "sequence_order": 3,
+        "title": "Première livraison en prod",
+        "instruction_details": "Mettre en place le pipeline de déploiement automatisé (CI/CD) pour envoyer le code sur un serveur de production fonctionnel.",
+        "is_completed": true
+      },
+      {
+        "sequence_order": 4,
+        "title": "Backlog épuisé",
+        "instruction_details": "Finaliser toutes les tâches planifiées du MVP, corriger les bugs de production et fermer officiellement la première release.",
+        "is_completed": true
+      }
+    ],
+    "steps": [
+      {
+        "quest_sequence_order": 1,
+        "sequence_order": 1,
+        "label": "Créer le projet avec Vite, React et TypeScript",
+        "is_completed": true
+      },
+      {
+        "quest_sequence_order": 4,
+        "sequence_order": 1,
+        "label": "Résoudre les retours utilisateurs critiques",
+        "is_completed": true
+      },
+      {
+        "quest_sequence_order": 2,
+        "sequence_order": 1,
+        "label": "Rédiger les fiches techniques pour l'authentification et le CRUD projets",
+        "is_completed": true
+      },
+      {
+        "quest_sequence_order": 3,
+        "sequence_order": 1,
+        "label": "Écrire le workflow GitHub Actions de build et de test",
+        "is_completed": true
+      },
+      {
+        "quest_sequence_order": 4,
+        "sequence_order": 2,
+        "label": "Passer tous les tickets restants à l'état validé et déployé",
+        "is_completed": true
+      },
+      {
+        "quest_sequence_order": 3,
+        "sequence_order": 2,
+        "label": "Configurer les variables secrètes d'environnement sur le service d'hébergement",
+        "is_completed": true
+      },
+      {
+        "quest_sequence_order": 1,
+        "sequence_order": 2,
+        "label": "Configurer le Docker Compose pour l'environnement de base de données",
+        "is_completed": true
+      },
+      {
+        "quest_sequence_order": 2,
+        "sequence_order": 2,
+        "label": "Estimer l'effort de développement de chaque tâche en story points",
+        "is_completed": true
+      },
+      {
+        "quest_sequence_order": 2,
+        "sequence_order": 3,
+        "label": "Prioriser la file d'attente pour le premier sprint MVP",
+        "is_completed": true
+      },
+      {
+        "quest_sequence_order": 1,
+        "sequence_order": 3,
+        "label": "Faire un premier commit push vers le dépôt distant",
+        "is_completed": true
+      },
+      {
+        "quest_sequence_order": 4,
+        "sequence_order": 3,
+        "label": "Effectuer la rétrospective technique pour planifier la V2",
+        "is_completed": true
+      },
+      {
+        "quest_sequence_order": 3,
+        "sequence_order": 3,
+        "label": "Valider le premier déploiement automatique réussi",
+        "is_completed": true
+      }
+    ],
+    "materials": [
+      {
+        "name": "Compte GitHub avec accès GitHub Actions",
+        "quantity": "1",
+        "is_acquired": false
+      },
+      {
+        "name": "Accès hébergement Cloud (ex: Render, Fly.io)",
+        "quantity": "1",
+        "is_acquired": false
+      },
+      {
+        "name": "Caféine et persévérance",
+        "quantity": "45 heures",
+        "is_acquired": false
+      }
+    ]
+  },
+  {
+    "card": {
+      "type": "LIGHTNING",
+      "category": "Tech",
+      "rarity": "SSR",
+      "hp": 400,
+      "image_prompt_base": "A small, serpentine digital creature, its body made of glowing pixels and circuit lines, coiled defensively, with small crystalline wings, on a dark, abstract tech background.",
+      "image_prompt_nv1": "A medium-sized, more defined serpentine digital creature, its body composed of intricate circuit patterns and pulsating light, half-uncoiled in a ready stance, with larger, sharper crystalline wings, emanating a soft glow, on a complex tech background.",
+      "image_prompt_nv2": "A massive, majestic serpentine digital creature, its body a swirling vortex of vibrant pixels, complex circuitry, and data streams, fully unfurled and soaring, with grand, iridescent crystalline wings, radiating intense energy, against a cosmic digital nebula backdrop.",
+      "image_url_base": "https://jduhixeapzwojkqcxgpe.supabase.co/storage/v1/object/public/card-art/c4c04fed-3efa-47f1-b2e6-0664eedf1434/base.jpg",
+      "image_url_nv1": "https://jduhixeapzwojkqcxgpe.supabase.co/storage/v1/object/public/card-art/c4c04fed-3efa-47f1-b2e6-0664eedf1434/nv1.jpg",
+      "image_url_nv2": "https://jduhixeapzwojkqcxgpe.supabase.co/storage/v1/object/public/card-art/c4c04fed-3efa-47f1-b2e6-0664eedf1434/nv2.jpg",
+      "name_base": "Pixel-Forgeur",
+      "lore_base": "Une entité primordiale née des premières lignes de code, le Pixel-Forgeur est le gardien des idées naissantes. Il attend patiemment que les concepts se matérialisent, mais sa présence peut ralentir la progression si la vision n'est pas claire.",
+      "name_nv1": "Interface-Tisseur",
+      "lore_nv1": "Ayant absorbé les premières structures logiques, l'Interface-Tisseur commence à tisser des liens entre les données et la forme. Son essence représente la fluidité du design, mais ses nombreuses connexions peuvent devenir complexes à démêler sans une architecture solide.",
+      "name_nv2": "Dodojo-Maître",
+      "lore_nv2": "Transformé par l'achèvement du projet, le Dodojo-Maître est l'incarnation même de l'application. Ses pixels brillent de mille feux, et ses circuits battent au rythme des tâches accomplies. Il commande le flux des données avec une autorité absolue, offrant la victoire sur la procrastination à ceux qui ont persévéré.",
+      "attack_1_name": "Compression de Données",
+      "attack_1_dmg": 45,
+      "attack_2_name": "Débugage Fatal",
+      "attack_2_dmg": 80
+    },
+    "quests": [
+      {
+        "sequence_order": 1,
+        "title": "Définir la Vision",
+        "instruction_details": "Établir une description claire du projet : ses fonctionnalités clés (création/gestion de tâches, système de Boss, style 16-bits), son public cible, et les technologies envisagées (frontend, backend, base de données).",
+        "is_completed": true
+      },
+      {
+        "sequence_order": 2,
+        "title": "Esquisser l'UI/UX 16-bits",
+        "instruction_details": "Réaliser des wireframes et maquettes basses-fidélité en tenant compte de l'esthétique '16-bits' et de l'approche 'mobile-first'. Définir les flux utilisateurs principaux pour la création, l'édition et la complétion des tâches, ainsi que l'interaction avec le Boss.",
+        "is_completed": true
+      },
+      {
+        "sequence_order": 3,
+        "title": "Initialiser le Projet Frontend",
+        "instruction_details": "Mettre en place la structure de base de l'application mobile (ex: React Native, Flutter) et configurer les dépendances essentielles. Créer les premières vues 'shell' pour l'accueil et la liste des tâches.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 4,
+        "title": "Établir la Base de Données",
+        "instruction_details": "Concevoir le schéma de la base de données (ex: PostgreSQL, MongoDB) pour stocker les utilisateurs, les tâches, leurs états, et les informations du Boss. Mettre en place une instance locale ou cloud.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 5,
+        "title": "Développer l'API Backend",
+        "instruction_details": "Créer les endpoints essentiels de l'API (ex: Node.js/Express, Python/Django) pour la gestion des utilisateurs (inscription, connexion), des tâches (CRUD), et la logique de progression/santé du Boss.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 6,
+        "title": "Intégrer la Gestion des Tâches",
+        "instruction_details": "Implémenter le frontend pour interagir avec l'API backend afin de permettre aux utilisateurs de créer, lister, modifier et marquer des tâches comme complétées. Assurer une synchronisation fluide.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 7,
+        "title": "Mettre en œuvre le Système de Boss",
+        "instruction_details": "Développer la logique frontend et backend pour le Boss : son apparition, son affichage, l'augmentation de ses HP à la création de tâches (+20 HP), et la déduction de HP à la complétion de tâches.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 8,
+        "title": "Appliquer le Style 16-bits et les Assets",
+        "instruction_details": "Intégrer les éléments visuels (sprites, animations pixel art) et sonores (effets sonores arcade) pour donner vie à l'interface et au Boss, en respectant la charte graphique définie.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 9,
+        "title": "Gérer les États Globaux de l'Application",
+        "instruction_details": "Mettre en place une solution de gestion d'état (ex: Redux, Context API, Vuex) pour centraliser les données de l'utilisateur, des tâches et du Boss, et assurer une réactivité de l'interface.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 10,
+        "title": "Effectuer les Tests et Optimisations",
+        "instruction_details": "Rédiger et exécuter des tests unitaires pour les composants clés et des tests d'intégration pour les flux principaux. Identifier et corriger les bugs, optimiser les performances de l'application.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 11,
+        "title": "Préparer le Déploiement Initial",
+        "instruction_details": "Configurer l'environnement de production, préparer les builds de l'application (Android/iOS), et effectuer un déploiement initial sur une plateforme de test ou un environnement bêta.",
+        "is_completed": false
+      }
+    ],
+    "steps": [],
+    "materials": [
+      {
+        "name": "Lignes de Code Raffinées",
+        "quantity": "500 unités",
+        "is_acquired": false
+      },
+      {
+        "name": "Fragments de Pixel",
+        "quantity": "300 unités",
+        "is_acquired": false
+      },
+      {
+        "name": "Noyau de Données",
+        "quantity": "1 pièce",
+        "is_acquired": false
+      }
+    ]
+  },
+  {
+    "card": {
+      "type": "WATER",
+      "category": "Peinture",
+      "rarity": "SR",
+      "hp": 100,
+      "image_prompt_base": "A small, slug-like creature with soft, pale skin, two simple eyestalks, and a rounded, slimy body, crawling on a rough texture.",
+      "image_prompt_nv1": null,
+      "image_prompt_nv2": null,
+      "image_url_base": "https://jduhixeapzwojkqcxgpe.supabase.co/storage/v1/object/public/card-art/d6c1d49c-da56-4b32-88a9-8871ce34a25d/base.jpg",
+      "image_url_nv1": null,
+      "image_url_nv2": null,
+      "name_base": "Larve des Murs Fades",
+      "lore_base": "Une petite créature visqueuse qui se nourrit de vieux papier peint jauni et de poussière incrustée dans les recoins sombres des sanitaires.",
+      "name_nv1": null,
+      "lore_nv1": null,
+      "name_nv2": null,
+      "lore_nv2": null,
+      "attack_1_name": "Grattage Tenace",
+      "attack_1_dmg": 40,
+      "attack_2_name": "Vernis Protecteur",
+      "attack_2_dmg": 60
+    },
+    "quests": [
+      {
+        "sequence_order": 1,
+        "title": "Préparation de l'espace",
+        "instruction_details": "Protégez le sol avec une bâche et retirez les accessoires existants (miroir, étagères, porte-papier) pour libérer les surfaces.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 2,
+        "title": "Décollage du papier peint",
+        "instruction_details": "Utilisez une décolleuse à vapeur ou un produit spécialisé pour retirer le papier peint sur la partie haute des murs sans abîmer le plâtre.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 3,
+        "title": "Lessivage des surfaces",
+        "instruction_details": "Nettoyez minutieusement le carrelage mi-hauteur et les murs nus avec une lessive à base de soude pour supprimer toute trace de graisse ou de colle.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 4,
+        "title": "Réparation des supports",
+        "instruction_details": "Appliquez de l'enduit de rebouchage sur les fissures et trous apparus après le retrait du papier, puis poncez pour obtenir une surface lisse.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 5,
+        "title": "Application de la sous-couche",
+        "instruction_details": "Appliquez une impression universelle sur les murs propres et secs pour assurer l'adhérence de la peinture finale.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 6,
+        "title": "Mise en peinture des murs",
+        "instruction_details": "Appliquez deux couches de peinture acrylique satinée ou mate, en respectant les temps de séchage entre chaque passe.",
+        "is_completed": false
+      },
+      {
+        "sequence_order": 7,
+        "title": "Pose des finitions et accessoires",
+        "instruction_details": "Fixez le nouveau miroir, installez les cadres photos et montez les étagères murales pour finaliser le projet.",
+        "is_completed": false
+      }
+    ],
+    "steps": [],
+    "materials": [
+      {
+        "name": "Décolleuse à vapeur",
+        "quantity": "1 appareil",
+        "is_acquired": false
+      },
+      {
+        "name": "Enduit de lissage",
+        "quantity": "1 pot de 5kg",
+        "is_acquired": false
+      },
+      {
+        "name": "Peinture acrylique satinée",
+        "quantity": "2 litres",
+        "is_acquired": false
+      },
+      {
+        "name": "Lessive St-Marc",
+        "quantity": "1 paquet",
+        "is_acquired": false
+      }
+    ]
+  }
+]

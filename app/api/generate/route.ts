@@ -10,6 +10,7 @@ import {
 import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/scope';
 import { createCardRecord } from '@/lib/card-creation';
+import { createMockCardRecord } from '@/lib/mock-generate';
 import type { CardType } from '@/types';
 
 export async function POST(req: NextRequest) {
@@ -66,6 +67,17 @@ export async function POST(req: NextRequest) {
     userId = requireUserId(user);
   } catch {
     return NextResponse.json({ error: 'Non authentifié' }, { status: 401 });
+  }
+
+  // Mode mock dev (jamais actif en build de prod, cf. NODE_ENV) : ignore
+  // entièrement Gemini/image-gen et duplique un fixture réel (scripts/dev-mock)
+  // pour rejouer le reveal gratuitement quand le quota LLM/image est épuisé.
+  if (process.env.GENERATE_MOCK_MODE === 'true' && process.env.NODE_ENV !== 'production') {
+    const mockResult = await createMockCardRecord(supabase, userId);
+    if ('error' in mockResult) {
+      return NextResponse.json({ error: mockResult.error }, { status: 500 });
+    }
+    return NextResponse.json({ cardId: mockResult.cardId, status: mockResult.status }, { status: 201 });
   }
 
   // Résout catégorie → élément AVANT tout appel LLM (RG-04c, issue #35).
