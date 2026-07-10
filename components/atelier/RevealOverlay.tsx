@@ -41,7 +41,13 @@ export function RevealOverlay({ request, onComplete, onError }: RevealOverlayPro
   );
   const [generateResult, setGenerateResult] = useState<{ cardId: string; status: 'HAND' | 'DECK' } | null>(null);
 
-  const poll = useCardImagePoll(phase === 'polling' ? generateResult?.cardId ?? null : null);
+  // Ne PAS conditionner cardId sur `phase === 'polling'` : une fois le poll démarré,
+  // il doit garder son cardId (donc son état ready/card) inchangé même quand phase
+  // avance vers 'suspense'/'reveal' — sinon useCardImagePoll reçoit `null`, reset son
+  // état interne (ready→false) via le pattern "reset pendant le rendu", ce qui
+  // redéclenche l'effet ci-dessous (dépendance poll.ready) et annule, via son cleanup,
+  // le setTimeout qui devait faire passer phase en 'reveal'.
+  const poll = useCardImagePoll(generateResult?.cardId ?? null);
 
   useEffect(() => {
     let cancelled = false;

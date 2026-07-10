@@ -33,8 +33,12 @@ test('@smoke prod : login → création réelle → visible à la Réserve → c
   await page.getByLabel('Catégorie').selectOption('Tech');
   await page.getByRole('button', { name: 'Invoquer la carte' }).click();
 
-  // 3. Reveal gacha (issue #110) : "Passer" n'apparaît que si l'image met du
-  // temps à arriver — sinon le poll a déjà résolu et on passe direct à "Continuer".
+  // 3. Reveal gacha (issue #110) : vérifie que la séquence d'étapes cosmétiques
+  // est bien affichée (pas juste un clic à l'aveugle sur Passer/Continuer plus bas).
+  await expect(page.getByRole('status')).toBeVisible({ timeout: 10_000 });
+
+  // "Passer" n'apparaît que si l'image met du temps à arriver — sinon le poll a
+  // déjà résolu et on passe direct à "Continuer".
   await page.getByRole('button', { name: 'Passer' }).click({ timeout: 15_000 }).catch(() => {});
   await page.getByRole('button', { name: 'Continuer' }).click({ timeout: 90_000 });
 
