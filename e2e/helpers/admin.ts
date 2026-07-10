@@ -13,6 +13,10 @@ export type SeedCard = {
   rarity: 'SR' | 'SSR' | 'UR' | 'LR';
   category: string | null;
   hp: number;
+  // undefined (par défaut) → une image placeholder est posée, pour que les specs
+  // qui ne testent pas les illustrations ne se heurtent pas au skeleton de
+  // PendingCardArt (issue #125). Passer explicitement `null` pour tester ce cas.
+  image_url_base: string | null;
 };
 
 export async function getUserIdByEmail(email: string): Promise<string> {
@@ -33,6 +37,9 @@ async function insertCard(userId: string, overrides: Partial<SeedCard>): Promise
       rarity: overrides.rarity ?? 'SR',
       category: overrides.category ?? null,
       hp: overrides.hp ?? 10,
+      image_url_base: overrides.image_url_base !== undefined
+        ? overrides.image_url_base
+        : 'https://picsum.photos/seed/e2e-fixture/400/560',
       image_prompt_base: 'a metal creature',
       name_base: overrides.name_base ?? 'Carte e2e',
       lore_base: 'Générée pour les tests e2e.',

@@ -14,9 +14,10 @@ test.afterAll(async () => {
 });
 
 test('carte sans illustration → skeleton en grille, puis bascule sur la vraie image dès qu\'elle arrive (issue #125)', async ({ page }) => {
-  // insertCard() ne renseigne jamais image_url_base : une carte fraîchement
-  // seedée est déjà dans l'état "en attente" ciblé par PendingCardArt.
-  const cardId = await seedCard(userId, { name_base: 'Carte en attente', status: 'HAND' });
+  // image_url_base: null explicite (les autres specs e2e reçoivent un
+  // placeholder par défaut, voir helpers/admin.ts) : simule une carte dont
+  // l'illustration n'est pas encore arrivée, l'état ciblé par PendingCardArt.
+  const cardId = await seedCard(userId, { name_base: 'Carte en attente', status: 'HAND', image_url_base: null });
 
   await page.goto('/exposition');
   await expect(page.getByRole('status', { name: 'Chargement de la carte…' })).toBeVisible();
