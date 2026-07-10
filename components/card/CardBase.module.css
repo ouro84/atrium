@@ -43,8 +43,8 @@
 /* ── Status: DECK ─────────────────────────────────────────────────────────── */
 
 .cardDeck {
-  border-color: oklch(0.60 0.150 278); /* primary-dim */
   cursor: default;
+  filter: saturate(0.7) brightness(0.96);
 }
 
 /* ── Status: ARCHIVED ─────────────────────────────────────────────────────── */
@@ -178,11 +178,6 @@
     oklch(0.990 0.004 278);
 }
 
-/* DECK : art desaturé — signal "gelé" localisé, le nom/HP/lore restent lisibles (issue #48) */
-.card[data-status='deck'] .artZone {
-  filter: saturate(0.45);
-}
-
 /* ── Holo shimmer overlay (UR + LR — rarity dressing, independent of stage) ── */
 
 .holoShimmer::after {
@@ -231,33 +226,6 @@
   backdrop-filter: blur(4px);
   line-height: 1.4;
   white-space: nowrap;
-}
-
-/* ── Frozen badge (DECK — RG-03, localisé sur l'art zone) ────────────────── */
-
-.frozenBadge {
-  position: absolute;
-  top: 7px;
-  left: 7px;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-family: var(--font-display);
-  font-size: 0.4375rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: oklch(0.48 0.010 278); /* muted */
-  background: oklch(0.990 0.004 278 / 0.88); /* surface at 88% */
-  padding: 2px 5px;
-  border-radius: 3px;
-  backdrop-filter: blur(4px);
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
-.frozenBadge svg {
-  flex-shrink: 0;
 }
 
 /* ── Content area ─────────────────────────────────────────────────────────── */
