@@ -2,10 +2,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, act } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { RevealOverlay, STEP_MS } from './RevealOverlay';
+import { RevealOverlay, STEP_MS, SUSPENSE_MS } from './RevealOverlay';
+
+const pollState: { ready: boolean; card: unknown; skip: ReturnType<typeof vi.fn> } = {
+  ready: false,
+  card: null,
+  skip: vi.fn(),
+};
 
 vi.mock('./useCardImagePoll', () => ({
-  useCardImagePoll: () => ({ card: null, ready: false, skip: vi.fn() }),
+  useCardImagePoll: () => ({ ...pollState }),
 }));
 
 afterEach(() => cleanup());
@@ -60,5 +66,63 @@ describe('RevealOverlay — phase steps', () => {
     });
 
     expect(onError).toHaveBeenCalledWith('Quota dépassé');
+  });
+});
+
+function makeCard(rarity: 'SR' | 'UR' | 'LR') {
+  return {
+    id: 'card-1', status: 'HAND', type: 'FIRE', rarity, hp: 40,
+    image_prompt_base: 'x', name_base: 'Test', lore_base: 'Lore',
+    attack_1_name: 'Coup', attack_1_dmg: 10,
+  };
+}
+
+describe('RevealOverlay — polling, suspense, reveal', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    pollState.ready = false;
+    pollState.card = null;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('passe en polling puis suspense puis reveal une fois poll.ready', async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    const { rerender } = render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} />);
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STEP_MS * 5);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent("Révélation de l'illustration...");
+
+    pollState.ready = true;
+    pollState.card = makeCard('LR');
+    rerender(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SUSPENSE_MS);
+    });
+
+    expect(screen.getByRole('button', { name: 'Continuer' })).toBeInTheDocument();
+  });
+
+  it('le clic sur Continuer appelle onComplete avec le bon status', async () => {
+    const onComplete = vi.fn();
+    const { promise, resolve } = pending<{ cardId: string; status: 'DECK' }>();
+    const { rerender } = render(<RevealOverlay request={promise} onComplete={onComplete} onError={vi.fn()} />);
+
+    resolve({ cardId: 'card-1', status: 'DECK' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STEP_MS * 5);
+    });
+
+    pollState.ready = true;
+    pollState.card = makeCard('SR');
+    rerender(<RevealOverlay request={promise} onComplete={onComplete} onError={vi.fn()} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SUSPENSE_MS);
+    });
+
+    screen.getByRole('button', { name: 'Continuer' }).click();
+    expect(onComplete).toHaveBeenCalledWith('DECK');
   });
 });

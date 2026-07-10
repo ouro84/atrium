@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CardBase } from '@/components/card/CardBase';
 import { getStage } from '@/lib/card-evolution';
 import { pickRevealSteps } from './reveal-messages';
@@ -87,12 +87,15 @@ export function RevealOverlay({ request, onComplete, onError }: RevealOverlayPro
     };
   }, [request, steps, onError]);
 
+  const suspenseTriggeredRef = useRef(false);
+
   useEffect(() => {
-    if (phase !== 'polling' || !poll.ready) return;
-    const t = setTimeout(() => setPhase('reveal'), SUSPENSE_MS);
+    if (!poll.ready || suspenseTriggeredRef.current) return;
+    suspenseTriggeredRef.current = true;
     setPhase('suspense');
+    const t = setTimeout(() => setPhase('reveal'), SUSPENSE_MS);
     return () => clearTimeout(t);
-  }, [phase, poll.ready]);
+  }, [poll.ready]);
 
   if (phase === 'steps' || phase === 'polling') {
     return (
