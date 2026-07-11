@@ -115,4 +115,35 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     expect([...transforms]).toEqual(expect.arrayContaining([expect.stringMatching(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)]));
     expect(transforms.size).toBe(1);
   });
+
+  test('la bordure de la carte révélée est toujours colorée par le type, jamais le bleu par défaut (feedback)', async ({ page }) => {
+    // Régression : une carte qui atterrit en DECK (Exposition déjà pleine,
+    // RG-01a — arrive systématiquement en session de test répétée) retombait
+    // sur la bordure bleue par défaut de .card (CardBase.module.css), au lieu
+    // de la couleur du type — CardBase ne colore la bordure que pour
+    // HAND/ARCHIVED/holo. Rareté forcée à SR (non-holo) via les options
+    // avancées pour un résultat déterministe : sinon le fixture mock est tiré
+    // au hasard (SR/SSR/UR/LR) et un tirage holo masquerait la régression
+    // (son bord doré est déjà correct par un autre chemin, .cardHolo).
+    await page.goto('/atelier');
+    await page.getByLabel('Titre du projet').fill('E2E reveal border color');
+    await page.getByLabel('Catégorie').selectOption({ index: 1 });
+    await page.getByText('Options avancées').click();
+    await page.locator('#rarity').selectOption('SR');
+    await page.getByRole('button', { name: 'Invoquer la carte' }).click();
+
+    await page.getByRole('status').waitFor({ timeout: 10_000 });
+    await expect(page.getByRole('button', { name: 'Continuer' })).toBeVisible({ timeout: 20_000 });
+
+    const article = page.locator('article').first();
+    const { borderColor, typeColorVar, shine } = await article.evaluate(el => ({
+      borderColor: getComputedStyle(el).borderColor,
+      typeColorVar: getComputedStyle(el).getPropertyValue('--card-type-color'),
+      shine: (el as HTMLElement).dataset.shine,
+    }));
+
+    expect(shine).toBe('none'); // SR forcée : pas de dressing holo qui changerait le chemin de couleur
+    expect(borderColor).toBe(typeColorVar);
+    expect(borderColor).not.toBe('oklch(0.6 0.15 278)'); // bleu par défaut de .card
+  });
 });

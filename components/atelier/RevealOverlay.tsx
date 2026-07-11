@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { CardBase, TYPE_COLORS } from '@/components/card/CardBase';
+import { CardBase } from '@/components/card/CardBase';
 import cardStyles from '@/components/card/CardBase.module.css';
 import { getStage } from '@/lib/card-evolution';
 import { createRevealCycle } from './reveal-messages';
 import { useCardImagePoll } from '@/components/card/useCardImagePoll';
-import type { CardRarity } from '@/types';
+import type { CardRarity, CardType } from '@/types';
 import styles from './RevealOverlay.module.css';
 
 export const MESSAGE_STEP_MIN_MS = 3000;
@@ -23,6 +23,25 @@ export type GenerateResponse =
   | { error: string };
 
 type Phase = 'sequence' | 'reveal';
+
+// Variante "néon" de TYPE_COLORS (CardBase), réservée aux effets lumineux sur
+// fond sombre de l'overlay (aura + glow du bandeau de rareté). TYPE_COLORS est
+// calibrée pour une bordure/badge sur fond CLAIR (carte blanche) — volontairement
+// sombre et peu saturée (ex. METAL oklch(0.38 0.025 220)). Réutilisée telle
+// quelle comme couleur de glow sur fond quasi-noir (.overlay), elle se fond dans
+// le fond au lieu de rayonner : c'est la cause du "cadre noir" ressenti entre la
+// carte et le glow (feedback) — le dégradé est bien collé au bord (vérifié par
+// échantillonnage pixel), mais sa couleur elle-même est trop sombre/désaturée
+// pour lire comme un glow là où il touche la carte. Même teinte (hue) que
+// TYPE_COLORS par type, lightness/chroma remontés pour un rendu néon lisible.
+const NEON_TYPE_COLORS: Record<CardType, string> = {
+  METAL:     'oklch(0.72 0.06 220)',
+  EARTH:     'oklch(0.72 0.16 62)',
+  PLANT:     'oklch(0.68 0.19 145)',
+  FIRE:      'oklch(0.68 0.22 35)',
+  WATER:     'oklch(0.68 0.17 210)',
+  LIGHTNING: 'oklch(0.75 0.22 90)',
+};
 
 const SHAKE_AMPLITUDE_PX: Record<CardRarity, number> = { SR: 0, SSR: 1, UR: 3, LR: 6 };
 const HALO_COLOR: Record<CardRarity, string> = {
@@ -133,7 +152,14 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
   }
 
   const auraStyle = poll.card
-    ? ({ '--card-type-color': TYPE_COLORS[poll.card.type] } as CSSProperties)
+    ? ({ '--card-type-color': NEON_TYPE_COLORS[poll.card.type] } as CSSProperties)
+    : undefined;
+  // Bandeau de rareté : même variante néon que l'aura (fond sombre), distincte
+  // de la couleur d'origine posée par CardBase elle-même sur l'article recto
+  // (fond clair de la carte, inchangée par ce style — élément différent, pas
+  // d'héritage entre les deux).
+  const bannerStyle = poll.card
+    ? ({ '--card-type-color': NEON_TYPE_COLORS[poll.card.type] } as CSSProperties)
     : undefined;
   const impactStyle = {
     '--shake-amplitude': `${SHAKE_AMPLITUDE_PX[rarity ?? 'SR']}px`,
@@ -189,7 +215,7 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
       {/* Reste affiché après le flip (pas de guard de phase) : le temps de
           lecture pendant le zoom seul était trop court (feedback). */}
       {showBanner && rarity && (
-        <p className={styles.rarityBanner}>{RARITY_BANNER_LABEL[rarity]}</p>
+        <p className={styles.rarityBanner} style={bannerStyle}>{RARITY_BANNER_LABEL[rarity]}</p>
       )}
 
       {phase === 'sequence' && generateResult && (

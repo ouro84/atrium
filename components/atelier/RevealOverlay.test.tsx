@@ -9,6 +9,7 @@ import {
   BANNER_AT_MS,
   FLIP_MS,
 } from './RevealOverlay';
+import { TYPE_COLORS } from '@/components/card/CardBase';
 
 const pollState: { ready: boolean; card: unknown; skip: ReturnType<typeof vi.fn> } = {
   ready: false,
@@ -290,5 +291,55 @@ describe('RevealOverlay — flip et reveal final', () => {
 
     screen.getByRole('button', { name: 'Continuer' }).click();
     expect(onComplete).toHaveBeenCalledWith('DECK');
+  });
+});
+
+describe('RevealOverlay — couleur néon (aura + bandeau) distincte de TYPE_COLORS (feedback : glow trop sombre lisait comme un cadre noir)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    pollState.ready = false;
+    pollState.card = null;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  // TYPE_COLORS (CardBase) est calibrée pour une bordure sur fond CLAIR — trop
+  // sombre/désaturée pour lire comme un glow sur le fond quasi-noir de l'overlay
+  // (feedback : "la respiration fait un cadre noir entre la carte et le glow").
+  // L'aura doit utiliser une variante distincte, plus claire, jamais la valeur
+  // brute de TYPE_COLORS.
+  it("l'aura du skeleton n'utilise jamais la couleur brute de TYPE_COLORS", async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    const { container } = render(
+      <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
+    );
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('SR');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SKELETON_AT_MS);
+    });
+
+    const aura = container.querySelector('[class*="cardSlotAura"]') as HTMLElement;
+    expect(aura.style.getPropertyValue('--card-type-color')).not.toBe(TYPE_COLORS.FIRE);
+    expect(aura.style.getPropertyValue('--card-type-color')).not.toBe('');
+  });
+
+  it('le bandeau de rareté porte lui aussi la couleur néon du type (glow statique, feedback demandé)', async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    const { container } = render(
+      <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
+    );
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('LR');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BANNER_AT_MS);
+    });
+
+    const banner = container.querySelector('[class*="rarityBanner"]') as HTMLElement;
+    expect(banner.style.getPropertyValue('--card-type-color')).not.toBe(TYPE_COLORS.FIRE);
+    expect(banner.style.getPropertyValue('--card-type-color')).not.toBe('');
   });
 });

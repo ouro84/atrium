@@ -73,6 +73,35 @@ describe('RevealOverlay.module.css — composition des classes .cardSlot*', () =
   });
 });
 
+describe('RevealOverlay.module.css — bordure de la carte révélée toujours colorée par le type', () => {
+  // Feedback : le bord de la carte pendant le reveal restait bleu (bordure par
+  // défaut de .card, CardBase.module.css) au lieu de la couleur du type, pour
+  // toute carte DECK (Exposition déjà pleine) — CardBase ne colore la bordure
+  // que pour HAND/ARCHIVED/holo. La règle doit exclure explicitement les
+  // cartes holo (déjà correctement dorées via .cardHolo/.cardHoloSupreme),
+  // sinon elle écraserait cette couleur au lieu de ne s'appliquer qu'aux
+  // cartes "plates" (DECK non-holo).
+  it('.cardFace force border-color: var(--card-type-color) sur la carte non-holo', () => {
+    expect(css).toMatch(/\.cardFace article:not\(\[data-shine='holo'\]\):not\(\[data-shine='holo-supreme'\]\)\s*\{[^}]*border-color:\s*var\(--card-type-color\)/);
+  });
+});
+
+describe('RevealOverlay.module.css — glow néon statique du bandeau de rareté (feedback : "plus wow")', () => {
+  // Le glow du texte doit être statique (jamais un pulse) — vérifié en 2
+  // temps : (1) la déclaration de base porte bien plusieurs text-shadow dont
+  // un référençant --card-type-color, (2) @keyframes bannerImpact (seule
+  // animation du bandeau) n'anime jamais text-shadow.
+  it('.rarityBanner porte un text-shadow néon référençant --card-type-color', () => {
+    const body = ruleBody('rarityBanner');
+    expect(body).toMatch(/text-shadow:[^;]*var\(--card-type-color/);
+  });
+
+  it('@keyframes bannerImpact n\'anime jamais text-shadow (glow doit rester statique, pas de pulse)', () => {
+    const body = keyframesBody('bannerImpact');
+    expect(body).not.toMatch(/text-shadow/);
+  });
+});
+
 describe('RevealOverlay.module.css — amplitude du zoom @keyframes bannerImpact', () => {
   // Feedback : le zoom bandeau ("part du fond, envahit l'écran") laggait
   // sur du matériel modeste — un calque rasterisé (texte) scalé à x9 est

@@ -144,9 +144,19 @@
   text-transform: uppercase;
   text-align: center;
   white-space: nowrap;
-  /* Un seul text-shadow, flou modéré. will-change promeut l'élément sur son
-     propre calque dès le départ (évite un repaint tardif au 1er frame). */
-  text-shadow: 0 2px 10px oklch(0 0 0 / 0.55);
+  /* 3 couches de text-shadow statiques (jamais animées dans bannerImpact —
+     seuls transform/opacity le sont) : un liseré sombre pour la lisibilité,
+     puis 2 halos empilés dans la couleur néon du type (--card-type-color,
+     posée par RevealOverlay.tsx, variante néon de TYPE_COLORS — voir
+     NEON_TYPE_COLORS) pour un effet néon statique, jamais un pulse. Pas de
+     coût de repaint par frame : text-shadow n'est présent que dans la
+     déclaration de base, pas dans @keyframes bannerImpact.
+     will-change promeut l'élément sur son propre calque dès le départ (évite
+     un repaint tardif au 1er frame). */
+  text-shadow:
+    0 2px 10px oklch(0 0 0 / 0.55),
+    0 0 14px var(--card-type-color, transparent),
+    0 0 34px color-mix(in oklch, var(--card-type-color, transparent) 65%, transparent);
   pointer-events: none;
   will-change: transform, opacity;
   /* Durée alignée sur FLIP_MS (RevealOverlay.tsx) : le flip n'est déclenché
@@ -202,6 +212,20 @@
 
 .cardFace {
   transform: rotateY(180deg);
+}
+
+/* Bordure toujours colorée par le type pendant le reveal (feedback : bord bleu
+   au lieu de la couleur du type) — CardBase (.card, CardBase.module.css) ne
+   colore la bordure que pour HAND/ARCHIVED/holo ; une carte qui atterrit en
+   DECK (Exposition déjà pleine, RG-01a) retombe sur le bleu par défaut de
+   .card, y compris hors reveal (vérifié : même bleu en Réserve pour la même
+   carte — ce n'est pas une régression du reveal, mais CardBase ne doit pas
+   dicter le rendu de CE moment de célébration). :not() exclut les cartes holo
+   (UR/LR) : elles ont déjà leur bordure or via .cardHolo/.cardHoloSupreme
+   (spécificité de classe, 0-1-0) — sans ce :not(), cette règle (0-3-1, plus
+   spécifique) écraserait l'or par la couleur de type. */
+.cardFace article:not([data-shine='holo']):not([data-shine='holo-supreme']) {
+  border-color: var(--card-type-color);
 }
 
 @media (prefers-reduced-motion: reduce) {
