@@ -56,13 +56,13 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     await page.getByRole('status').waitFor({ timeout: 10_000 });
     const aura = page.locator('[class*="cardSlotAura"]').first();
     await expect(aura).toBeVisible({ timeout: 15_000 });
-    // Le pulse vit sur le ::before (opacity+transform, pas box-shadow —
+    // Le pulse vit sur le ::after (opacity+transform, pas box-shadow —
     // animer le blur/spread d'un box-shadow force un repaint logiciel par
     // frame, cause du lag/clignotement — voir RevealOverlay.module.css.test.ts).
     await page.waitForFunction(
       () => {
         const el = document.querySelector('[class*="cardSlotAura"]');
-        return !!el && getComputedStyle(el, '::before').opacity !== '';
+        return !!el && getComputedStyle(el, '::after').opacity !== '';
       },
       { timeout: 15_000 }
     );
@@ -73,7 +73,7 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     // échantillon ne retombe sous un plancher de visibilité.
     const opacities: number[] = [];
     for (let i = 0; i < 16; i++) {
-      const opacity = await aura.evaluate(el => parseFloat(getComputedStyle(el, '::before').opacity));
+      const opacity = await aura.evaluate(el => parseFloat(getComputedStyle(el, '::after').opacity));
       opacities.push(opacity);
       await page.waitForTimeout(200);
     }
@@ -82,5 +82,37 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     // au-dessus de 0 — détecte un futur creux ramené trop bas.
     expect(opacities.length).toBeGreaterThan(0);
     expect(Math.min(...opacities)).toBeGreaterThan(0.45);
+  });
+
+  test('le liseré de glow reste collé au bord de la carte pendant toute la respiration (pas de cadre noir)', async ({ page }) => {
+    await page.goto('/atelier');
+    await page.getByLabel('Titre du projet').fill('E2E reveal aura rim');
+    await page.getByLabel('Catégorie').selectOption({ index: 1 });
+    await page.getByRole('button', { name: 'Invoquer la carte' }).click();
+
+    await page.getByRole('status').waitFor({ timeout: 10_000 });
+    const aura = page.locator('[class*="cardSlotAura"]').first();
+    await page.waitForFunction(
+      () => {
+        const el = document.querySelector('[class*="cardSlotAura"]');
+        return !!el && getComputedStyle(el, '::before').boxShadow !== 'none';
+      },
+      { timeout: 15_000 }
+    );
+
+    // Régression (feedback : "cadre noir entre la carte et le glow") : scaler
+    // la boîte qui touche exactement le bord de la carte l'en écarte. Le
+    // liseré (::before) ne doit donc JAMAIS être scalé (transform identité)
+    // pendant tout le cycle de respiration (auraBreathe = 2.8s) — seul ::after
+    // (le halo qui respire par-dessus) a le droit de bouger.
+    const transforms = new Set<string>();
+    for (let i = 0; i < 16; i++) {
+      const transform = await aura.evaluate(el => getComputedStyle(el, '::before').transform);
+      transforms.add(transform);
+      await page.waitForTimeout(200);
+    }
+
+    expect([...transforms]).toEqual(expect.arrayContaining([expect.stringMatching(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)]));
+    expect(transforms.size).toBe(1);
   });
 });

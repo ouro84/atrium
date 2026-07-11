@@ -34,17 +34,28 @@ describe('RevealOverlay.module.css — composition des classes .cardSlot*', () =
   });
 
   // .cardSlotAura, elle, ne doit JAMAIS redéclarer `animation` directement :
-  // son pulse vit sur un ::before dédié (boîte à part, jamais de collision
-  // possible avec skeletonFadeIn). Si `animation` réapparaît un jour sur la
-  // classe elle-même (au lieu du ::before), le piège de collision est de
-  // retour — ce test le détecte avant que quelqu'un ne le redécouvre à l'oeil.
-  it('.cardSlotAura ne déclare jamais animation directement (vit sur ::before)', () => {
+  // le pulse vit sur ::after (boîte à part, jamais de collision possible
+  // avec skeletonFadeIn). Si `animation` réapparaît un jour sur la classe
+  // elle-même, le piège de collision est de retour — ce test le détecte
+  // avant que quelqu'un ne le redécouvre à l'oeil.
+  it('.cardSlotAura ne déclare jamais animation directement (vit sur ::after)', () => {
     const match = css.match(/\.cardSlotAura\s*\{([^}]*)\}/);
     if (match) expect(match[1]).not.toMatch(/animation:/);
   });
 
-  it('.cardSlotAura::before porte bien le pulse (auraBreathe)', () => {
+  // Cadre noir entre la carte et le glow (feedback, 3e essai) : scaler la
+  // même boîte qui touche exactement les bords de la carte l'en écarte dès
+  // que scale < 1. ::before est le liseré FIXE (jamais de transform/scale
+  // dans sa déclaration) qui reste collé en permanence au bord de la carte ;
+  // ::after est la seule couche qui respire (scale/opacity animés).
+  it('.cardSlotAura::before est un liseré fixe — jamais de transform ni animation (toujours collé au bord)', () => {
     const body = ruleBody('cardSlotAura::before');
+    expect(body).not.toMatch(/animation:/);
+    expect(body).not.toMatch(/transform:/);
+  });
+
+  it('.cardSlotAura::after porte bien le pulse (auraBreathe)', () => {
+    const body = ruleBody('cardSlotAura::after');
     expect(body).toMatch(/animation:[^;]*auraBreathe/);
   });
 
@@ -53,7 +64,7 @@ describe('RevealOverlay.module.css — composition des classes .cardSlot*', () =
   // logiciel, pas compositeur GPU) à chaque frame — repaint trop coûteux,
   // frames sautées, perçu comme un clignotement. auraBreathe ne doit animer
   // que des propriétés compositeur-only (opacity/transform) ; le box-shadow
-  // du ::before doit rester une valeur fixe posée hors keyframes.
+  // du ::after doit rester une valeur fixe posée hors keyframes.
   it('@keyframes auraBreathe n\'anime jamais box-shadow (coût de repaint, cause du lag)', () => {
     const body = keyframesBody('auraBreathe');
     expect(body).not.toMatch(/box-shadow/);

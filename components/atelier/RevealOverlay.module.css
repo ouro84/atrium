@@ -50,11 +50,11 @@
   to { opacity: 1; }
 }
 
-/* Glow porté par un ::before dédié, pas par .cardSlotAura elle-même (classe
-   posée sur .cardSlot, qui porte déjà skeletonFadeIn — même piège de
-   collision `animation` que .cardSlotImpact). Un ::before est une boîte à
-   part : son animation ne touche jamais celle de .cardSlot, plus besoin de
-   la reprendre défensivement à chaque fois.
+/* Glow en 2 couches, pas par .cardSlotAura elle-même (classe posée sur
+   .cardSlot, qui porte déjà skeletonFadeIn — même piège de collision
+   `animation` que .cardSlotImpact). Des pseudo-éléments dédiés : leur
+   animation ne touche jamais celle de .cardSlot, plus besoin de la
+   reprendre défensivement à chaque fois.
    box-shadow (pas un ::before en radial-gradient) : un gradient centré sur
    sa propre boîte a sa zone colorée entièrement recouverte par le skeleton
    opaque qui occupe le même espace (CardBase.module.css, .skeleton en
@@ -65,10 +65,24 @@
    box-shadow force le navigateur à recalculer le flou (rendu logiciel, pas
    compositeur GPU) à chaque frame — c'est CE recalcul qui laggait et faisait
    sauter des frames, perçu comme un on/off plutôt qu'une respiration
-   (feedback, 2e essai). Seuls `opacity` et `transform: scale()` sont animés
-   ici : tous deux compositeur-only, aucun repaint par frame, fondu +
-   grossissement/rétrécissement du rayon perçu à moindre coût. */
+   (feedback, 2e essai). Seuls `opacity` et `transform: scale()` sont animés.
+   Cadre noir entre carte et glow (feedback, 3e essai) : scaler LA MÊME boîte
+   qui touche exactement les bords de la carte (inset: 0) l'écarte de ces
+   bords dès que scale < 1 — d'où le vide. Fix en 2 couches : ::before est
+   un liseré FIXE (jamais scalé, inset: 0, colle en permanence au bord de la
+   carte) ; ::after est le halo qui respire par-dessus (grossit/rétrécit via
+   scale, s'éloigne/se rapproche des bords de l'écran) — mais le liseré fixe
+   comble toujours l'espace juste contre la carte, donc jamais de vide. */
 .cardSlotAura::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  z-index: -2;
+  box-shadow: 0 0 22px 4px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 55%, transparent);
+}
+
+.cardSlotAura::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -192,7 +206,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cardSlot { animation: none; opacity: 1; }
-  .cardSlotAura::before {
+  .cardSlotAura::after {
     animation: none;
     opacity: 0.55;
     transform: scale(0.92);
