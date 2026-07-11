@@ -10,6 +10,7 @@ import {
 import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/scope';
 import { createCardRecord } from '@/lib/card-creation';
+import { createMockCardRecord } from '@/lib/mock-generate';
 import type { CardType } from '@/types';
 
 export async function POST(req: NextRequest) {
@@ -84,6 +85,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Catégorie invalide' }, { status: 400 });
   }
   const element = (categoryRow as { element: CardType }).element;
+
+  // Mode mock dev (jamais actif en build de prod, cf. NODE_ENV) : ignore
+  // entièrement Gemini/image-gen et duplique un fixture (scripts/dev-mock)
+  // pour rejouer le reveal gratuitement quand le quota LLM/image est épuisé.
+  // Respecte le type (catégorie choisie) et la rareté forcée si fournis.
+  if (process.env.GENERATE_MOCK_MODE === 'true' && process.env.NODE_ENV !== 'production') {
+    const mockResult = await createMockCardRecord(supabase, userId, category.trim(), element, opts.rarity ?? undefined);
+    if ('error' in mockResult) {
+      return NextResponse.json({ error: mockResult.error }, { status: 500 });
+    }
+    return NextResponse.json({ cardId: mockResult.cardId, status: mockResult.status }, { status: 201 });
+  }
 
   // Smoke test prod (issue #58) : force SMOKE_TEST_MODEL pour CETTE requête.
   const smokeToken = process.env.SMOKE_TEST_TOKEN;

@@ -9,6 +9,7 @@ import {
   BANNER_AT_MS,
   FLIP_MS,
 } from './RevealOverlay';
+import { TYPE_COLORS } from '@/components/card/CardBase';
 
 const pollState: { ready: boolean; card: unknown; skip: ReturnType<typeof vi.fn> } = {
   ready: false,
@@ -108,7 +109,7 @@ describe('RevealOverlay — paliers skeleton/aura/bandeau', () => {
     expect(container.querySelector('[aria-hidden="true"]')).toBeInTheDocument();
   });
 
-  it("aura/bandeau attendent la rareté si le fetch n'a pas encore résolu, même après AURA_AT_MS/BANNER_AT_MS", async () => {
+  it("le bandeau attend la rareté si le fetch n'a pas encore résolu, même après BANNER_AT_MS", async () => {
     const { promise } = pending<{ cardId: string; status: 'HAND' }>();
     render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
 
@@ -130,6 +131,41 @@ describe('RevealOverlay — paliers skeleton/aura/bandeau', () => {
     });
 
     expect(screen.getByText('ULTRA RARE !')).toBeInTheDocument();
+  });
+
+  it('le glow derrière le skeleton apparaît dès showSkeleton, sans attendre de palier séparé', async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    const { container } = render(
+      <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
+    );
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('SR');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SKELETON_AT_MS);
+    });
+
+    expect(container.querySelector('[class*="cardSlotAura"]')).toBeInTheDocument();
+  });
+
+  it('le bandeau de rareté reste affiché après le flip (pas juste pendant le zoom)', async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('LR');
+    pollState.ready = true;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BANNER_AT_MS);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FLIP_MS);
+    });
+
+    expect(screen.getByRole('button', { name: 'Continuer' })).toBeInTheDocument();
+    expect(screen.getByText('LÉGENDAIRE !')).toBeInTheDocument();
   });
 
   it('bouton Passer absent avant que cardId soit connu', () => {
@@ -200,6 +236,43 @@ describe('RevealOverlay — flip et reveal final', () => {
     expect(screen.getByRole('button', { name: 'Continuer' })).toBeInTheDocument();
   });
 
+  it('le flip 3D (skeleton → carte) : même conteneur skeleton/carte, classe "retournée" posée au reveal, aria-hidden retiré (issue #125, feedback utilisateur)', async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    const { container } = render(
+      <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
+    );
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('UR');
+    pollState.ready = true;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SKELETON_AT_MS);
+    });
+    const cardSlot = container.querySelector('[aria-hidden="true"]');
+    expect(cardSlot).toBeInTheDocument(); // skeleton décoratif avant reveal
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BANNER_AT_MS - SKELETON_AT_MS);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FLIP_MS);
+    });
+
+    // Une fois révélée : le wrapper externe n'est plus aria-hidden, donc
+    // l'article CardBase (aria-label) redevient accessible — le skeleton,
+    // lui, reste aria-hidden en permanence (seconde face du flip, jamais
+    // retirée du DOM, juste masquée visuellement par backface-visibility).
+    // toBeVisible() tient compte des aria-hidden posés sur les ancêtres.
+    const article = container.querySelector('article');
+    expect(article).toBeVisible();
+
+    // Le conteneur de flip a basculé vers sa classe "retournée" (module CSS
+    // → suffixe de hash, on matche le préfixe plutôt que l'égalité stricte).
+    const flipCard = container.querySelector('[class*="flipCard"]');
+    expect(flipCard?.className).toMatch(/flipCardRevealed/);
+  });
+
   it('le clic sur Continuer appelle onComplete avec le bon status', async () => {
     const onComplete = vi.fn();
     const { promise, resolve } = pending<{ cardId: string; status: 'DECK' }>();
@@ -218,5 +291,55 @@ describe('RevealOverlay — flip et reveal final', () => {
 
     screen.getByRole('button', { name: 'Continuer' }).click();
     expect(onComplete).toHaveBeenCalledWith('DECK');
+  });
+});
+
+describe('RevealOverlay — couleur néon (aura + bandeau) distincte de TYPE_COLORS (feedback : glow trop sombre lisait comme un cadre noir)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    pollState.ready = false;
+    pollState.card = null;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  // TYPE_COLORS (CardBase) est calibrée pour une bordure sur fond CLAIR — trop
+  // sombre/désaturée pour lire comme un glow sur le fond quasi-noir de l'overlay
+  // (feedback : "la respiration fait un cadre noir entre la carte et le glow").
+  // L'aura doit utiliser une variante distincte, plus claire, jamais la valeur
+  // brute de TYPE_COLORS.
+  it("l'aura du skeleton n'utilise jamais la couleur brute de TYPE_COLORS", async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    const { container } = render(
+      <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
+    );
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('SR');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SKELETON_AT_MS);
+    });
+
+    const aura = container.querySelector('[class*="cardSlotAura"]') as HTMLElement;
+    expect(aura.style.getPropertyValue('--card-type-color')).not.toBe(TYPE_COLORS.FIRE);
+    expect(aura.style.getPropertyValue('--card-type-color')).not.toBe('');
+  });
+
+  it('le bandeau de rareté porte lui aussi la couleur néon du type (glow statique, feedback demandé)', async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    const { container } = render(
+      <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
+    );
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('LR');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BANNER_AT_MS);
+    });
+
+    const banner = container.querySelector('[class*="rarityBanner"]') as HTMLElement;
+    expect(banner.style.getPropertyValue('--card-type-color')).not.toBe(TYPE_COLORS.FIRE);
+    expect(banner.style.getPropertyValue('--card-type-color')).not.toBe('');
   });
 });

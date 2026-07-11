@@ -1,26 +1,47 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { CardBase, TYPE_COLORS } from '@/components/card/CardBase';
+import { CardBase } from '@/components/card/CardBase';
 import cardStyles from '@/components/card/CardBase.module.css';
 import { getStage } from '@/lib/card-evolution';
 import { createRevealCycle } from './reveal-messages';
 import { useCardImagePoll } from '@/components/card/useCardImagePoll';
-import type { CardRarity } from '@/types';
+import type { CardRarity, CardType } from '@/types';
 import styles from './RevealOverlay.module.css';
 
 export const MESSAGE_STEP_MIN_MS = 3000;
 export const MESSAGE_STEP_MAX_MS = 4000;
 export const SKELETON_AT_MS = 3000;
-export const AURA_AT_MS = 8000;
 export const BANNER_AT_MS = 13000;
-export const FLIP_MS = 900;
+// Doit couvrir la durée de l'animation du bandeau de rareté (bannerImpact,
+// RevealOverlay.module.css) : sinon le flip démarre pendant que le bandeau
+// est encore géant à l'écran et le cache visuellement (issue #125, feedback).
+export const FLIP_MS = 1300;
 
 export type GenerateResponse =
   | { cardId: string; status: 'HAND' | 'DECK' }
   | { error: string };
 
 type Phase = 'sequence' | 'reveal';
+
+// Variante "néon" de TYPE_COLORS (CardBase), réservée aux effets lumineux sur
+// fond sombre de l'overlay (aura + glow du bandeau de rareté). TYPE_COLORS est
+// calibrée pour une bordure/badge sur fond CLAIR (carte blanche) — volontairement
+// sombre et peu saturée (ex. METAL oklch(0.38 0.025 220)). Réutilisée telle
+// quelle comme couleur de glow sur fond quasi-noir (.overlay), elle se fond dans
+// le fond au lieu de rayonner : c'est la cause du "cadre noir" ressenti entre la
+// carte et le glow (feedback) — le dégradé est bien collé au bord (vérifié par
+// échantillonnage pixel), mais sa couleur elle-même est trop sombre/désaturée
+// pour lire comme un glow là où il touche la carte. Même teinte (hue) que
+// TYPE_COLORS par type, lightness/chroma remontés pour un rendu néon lisible.
+const NEON_TYPE_COLORS: Record<CardType, string> = {
+  METAL:     'oklch(0.72 0.06 220)',
+  EARTH:     'oklch(0.72 0.16 62)',
+  PLANT:     'oklch(0.68 0.19 145)',
+  FIRE:      'oklch(0.68 0.22 35)',
+  WATER:     'oklch(0.68 0.17 210)',
+  LIGHTNING: 'oklch(0.75 0.22 90)',
+};
 
 const SHAKE_AMPLITUDE_PX: Record<CardRarity, number> = { SR: 0, SSR: 1, UR: 3, LR: 6 };
 const HALO_COLOR: Record<CardRarity, string> = {
@@ -49,15 +70,18 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
   const [cycle] = useState(() => createRevealCycle());
   const [message, setMessage] = useState(() => cycle());
   const [showSkeleton, setShowSkeleton] = useState(false);
-  const [auraTimerDone, setAuraTimerDone] = useState(false);
   const [bannerTimerDone, setBannerTimerDone] = useState(false);
   const [generateResult, setGenerateResult] = useState<{ cardId: string; status: 'HAND' | 'DECK' } | null>(null);
   const stepEndAtRef = useRef(0);
 
   const poll = useCardImagePoll(generateResult?.cardId ?? null);
+  const revealed = phase === 'reveal';
 
-  const showAura = auraTimerDone && poll.card != null;
+  // Le glow derrière le skeleton accompagne le skeleton dès qu'il apparaît
+  // (pas de palier séparé) — dès que le type de la carte est connu.
+  const showAura = showSkeleton && poll.card != null;
   const showBanner = bannerTimerDone && poll.card != null;
+  const rarity = poll.card?.rarity;
 
   // Boucle de messages — tourne tant que la phase est 'sequence', s'arrête d'elle-même
   // (via le `return` en tête d'effet) une fois passé en 'reveal'.
@@ -108,10 +132,6 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
-    const t = setTimeout(() => setAuraTimerDone(true), AURA_AT_MS);
-    return () => clearTimeout(t);
-  }, []);
-  useEffect(() => {
     const t = setTimeout(() => setBannerTimerDone(true), BANNER_AT_MS);
     return () => clearTimeout(t);
   }, []);
@@ -131,71 +151,87 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
     onSkip(generateResult.status);
   }
 
-  if (phase === 'sequence') {
-    const rarity = poll.card?.rarity;
-    const auraStyle = poll.card
-      ? ({ '--card-type-color': TYPE_COLORS[poll.card.type] } as CSSProperties)
-      : undefined;
-
-    return (
-      <div className={styles.overlay}>
-        <p role="status" aria-live="polite" className={styles.stepText}>
-          {message}
-        </p>
-
-        {showSkeleton && (
-          // Skeleton décoratif dédié (pas CardBaseSkeleton, dont le role="status"
-          // entrerait en conflit avec le message ci-dessus qui porte déjà ce rôle).
-          <div
-            aria-hidden="true"
-            style={auraStyle}
-            className={[styles.cardSlot, showAura ? styles.cardSlotAura : ''].filter(Boolean).join(' ')}
-          >
-            <div className={cardStyles.skeleton}>
-              <div className={cardStyles.skeletonArt} />
-              <div className={cardStyles.skeletonContent}>
-                <div className={cardStyles.skeletonLine} style={{ width: '55%' }} />
-                <div className={cardStyles.skeletonLine} style={{ width: '88%' }} />
-                <div className={cardStyles.skeletonLine} style={{ width: '70%' }} />
-                <div className={cardStyles.skeletonLine} style={{ width: '45%' }} />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {showBanner && rarity && <p className={styles.rarityBanner}>{RARITY_BANNER_LABEL[rarity]}</p>}
-
-        {generateResult && (
-          <button type="button" className={styles.skipButton} onClick={handleSkip}>
-            Passer
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  if (!generateResult) return null; // ne devrait pas arriver (reveal ⇒ generateResult défini)
-
-  const rarity = poll.card?.rarity ?? 'SR';
-  const shakeStyle = {
-    '--shake-amplitude': `${SHAKE_AMPLITUDE_PX[rarity]}px`,
-    '--halo-color': HALO_COLOR[rarity],
+  const auraStyle = poll.card
+    ? ({ '--card-type-color': NEON_TYPE_COLORS[poll.card.type] } as CSSProperties)
+    : undefined;
+  // Bandeau de rareté : même variante néon que l'aura (fond sombre), distincte
+  // de la couleur d'origine posée par CardBase elle-même sur l'article recto
+  // (fond clair de la carte, inchangée par ce style — élément différent, pas
+  // d'héritage entre les deux).
+  const bannerStyle = poll.card
+    ? ({ '--card-type-color': NEON_TYPE_COLORS[poll.card.type] } as CSSProperties)
+    : undefined;
+  const impactStyle = {
+    '--shake-amplitude': `${SHAKE_AMPLITUDE_PX[rarity ?? 'SR']}px`,
+    '--halo-color': HALO_COLOR[rarity ?? 'SR'],
   } as CSSProperties;
 
   return (
     <div className={styles.overlay}>
-      <div className={`${styles.flip} ${styles.flipHalo}`} style={shakeStyle}>
-        {poll.card && (
-          <CardBase card={poll.card} questsCompleted={0} questsTotal={0} stage={getStage(0, 0)} />
-        )}
-      </div>
-      <button
-        type="button"
-        className={styles.skipButton}
-        onClick={() => onComplete(generateResult.status)}
-      >
-        Continuer
-      </button>
+      {showSkeleton && (
+        <div
+          // aria-hidden tant que non révélée (skeleton = décoratif) ; retiré au
+          // reveal pour laisser l'aria-label de CardBase devenir accessible.
+          aria-hidden={revealed ? undefined : true}
+          style={{ ...auraStyle, ...(revealed ? impactStyle : {}) }}
+          className={[
+            styles.cardSlot,
+            showAura && !revealed ? styles.cardSlotAura : '',
+            revealed ? styles.cardSlotImpact : '',
+          ].filter(Boolean).join(' ')}
+        >
+          <div className={styles.flipScene}>
+            <div className={[styles.flipCard, revealed ? styles.flipCardRevealed : ''].filter(Boolean).join(' ')}>
+              {/* Face avant : skeleton, visible tant que non révélée. */}
+              <div className={[styles.face, styles.skeletonFace].join(' ')} aria-hidden="true">
+                <div className={cardStyles.skeleton}>
+                  <div className={cardStyles.skeletonArt} />
+                  <div className={cardStyles.skeletonContent}>
+                    <div className={cardStyles.skeletonLine} style={{ width: '55%' }} />
+                    <div className={cardStyles.skeletonLine} style={{ width: '88%' }} />
+                    <div className={cardStyles.skeletonLine} style={{ width: '70%' }} />
+                    <div className={cardStyles.skeletonLine} style={{ width: '45%' }} />
+                  </div>
+                </div>
+              </div>
+              {/* Face arrière : la vraie carte, pré-tournée à 180° — devient
+                  face avant une fois flipCardRevealed appliqué au conteneur. */}
+              <div className={[styles.face, styles.cardFace].join(' ')}>
+                {poll.card && (
+                  <CardBase card={poll.card} questsCompleted={0} questsTotal={0} stage={getStage(0, 0)} />
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {phase === 'sequence' && (
+        <p role="status" aria-live="polite" className={styles.stepText}>
+          {message}
+        </p>
+      )}
+
+      {/* Reste affiché après le flip (pas de guard de phase) : le temps de
+          lecture pendant le zoom seul était trop court (feedback). */}
+      {showBanner && rarity && (
+        <p className={styles.rarityBanner} style={bannerStyle}>{RARITY_BANNER_LABEL[rarity]}</p>
+      )}
+
+      {phase === 'sequence' && generateResult && (
+        <button type="button" className={styles.skipButton} onClick={handleSkip}>
+          Passer
+        </button>
+      )}
+      {revealed && generateResult && (
+        <button
+          type="button"
+          className={styles.skipButton}
+          onClick={() => onComplete(generateResult.status)}
+        >
+          Continuer
+        </button>
+      )}
     </div>
   );
 }
