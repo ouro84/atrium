@@ -56,30 +56,31 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     await page.getByRole('status').waitFor({ timeout: 10_000 });
     const aura = page.locator('[class*="cardSlotAura"]').first();
     await expect(aura).toBeVisible({ timeout: 15_000 });
+    // Le pulse vit sur le ::before (opacity+transform, pas box-shadow —
+    // animer le blur/spread d'un box-shadow force un repaint logiciel par
+    // frame, cause du lag/clignotement — voir RevealOverlay.module.css.test.ts).
     await page.waitForFunction(
       () => {
         const el = document.querySelector('[class*="cardSlotAura"]');
-        return !!el && getComputedStyle(el).boxShadow !== 'none';
+        return !!el && getComputedStyle(el, '::before').opacity !== '';
       },
       { timeout: 15_000 }
     );
 
-    // Régression : le creux du pulse était trop bas (alpha 40%) — quasi
-    // invisible sur fond sombre, lu comme un on/off plutôt qu'une respiration.
-    // Échantillonne sur un peu plus d'un cycle (auraPulse = 2.8s) et vérifie
-    // qu'aucun échantillon ne retombe sous un plancher de visibilité.
-    const alphas: number[] = [];
+    // Régression : le creux du pulse était trop bas — quasi invisible sur
+    // fond sombre, lu comme un on/off plutôt qu'une respiration. Échantillonne
+    // sur un peu plus d'un cycle (auraBreathe = 2.8s) et vérifie qu'aucun
+    // échantillon ne retombe sous un plancher de visibilité.
+    const opacities: number[] = [];
     for (let i = 0; i < 16; i++) {
-      const boxShadow = await aura.evaluate(el => getComputedStyle(el).boxShadow);
-      const match = boxShadow.match(/\/\s*([\d.]+)\)/);
-      if (match) alphas.push(parseFloat(match[1]));
+      const opacity = await aura.evaluate(el => parseFloat(getComputedStyle(el, '::before').opacity));
+      opacities.push(opacity);
       await page.waitForTimeout(200);
     }
 
-    // Plancher fixé à 0.45 : entre l'ancien creux buggé (40%, quasi invisible,
-    // lu comme du on/off) et le nouveau plancher voulu (55%). Un seuil trop
-    // bas (ex. 0.35) ne détecterait pas une régression vers l'ancien 40%.
-    expect(alphas.length).toBeGreaterThan(0);
-    expect(Math.min(...alphas)).toBeGreaterThan(0.45);
+    // Plancher fixé à 0.45 : sous le plancher voulu (0.55) mais largement
+    // au-dessus de 0 — détecte un futur creux ramené trop bas.
+    expect(opacities.length).toBeGreaterThan(0);
+    expect(Math.min(...opacities)).toBeGreaterThan(0.45);
   });
 });

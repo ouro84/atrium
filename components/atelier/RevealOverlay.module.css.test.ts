@@ -23,18 +23,43 @@ function keyframesBody(name: string): string {
 }
 
 describe('RevealOverlay.module.css — composition des classes .cardSlot*', () => {
-  // RevealOverlay.tsx combine toujours .cardSlotAura et .cardSlotImpact avec
-  // .cardSlot sur le même élément (className={[styles.cardSlot, ...]}).
-  // `animation` ne fusionne jamais entre classes : la classe combinée doit
-  // donc reprendre skeletonFadeIn elle-même, sinon elle écrase entièrement
-  // l'animation d'apparition de .cardSlot et l'opacité reste bloquée à 0.
-  it.each(['cardSlotAura', 'cardSlotImpact'])(
-    '.%s reprend skeletonFadeIn dans sa propre déclaration animation',
-    className => {
-      const body = ruleBody(className);
-      expect(body).toMatch(/animation:[^;]*skeletonFadeIn/);
-    }
-  );
+  // RevealOverlay.tsx combine .cardSlotImpact avec .cardSlot sur le même
+  // élément (className={[styles.cardSlot, ...]}). `animation` ne fusionne
+  // jamais entre classes : .cardSlotImpact doit donc reprendre skeletonFadeIn
+  // elle-même, sinon elle écrase entièrement l'animation d'apparition de
+  // .cardSlot et l'opacité reste bloquée à 0.
+  it('.cardSlotImpact reprend skeletonFadeIn dans sa propre déclaration animation', () => {
+    const body = ruleBody('cardSlotImpact');
+    expect(body).toMatch(/animation:[^;]*skeletonFadeIn/);
+  });
+
+  // .cardSlotAura, elle, ne doit JAMAIS redéclarer `animation` directement :
+  // son pulse vit sur un ::before dédié (boîte à part, jamais de collision
+  // possible avec skeletonFadeIn). Si `animation` réapparaît un jour sur la
+  // classe elle-même (au lieu du ::before), le piège de collision est de
+  // retour — ce test le détecte avant que quelqu'un ne le redécouvre à l'oeil.
+  it('.cardSlotAura ne déclare jamais animation directement (vit sur ::before)', () => {
+    const match = css.match(/\.cardSlotAura\s*\{([^}]*)\}/);
+    if (match) expect(match[1]).not.toMatch(/animation:/);
+  });
+
+  it('.cardSlotAura::before porte bien le pulse (auraBreathe)', () => {
+    const body = ruleBody('cardSlotAura::before');
+    expect(body).toMatch(/animation:[^;]*auraBreathe/);
+  });
+
+  // Régression (feedback : "toujours du on/off avec un peu de lag") : animer
+  // le blur-radius/spread d'un box-shadow force un recalcul du flou (rendu
+  // logiciel, pas compositeur GPU) à chaque frame — repaint trop coûteux,
+  // frames sautées, perçu comme un clignotement. auraBreathe ne doit animer
+  // que des propriétés compositeur-only (opacity/transform) ; le box-shadow
+  // du ::before doit rester une valeur fixe posée hors keyframes.
+  it('@keyframes auraBreathe n\'anime jamais box-shadow (coût de repaint, cause du lag)', () => {
+    const body = keyframesBody('auraBreathe');
+    expect(body).not.toMatch(/box-shadow/);
+    expect(body).toMatch(/opacity/);
+    expect(body).toMatch(/transform/);
+  });
 });
 
 describe('RevealOverlay.module.css — amplitude du zoom @keyframes bannerImpact', () => {

@@ -50,40 +50,41 @@
   to { opacity: 1; }
 }
 
-/* box-shadow, pas un ::before en radial-gradient : un gradient centré sur la
-   boîte a sa zone colorée (0-70%) entièrement recouverte par le skeleton
-   opaque qui remplit exactement cette même boîte (CardBase.module.css,
-   .skeleton en width:100%/aspect-ratio identique) — seule la queue déjà
-   quasi-transparente (70-100%) dépassait dans la marge, glow invisible en
-   pratique (feedback). box-shadow peint toujours à l'extérieur du border-box,
-   jamais recouvert par le contenu. */
-/* `animation` ne fusionne PAS entre .cardSlot et .cardSlotAura (même piège que
-   .cardSlotImpact plus bas) : sans reprendre skeletonFadeIn ici, auraPulse
-   remplacerait entièrement l'animation de .cardSlot et l'opacité resterait
-   bloquée à 0 (état de départ de .cardSlot) — carte invisible. Reproduit puis
-   corrigé pendant cette itération (feedback : "je ne vois pas le glow"). */
-.cardSlotAura {
+/* Glow porté par un ::before dédié, pas par .cardSlotAura elle-même (classe
+   posée sur .cardSlot, qui porte déjà skeletonFadeIn — même piège de
+   collision `animation` que .cardSlotImpact). Un ::before est une boîte à
+   part : son animation ne touche jamais celle de .cardSlot, plus besoin de
+   la reprendre défensivement à chaque fois.
+   box-shadow (pas un ::before en radial-gradient) : un gradient centré sur
+   sa propre boîte a sa zone colorée entièrement recouverte par le skeleton
+   opaque qui occupe le même espace (CardBase.module.css, .skeleton en
+   width:100%/aspect-ratio identique) — glow invisible en pratique (feedback,
+   1er essai). box-shadow peint toujours à l'extérieur du border-box, jamais
+   recouvert par le contenu.
+   blur/spread FIXES (jamais animés) : faire pulser le blur-radius d'un
+   box-shadow force le navigateur à recalculer le flou (rendu logiciel, pas
+   compositeur GPU) à chaque frame — c'est CE recalcul qui laggait et faisait
+   sauter des frames, perçu comme un on/off plutôt qu'une respiration
+   (feedback, 2e essai). Seuls `opacity` et `transform: scale()` sont animés
+   ici : tous deux compositeur-only, aucun repaint par frame, fondu +
+   grossissement/rétrécissement du rayon perçu à moindre coût. */
+.cardSlotAura::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   border-radius: 10px;
-  animation:
-    skeletonFadeIn 400ms ease-out forwards,
-    /* Même rythme que le pulse du skeleton (skeletonPulse, CardBase.module.css,
-       2.8s) — les deux doivent respirer ensemble derrière la carte. */
-    auraPulse 2.8s ease-in-out infinite;
+  z-index: -1;
+  box-shadow: 0 0 36px 10px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 70%, transparent);
+  will-change: opacity, transform;
+  animation: auraBreathe 2.8s ease-in-out infinite;
 }
 
-/* Amplitude resserrée (blur 32→44px, alpha 55%→80% — était 24→55px/40%→75%) :
-   un swing trop large donnait un effet clignotant (le creux à 40%/24px est
-   presque invisible sur le fond sombre, le pic à 75%/55px très vif — l'oeil
-   lit un flash on/off, pas une respiration). Plancher relevé pour que le
-   glow reste toujours perceptible, sur le modèle de skeletonPulse
-   (CardBase.module.css, opacity 1↔0.65 — swing modéré, jamais proche de 0). */
-@keyframes auraPulse {
-  0%, 100% {
-    box-shadow: 0 0 32px 8px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 55%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 44px 12px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 80%, transparent);
-  }
+/* Rayon perçu (scale) et fondu (opacity) varient ensemble, jamais proche de 0
+   (plancher opacity 0.55, sur le modèle de skeletonPulse — CardBase.module.css,
+   swing modéré 1↔0.65 qui reste toujours visible). */
+@keyframes auraBreathe {
+  0%, 100% { opacity: 0.55; transform: scale(0.92); }
+  50%      { opacity: 1;    transform: scale(1.12); }
 }
 
 /* Choc à l'impact (shake + halo) — porté par .cardSlot, PAS par .flipCard qui
@@ -191,9 +192,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cardSlot { animation: none; opacity: 1; }
-  .cardSlotAura {
+  .cardSlotAura::before {
     animation: none;
-    box-shadow: 0 0 32px 8px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 55%, transparent);
+    opacity: 0.55;
+    transform: scale(0.92);
   }
   .cardSlotImpact { animation: none; }
   .rarityBanner {
