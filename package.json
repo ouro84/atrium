@@ -12,6 +12,7 @@
     "test:run": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:smoke": "playwright test --grep @smoke",
+    "test:e2e:holo-spike": "playwright test e2e/holo-perf-spike.spec.ts",
     "check:gemini": "vitest run lib/gemini.live.test.ts",
     "check:image-gen": "vitest run lib/image-gen.live.test.ts",
     "backfill:purge-unreachable-stages": "node scripts/backfill-purge-unreachable-stages.mjs",
@@ -19,6 +20,7 @@
   },
   "dependencies": {
     "@google/genai": "^2.10.0",
+    "@react-three/fiber": "^9.6.1",
     "@serwist/next": "^9.5.11",
     "@serwist/window": "^9.5.11",
     "@supabase/ssr": "^0.12.0",
@@ -27,7 +29,8 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "serwist": "^9.5.11",
-    "sharp": "^0.35.3"
+    "sharp": "^0.35.3",
+    "three": "^0.185.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1",
@@ -38,6 +41,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.185.1",
     "@vitejs/plugin-react": "^6.0.3",
     "eslint": "^9",
     "eslint-config-next": "16.2.9",

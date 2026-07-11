@@ -243,18 +243,6 @@ describe('CardBase — habillage holo/holo-suprême par rareté (indépendant du
     expect(article.className).not.toMatch(/holoShimmer/);
   });
 
-  it('pointermove en contexte richEffects LR pose --foil-x/--foil-y en plus de --tilt-x/--tilt-y', () => {
-    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
-    render(
-      <CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />
-    );
-    const article = screen.getByRole('article', { hidden: true });
-    fireEventPointerMove(article, 60, 40, 200, 100);
-    expect(article.style.getPropertyValue('--foil-x')).not.toBe('');
-    expect(article.style.getPropertyValue('--foil-y')).not.toBe('');
-    vi.unstubAllGlobals();
-  });
-
   it('clic sur une carte UR/LR en richEffects déclenche un pulse (classe temporaire)', () => {
     vi.useFakeTimers();
     render(
@@ -276,12 +264,75 @@ describe('CardBase — habillage holo/holo-suprême par rareté (indépendant du
   });
 });
 
-function fireEventPointerMove(el: Element, clientX: number, clientY: number, width: number, height: number) {
-  vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
-    left: 0, top: 0, width, height, right: width, bottom: height, x: 0, y: 0, toJSON() {},
-  } as DOMRect);
-  fireEvent.pointerMove(el, { clientX, clientY });
-}
+describe('CardBase — matière SR/SSR (gradation à 4 paliers, issue refonte rareté)', () => {
+  it('SR porte sa classe matière propre, distincte de SSR', () => {
+    render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    const article = screen.getByRole('article', { hidden: true });
+    expect(article.className).toMatch(/cardMatteSR/);
+    expect(article.className).not.toMatch(/cardSatinSSR/);
+  });
+
+  it('SSR porte sa classe matière propre, distincte de SR', () => {
+    render(<CardBase card={makeCard({ rarity: 'SSR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    const article = screen.getByRole('article', { hidden: true });
+    expect(article.className).toMatch(/cardSatinSSR/);
+    expect(article.className).not.toMatch(/cardMatteSR/);
+  });
+
+  it('UR/LR ne portent aucune des deux classes matière SR/SSR', () => {
+    render(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    const article = screen.getByRole('article', { hidden: true });
+    expect(article.className).not.toMatch(/cardMatteSR/);
+    expect(article.className).not.toMatch(/cardSatinSSR/);
+  });
+});
+
+describe('CardBase — liseré or LR (distingue LR de UR, indépendant du sweep)', () => {
+  it('LR affiche le liseré or dédié', () => {
+    const { container } = render(<CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    expect(container.querySelector('[class*="lrGoldRing"]')).toBeInTheDocument();
+  });
+
+  it('UR n\'affiche jamais le liseré or LR', () => {
+    const { container } = render(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    expect(container.querySelector('[class*="lrGoldRing"]')).not.toBeInTheDocument();
+  });
+
+  it('SR/SSR n\'affichent jamais le liseré or LR', () => {
+    const { container } = render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    expect(container.querySelector('[class*="lrGoldRing"]')).not.toBeInTheDocument();
+  });
+});
+
+describe('CardBase — Gold Scarcity Rule sur cartes archivées', () => {
+  it('carte archivée SR/SSR/rien → jamais de classe holo (le gold reste réservé à UR/LR)', () => {
+    render(
+      <CardBase card={makeCard({ rarity: 'SR', status: 'ARCHIVED' })} questsCompleted={3} questsTotal={3} stage="base" onClick={vi.fn()} />
+    );
+    const article = screen.getByRole('button');
+    expect(article.className).toMatch(/cardArchived/);
+    expect(article.className).not.toMatch(/cardHolo/);
+    expect(article.className).not.toMatch(/cardHoloSupreme/);
+  });
+
+  it('carte archivée ET UR → porte à la fois cardArchived et cardHolo', () => {
+    render(
+      <CardBase card={makeCard({ rarity: 'UR', status: 'ARCHIVED' })} questsCompleted={3} questsTotal={3} stage="base" onClick={vi.fn()} />
+    );
+    const article = screen.getByRole('button');
+    expect(article.className).toMatch(/cardArchived/);
+    expect(article.className).toMatch(/_cardHolo_/);
+  });
+
+  it('carte archivée ET LR → porte à la fois cardArchived et cardHoloSupreme', () => {
+    render(
+      <CardBase card={makeCard({ rarity: 'LR', status: 'ARCHIVED' })} questsCompleted={3} questsTotal={3} stage="base" onClick={vi.fn()} />
+    );
+    const article = screen.getByRole('button');
+    expect(article.className).toMatch(/cardArchived/);
+    expect(article.className).toMatch(/cardHoloSupreme/);
+  });
+});
 
 describe('CardBase — flash d\'évolution au changement de stade (issue #109)', () => {
   afterEach(() => {

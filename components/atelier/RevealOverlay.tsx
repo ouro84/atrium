@@ -27,20 +27,22 @@ type Phase = 'sequence' | 'reveal';
 // Variante "néon" de TYPE_COLORS (CardBase), réservée aux effets lumineux sur
 // fond sombre de l'overlay (aura + glow du bandeau de rareté). TYPE_COLORS est
 // calibrée pour une bordure/badge sur fond CLAIR (carte blanche) — volontairement
-// sombre et peu saturée (ex. METAL oklch(0.38 0.025 220)). Réutilisée telle
+// sombre et peu saturée (ex. METAL oklch(0.40 0.035 250)). Réutilisée telle
 // quelle comme couleur de glow sur fond quasi-noir (.overlay), elle se fond dans
 // le fond au lieu de rayonner : c'est la cause du "cadre noir" ressenti entre la
 // carte et le glow (feedback) — le dégradé est bien collé au bord (vérifié par
 // échantillonnage pixel), mais sa couleur elle-même est trop sombre/désaturée
 // pour lire comme un glow là où il touche la carte. Même teinte (hue) que
 // TYPE_COLORS par type, lightness/chroma remontés pour un rendu néon lisible.
+// Resynchronisé avec la repalette des 6 types (CardBase.tsx) pour que la carte
+// révélée ait la même identité de couleur que la même carte vue ensuite en grille.
 const NEON_TYPE_COLORS: Record<CardType, string> = {
-  METAL:     'oklch(0.72 0.06 220)',
-  EARTH:     'oklch(0.72 0.16 62)',
-  PLANT:     'oklch(0.68 0.19 145)',
-  FIRE:      'oklch(0.68 0.22 35)',
-  WATER:     'oklch(0.68 0.17 210)',
-  LIGHTNING: 'oklch(0.75 0.22 90)',
+  METAL:     'oklch(0.7 0.06 250)',
+  EARTH:     'oklch(0.7 0.12 75)',
+  PLANT:     'oklch(0.68 0.2 152)',
+  FIRE:      'oklch(0.7 0.23 22)',
+  WATER:     'oklch(0.71 0.18 200)',
+  LIGHTNING: 'oklch(0.78 0.2 116)',
 };
 
 const SHAKE_AMPLITUDE_PX: Record<CardRarity, number> = { SR: 0, SSR: 1, UR: 3, LR: 6 };

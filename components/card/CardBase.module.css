@@ -8,21 +8,24 @@
   width: 100%;
   max-width: 320px;
   border-radius: 10px;
-  border: 2px solid oklch(0.60 0.150 278); /* primary-dim: default */
+  /* Le type possède la bordure, toujours — aucun statut ni aucune rareté ne la
+     recolore (feedback : l'or de UR/LR masquait entièrement la couleur du
+     type, ex. une carte Plante rendait un contour orange). La rareté se lit
+     via la matière/le reflet/le liseré (plus bas), jamais via la teinte de
+     bordure elle-même. */
+  border: 2px solid var(--card-type-color);
   background-color: oklch(0.990 0.004 278); /* surface */
   overflow: hidden;
   display: flex;
   flex-direction: column;
   transition:
     transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ── Status: HAND ─────────────────────────────────────────────────────────── */
 
 .cardHand {
-  border-color: var(--card-type-color);
   cursor: pointer;
 }
 
@@ -50,7 +53,6 @@
 /* ── Status: ARCHIVED ─────────────────────────────────────────────────────── */
 
 .cardArchived {
-  border-color: oklch(0.55 0.180 55); /* accent-gold */
   cursor: pointer;
 }
 
@@ -61,14 +63,15 @@
 }
 
 .cardArchived:focus-visible {
-  outline: 2px solid oklch(0.55 0.180 55);
+  outline: 2px solid var(--card-type-color);
   outline-offset: 2px;
 }
 
 /* ── Holo (UR) — light cosmetic dressing, independent of stage/status ────── */
+/* Pas de recoloration de bordure : seul un léger halo doré au repos signale
+   UR, sans jamais masquer la couleur du type (Type Ownership Rule). */
 
 .cardHolo {
-  border-color: oklch(0.55 0.180 55); /* accent-gold */
   box-shadow: 0 2px 10px 0 color-mix(in oklch, oklch(0.55 0.180 55) 18%, transparent);
 }
 
@@ -79,40 +82,49 @@
     0 2px 8px 0 color-mix(in oklch, oklch(0.55 0.180 55) 28%, transparent);
 }
 
-/* ── Holo Suprême (LR) — full two-layer aura + pointer parallax ──────────── */
+/* ── Holo Suprême (LR) — aura + liseré or, jamais la bordure elle-même ────── */
+/* Le tilt souris piloté par pointermove a été retiré (gadget cassé sur mobile,
+   80% de l'usage) — l'aura + le liseré (.lrGoldRing, span dédié plus bas) sont
+   ce qui distingue LR de UR au repos, sans dépendre de l'animation ni
+   recolorer la bordure de type. */
 
 .cardHoloSupreme {
-  --tilt-x: 0deg;
-  --tilt-y: 0deg;
-
-  border-color: oklch(0.55 0.180 55); /* accent-gold */
   box-shadow:
     0 0 40px 8px color-mix(in oklch, oklch(0.55 0.180 55) 25%, transparent),
-    0 0 80px 20px color-mix(in oklch, oklch(0.45 0.210 278) 15%, transparent);
-  transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
-  transition:
-    transform 120ms ease-out,
-    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    0 0 80px 20px color-mix(in oklch, var(--card-type-color) 15%, transparent);
+  transition: box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .cardHoloSupreme.cardHand:hover,
 .cardHoloSupreme.cardHand:focus-visible,
 .cardHoloSupreme.cardArchived:hover,
 .cardHoloSupreme.cardArchived:focus-visible {
-  transform: translateY(-2px) perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
   box-shadow:
     0 0 48px 10px color-mix(in oklch, oklch(0.55 0.180 55) 30%, transparent),
-    0 0 90px 24px color-mix(in oklch, oklch(0.45 0.210 278) 18%, transparent);
+    0 0 90px 24px color-mix(in oklch, var(--card-type-color) 18%, transparent);
+}
+
+/* Liseré or LR : élément dédié (dernier enfant du DOM, peint par-dessus
+   artZone/content) — un box-shadow inset sur .card serait peint SOUS ces
+   enfants opaques et resterait invisible (bug constaté à l'implémentation).
+   Toujours visible, indépendant de l'animation du sweep. Un anneau plein sur
+   les 4 côtés lisait comme une double bordure (feedback) — remplacé par un
+   éclat localisé à deux coins opposés (façon signal Yu-Gi-Oh/MTG : un accent
+   ponctuel, pas un second cadre complet), dans l'axe du sweep (115deg). */
+.lrGoldRing {
+  position: absolute;
+  inset: 4px;
+  z-index: 3;
+  border-radius: 7px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 8% 8%, oklch(0.55 0.180 55 / 0.65) 0%, transparent 30%),
+    radial-gradient(circle at 92% 92%, oklch(0.55 0.180 55 / 0.65) 0%, transparent 30%);
 }
 
 /* ── Reduced motion ───────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
-  .card {
-    transition: border-color 150ms;
-  }
-
   .cardHand:hover,
   .cardHand:focus-visible,
   .cardArchived:hover,
@@ -121,17 +133,11 @@
     box-shadow: none;
   }
 
-  .cardHoloSupreme,
-  .cardHoloSupreme.cardHand:hover,
-  .cardHoloSupreme.cardHand:focus-visible,
-  .cardHoloSupreme.cardArchived:hover,
-  .cardHoloSupreme.cardArchived:focus-visible {
-    /* Static fallback: aura stays (it's not motion), parallax tilt is removed. */
-    transform: none;
-  }
-
   .cardHand:hover {
-    border-color: oklch(0.45 0.210 278); /* primary: visible change without motion */
+    /* Visible sans mouvement : un liseré (même teinte que la bordure, jamais
+       une couleur importée d'ailleurs) plutôt qu'un changement de teinte. */
+    outline: 2px solid var(--card-type-color);
+    outline-offset: 2px;
   }
 }
 
@@ -178,155 +184,192 @@
     oklch(0.990 0.004 278);
 }
 
+/* ── Gradation par localisation (SR → LR), pas juste par opacité ──────────── */
+/* Yu-Gi-Oh (Ultra Rare = foil sur le nom seul → Secret Rare = nom+illustration
+   → Starlight = toute la carte) : la SURFACE couverte grandit avec le palier,
+   c'est ce qui rend SR/SSR distincts l'un de l'autre (feedback : "quasi
+   indiscernables" quand les deux couvraient toute la carte à la même opacité
+   quasi nulle). SR = juste la zone nom/badges ; SSR = tout le cadre (.content,
+   jamais .artZone) ; UR = cadre + texture dédiée ; LR = carte entière. */
+
+/* ── SR — matière neutre, carton/papier mat, aucune animation ─────────────── */
+/* ::after (pas ::before) : peint après tous les enfants (artZone/content), donc
+   visible par-dessus toute la carte — même technique que .holoShimmer::after
+   plus bas (SR/SSR ne portent jamais holoShimmer, aucun conflit de pseudo).
+   clip-path resserré à la zone nom/badges (~50%-62% de la hauteur de la carte,
+   juste sous artZone) plutôt que inset:0 — avant, SR couvrait toute la carte
+   comme SSR, à la même opacité quasi nulle : indiscernables. */
+
+.cardMatteSR::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: inset(50% 0 38% 0);
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ── SSR — satin, un cran au-dessus, toujours statique ────────────────────── */
+/* Un seul reflet doux en diagonale (comme la lumière rasant du satin) — pas
+   des rayures répétées : ça lisait comme une grille de tableur (feedback),
+   pas comme une matière. Couvre tout le cadre (.content), jamais l'art zone —
+   un cran au-dessus de SR en SURFACE, pas seulement en opacité. */
+
+.cardSatinSSR::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: inset(50% 0 0 0);
+  pointer-events: none;
+  background: linear-gradient(
+    125deg,
+    transparent 35%,
+    oklch(1 0 0 / 0.4) 48%,
+    transparent 62%
+  );
+  box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 0.5);
+}
+
 /* ── Holo shimmer overlay (UR + LR — rarity dressing, independent of stage) ── */
+/* Un reflet FIN qui traverse une fois puis pause (vrai foil), pas un pulse
+   permanent ni un large aplat de couleur (feedback : le premier essai
+   couvrait ~40% de la carte, illisible comme "reflet", lu comme un bloc de
+   couleur). Bande resserrée (~6% du canevas 200%, soit ~12% de la diagonale
+   de la carte), `overlay` pour éclaircir la matière existante au lieu de la
+   repeindre à plat, opacité de pointe modeste (0.35 UR / 0.45 LR). */
 
 .holoShimmer::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-size: 300% 300%;
-  animation: holoMove 4s ease-in-out infinite;
+  background-size: 200% 200%;
+  mix-blend-mode: overlay;
 }
 
-/* UR : reflet métallisé teinté par l'élément de la carte. */
+/* UR : reflet teinté par l'élément de la carte, seul (mono-teinte) + texture
+   foil dédiée. Cantonné au cadre (.content), jamais l'art zone au repos — le
+   sweep animé peut légèrement déborder dessus, c'est LR seul qui couvre
+   délibérément toute la carte (voir plus bas). */
 .cardHolo.holoShimmer::after {
-  background: linear-gradient(
-    125deg,
-    transparent 30%,
-    color-mix(in oklch, var(--card-type-color) 35%, oklch(0.92 0.01 278)) 50%,
-    transparent 70%
-  );
+  clip-path: inset(50% 0 0 0);
+  background-image:
+    linear-gradient(
+      115deg,
+      transparent 46%,
+      color-mix(in oklch, var(--card-type-color) 75%, white) 50%,
+      transparent 54%
+    ),
+    url('/textures/holo/ur-foil.webp');
+  background-size: 200% 200%, 96px 96px;
+  background-repeat: no-repeat, repeat;
+  animation: urFoilSweep 7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-/* LR : balayage prismatique dédié (or → violet), distinct du métal UR. */
+/* LR : au-dessus de UR — reflet bi-teinte (or + type) + texture cosmos plus
+   riche, couvrant la carte ENTIÈRE y compris l'illustration (aucun clip) —
+   c'est ce qui distingue LR de UR en surface, pas seulement en intensité. */
 .cardHoloSupreme.holoShimmer::after {
-  background: linear-gradient(
-    125deg,
-    transparent 25%,
-    color-mix(in oklch, oklch(0.55 0.180 55) 30%, transparent) 42%,
-    color-mix(in oklch, oklch(0.45 0.210 278) 55%, transparent) 58%,
-    transparent 75%
+  background-image:
+    linear-gradient(
+      115deg,
+      transparent 44%,
+      color-mix(in oklch, oklch(0.55 0.180 55) 80%, white) 49%,
+      color-mix(in oklch, var(--card-type-color) 80%, white) 53%,
+      transparent 58%
+    ),
+    url('/textures/holo/lr-cosmos.webp');
+  background-size: 200% 200%, 140px 140px;
+  background-repeat: no-repeat, repeat;
+  animation: lrFoilSweep 5.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Rendu enrichi (CardInspector, richEffects) : bande légèrement plus large,
+   même mécanique — pas un effet concurrent. */
+.richHolo.holoShimmer::after {
+  background-image: linear-gradient(
+    115deg,
+    transparent 43%,
+    color-mix(in oklch, var(--card-type-color) 85%, white) 50%,
+    transparent 57%
   );
 }
 
-@keyframes holoMove {
-  0%   { background-position: 150% 150%; }
-  50%  { background-position: -50% -50%; }
-  100% { background-position: 150% 150%; }
+.richHoloSupreme.holoShimmer::after {
+  background-image: linear-gradient(
+    115deg,
+    transparent 40%,
+    color-mix(in oklch, oklch(0.55 0.180 55) 90%, white) 48%,
+    color-mix(in oklch, var(--card-type-color) 90%, white) 52%,
+    transparent 60%
+  );
+}
+
+@keyframes urFoilSweep {
+  0%   { background-position: 130% 130%; opacity: 0; }
+  6%   { opacity: 0.35; }
+  22%  { background-position: -30% -30%; opacity: 0.35; }
+  30%  { opacity: 0; }
+  100% { opacity: 0; background-position: -30% -30%; }
+}
+
+@keyframes lrFoilSweep {
+  0%   { background-position: 130% 130%; opacity: 0; }
+  7%   { opacity: 0.45; }
+  26%  { background-position: -30% -30%; opacity: 0.45; }
+  36%  { opacity: 0; }
+  100% { opacity: 0; background-position: -30% -30%; }
+}
+
+/* Hover desktop (pas de hover sur mobile, 80% de l'usage — la boucle ambiante
+   ci-dessus porte déjà le signal) : rejoue le sweep en changeant de nom
+   d'animation, seule technique CSS pure fiable pour un "replay" au survol. */
+@media (hover: hover) and (pointer: fine) {
+  .cardHolo:hover::after {
+    animation: urFoilSweepHover 700ms cubic-bezier(0.4, 0, 0.2, 1) 1;
+  }
+  .cardHoloSupreme:hover::after {
+    animation: lrFoilSweepHover 700ms cubic-bezier(0.4, 0, 0.2, 1) 1;
+  }
+}
+
+@keyframes urFoilSweepHover {
+  0%   { background-position: 130% 130%; opacity: 0.35; }
+  100% { background-position: -30% -30%; opacity: 0.35; }
+}
+
+@keyframes lrFoilSweepHover {
+  0%   { background-position: 130% 130%; opacity: 0.45; }
+  100% { background-position: -30% -30%; opacity: 0.45; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .cardMatteSR::after {
+    /* Déjà statique — rien à neutraliser. */
+    animation: none;
+  }
+
   .holoShimmer::after {
     animation: none;
-    background-size: auto;
+    opacity: 0.35;
+    background-position: 35% 20%; /* reflet figé visible, pas un lavis plat */
   }
-  .cardHolo.holoShimmer::after {
-    background: color-mix(in oklch, var(--card-type-color) 12%, transparent);
-  }
+
   .cardHoloSupreme.holoShimmer::after {
-    background: color-mix(in oklch, oklch(0.45 0.210 278) 12%, transparent);
+    opacity: 0.45;
   }
 }
 
-/* ── Rendu enrichi (CardInspector uniquement, issue #111) ────────────────── */
+/* ── Rendu enrichi (CardInspector uniquement, issue #111) ─────────────────── */
+/* Le conic-gradient tournant en boucle infinie + les particules sparkle (jamais
+   fonctionnelles en pratique) ont été retirés — remplacés par une version
+   amplifiée du sweep foil UR/LR (§ paliers de rareté, voir plus bas). */
 
-.richHolo {
-  position: relative;
-}
-
-.richHolo::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: inherit;
-  padding: 2px;
-  background: conic-gradient(
-    from var(--rich-angle, 0deg),
-    color-mix(in oklch, var(--card-type-color) 20%, oklch(0.95 0.01 278)),
-    oklch(0.98 0.01 278),
-    color-mix(in oklch, var(--card-type-color) 55%, oklch(0.55 0.02 278)),
-    oklch(0.98 0.01 278),
-    color-mix(in oklch, var(--card-type-color) 20%, oklch(0.95 0.01 278))
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: richRotate 6s linear infinite;
-  pointer-events: none;
-}
-
-.richHolo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle, oklch(0.98 0.02 90) 1px, transparent 1.5px),
-    radial-gradient(circle, oklch(0.98 0.02 90) 1px, transparent 1.5px),
-    radial-gradient(circle, oklch(0.98 0.02 90) 1px, transparent 1.5px);
-  background-size: 40% 40%, 55% 55%, 30% 30%;
-  background-position: 15% 20%, 70% 60%, 40% 85%;
-  background-repeat: no-repeat;
-  animation: richSparkle 2.4s ease-in-out infinite;
-}
-
+.richHolo,
 .richHoloSupreme {
   position: relative;
-}
-
-.richHoloSupreme::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: inherit;
-  padding: 2px;
-  background: conic-gradient(
-    from var(--rich-angle, 0deg),
-    color-mix(in oklch, oklch(0.45 0.210 278) 15%, transparent),
-    oklch(0.55 0.180 55),
-    oklch(0.45 0.210 278),
-    color-mix(in oklch, oklch(0.65 0.200 200) 70%, transparent),
-    color-mix(in oklch, oklch(0.45 0.210 278) 15%, transparent)
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: richRotate 3.5s linear infinite;
-  pointer-events: none;
-}
-
-.richHoloSupreme::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle at var(--foil-x, 50%) var(--foil-y, 50%), oklch(0.95 0.05 300 / 0.55) 0%, transparent 35%),
-    radial-gradient(circle, oklch(0.98 0.02 90) 1.5px, transparent 2px),
-    radial-gradient(circle, oklch(0.90 0.05 280) 2px, transparent 2.5px),
-    radial-gradient(circle, oklch(0.85 0.09 320) 1px, transparent 1.5px),
-    radial-gradient(circle, oklch(0.90 0.05 280) 1px, transparent 1.5px),
-    radial-gradient(circle, oklch(0.85 0.12 200) 1px, transparent 1.5px);
-  background-size: 140% 140%, 30% 30%, 8% 8%, 25% 25%, 50% 50%, 35% 35%;
-  background-position: 0 0, 10% 15%, 75% 25%, 45% 55%, 20% 80%, 85% 70%;
-  background-repeat: no-repeat;
-  animation: richSparkle 1.6s ease-in-out infinite;
-}
-
-@keyframes richRotate {
-  to { --rich-angle: 360deg; }
-}
-
-@keyframes richSparkle {
-  0%, 100% { opacity: 0.35; }
-  50%      { opacity: 1; }
-}
-
-@property --rich-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
 }
 
 .pulse {
@@ -339,15 +382,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .richHolo::before,
-  .richHoloSupreme::before {
-    animation: none;
-  }
-  .richHolo::after,
-  .richHoloSupreme::after {
-    animation: none;
-    opacity: 0.6;
-  }
   .pulse {
     animation: none;
     filter: brightness(1.15);
@@ -420,6 +454,9 @@
 }
 
 .typeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   color: var(--card-type-color);
   background: color-mix(in oklch, var(--card-type-color) 12%, transparent);
 }

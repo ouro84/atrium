@@ -5,13 +5,24 @@ import type { Card, CardStage, CardType } from '@/types';
 import { getShineTier } from '@/lib/card-evolution';
 import styles from './CardBase.module.css';
 
+// Écart de hue min. 36° entre deux types voisins, EARTH éloigné de `gold` en
+// chroma (pas seulement en hue) pour ne jamais lire comme un liseré doré.
+// Toutes ≥ 4.5:1 (AA) sur void/surface. LIGHTNING repositionné en violet-magenta
+// (h330) — le premier essai en jaune-vert (h116) lisait comme un "vert bizarre"
+// (feedback) : un jaune assez sombre pour l'AA sur fond quasi-blanc dérive
+// immanquablement vers l'olive, jamais vers un vrai jaune électrique. Le violet
+// évite ce piège de contraste, tout en restant à bonne distance de `primary`
+// (h278, Δ52°) pour ne jamais lire comme le violet UI de l'app.
 export const TYPE_COLORS: Record<CardType, string> = {
-  METAL:     'oklch(0.38 0.025 220)',
-  EARTH:     'oklch(0.40 0.135 62)',
-  PLANT:     'oklch(0.35 0.155 145)',
-  FIRE:      'oklch(0.40 0.195 35)',
-  WATER:     'oklch(0.35 0.145 210)',
-  LIGHTNING: 'oklch(0.44 0.190 90)',
+  METAL:     'oklch(0.4 0.035 250)',
+  EARTH:     'oklch(0.4 0.1 75)',
+  PLANT:     'oklch(0.38 0.165 152)',
+  FIRE:      'oklch(0.42 0.205 22)',
+  // h200 lisait trop vert/teal (feedback) — repoussé vers h235, un bleu plus
+  // franc. Chroma de METAL (h250) trop faible (0.035, quasi gris) pour qu'un
+  // écart de hue réduit avec l'eau crée une vraie confusion perceptuelle.
+  WATER:     'oklch(0.38 0.155 235)',
+  LIGHTNING: 'oklch(0.44 0.19 330)',
 };
 
 export const TYPE_LABELS: Record<CardType, string> = {
@@ -27,6 +38,47 @@ export const STAGE_LABELS: Record<CardStage, string> = {
   base: 'Base',
   nv1:  'Nv. 1',
   nv2:  'Nv. 2',
+};
+
+// Renfort visuel de la couleur de type — décoratif uniquement (aria-hidden),
+// TYPE_LABELS reste le seul porteur d'accessibilité. Silhouettes PLEINES
+// (fill, pas stroke) : un tracé fin (2.4px) sur une forme détaillée devient
+// illisible à 10-11px (feedback — feu/métal méconnaissables) ; une silhouette
+// simple remplie garde sa forme reconnaissable à cette taille.
+const TYPE_ICON_PATHS: Record<Exclude<CardType, 'PLANT'>, string> = {
+  // Bouclier (armure/matière dure).
+  METAL:     'M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5Z',
+  // Montagne à 2 sommets.
+  EARTH:     'M3 18 9 7l4 6 3-4 5 9Z',
+  // Flamme (silhouette classique en goutte).
+  FIRE:      'M12 2C9 6 6 9 6 13a6 6 0 1 0 12 0c0-2-1-3.5-2.2-4.8.2 1.8-.6 3-1.8 3.8.6-3-.6-6.5-2-10Z',
+  // Goutte.
+  WATER:     'M12 2C8 8 4 12.5 4 16a8 8 0 1 0 16 0c0-3.5-4-8-8-14Z',
+  // Éclair.
+  LIGHTNING: 'M13 2 4 14h6l-1 8 9-12h-6l1-8Z',
+};
+
+// Feuille : silhouette pleine + une nervure tracée (seule icône à mélanger
+// fill et un trait fin — la nervure seule ne se lit pas sans le contour).
+const PLANT_ICON = () => (
+  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M20 4C10 4 4 10 4 20c10 0 16-6 16-16Z" fill="currentColor" />
+    <path d="M8 16c2-3 5-6 9-8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.6" />
+  </svg>
+);
+
+export const TYPE_ICONS: Record<CardType, () => React.JSX.Element> = {
+  ...(Object.fromEntries(
+    (Object.keys(TYPE_ICON_PATHS) as Exclude<CardType, 'PLANT'>[]).map(type => [
+      type,
+      () => (
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d={TYPE_ICON_PATHS[type]} />
+        </svg>
+      ),
+    ])
+  ) as Record<CardType, () => React.JSX.Element>),
+  PLANT: PLANT_ICON,
 };
 
 const EVOLUTION_FLASH_MS = 800;
@@ -83,6 +135,7 @@ export function CardBase({
   richEffects = false,
 }: CardBaseProps) {
   const typeColor = TYPE_COLORS[card.type];
+  const TypeIcon = TYPE_ICONS[card.type];
   const progressPercent = questsTotal > 0
     ? Math.min(100, Math.round((questsCompleted / questsTotal) * 100))
     : 0;
@@ -130,6 +183,8 @@ export function CardBase({
     isHand         && styles.cardHand,
     isDeck         && styles.cardDeck,
     isArchived     && styles.cardArchived,
+    card.rarity === 'SR'  && styles.cardMatteSR,
+    card.rarity === 'SSR' && styles.cardSatinSSR,
     isHolo         && styles.cardHolo,
     isHoloSupreme  && styles.cardHoloSupreme,
     (isHolo || isHoloSupreme) && styles.holoShimmer,
@@ -158,27 +213,6 @@ export function CardBase({
     if (isClickable) onClick?.();
   }
 
-  // Holo Suprême (LR) only: pointer-driven tilt + foil highlight. Bypassed under
-  // prefers-reduced-motion (spec requires a static fallback — aura without parallax).
-  function handlePointerMove(e: React.PointerEvent<HTMLElement>) {
-    if (!isHoloSupreme || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width;
-    const py = (e.clientY - rect.top) / rect.height;
-    e.currentTarget.style.setProperty('--tilt-x', `${((0.5 - py) * 14).toFixed(2)}deg`);
-    e.currentTarget.style.setProperty('--tilt-y', `${((px - 0.5) * 14).toFixed(2)}deg`);
-    e.currentTarget.style.setProperty('--foil-x', `${(px * 100).toFixed(1)}%`);
-    e.currentTarget.style.setProperty('--foil-y', `${(py * 100).toFixed(1)}%`);
-  }
-
-  function handlePointerLeave(e: React.PointerEvent<HTMLElement>) {
-    if (!isHoloSupreme) return;
-    e.currentTarget.style.setProperty('--tilt-x', '0deg');
-    e.currentTarget.style.setProperty('--tilt-y', '0deg');
-    e.currentTarget.style.setProperty('--foil-x', '50%');
-    e.currentTarget.style.setProperty('--foil-y', '50%');
-  }
-
   return (
     <article
       style={cardStyle}
@@ -191,8 +225,6 @@ export function CardBase({
       role={isClickable && onClick ? 'button' : undefined}
       tabIndex={isClickable && onClick ? 0 : undefined}
       onKeyDown={isClickable ? handleKeyDown : undefined}
-      onPointerMove={isHoloSupreme ? handlePointerMove : undefined}
-      onPointerLeave={isHoloSupreme ? handlePointerLeave : undefined}
       aria-label={`${name} — ${TYPE_LABELS[card.type]}, ${card.rarity}, ${card.hp} HP`}
     >
       {/* Art zone */}
@@ -222,7 +254,10 @@ export function CardBase({
         {/* Stat strip: HP — type — rarity */}
         <div className={styles.statStrip}>
           <span className={styles.hp}>{card.hp} HP</span>
-          <span className={styles.typeBadge}>{TYPE_LABELS[card.type]}</span>
+          <span className={styles.typeBadge}>
+            <TypeIcon />
+            {TYPE_LABELS[card.type]}
+          </span>
           <span className={styles.rarityBadge}>{card.rarity}</span>
         </div>
 
@@ -256,6 +291,12 @@ export function CardBase({
           className={[styles.progressFill, isHoloSupreme ? styles.progressHoloSupreme : ''].filter(Boolean).join(' ')}
         />
       </div>
+
+      {/* Liseré or LR — distingue LR de UR au repos, indépendant de l'animation
+          du sweep (élément dédié : un box-shadow inset sur .card serait peint
+          sous artZone/content, invisible ; ici, dernier enfant du DOM, il peint
+          par-dessus tout, comme .holoShimmer::after). */}
+      {isHoloSupreme && <span className={styles.lrGoldRing} aria-hidden="true" />}
 
     </article>
   );
