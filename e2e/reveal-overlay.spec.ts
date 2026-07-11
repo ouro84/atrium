@@ -1,5 +1,6 @@
 // e2e/reveal-overlay.spec.ts
 import { test, expect } from '@playwright/test';
+import sharp from 'sharp';
 
 // Nécessite GENERATE_MOCK_MODE=true (bypass dev-only de Gemini/image-gen,
 // voir CLAUDE.md) pour déclencher un vrai passage par RevealOverlay sans
@@ -56,9 +57,10 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     await page.getByRole('status').waitFor({ timeout: 10_000 });
     const aura = page.locator('[class*="cardSlotAura"]').first();
     await expect(aura).toBeVisible({ timeout: 15_000 });
-    // Le pulse vit sur le ::after (opacity+transform, pas box-shadow —
-    // animer le blur/spread d'un box-shadow force un repaint logiciel par
-    // frame, cause du lag/clignotement — voir RevealOverlay.module.css.test.ts).
+    // Le pulse vit sur le ::after (opacity seule, jamais transform ni
+    // box-shadow — animer une géométrie force un repaint logiciel par frame
+    // (cause du lag) et/ou déplace le point de contact avec le bord (cause du
+    // cadre noir, feedback 4e essai) — voir RevealOverlay.module.css.test.ts).
     await page.waitForFunction(
       () => {
         const el = document.querySelector('[class*="cardSlotAura"]');
@@ -78,10 +80,14 @@ test.describe('RevealOverlay — regressions issue #125', () => {
       await page.waitForTimeout(200);
     }
 
-    // Plancher fixé à 0.45 : sous le plancher voulu (0.55) mais largement
-    // au-dessus de 0 — détecte un futur creux ramené trop bas.
+    // Plancher fixé à 0.3 : sous le plancher voulu pour ::after (0.4) mais
+    // largement au-dessus de 0 — détecte un futur creux ramené trop bas.
+    // Le plancher visuel réel est plus haut que ça car ::before (liseré +
+    // halo serré, jamais animé) reste visible à 100% en permanence quel que
+    // soit ce que fait ::after — ce test verrouille seulement la composante
+    // ::after de la respiration, pas le plancher visuel global.
     expect(opacities.length).toBeGreaterThan(0);
-    expect(Math.min(...opacities)).toBeGreaterThan(0.45);
+    expect(Math.min(...opacities)).toBeGreaterThan(0.3);
   });
 
   test('le liseré de glow reste collé au bord de la carte pendant toute la respiration (pas de cadre noir)', async ({ page }) => {
@@ -114,6 +120,48 @@ test.describe('RevealOverlay — regressions issue #125', () => {
 
     expect([...transforms]).toEqual(expect.arrayContaining([expect.stringMatching(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)]));
     expect(transforms.size).toBe(1);
+  });
+
+  test('le glow est visuellement continu du bord de la carte vers l\'extérieur, à tout instant du cycle (pas d\'anneau sombre)', async ({ page }) => {
+    // Régression (feedback, 4e essai, capture d'écran annotée d'un anneau
+    // sombre entre la carte et le glow) : les assertions ci-dessus sur
+    // transform/opacity vérifient les VALEURS CSS déclarées, mais pas le
+    // RENDU réel — un ::before glued et un ::after opacity-only peuvent quand
+    // même produire un rendu avec un creux de luminosité si les tailles de
+    // halo sont mal choisies. Seul un échantillonnage de pixels sur une
+    // vraie capture d'écran peut verrouiller le rendu final. Échantillonne
+    // une ligne horizontale du coin haut-gauche à 4 instants du cycle de
+    // respiration (auraBreathe = 2.8s) et vérifie qu'elle est monotone
+    // (aucune chute de luminosité) du fond jusqu'au bord de la carte.
+    await page.goto('/atelier');
+    await page.getByLabel('Titre du projet').fill('E2E reveal glow continuity');
+    await page.getByLabel('Catégorie').selectOption({ index: 1 });
+    await page.getByRole('button', { name: 'Invoquer la carte' }).click();
+
+    await page.getByRole('status').waitFor({ timeout: 10_000 });
+    const slot = page.locator('[class*="cardSlot"]').first();
+    await slot.waitFor({ timeout: 15_000 });
+    await page.waitForTimeout(400);
+
+    const slotBox = await slot.boundingBox();
+    if (!slotBox) throw new Error('cardSlot introuvable');
+    const clip = { x: Math.max(0, slotBox.x - 40), y: Math.max(0, slotBox.y - 40), width: 100, height: 100 };
+
+    for (let i = 0; i < 4; i++) {
+      const buffer = await page.screenshot({ clip });
+      const { data, info } = await sharp(buffer).raw().toBuffer({ resolveWithObject: true });
+      const y = 70; // sous le coin arrondi, dans le segment droit du bord gauche
+      const brightness: number[] = [];
+      for (let x = 0; x < 39; x++) {
+        const idx = (y * info.width + x) * info.channels;
+        brightness.push(data[idx] + data[idx + 1] + data[idx + 2]);
+      }
+      // Tolérance de 5 (bruit de compression PNG / anti-aliasing) : une vraie
+      // chute (cadre noir) fait plusieurs dizaines de points, pas 5.
+      const dips = brightness.slice(1).filter((v, idx) => v < brightness[idx] - 5).length;
+      expect(dips, `frame ${i} (échantillon: ${brightness.join(',')})`).toBe(0);
+      await page.waitForTimeout(700);
+    }
   });
 
   test('la bordure de la carte révélée est toujours colorée par le type, jamais le bleu par défaut (feedback)', async ({ page }) => {

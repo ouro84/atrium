@@ -71,15 +71,37 @@
    bords dès que scale < 1 — d'où le vide. Fix en 2 couches : ::before est
    un liseré FIXE (jamais scalé, inset: 0, colle en permanence au bord de la
    carte) ; ::after est le halo qui respire par-dessus (grossit/rétrécit via
-   scale, s'éloigne/se rapproche des bords de l'écran) — mais le liseré fixe
-   comble toujours l'espace juste contre la carte, donc jamais de vide. */
+   scale, s'éloigne/se rapproche des bords de l'écran).
+   Cadre noir toujours présent malgré ça (feedback, 4e essai, capture d'écran
+   annotée) — deux causes cumulées, pas une seule :
+   (a) un box-shadow FLOU n'atteint JAMAIS son alpha max au ras de la carte —
+   le flou est un dégradé centré sur le bord du spread, donc au point de
+   contact l'alpha n'est qu'à mi-course, et continue à MONTER en s'éloignant
+   avant de redescendre vers 0. Fix : un premier calque SOLIDE (blur 0) dans
+   ::before — un liseré plein, sans dégradé, comble tout contact carte/glow.
+   (b) scaler ::after (transform: scale()) déplace SA PROPRE géométrie de
+   halo à chaque frame — à scale≠1, son propre point de "mi-lancement" ne
+   coïncide plus avec celui du liseré fixe de ::before, ouvrant un anneau
+   sombre ENTRE les deux zones de flou (visible sur la capture : le halo
+   proche de la carte, à un instant où ::after est rétréci, se retrouve
+   décalé vers l'intérieur par rapport au liseré). Aucun scale ne peut rester
+   glued en permanence puisqu'il déplace la géométrie même du calque qui le
+   porte. Fix définitif : ::after n'anime plus AUCUNE géométrie (ni
+   transform, ni blur/spread) — seulement son opacity, entre deux tailles de
+   halo FIXES (::before = halo serré, ::after = halo large) : à opacity basse,
+   seul le halo serré de ::before est visible (glow "petit") ; à opacity
+   haute, le halo large de ::after s'ajoute par-dessus (glow "grand") — la
+   sensation de respiration vient du fondu entre 2 géométries figées, jamais
+   d'un déplacement de bord, donc jamais de vide possible à aucune frame. */
 .cardSlotAura::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: 10px;
   z-index: -2;
-  box-shadow: 0 0 22px 4px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 55%, transparent);
+  box-shadow:
+    0 0 0 2px var(--card-type-color, oklch(0.48 0.010 278)),
+    0 0 22px 4px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 55%, transparent);
 }
 
 .cardSlotAura::after {
@@ -88,17 +110,18 @@
   inset: 0;
   border-radius: 10px;
   z-index: -1;
-  box-shadow: 0 0 36px 10px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 70%, transparent);
-  will-change: opacity, transform;
+  box-shadow: 0 0 42px 14px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 70%, transparent);
+  will-change: opacity;
   animation: auraBreathe 2.8s ease-in-out infinite;
 }
 
-/* Rayon perçu (scale) et fondu (opacity) varient ensemble, jamais proche de 0
-   (plancher opacity 0.55, sur le modèle de skeletonPulse — CardBase.module.css,
-   swing modéré 1↔0.65 qui reste toujours visible). */
+/* Opacity seule (jamais de transform/scale ni de blur/spread animés — voir
+   commentaire ci-dessus) : le plancher (0.4) n'est pas 0, le liseré + halo
+   serré de ::before restent visibles en permanence même quand ::after est au
+   plus bas — jamais de coupure nette perçue comme un on/off. */
 @keyframes auraBreathe {
-  0%, 100% { opacity: 0.55; transform: scale(0.92); }
-  50%      { opacity: 1;    transform: scale(1.12); }
+  0%, 100% { opacity: 0.4; }
+  50%      { opacity: 1; }
 }
 
 /* Choc à l'impact (shake + halo) — porté par .cardSlot, PAS par .flipCard qui
@@ -232,8 +255,7 @@
   .cardSlot { animation: none; opacity: 1; }
   .cardSlotAura::after {
     animation: none;
-    opacity: 0.55;
-    transform: scale(0.92);
+    opacity: 1;
   }
   .cardSlotImpact { animation: none; }
   .rarityBanner {

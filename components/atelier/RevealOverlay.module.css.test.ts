@@ -63,13 +63,39 @@ describe('RevealOverlay.module.css — composition des classes .cardSlot*', () =
   // le blur-radius/spread d'un box-shadow force un recalcul du flou (rendu
   // logiciel, pas compositeur GPU) à chaque frame — repaint trop coûteux,
   // frames sautées, perçu comme un clignotement. auraBreathe ne doit animer
-  // que des propriétés compositeur-only (opacity/transform) ; le box-shadow
-  // du ::after doit rester une valeur fixe posée hors keyframes.
+  // que de l'opacity ; le box-shadow du ::after doit rester une valeur fixe
+  // posée hors keyframes.
   it('@keyframes auraBreathe n\'anime jamais box-shadow (coût de repaint, cause du lag)', () => {
     const body = keyframesBody('auraBreathe');
     expect(body).not.toMatch(/box-shadow/);
     expect(body).toMatch(/opacity/);
-    expect(body).toMatch(/transform/);
+  });
+
+  // Régression (feedback, 4e essai, capture d'écran annotée) : scaler ::after
+  // déplace SA PROPRE géométrie de halo à chaque frame — à scale≠1, son point
+  // de mi-lancement du flou ne coïncide plus avec celui du liseré fixe de
+  // ::before, ouvrant un anneau sombre entre les deux zones de flou. Plus
+  // aucune géométrie ne doit jamais être animée ici : auraBreathe ne doit
+  // toucher QUE l'opacity, jamais transform — la respiration doit venir d'un
+  // fondu entre 2 tailles de halo FIGÉES (::before petit, ::after grand),
+  // jamais d'un déplacement de bord.
+  it('@keyframes auraBreathe n\'anime jamais transform (toute géométrie doit rester figée — cause du cadre noir)', () => {
+    const body = keyframesBody('auraBreathe');
+    expect(body).not.toMatch(/transform/);
+  });
+
+  it('.cardSlotAura::after ne déclare jamais transform statiquement (aucune géométrie mouvante)', () => {
+    const body = ruleBody('cardSlotAura::after');
+    expect(body).not.toMatch(/transform:/);
+  });
+
+  // Fix du cadre noir (feedback, 4e essai) : un box-shadow flou n'atteint
+  // jamais son alpha max au ras de la carte (le flou "mi-lance" son dégradé
+  // depuis le bord du spread). Un calque SOLIDE (blur 0) dans ::before comble
+  // ce contact carte/glow sans zone de mi-lancement possible.
+  it('.cardSlotAura::before porte un calque solide (blur 0) collé au bord, en plus du halo flouté', () => {
+    const body = ruleBody('cardSlotAura::before');
+    expect(body).toMatch(/box-shadow:[\s\S]*0 0 0 2px var\(--card-type-color/);
   });
 });
 
