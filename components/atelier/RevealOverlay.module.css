@@ -71,12 +71,18 @@
     auraPulse 2.8s ease-in-out infinite;
 }
 
+/* Amplitude resserrée (blur 32→44px, alpha 55%→80% — était 24→55px/40%→75%) :
+   un swing trop large donnait un effet clignotant (le creux à 40%/24px est
+   presque invisible sur le fond sombre, le pic à 75%/55px très vif — l'oeil
+   lit un flash on/off, pas une respiration). Plancher relevé pour que le
+   glow reste toujours perceptible, sur le modèle de skeletonPulse
+   (CardBase.module.css, opacity 1↔0.65 — swing modéré, jamais proche de 0). */
 @keyframes auraPulse {
   0%, 100% {
-    box-shadow: 0 0 24px 6px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 40%, transparent);
+    box-shadow: 0 0 32px 8px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 55%, transparent);
   }
   50% {
-    box-shadow: 0 0 55px 16px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 75%, transparent);
+    box-shadow: 0 0 44px 12px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 80%, transparent);
   }
 }
 
@@ -187,7 +193,7 @@
   .cardSlot { animation: none; opacity: 1; }
   .cardSlotAura {
     animation: none;
-    box-shadow: 0 0 24px 6px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 40%, transparent);
+    box-shadow: 0 0 32px 8px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 55%, transparent);
   }
   .cardSlotImpact { animation: none; }
   .rarityBanner {
