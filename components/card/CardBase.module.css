@@ -211,11 +211,16 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* ── SSR — satin, un cran au-dessus, toujours statique ────────────────────── */
-/* Un seul reflet doux en diagonale (comme la lumière rasant du satin) — pas
-   des rayures répétées : ça lisait comme une grille de tableur (feedback),
-   pas comme une matière. Couvre tout le cadre (.content), jamais l'art zone —
-   un cran au-dessus de SR en SURFACE, pas seulement en opacité. */
+/* ── SSR — "Reverse Holo" (inspiration poke-holo.simey.me) ────────────────── */
+/* Sur une vraie carte reverse holo, c'est le CADRE qui est holographique et
+   l'illustration qui reste plate (l'inverse d'une holo classique) — technique
+   reprise de `reverse-holo.css` du dépôt référence : un spot radial + un
+   dégradé diagonal noir/blanc, combinés en soft-light puis toute la couche en
+   color-dodge. Grayscale, indépendant du type (comme le vrai foil, qui
+   diffracte la lumière sans se teinter du pigment de l'illustration) — le
+   symbole du type est porté séparément par `.ssrWatermark` (filigrane dans le
+   cadre, voir plus haut), pas par cet effet. Toujours statique (pas de
+   pointeur en grille) : un seul reflet doux, pas une boucle. */
 
 .cardSatinSSR::after {
   content: '';
@@ -223,13 +228,13 @@
   inset: 0;
   clip-path: inset(50% 0 0 0);
   pointer-events: none;
-  background: linear-gradient(
-    125deg,
-    transparent 35%,
-    oklch(1 0 0 / 0.4) 48%,
-    transparent 62%
-  );
-  box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 0.5);
+  background-image:
+    radial-gradient(circle at 50% 45%, oklch(1 0 0) 0%, oklch(0 0 0) 100%),
+    linear-gradient(-45deg, oklch(0 0 0) 15%, oklch(1 0 0) 50%, oklch(0 0 0) 85%);
+  background-blend-mode: soft-light;
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.92) contrast(1.4);
+  opacity: 0.55;
 }
 
 /* ── Holo shimmer overlay (UR + LR — rarity dressing, independent of stage) ── */
@@ -249,21 +254,25 @@
   mix-blend-mode: overlay;
 }
 
-/* UR : reflet teinté par l'élément de la carte, seul (mono-teinte) + texture
-   foil dédiée. Cantonné au cadre (.content), jamais l'art zone au repos — le
-   sweep animé peut légèrement déborder dessus, c'est LR seul qui couvre
-   délibérément toute la carte (voir plus bas). */
+/* UR : "Cosmos/Galaxy Holo" — sur la vraie carte, l'effet vit dans la fenêtre
+   d'illustration (pas le cadre, à l'inverse de la Reverse Holo de SSR juste
+   au-dessus) : texture foil dédiée + arc-en-ciel diagonal, indépendant du type
+   (le vrai Cosmos Holo n'est pas teinté par le Pokémon lui-même). */
 .cardHolo.holoShimmer::after {
-  clip-path: inset(50% 0 0 0);
+  clip-path: inset(0 0 50% 0);
   background-image:
-    linear-gradient(
-      115deg,
-      transparent 46%,
-      color-mix(in oklch, var(--card-type-color) 75%, white) 50%,
-      transparent 54%
+    repeating-linear-gradient(
+      82deg,
+      oklch(0.62 0.19 20) 0%,
+      oklch(0.62 0.19 80) 16%,
+      oklch(0.62 0.19 140) 32%,
+      oklch(0.62 0.19 200) 48%,
+      oklch(0.62 0.19 260) 64%,
+      oklch(0.62 0.19 320) 80%,
+      oklch(0.62 0.19 20) 96%
     ),
     url('/textures/holo/ur-foil.webp');
-  background-size: 200% 200%, 96px 96px;
+  background-size: 220% 220%, 96px 96px;
   background-repeat: no-repeat, repeat;
   animation: urFoilSweep 7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
@@ -284,27 +293,6 @@
   background-size: 200% 200%, 140px 140px;
   background-repeat: no-repeat, repeat;
   animation: lrFoilSweep 5.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-/* Rendu enrichi (CardInspector, richEffects) : bande légèrement plus large,
-   même mécanique — pas un effet concurrent. */
-.richHolo.holoShimmer::after {
-  background-image: linear-gradient(
-    115deg,
-    transparent 43%,
-    color-mix(in oklch, var(--card-type-color) 85%, white) 50%,
-    transparent 57%
-  );
-}
-
-.richHoloSupreme.holoShimmer::after {
-  background-image: linear-gradient(
-    115deg,
-    transparent 40%,
-    color-mix(in oklch, oklch(0.55 0.180 55) 90%, white) 48%,
-    color-mix(in oklch, var(--card-type-color) 90%, white) 52%,
-    transparent 60%
-  );
 }
 
 @keyframes urFoilSweep {
@@ -376,20 +364,22 @@
    repos) pour que le CSS reste valide même si HoloTilt n'est pas monté. */
 
 .richHolo,
-.richHoloSupreme {
+.richHoloSupreme,
+.richSatinSSR {
   position: relative;
 }
 
-.richHolo::before,
-.richHoloSupreme::before {
+/* UR riche : "Cosmos Holo" piloté par le tilt réel — même composition que la
+   version grille (texture + arc-en-ciel diagonal, indépendant du type),
+   cantonnée à la zone illustration (comme le vrai Cosmos Holo, à l'inverse de
+   la Reverse Holo de SSR ci-dessous qui vit dans le cadre). Un premier essai
+   couvrait toute la carte ; `.content` (nom/HP/badges) n'ayant pas de fond
+   opaque, le calque color-dodge rendait le texte illisible — clippé à la
+   zone art pour garder le texte sur un fond propre. */
+.richHolo::before {
   content: '';
   position: absolute;
   inset: 0;
-  /* Cantonné à la zone illustration (haut 50%, comme .artZone) : un premier
-     essai couvrait toute la carte, `.content` (nom/HP/badges) n'ayant pas de
-     fond opaque, le calque color-dodge rendait le texte illisible (contraste
-     détruit). Le reflet reste dans la zone qui reçoit un vrai reflet sur une
-     carte physique — le texte garde un fond propre. */
   clip-path: inset(0 0 50% 0);
   pointer-events: none;
   background-image:
@@ -399,36 +389,110 @@
       transparent 35%
     ),
     repeating-linear-gradient(
-      115deg,
-      oklch(0.7 0.19 20) 0%,
-      oklch(0.7 0.19 80) 8%,
-      oklch(0.7 0.19 140) 16%,
-      oklch(0.7 0.19 200) 24%,
-      oklch(0.7 0.19 260) 32%,
-      oklch(0.7 0.19 320) 40%,
-      oklch(0.7 0.19 20) 48%
-    );
-  background-size: 100% 100%, 220% 220%;
-  background-position: 0 0, var(--pointer-x, 50%) var(--pointer-y, 50%);
-  background-blend-mode: overlay;
+      82deg,
+      oklch(0.65 0.19 20) 0%,
+      oklch(0.65 0.19 80) 16%,
+      oklch(0.65 0.19 140) 32%,
+      oklch(0.65 0.19 200) 48%,
+      oklch(0.65 0.19 260) 64%,
+      oklch(0.65 0.19 320) 80%,
+      oklch(0.65 0.19 20) 96%
+    ),
+    url('/textures/holo/ur-foil.webp');
+  background-size: 100% 100%, 220% 220%, 96px 96px;
+  background-position: 0 0, var(--pointer-x, 50%) var(--pointer-y, 50%), 0 0;
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-blend-mode: overlay, color-burn;
   mix-blend-mode: color-dodge;
+  opacity: 0.55;
+  transition: opacity 200ms ease-out;
+}
+
+/* SSR riche : "Reverse Holo" piloté par le tilt réel — même technique
+   grayscale que la version grille (spot radial + dégradé diagonal en
+   color-dodge), cantonnée au cadre, jamais l'art zone. Le spot suit le
+   pointeur au lieu d'être figé au centre. */
+.richSatinSSR::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: inset(50% 0 0 0);
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at var(--pointer-x, 50%) var(--pointer-y, 50%), oklch(1 0 0) 0%, oklch(0 0 0) 100%),
+    linear-gradient(-45deg, oklch(0 0 0) 15%, oklch(1 0 0) 50%, oklch(0 0 0) 85%);
+  background-blend-mode: soft-light;
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.92) contrast(1.4);
+  opacity: 0.6;
+  transition: opacity 200ms ease-out;
+}
+
+/* LR riche : "Shiny Vault" — au-dessus de Cosmos par la MATIÈRE (fond sombre),
+   pas seulement l'intensité : une vignette color-burn (assombrit les bords,
+   pilotée par le tilt) sur ::before, puis un arc-en-ciel diagonal en
+   `mix-blend-mode: hue` sur ::after — `hue` teinte SANS éclaircir le noir de
+   la vignette (contrairement à `color-dodge`, qui l'aurait lavée) : c'est ce
+   qui donne le look "fond noir, reflets qui glissent dessus" du Shiny Vault
+   plutôt qu'un simple lavis clair. Couvre la carte ENTIÈRE, y compris
+   l'illustration — aucun clip, à l'inverse de Cosmos/Reverse Holo ci-dessus. */
+.richHoloSupreme::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(
+    circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
+    oklch(0.95 0.01 278) 10%,
+    oklch(0.12 0.01 278) 90%
+  );
+  mix-blend-mode: color-burn;
   opacity: 0.5;
   transition: opacity 200ms ease-out;
 }
 
-/* LR : au-dessus de UR — reflet plus opaque, cohérent avec l'aura/le liseré
-   déjà réservés à ce palier ailleurs dans ce fichier. */
-.richHoloSupreme::before {
-  opacity: 0.7;
+.richHoloSupreme::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    82deg,
+    oklch(0.65 0.19 20) 0%,
+    oklch(0.65 0.19 80) 16%,
+    oklch(0.65 0.19 140) 32%,
+    oklch(0.65 0.19 200) 48%,
+    oklch(0.65 0.19 260) 64%,
+    oklch(0.65 0.19 320) 80%,
+    oklch(0.65 0.19 20) 96%
+  );
+  background-size: 240% 240%;
+  background-position: var(--pointer-x, 50%) var(--pointer-y, 50%);
+  mix-blend-mode: hue;
+  opacity: 0.8;
+  transition: opacity 200ms ease-out;
 }
 
+/* Le tilt lui-même est déjà coupé côté HoloTilt (gyroscope/onMove ignorés) —
+   ici, figer chaque calque sur sa position de repos plutôt qu'un dégradé qui
+   suivrait un pointeur qu'on ne doit plus écouter. Nombre de valeurs de
+   `background-position` aligné sur le nombre de calques de chaque règle
+   (3 pour richHolo, 1 pour richHoloSupreme::before/::after) — un décompte
+   erroné y est silencieusement ignoré par certains moteurs, pas fiable. */
 @media (prefers-reduced-motion: reduce) {
-  .richHolo::before,
-  .richHoloSupreme::before {
-    /* Le tilt lui-même est déjà coupé côté HoloTilt (gyroscope/onMove
-       ignorés) — ici, figer sur la position de repos plutôt qu'un dégradé
-       qui suivrait un pointeur qu'on ne doit plus écouter. */
-    background-position: 0 0, 50% 50%;
+  .richHolo::before {
+    background-position: 0 0, 50% 50%, 0 0;
+    transition: none;
+  }
+
+  .richSatinSSR::before {
+    background-position: 50% 50%, 0 0;
+    transition: none;
+  }
+
+  .richHoloSupreme::before,
+  .richHoloSupreme::after {
+    background-position: 50% 50%;
     transition: none;
   }
 }
@@ -473,6 +537,7 @@
 /* ── Content area ─────────────────────────────────────────────────────────── */
 
 .content {
+  position: relative; /* ancre .ssrWatermark à cette boîte, pas à .card entier */
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -480,6 +545,25 @@
   gap: 3px;
   overflow: hidden;
   min-height: 0;
+}
+
+/* Filigrane de type (SSR "reverse holo") — grand, très discret, centré dans le
+   cadre, derrière le texte (z-index implicite : premier enfant, peint avant
+   .statStrip/.cardName qui suivent dans le flux). */
+.ssrWatermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--card-type-color);
+  opacity: 0.1;
+  pointer-events: none;
+}
+
+.ssrWatermark svg {
+  width: 64px;
+  height: 64px;
 }
 
 /* ── Stat strip ───────────────────────────────────────────────────────────── */

@@ -195,8 +195,9 @@ export function CardBase({
     // illisibles (texte teinté). Le tilt réel remplace le sweep automatique,
     // il ne s'ajoute pas à lui.
     (isHolo || isHoloSupreme) && !richEffects && styles.holoShimmer,
-    richEffects && isHolo        && styles.richHolo,
-    richEffects && isHoloSupreme && styles.richHoloSupreme,
+    richEffects && isHolo               && styles.richHolo,
+    richEffects && isHoloSupreme        && styles.richHoloSupreme,
+    richEffects && card.rarity === 'SSR' && styles.richSatinSSR,
     pulsing && styles.pulse,
     className,
   ].filter(Boolean).join(' ');
@@ -258,6 +259,14 @@ export function CardBase({
 
       {/* Card content */}
       <div className={styles.content}>
+        {/* SSR "reverse holo" : le symbole du type en filigrane dans le cadre,
+            façon vraie carte reverse holo — décoratif, TYPE_LABELS reste le
+            seul porteur d'accessibilité. */}
+        {card.rarity === 'SSR' && (
+          <div className={styles.ssrWatermark} aria-hidden="true">
+            <TypeIcon />
+          </div>
+        )}
         {/* Stat strip: HP — type — rarity */}
         <div className={styles.statStrip}>
           <span className={styles.hp}>{card.hp} HP</span>

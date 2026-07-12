@@ -3,8 +3,8 @@
 
 import { useEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react';
 import { CardBase, TYPE_COLORS, STAGE_LABELS } from '@/components/card/CardBase';
-import { HoloTilt } from '@/components/card/HoloTilt';
-import { getStage, getProgressPercent, isStageUnlocked, isStageReachable, getShineTier } from '@/lib/card-evolution';
+import { CardFullscreen } from '@/components/card/CardFullscreen';
+import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
 import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { Card, CardStage, Quest, Material } from '@/types';
@@ -47,6 +47,7 @@ function applyQuestOptimisticAction(state: Quest[], action: QuestOptimisticActio
 export function CardInspector({ card, quests, materials, onClose }: CardInspectorProps) {
   const [isPending, startTransition] = useTransition();
   const [flipped, setFlipped] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const [celebration, setCelebration] = useState<'stage' | 'complete' | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [optimisticQuests, applyOptimisticToggle] = useOptimistic(quests, applyQuestOptimisticAction);
@@ -159,13 +160,6 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
     });
   }
 
-  function handleFlipKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      setFlipped(f => !f);
-    }
-  }
-
   const flipStyle: FlipStyle = { '--card-type-color': TYPE_COLORS[card.type] };
 
   return (
@@ -197,44 +191,31 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
         </div>
 
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
-          {/* Card preview — flip recto/verso */}
-          <div
-            className="mx-auto flex w-[200px] cursor-pointer flex-col items-center gap-2"
-            role="button"
-            tabIndex={0}
-            aria-pressed={flipped}
-            aria-label="Retourner la carte"
-            onClick={() => setFlipped(f => !f)}
-            onKeyDown={handleFlipKeyDown}
-          >
-            <div
+          {/* Card preview — pas de tilt ici (tiroir étroit, malaisé au pouce) :
+              le tilt réel vit uniquement en plein écran (CardFullscreen),
+              ouvert par un clic/tap sur la carte. Le flip du tiroir reste
+              indépendant, via son propre bouton "Retourner" ci-dessous. */}
+          <div className="mx-auto flex w-[200px] flex-col items-center gap-2">
+            <button
+              type="button"
               className={[
                 styles.flipScene,
+                'cursor-pointer',
                 celebration === 'stage' ? styles.celebrateStage : '',
                 celebration === 'complete' ? styles.celebrateComplete : '',
               ].filter(Boolean).join(' ')}
+              onClick={() => setFullscreen(true)}
+              aria-label={`Agrandir ${card.name_base}`}
             >
               <div className={styles.flipCard} data-flipped={flipped} style={flipStyle}>
                 <div className={styles.face}>
-                  {getShineTier(card.rarity) !== 'none' ? (
-                    <HoloTilt>
-                      <CardBase
-                        card={card}
-                        questsCompleted={questsCompleted}
-                        questsTotal={questsTotal}
-                        stage={viewStage}
-                        richEffects
-                      />
-                    </HoloTilt>
-                  ) : (
-                    <CardBase
-                      card={card}
-                      questsCompleted={questsCompleted}
-                      questsTotal={questsTotal}
-                      stage={viewStage}
-                      richEffects
-                    />
-                  )}
+                  <CardBase
+                    card={card}
+                    questsCompleted={questsCompleted}
+                    questsTotal={questsTotal}
+                    stage={viewStage}
+                    richEffects
+                  />
                 </div>
                 <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
                   <p className={styles.backLore}>{card.lore_base}</p>
@@ -246,10 +227,13 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                   </p>
                 </div>
               </div>
-            </div>
-            <span
-              aria-hidden="true"
-              className="flex items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-widest text-muted"
+            </button>
+            <button
+              type="button"
+              className="flex min-h-11 items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-widest text-muted transition-colors hover:text-ink"
+              aria-pressed={flipped}
+              aria-label="Retourner la carte"
+              onClick={() => setFlipped(f => !f)}
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
@@ -262,8 +246,18 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
                 <path d="M21 3v5h-5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               {flipped ? 'Revenir' : 'Retourner'}
-            </span>
+            </button>
           </div>
+
+          {fullscreen && (
+            <CardFullscreen
+              card={card}
+              questsCompleted={questsCompleted}
+              questsTotal={questsTotal}
+              stage={viewStage}
+              onClose={() => setFullscreen(false)}
+            />
+          )}
 
           {visibleStages.length > 1 && (
             <div role="tablist" aria-label="Stade affiché" className="flex justify-center gap-1.5">
