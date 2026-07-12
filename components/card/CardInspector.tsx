@@ -3,7 +3,8 @@
 
 import { useEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react';
 import { CardBase, TYPE_COLORS, STAGE_LABELS } from '@/components/card/CardBase';
-import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
+import { HoloTilt } from '@/components/card/HoloTilt';
+import { getStage, getProgressPercent, isStageUnlocked, isStageReachable, getShineTier } from '@/lib/card-evolution';
 import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { Card, CardStage, Quest, Material } from '@/types';
@@ -215,13 +216,25 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
             >
               <div className={styles.flipCard} data-flipped={flipped} style={flipStyle}>
                 <div className={styles.face}>
-                  <CardBase
-                    card={card}
-                    questsCompleted={questsCompleted}
-                    questsTotal={questsTotal}
-                    stage={viewStage}
-                    richEffects
-                  />
+                  {getShineTier(card.rarity) !== 'none' ? (
+                    <HoloTilt>
+                      <CardBase
+                        card={card}
+                        questsCompleted={questsCompleted}
+                        questsTotal={questsTotal}
+                        stage={viewStage}
+                        richEffects
+                      />
+                    </HoloTilt>
+                  ) : (
+                    <CardBase
+                      card={card}
+                      questsCompleted={questsCompleted}
+                      questsTotal={questsTotal}
+                      stage={viewStage}
+                      richEffects
+                    />
+                  )}
                 </div>
                 <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
                   <p className={styles.backLore}>{card.lore_base}</p>

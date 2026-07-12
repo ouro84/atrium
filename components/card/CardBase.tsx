@@ -187,7 +187,14 @@ export function CardBase({
     card.rarity === 'SSR' && styles.cardSatinSSR,
     isHolo         && styles.cardHolo,
     isHoloSupreme  && styles.cardHoloSupreme,
-    (isHolo || isHoloSupreme) && styles.holoShimmer,
+    // Le sweep ambiant automatique (::after, mix-blend-mode: overlay, PAR-DESSUS
+    // tout y compris le texte) n'a de sens qu'en grille, où aucun tilt réel
+    // n'est disponible. En richEffects (CardInspector), il se cumulait avec le
+    // nouveau reflet piloté par le tilt (.richHolo/.richHoloSupreme::before) —
+    // deux calques de blend-mode colorés superposés rendaient le nom/les badges
+    // illisibles (texte teinté). Le tilt réel remplace le sweep automatique,
+    // il ne s'ajoute pas à lui.
+    (isHolo || isHoloSupreme) && !richEffects && styles.holoShimmer,
     richEffects && isHolo        && styles.richHolo,
     richEffects && isHoloSupreme && styles.richHoloSupreme,
     pulsing && styles.pulse,
@@ -292,11 +299,14 @@ export function CardBase({
         />
       </div>
 
-      {/* Liseré or LR — distingue LR de UR au repos, indépendant de l'animation
-          du sweep (élément dédié : un box-shadow inset sur .card serait peint
-          sous artZone/content, invisible ; ici, dernier enfant du DOM, il peint
-          par-dessus tout, comme .holoShimmer::after). */}
-      {isHoloSupreme && <span className={styles.lrGoldRing} aria-hidden="true" />}
+      {/* Liseré or LR — distingue LR de UR au repos en grille, indépendant de
+          l'animation du sweep (élément dédié : un box-shadow inset sur .card
+          serait peint sous artZone/content, invisible ; ici, dernier enfant du
+          DOM, il peint par-dessus tout, comme .holoShimmer::after). Réservé à
+          la grille (!richEffects) : dans CardInspector, le rendu enrichi
+          (.richHoloSupreme, reflet arc-en-ciel piloté par le tilt) porte déjà
+          seul la distinction LR — un second liseré par-dessus ferait doublon. */}
+      {isHoloSupreme && !richEffects && <span className={styles.lrGoldRing} aria-hidden="true" />}
 
     </article>
   );

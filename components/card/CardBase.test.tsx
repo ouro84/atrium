@@ -302,6 +302,15 @@ describe('CardBase — liseré or LR (distingue LR de UR, indépendant du sweep)
     const { container } = render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);
     expect(container.querySelector('[class*="lrGoldRing"]')).not.toBeInTheDocument();
   });
+
+  it('LR + richEffects (CardInspector) → liseré absent, repris par le reflet .richHoloSupreme', () => {
+    const { container } = render(
+      <CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />
+    );
+    expect(container.querySelector('[class*="lrGoldRing"]')).not.toBeInTheDocument();
+    const article = screen.getByRole('article', { hidden: true });
+    expect(article.className).toMatch(/richHoloSupreme/);
+  });
 });
 
 describe('CardBase — Gold Scarcity Rule sur cartes archivées', () => {

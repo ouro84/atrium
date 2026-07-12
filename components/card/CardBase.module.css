@@ -362,14 +362,75 @@
   }
 }
 
-/* ── Rendu enrichi (CardInspector uniquement, issue #111) ─────────────────── */
-/* Le conic-gradient tournant en boucle infinie + les particules sparkle (jamais
-   fonctionnelles en pratique) ont été retirés — remplacés par une version
-   amplifiée du sweep foil UR/LR (§ paliers de rareté, voir plus bas). */
+/* ── Rendu enrichi (CardInspector uniquement) ──────────────────────────────── */
+/* Deux tentatives précédentes abandonnées : un conic-gradient tournant en
+   boucle infinie + des particules sparkle (jamais fonctionnelles), puis un
+   simple sweep CSS élargi — jugé "encore kitsch" par l'utilisateur, qui ne
+   couvrait jamais toute l'illustration. Repli sur la méthode éprouvée de
+   simeydotme/pokemon-cards-css (référence explicitement demandée) : un reflet
+   arc-en-ciel PILOTÉ PAR LE TILT réel (souris + gyroscope, via HoloTilt.tsx /
+   react-parallax-tilt), pas une boucle `animation` automatique — c'est ce qui
+   fait la différence "premium" vs "kitsch", pas le blend-mode en lui-même.
+   `--pointer-x`/`--pointer-y` sont posés en style inline sur le wrapper par
+   HoloTilt (onMove), consommés ici via var(...) avec un repli 50% (position de
+   repos) pour que le CSS reste valide même si HoloTilt n'est pas monté. */
 
 .richHolo,
 .richHoloSupreme {
   position: relative;
+}
+
+.richHolo::before,
+.richHoloSupreme::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  /* Cantonné à la zone illustration (haut 50%, comme .artZone) : un premier
+     essai couvrait toute la carte, `.content` (nom/HP/badges) n'ayant pas de
+     fond opaque, le calque color-dodge rendait le texte illisible (contraste
+     détruit). Le reflet reste dans la zone qui reçoit un vrai reflet sur une
+     carte physique — le texte garde un fond propre. */
+  clip-path: inset(0 0 50% 0);
+  pointer-events: none;
+  background-image:
+    radial-gradient(
+      circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
+      oklch(1 0 0 / 0.85) 0%,
+      transparent 35%
+    ),
+    repeating-linear-gradient(
+      115deg,
+      oklch(0.7 0.19 20) 0%,
+      oklch(0.7 0.19 80) 8%,
+      oklch(0.7 0.19 140) 16%,
+      oklch(0.7 0.19 200) 24%,
+      oklch(0.7 0.19 260) 32%,
+      oklch(0.7 0.19 320) 40%,
+      oklch(0.7 0.19 20) 48%
+    );
+  background-size: 100% 100%, 220% 220%;
+  background-position: 0 0, var(--pointer-x, 50%) var(--pointer-y, 50%);
+  background-blend-mode: overlay;
+  mix-blend-mode: color-dodge;
+  opacity: 0.5;
+  transition: opacity 200ms ease-out;
+}
+
+/* LR : au-dessus de UR — reflet plus opaque, cohérent avec l'aura/le liseré
+   déjà réservés à ce palier ailleurs dans ce fichier. */
+.richHoloSupreme::before {
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .richHolo::before,
+  .richHoloSupreme::before {
+    /* Le tilt lui-même est déjà coupé côté HoloTilt (gyroscope/onMove
+       ignorés) — ici, figer sur la position de repos plutôt qu'un dégradé
+       qui suivrait un pointeur qu'on ne doit plus écouter. */
+    background-position: 0 0, 50% 50%;
+    transition: none;
+  }
 }
 
 .pulse {
