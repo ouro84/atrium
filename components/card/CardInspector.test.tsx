@@ -488,6 +488,33 @@ describe('CardInspector — lore du verso verrouillé sur la vraie progression (
     expect(screen.getAllByText('Lore Nv1 déjà écrit').length).toBeGreaterThan(0);
     expect(screen.queryByText('Verrouillé — atteins le niveau 1.')).not.toBeInTheDocument();
   });
+
+  it('projet de 6 quêtes au total (nv2 mécaniquement inatteignable) → pas de paragraphe nv2 au verso, même verrouillé', async () => {
+    const quests = Array.from({ length: 6 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: false })
+    );
+    renderWithToast(
+      <CardInspector card={{ ...CARD, lore_nv2: 'Lore Nv2 déjà écrit' }} quests={quests} materials={[]} onClose={vi.fn()} />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+
+    expect(screen.getByText('Verrouillé — atteins le niveau 1.')).toBeInTheDocument();
+    expect(screen.queryByText('Verrouillé — atteins le niveau 2.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Lore Nv2 déjà écrit')).not.toBeInTheDocument();
+  });
+
+  it('projet de 3 quêtes au total (nv1 et nv2 inatteignables) → seul le lore de base au verso', async () => {
+    const quests = Array.from({ length: 3 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: false })
+    );
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+
+    expect(screen.queryByText('Verrouillé — atteins le niveau 1.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Verrouillé — atteins le niveau 2.')).not.toBeInTheDocument();
+  });
 });
 
 describe('CardInspector — lecture seule pour une carte archivée (issue #84)', () => {
