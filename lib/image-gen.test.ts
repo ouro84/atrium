@@ -211,6 +211,49 @@ describe('generateCardImage — issue #<image-format> : format normalisé au rat
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.buffer.toString()).toBe('cf-image');
   });
+
+  it('sujet contrasté hors du centre géométrique (haut de l\'image) → crop attention le conserve, pas de perte comme avec un crop centré', async () => {
+    // Carré natif (cas Cloudflare) : fond blanc uni + bande sombre limitée aux
+    // 150 premiers pixels de hauteur — un crop `position: 'centre'` retire
+    // 152px en haut (1024 → 720) et perdrait donc ENTIÈREMENT cette bande.
+    const size = 1024;
+    const subjectHeight = 150;
+    const squareWithTopSubject = await sharp({
+      create: { width: size, height: size, channels: 3, background: { r: 255, g: 255, b: 255 } },
+    })
+      .composite([
+        {
+          input: await sharp({
+            create: { width: size, height: subjectHeight, channels: 3, background: { r: 10, g: 10, b: 10 } },
+          })
+            .png()
+            .toBuffer(),
+          top: 0,
+          left: 0,
+        },
+      ])
+      .png()
+      .toBuffer();
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ success: true, result: { image: squareWithTopSubject.toString('base64') } })
+    );
+
+    const result = await generateCardImage('a red birdhouse');
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const topStrip = await sharp(result.buffer)
+      .extract({ left: 0, top: 0, width: CARD_ART_WIDTH, height: 40 })
+      .raw()
+      .toBuffer();
+    const avgBrightness = topStrip.reduce((sum, byte) => sum + byte, 0) / topStrip.length;
+
+    // Blanc (255) si la bande sombre a été coupée par un crop centré ;
+    // nettement plus sombre si le crop attention a conservé le sujet.
+    expect(avgBrightness).toBeLessThan(200);
+  });
 });
 
 describe('generateCardImage — config', () => {
