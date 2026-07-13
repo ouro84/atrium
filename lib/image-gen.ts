@@ -154,6 +154,14 @@ const PROVIDER_FN: Record<ProviderName, (prompt: string) => Promise<ProviderOutc
 // appliquée une fois pour toutes côté serveur avant stockage, plutôt que de
 // dépendre du recadrage CSS au runtime (qui ne peut pas rattraper un
 // désaccord d'orientation — voir commentaire sur CARD_ART_WIDTH/HEIGHT).
+// `position: sharp.strategy.attention` (plutôt que 'centre') : un crop
+// géométriquement centré coupe toujours une part égale en haut/bas quand la
+// source est carrée (Cloudflare, ~25% de hauteur retirée pour matcher
+// CARD_ART_HEIGHT) — comme STYLE_SUFFIX ne garantit aucune marge/headroom
+// autour du sujet, ce crop symétrique amputait régulièrement têtes/membres.
+// `attention` détecte la zone saillante (bords, saturation, teintes de peau)
+// et centre le crop dessus — mécanisme natif sharp/libvips, sans dépendance
+// ajoutée ni détection de visage dédiée.
 // Best-effort (RG-10) : un buffer non-image (ex. fixtures de test, provider
 // renvoyant un format exotique que sharp ne décode pas) ne doit jamais faire
 // échouer toute la génération — on retombe sur le buffer brut.
@@ -164,7 +172,7 @@ async function normalizeToCardArt(result: {
 }): Promise<{ ok: true; buffer: Buffer; contentType: string }> {
   try {
     const buffer = await sharp(result.buffer)
-      .resize(CARD_ART_WIDTH, CARD_ART_HEIGHT, { fit: 'cover', position: 'centre' })
+      .resize(CARD_ART_WIDTH, CARD_ART_HEIGHT, { fit: 'cover', position: sharp.strategy.attention })
       .toBuffer();
     return { ...result, buffer };
   } catch (err) {
