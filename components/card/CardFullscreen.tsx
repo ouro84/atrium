@@ -12,7 +12,7 @@
 import { useRef, useState } from 'react';
 import { CardBase } from '@/components/card/CardBase';
 import { HoloTilt } from '@/components/card/HoloTilt';
-import { getShineTier, isStageUnlocked } from '@/lib/card-evolution';
+import { getShineTier, isStageReachable, isStageUnlocked } from '@/lib/card-evolution';
 import type { Card, CardStage } from '@/types';
 import styles from './CardFullscreen.module.css';
 
@@ -100,12 +100,16 @@ export function CardFullscreen({ card, questsCompleted, questsTotal, stage, onCl
           </div>
           <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
             <p className={styles.backLore}>{card.lore_base}</p>
-            <p className={[styles.backLore, !isStageUnlocked('nv1', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
-              {isStageUnlocked('nv1', questsCompleted) ? (card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 1.'}
-            </p>
-            <p className={[styles.backLore, !isStageUnlocked('nv2', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
-              {isStageUnlocked('nv2', questsCompleted) ? (card.lore_nv2 ?? card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 2.'}
-            </p>
+            {isStageReachable('nv1', questsTotal) && (
+              <p className={[styles.backLore, !isStageUnlocked('nv1', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
+                {isStageUnlocked('nv1', questsCompleted) ? (card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 1.'}
+              </p>
+            )}
+            {isStageReachable('nv2', questsTotal) && (
+              <p className={[styles.backLore, !isStageUnlocked('nv2', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
+                {isStageUnlocked('nv2', questsCompleted) ? (card.lore_nv2 ?? card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 2.'}
+              </p>
+            )}
           </div>
         </div>
       </div>
