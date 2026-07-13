@@ -287,29 +287,59 @@ describe('CardBase — matière SR/SSR (gradation à 4 paliers, issue refonte ra
   });
 });
 
-describe('CardBase — liseré or LR (distingue LR de UR, indépendant du sweep)', () => {
-  it('LR affiche le liseré or dédié', () => {
+describe('CardBase — étoiles jaunes LR (distingue LR de UR, grille + rich)', () => {
+  it('LR affiche les étoiles jaunes dédiées (.lrStars) en grille', () => {
     const { container } = render(<CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    expect(container.querySelector('[class*="lrGoldRing"]')).toBeInTheDocument();
+    expect(container.querySelector('[class*="lrStars"]')).toBeInTheDocument();
   });
 
-  it('UR n\'affiche jamais le liseré or LR', () => {
+  it('les anciens coins dorés (.lrGoldRing) ont été retirés — jamais rendus', () => {
+    const { container } = render(<CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />);
+    expect(container.querySelector('[class*="lrGoldRing"]')).not.toBeInTheDocument();
+  });
+
+  it('UR n\'affiche jamais les étoiles LR', () => {
     const { container } = render(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    expect(container.querySelector('[class*="lrGoldRing"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[class*="lrStars"]')).not.toBeInTheDocument();
   });
 
-  it('SR/SSR n\'affichent jamais le liseré or LR', () => {
+  it('SR/SSR n\'affichent jamais les étoiles LR', () => {
     const { container } = render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    expect(container.querySelector('[class*="lrGoldRing"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[class*="lrStars"]')).not.toBeInTheDocument();
   });
 
-  it('LR + richEffects (CardInspector) → liseré absent, repris par le reflet .richHoloSupreme', () => {
+  it('LR + richEffects → étoiles présentes ET reflet .richHoloSupreme', () => {
     const { container } = render(
       <CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />
     );
-    expect(container.querySelector('[class*="lrGoldRing"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[class*="lrStars"]')).toBeInTheDocument();
     const article = screen.getByRole('article', { hidden: true });
     expect(article.className).toMatch(/richHoloSupreme/);
+  });
+
+  it('LR randomise la position des étoiles par carte (--lr-stars-pos dérivé de l\'id)', () => {
+    const { unmount } = render(<CardBase card={makeCard({ id: 'card-aaaa', rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    const posA = screen.getByRole('article', { hidden: true }).style.getPropertyValue('--lr-stars-pos');
+    unmount();
+    render(<CardBase card={makeCard({ id: 'card-zzzz', rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    const posB = screen.getByRole('article', { hidden: true }).style.getPropertyValue('--lr-stars-pos');
+    expect(posA).not.toBe('');
+    expect(posA).not.toBe(posB);
+  });
+});
+
+describe('CardBase — motif de type SSR (masque du foil reverse holo)', () => {
+  it('SSR expose --type-pattern (data-URI du symbole tuilé) sur l\'article', () => {
+    render(<CardBase card={makeCard({ rarity: 'SSR', type: 'FIRE' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    const article = screen.getByRole('article', { hidden: true });
+    const pattern = article.style.getPropertyValue('--type-pattern');
+    expect(pattern).toMatch(/^url\("data:image\/svg\+xml,/);
+  });
+
+  it('les raretés hors SSR ne posent jamais --type-pattern', () => {
+    render(<CardBase card={makeCard({ rarity: 'UR', type: 'FIRE' })} questsCompleted={0} questsTotal={5} stage="base" />);
+    const article = screen.getByRole('article', { hidden: true });
+    expect(article.style.getPropertyValue('--type-pattern')).toBe('');
   });
 });
 

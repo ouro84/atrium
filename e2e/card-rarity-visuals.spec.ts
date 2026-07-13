@@ -49,12 +49,12 @@ test('Exposition : data-rarity/data-shine et classes matière cohérents par pal
   await expect(lr).not.toHaveClass(/cardMatteSR|cardSatinSSR/);
 });
 
-test('Exposition : zone couverte par palier reflète l\'inspiration nommée (SR/SSR=cadre, UR=art zone, LR=carte entière)', async ({ page }) => {
+test('Exposition : zone couverte par palier reflète l\'inspiration nommée (SR=nom/badges, UR=art zone, LR=carte entière)', async ({ page }) => {
   // jsdom ne calcule pas les pseudo-éléments (getComputedStyle(el, '::after')
   // retourne toujours vide) — seul un vrai navigateur permet de vérifier le
   // clip-path réellement appliqué. Voir CardBase.module.css : SR = bande nom/
-  // badges seulement ; SSR ("Reverse Holo") = cadre, jamais l'art zone ; UR
-  // ("Cosmos Holo") = art zone seule, jamais le cadre (à l'inverse de SSR) ;
+  // badges seulement ; SSR = plus d'effet lumière en grille (retiré, feedback)
+  // → pas de ::after (clip 'none') ; UR ("Cosmos Holo") = art zone seule ;
   // LR ("Shiny Vault") = carte entière, aucun clip.
   await seedCard(userId, { name_base: 'Carte SR', status: 'HAND', rarity: 'SR' });
   await seedCard(userId, { name_base: 'Carte SSR', status: 'HAND', rarity: 'SSR' });
@@ -72,7 +72,8 @@ test('Exposition : zone couverte par palier reflète l\'inspiration nommée (SR/
   const lrClip = await clipOf(/^Carte LR — /);
 
   expect(srClip).toBe('inset(50% 0px 38%)');
-  expect(ssrClip).toBe('inset(50% 0px 0px)'); // cadre (Reverse Holo)
+  // SSR grille : effet lumière retiré (feedback) → plus de ::after, pas de clip.
+  expect(ssrClip).toBe('none');
   expect(urClip).toBe('inset(0px 0px 50%)'); // art zone seule (Cosmos Holo)
   expect(lrClip).toBe('none'); // aucun clip : LR (Shiny Vault) couvre l'illustration
 });

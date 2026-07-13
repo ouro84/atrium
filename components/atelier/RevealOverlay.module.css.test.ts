@@ -45,13 +45,19 @@ describe('RevealOverlay.module.css — composition des classes .cardSlot*', () =
 
   // Cadre noir entre la carte et le glow (feedback, 3e essai) : scaler la
   // même boîte qui touche exactement les bords de la carte l'en écarte dès
-  // que scale < 1. ::before est le liseré FIXE (jamais de transform/scale
-  // dans sa déclaration) qui reste collé en permanence au bord de la carte ;
-  // ::after est la seule couche qui respire (scale/opacity animés).
-  it('.cardSlotAura::before est un liseré fixe — jamais de transform ni animation (toujours collé au bord)', () => {
+  // que scale < 1. ::before est le liseré FIXE en GÉOMÉTRIE (jamais de
+  // transform) qui reste collé en permanence au bord de la carte. Un fondu
+  // d'apparition (auraIntro) sur `opacity` SEULE est autorisé : l'opacity ne
+  // déplace aucune géométrie, le liseré reste collé au bord à chaque frame.
+  it('.cardSlotAura::before ne transforme jamais sa géométrie (toujours collé au bord), fondu opacity seul admis', () => {
     const body = ruleBody('cardSlotAura::before');
-    expect(body).not.toMatch(/animation:/);
     expect(body).not.toMatch(/transform:/);
+    // Si une animation est déclarée, elle ne doit toucher que l'opacity
+    // (auraIntro) — jamais auraBreathe (scale) ni un pulse de géométrie.
+    if (/animation:/.test(body)) {
+      expect(body).toMatch(/auraIntro/);
+      expect(body).not.toMatch(/auraBreathe/);
+    }
   });
 
   it('.cardSlotAura::after porte bien le pulse (auraBreathe)', () => {

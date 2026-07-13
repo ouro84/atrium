@@ -27,11 +27,19 @@ export function HoloTilt({ children }: { children: React.ReactNode }) {
     // background-position (50% = repos, au centre de la carte).
     el.style.setProperty('--pointer-x', `${50 + tiltAngleYPercentage / 2}%`);
     el.style.setProperty('--pointer-y', `${50 + tiltAngleXPercentage / 2}%`);
+    // --holo-interact pilote l'opacité du calque foil (::before) : 0 au repos,
+    // 1 dès qu'on incline. Sans ce gate, l'aperçu STATIQUE du tiroir (pas de
+    // HoloTilt monté → var jamais posée → 0) afficherait tout le motif à plat,
+    // "n'importe quoi" (feedback). Au repos seul le balayage diagonal joue.
+    el.style.setProperty('--holo-interact', '1');
   }
 
   function handleLeave() {
-    innerRef.current?.style.setProperty('--pointer-x', '50%');
-    innerRef.current?.style.setProperty('--pointer-y', '50%');
+    const el = innerRef.current;
+    if (!el) return;
+    el.style.setProperty('--pointer-x', '50%');
+    el.style.setProperty('--pointer-y', '50%');
+    el.style.setProperty('--holo-interact', '0');
   }
 
   return (

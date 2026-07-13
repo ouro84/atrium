@@ -58,6 +58,29 @@ const TYPE_ICON_PATHS: Record<Exclude<CardType, 'PLANT'>, string> = {
   LIGHTNING: 'M13 2 4 14h6l-1 8 9-12h-6l1-8Z',
 };
 
+// Chemin de silhouette pleine par type, réutilisé pour le motif tuilé SSR
+// (masque du foil, entrée « --type-pattern » ci-dessous). PLANT n'est pas dans
+// TYPE_ICON_PATHS (icône composite) — on reprend ici sa seule feuille pleine.
+const TYPE_SILHOUETTE_PATHS: Record<CardType, string> = {
+  ...TYPE_ICON_PATHS,
+  PLANT: 'M20 4C10 4 4 10 4 20c10 0 16-6 16-16Z',
+};
+
+// Motif SSR « reverse holo » : le symbole du type tuilé en maillage diamant
+// (deux instances décalées par tuile de 40 u.), en BLANC sur transparent —
+// servi comme `mask-image` du foil métallisé (CardBase.module.css). Le canal
+// alpha découpe le reflet : la brillance n'apparaît qu'À TRAVERS les symboles,
+// jamais en aplat. Data-URI encodé une fois par type (bon marché au rendu).
+function buildTypePatternUri(type: CardType): string {
+  const d = TYPE_SILHOUETTE_PATHS[type];
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">` +
+    `<path d="${d}" fill="white" transform="translate(3 3) scale(0.58)"/>` +
+    `<path d="${d}" fill="white" transform="translate(23 23) scale(0.58)"/>` +
+    `</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
 // Feuille : silhouette pleine + une nervure tracée (seule icône à mélanger
 // fill et un trait fin — la nervure seule ne se lit pas sans le contour).
 const PLANT_ICON = () => (
@@ -86,6 +109,21 @@ const EVOLUTION_FLASH_MS = 800;
 interface CardStyle extends CSSProperties {
   '--card-type-color'?: string;
   '--progress-scale'?: string;
+  '--type-pattern'?: string;
+  '--lr-stars-pos'?: string;
+}
+
+// Décalage déterministe du masque d'étoiles LR, dérivé de l'id de carte : chaque
+// LR montre un arrangement d'étoiles différent (feedback : "que toutes les
+// cartes LR ne se ressemblent pas"), stable au rerender/reload (pas de random
+// runtime qui bougerait à chaque render). La tuile stars.webp fait 300px et se
+// répète : un offset 0-300px sur chaque axe change le cadrage → autre motif.
+function starsOffset(id: string): string {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  const x = h % 300;
+  const y = Math.floor(h / 300) % 300;
+  return `${x}px ${y}px`;
 }
 
 export interface CardBaseProps {
@@ -152,6 +190,11 @@ export function CardBase({
   const cardStyle: CardStyle = {
     '--card-type-color': typeColor,
     '--progress-scale': `${progressPercent / 100}`,
+    // Motif tuilé du symbole de type — masque du foil SSR (reverse holo).
+    // Posé pour tous, consommé uniquement par .richSatinSSR (rendu enrichi).
+    ...(card.rarity === 'SSR' ? { '--type-pattern': buildTypePatternUri(card.type) } : {}),
+    // Décalage aléatoire (déterministe) des étoiles LR — consommé par .lrStars.
+    ...(card.rarity === 'LR' ? { '--lr-stars-pos': starsOffset(card.id) } : {}),
   };
 
   const imageUrl = getStageImageUrl(card, stage);
@@ -259,14 +302,6 @@ export function CardBase({
 
       {/* Card content */}
       <div className={styles.content}>
-        {/* SSR "reverse holo" : le symbole du type en filigrane dans le cadre,
-            façon vraie carte reverse holo — décoratif, TYPE_LABELS reste le
-            seul porteur d'accessibilité. */}
-        {card.rarity === 'SSR' && (
-          <div className={styles.ssrWatermark} aria-hidden="true">
-            <TypeIcon />
-          </div>
-        )}
         {/* Stat strip: HP — type — rarity */}
         <div className={styles.statStrip}>
           <span className={styles.hp}>{card.hp} HP</span>
@@ -308,14 +343,12 @@ export function CardBase({
         />
       </div>
 
-      {/* Liseré or LR — distingue LR de UR au repos en grille, indépendant de
-          l'animation du sweep (élément dédié : un box-shadow inset sur .card
-          serait peint sous artZone/content, invisible ; ici, dernier enfant du
-          DOM, il peint par-dessus tout, comme .holoShimmer::after). Réservé à
-          la grille (!richEffects) : dans CardInspector, le rendu enrichi
-          (.richHoloSupreme, reflet arc-en-ciel piloté par le tilt) porte déjà
-          seul la distinction LR — un second liseré par-dessus ferait doublon. */}
-      {isHoloSupreme && !richEffects && <span className={styles.lrGoldRing} aria-hidden="true" />}
+      {/* Étoiles jaunes LR (façon Shiny Vault Minccino) — en grille ET en rendu
+          enrichi (feedback : ajoutées à la grille, les anciens coins dorés
+          .lrGoldRing ayant été retirés). Dernier enfant du DOM → peint
+          par-dessus tout. Position du motif randomisée par carte
+          (--lr-stars-pos). */}
+      {isHoloSupreme && <span className={styles.lrStars} aria-hidden="true" />}
 
     </article>
   );

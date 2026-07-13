@@ -200,7 +200,19 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
                   face avant une fois flipCardRevealed appliqué au conteneur. */}
               <div className={[styles.face, styles.cardFace].join(' ')}>
                 {poll.card && (
-                  <CardBase card={poll.card} questsCompleted={0} questsTotal={0} stage={getStage(0, 0)} />
+                  <CardBase
+                    card={poll.card}
+                    questsCompleted={0}
+                    questsTotal={0}
+                    stage={getStage(0, 0)}
+                    // Reveal = moment "wow" : effets enrichis (foil/paillettes/
+                    // étoiles) actifs, avec un reflet qui GLISSE automatiquement
+                    // (revealHolo : --holo-interact forcé + pointeur animé), sans
+                    // tilt réel — HoloTilt serait dans une face pré-tournée 180°
+                    // et inverserait le sens du tilt (miroir).
+                    richEffects
+                    className={styles.revealHolo}
+                  />
                 )}
               </div>
             </div>
