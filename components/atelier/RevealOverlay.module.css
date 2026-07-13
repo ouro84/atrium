@@ -102,6 +102,9 @@
   box-shadow:
     0 0 0 2px var(--card-type-color, oklch(0.48 0.010 278)),
     0 0 22px 4px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 55%, transparent);
+  /* Apparition en fondu (feedback : trop on/off) — le liseré fixe monte de 0
+     à 1 sur ~700ms, `both` pour rester à 1 ensuite. */
+  animation: auraIntro 700ms ease-out both;
 }
 
 .cardSlotAura::after {
@@ -112,16 +115,31 @@
   z-index: -1;
   box-shadow: 0 0 42px 14px color-mix(in oklch, var(--card-type-color, oklch(0.48 0.010 278)) 70%, transparent);
   will-change: opacity;
-  animation: auraBreathe 2.8s ease-in-out infinite;
+  /* Fondu d'apparition (auraIntro, 700ms) PUIS respiration en boucle (délai
+     700ms). Deux animations sur opacity : pendant 0-700ms auraBreathe est en
+     phase de délai (non appliquée, pas de fill) → auraIntro pilote le fondu ;
+     après 700ms auraBreathe (plus loin dans la liste) prend la main. Plus de
+     "pop" : le glow entre en fondu avant de respirer. */
+  animation:
+    auraIntro 700ms ease-out both,
+    auraBreathe 2.8s ease-in-out 700ms infinite;
+}
+
+@keyframes auraIntro {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
 /* Opacity seule (jamais de transform/scale ni de blur/spread animés — voir
-   commentaire ci-dessus) : le plancher (0.4) n'est pas 0, le liseré + halo
-   serré de ::before restent visibles en permanence même quand ::after est au
-   plus bas — jamais de coupure nette perçue comme un on/off. */
+   commentaire ci-dessus). Phase calée sur le PIC (1) aux extrémités, creux 0.4
+   au centre : à la jonction avec le fondu (auraIntro finit à 1, délai 700ms),
+   auraBreathe démarre lui aussi à 1 → aucun saut 1→0.4 (feedback : "impression
+   de latence entre fondu et pulse"). Le glow enfle jusqu'à 1 puis respire sans
+   décrochage. Le creux (0.4) n'est pas 0 : le liseré fixe de ::before reste
+   visible en permanence, jamais de coupure nette perçue comme un on/off. */
 @keyframes auraBreathe {
-  0%, 100% { opacity: 0.4; }
-  50%      { opacity: 1; }
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.4; }
 }
 
 /* Choc à l'impact (shake + halo) — porté par .cardSlot, PAS par .flipCard qui
@@ -237,6 +255,29 @@
   transform: rotateY(180deg);
 }
 
+/* Reveal "wow" : force le foil visible (--holo-interact, sinon gaté à 0 hors
+   tilt) et fait GLISSER le reflet en animant le pointeur (aller-retour
+   diagonal) — la carte semble tournée dans la lumière, sans tilt réel. Le
+   balayage ::after du foil (holoSweep) joue par-dessus. */
+.revealHolo {
+  --holo-interact: 1;
+  animation: revealPointer 3.6s ease-in-out infinite;
+}
+
+@keyframes revealPointer {
+  0%   { --pointer-x: 12%; --pointer-y: 18%; }
+  50%  { --pointer-x: 88%; --pointer-y: 62%; }
+  100% { --pointer-x: 12%; --pointer-y: 18%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .revealHolo {
+    animation: none;
+    --pointer-x: 40%;
+    --pointer-y: 40%;
+  }
+}
+
 /* Bordure toujours colorée par le type pendant le reveal (feedback : bord bleu
    au lieu de la couleur du type) — CardBase (.card, CardBase.module.css) ne
    colore la bordure que pour HAND/ARCHIVED/holo ; une carte qui atterrit en
@@ -253,6 +294,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cardSlot { animation: none; opacity: 1; }
+  .cardSlotAura::before,
   .cardSlotAura::after {
     animation: none;
     opacity: 1;

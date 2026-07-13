@@ -1,3 +1,19 @@
+/* --pointer-x/y enregistrées comme propriétés typées : sans @property, une
+   custom property N'EST PAS interpolable par une animation (saut brut). Le
+   reveal (RevealOverlay) anime ces deux valeurs pour faire GLISSER le reflet
+   automatiquement (effet "wow" sans tilt réel). inherits:true → la valeur
+   posée sur .card descend jusqu'aux pseudo ::before/::after du foil. */
+@property --pointer-x {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+@property --pointer-y {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+
 /* ── Card shell ───────────────────────────────────────────────────────────── */
 
 .card {
@@ -8,21 +24,24 @@
   width: 100%;
   max-width: 320px;
   border-radius: 10px;
-  border: 2px solid oklch(0.60 0.150 278); /* primary-dim: default */
+  /* Le type possède la bordure, toujours — aucun statut ni aucune rareté ne la
+     recolore (feedback : l'or de UR/LR masquait entièrement la couleur du
+     type, ex. une carte Plante rendait un contour orange). La rareté se lit
+     via la matière/le reflet/le liseré (plus bas), jamais via la teinte de
+     bordure elle-même. */
+  border: 2px solid var(--card-type-color);
   background-color: oklch(0.990 0.004 278); /* surface */
   overflow: hidden;
   display: flex;
   flex-direction: column;
   transition:
     transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ── Status: HAND ─────────────────────────────────────────────────────────── */
 
 .cardHand {
-  border-color: var(--card-type-color);
   cursor: pointer;
 }
 
@@ -50,7 +69,6 @@
 /* ── Status: ARCHIVED ─────────────────────────────────────────────────────── */
 
 .cardArchived {
-  border-color: oklch(0.55 0.180 55); /* accent-gold */
   cursor: pointer;
 }
 
@@ -61,14 +79,15 @@
 }
 
 .cardArchived:focus-visible {
-  outline: 2px solid oklch(0.55 0.180 55);
+  outline: 2px solid var(--card-type-color);
   outline-offset: 2px;
 }
 
 /* ── Holo (UR) — light cosmetic dressing, independent of stage/status ────── */
+/* Pas de recoloration de bordure : seul un léger halo doré au repos signale
+   UR, sans jamais masquer la couleur du type (Type Ownership Rule). */
 
 .cardHolo {
-  border-color: oklch(0.55 0.180 55); /* accent-gold */
   box-shadow: 0 2px 10px 0 color-mix(in oklch, oklch(0.55 0.180 55) 18%, transparent);
 }
 
@@ -79,40 +98,31 @@
     0 2px 8px 0 color-mix(in oklch, oklch(0.55 0.180 55) 28%, transparent);
 }
 
-/* ── Holo Suprême (LR) — full two-layer aura + pointer parallax ──────────── */
+/* ── Holo Suprême (LR) — aura + étoiles jaunes, jamais la bordure elle-même ── */
+/* Le tilt souris a été retiré (gadget cassé sur mobile). L'aura (halo doux) +
+   les étoiles jaunes (.lrStars, rendu aussi en grille depuis le feedback) sont
+   ce qui distingue LR de UR au repos. Les anciens coins dorés (.lrGoldRing) ont
+   été supprimés (jugés "affreux" en grille). */
 
 .cardHoloSupreme {
-  --tilt-x: 0deg;
-  --tilt-y: 0deg;
-
-  border-color: oklch(0.55 0.180 55); /* accent-gold */
   box-shadow:
     0 0 40px 8px color-mix(in oklch, oklch(0.55 0.180 55) 25%, transparent),
-    0 0 80px 20px color-mix(in oklch, oklch(0.45 0.210 278) 15%, transparent);
-  transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
-  transition:
-    transform 120ms ease-out,
-    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    0 0 80px 20px color-mix(in oklch, var(--card-type-color) 15%, transparent);
+  transition: box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .cardHoloSupreme.cardHand:hover,
 .cardHoloSupreme.cardHand:focus-visible,
 .cardHoloSupreme.cardArchived:hover,
 .cardHoloSupreme.cardArchived:focus-visible {
-  transform: translateY(-2px) perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
   box-shadow:
     0 0 48px 10px color-mix(in oklch, oklch(0.55 0.180 55) 30%, transparent),
-    0 0 90px 24px color-mix(in oklch, oklch(0.45 0.210 278) 18%, transparent);
+    0 0 90px 24px color-mix(in oklch, var(--card-type-color) 18%, transparent);
 }
 
 /* ── Reduced motion ───────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
-  .card {
-    transition: border-color 150ms;
-  }
-
   .cardHand:hover,
   .cardHand:focus-visible,
   .cardArchived:hover,
@@ -121,17 +131,11 @@
     box-shadow: none;
   }
 
-  .cardHoloSupreme,
-  .cardHoloSupreme.cardHand:hover,
-  .cardHoloSupreme.cardHand:focus-visible,
-  .cardHoloSupreme.cardArchived:hover,
-  .cardHoloSupreme.cardArchived:focus-visible {
-    /* Static fallback: aura stays (it's not motion), parallax tilt is removed. */
-    transform: none;
-  }
-
   .cardHand:hover {
-    border-color: oklch(0.45 0.210 278); /* primary: visible change without motion */
+    /* Visible sans mouvement : un liseré (même teinte que la bordure, jamais
+       une couleur importée d'ailleurs) plutôt qu'un changement de teinte. */
+    outline: 2px solid var(--card-type-color);
+    outline-offset: 2px;
   }
 }
 
@@ -178,155 +182,431 @@
     oklch(0.990 0.004 278);
 }
 
+/* ── Gradation par localisation (SR → LR), pas juste par opacité ──────────── */
+/* Yu-Gi-Oh (Ultra Rare = foil sur le nom seul → Secret Rare = nom+illustration
+   → Starlight = toute la carte) : la SURFACE couverte grandit avec le palier,
+   c'est ce qui rend SR/SSR distincts l'un de l'autre (feedback : "quasi
+   indiscernables" quand les deux couvraient toute la carte à la même opacité
+   quasi nulle). SR = juste la zone nom/badges ; SSR = tout le cadre (.content,
+   jamais .artZone) ; UR = cadre + texture dédiée ; LR = carte entière. */
+
+/* ── SR — matière neutre, carton/papier mat, aucune animation ─────────────── */
+/* ::after (pas ::before) : peint après tous les enfants (artZone/content), donc
+   visible par-dessus toute la carte — même technique que .holoShimmer::after
+   plus bas (SR/SSR ne portent jamais holoShimmer, aucun conflit de pseudo).
+   clip-path resserré à la zone nom/badges (~50%-62% de la hauteur de la carte,
+   juste sous artZone) plutôt que inset:0 — avant, SR couvrait toute la carte
+   comme SSR, à la même opacité quasi nulle : indiscernables. */
+
+.cardMatteSR::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: inset(50% 0 38% 0);
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ── SSR — "Reverse Holo" ─────────────────────────────────────────────────── */
+/* En GRILLE, SSR ne porte plus d'effet lumière NI de filigrane de type (les
+   deux retirés, feedback) — il ne garde que le corps teinté couleur type
+   (.content, global). L'effet holo complet (foil métallisé sur symboles
+   tuilés) est réservé au rendu enrichi (.richSatinSSR, inspecteur/plein écran).
+   La classe reste comme MARQUEUR de palier (une custom property suffit à créer
+   le sélecteur, sinon la clé CSS-module `cardSatinSSR` disparaîtrait et la
+   classe ne serait plus posée). */
+.cardSatinSSR {
+  --rarity-tier: ssr;
+}
+
 /* ── Holo shimmer overlay (UR + LR — rarity dressing, independent of stage) ── */
+/* Un reflet FIN qui traverse une fois puis pause (vrai foil), pas un pulse
+   permanent ni un large aplat de couleur (feedback : le premier essai
+   couvrait ~40% de la carte, illisible comme "reflet", lu comme un bloc de
+   couleur). Bande resserrée (~6% du canevas 200%, soit ~12% de la diagonale
+   de la carte), `overlay` pour éclaircir la matière existante au lieu de la
+   repeindre à plat, opacité de pointe modeste (0.35 UR / 0.45 LR). */
 
 .holoShimmer::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-size: 300% 300%;
-  animation: holoMove 4s ease-in-out infinite;
+  background-size: 200% 200%;
+  mix-blend-mode: overlay;
 }
 
-/* UR : reflet métallisé teinté par l'élément de la carte. */
+/* UR : "Cosmos/Galaxy Holo" en grille — l'arc-en-ciel est DÉCOUPÉ par le champ
+   d'étoiles (glitter.webp posé en `mask-image`, pas en texture de fond), même
+   principe que le rendu enrichi : la couleur n'apparaît qu'à travers les
+   paillettes → un scintillement de paillettes colorées, jamais un lavis plein
+   (polish : l'ancienne version, glitter en simple fond, rendait un rectangle
+   olive à bords durs au repos — le « lavis kitsch » qu'on a banni ailleurs).
+   Cantonné à l'art zone. */
 .cardHolo.holoShimmer::after {
-  background: linear-gradient(
-    125deg,
-    transparent 30%,
-    color-mix(in oklch, var(--card-type-color) 35%, oklch(0.92 0.01 278)) 50%,
-    transparent 70%
+  clip-path: inset(0 0 50% 0);
+  background-image: repeating-linear-gradient(
+    82deg,
+    oklch(0.62 0.19 20) 0%,
+    oklch(0.62 0.19 80) 16%,
+    oklch(0.62 0.19 140) 32%,
+    oklch(0.62 0.19 200) 48%,
+    oklch(0.62 0.19 260) 64%,
+    oklch(0.62 0.19 320) 80%,
+    oklch(0.62 0.19 20) 96%
   );
+  background-size: 220% 220%;
+  -webkit-mask-image: url('/textures/holo/glitter.webp');
+  mask-image: url('/textures/holo/glitter.webp');
+  -webkit-mask-size: 150px 150px;
+  mask-size: 150px 150px;
+  animation: urFoilSweep 7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-/* LR : balayage prismatique dédié (or → violet), distinct du métal UR. */
+/* LR : au-dessus de UR — bande bi-teinte (or + type) DÉCOUPÉE par l'empreinte
+   (fingerprint.webp en masque) → les crêtes du whorl accrochent le reflet sur
+   la carte ENTIÈRE (aucun clip), au lieu d'un lavis. Les étoiles métalliques
+   (.lrStars) s'ajoutent par-dessus sur l'art zone. */
 .cardHoloSupreme.holoShimmer::after {
-  background: linear-gradient(
-    125deg,
-    transparent 25%,
-    color-mix(in oklch, oklch(0.55 0.180 55) 30%, transparent) 42%,
-    color-mix(in oklch, oklch(0.45 0.210 278) 55%, transparent) 58%,
-    transparent 75%
+  background-image: linear-gradient(
+    115deg,
+    transparent 42%,
+    color-mix(in oklch, oklch(0.55 0.180 55) 80%, white) 49%,
+    color-mix(in oklch, var(--card-type-color) 80%, white) 53%,
+    transparent 60%
   );
+  background-size: 200% 200%;
+  -webkit-mask-image: url('/textures/holo/fingerprint.webp');
+  mask-image: url('/textures/holo/fingerprint.webp');
+  -webkit-mask-size: 200px 200px;
+  mask-size: 200px 200px;
+  animation: lrFoilSweep 5.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-@keyframes holoMove {
-  0%   { background-position: 150% 150%; }
-  50%  { background-position: -50% -50%; }
-  100% { background-position: 150% 150%; }
+@keyframes urFoilSweep {
+  0%   { background-position: 130% 130%; opacity: 0; }
+  6%   { opacity: 0.35; }
+  22%  { background-position: -30% -30%; opacity: 0.35; }
+  30%  { opacity: 0; }
+  100% { opacity: 0; background-position: -30% -30%; }
+}
+
+@keyframes lrFoilSweep {
+  0%   { background-position: 130% 130%; opacity: 0; }
+  7%   { opacity: 0.45; }
+  26%  { background-position: -30% -30%; opacity: 0.45; }
+  36%  { opacity: 0; }
+  100% { opacity: 0; background-position: -30% -30%; }
+}
+
+/* Hover desktop (pas de hover sur mobile, 80% de l'usage — la boucle ambiante
+   ci-dessus porte déjà le signal) : rejoue le sweep en changeant de nom
+   d'animation, seule technique CSS pure fiable pour un "replay" au survol. */
+@media (hover: hover) and (pointer: fine) {
+  .cardHolo:hover::after {
+    animation: urFoilSweepHover 700ms cubic-bezier(0.4, 0, 0.2, 1) 1;
+  }
+  .cardHoloSupreme:hover::after {
+    animation: lrFoilSweepHover 700ms cubic-bezier(0.4, 0, 0.2, 1) 1;
+  }
+}
+
+@keyframes urFoilSweepHover {
+  0%   { background-position: 130% 130%; opacity: 0.35; }
+  100% { background-position: -30% -30%; opacity: 0.35; }
+}
+
+@keyframes lrFoilSweepHover {
+  0%   { background-position: 130% 130%; opacity: 0.45; }
+  100% { background-position: -30% -30%; opacity: 0.45; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .cardMatteSR::after {
+    /* Déjà statique — rien à neutraliser. */
+    animation: none;
+  }
+
   .holoShimmer::after {
     animation: none;
-    background-size: auto;
+    opacity: 0.35;
+    background-position: 35% 20%; /* reflet figé visible, pas un lavis plat */
   }
-  .cardHolo.holoShimmer::after {
-    background: color-mix(in oklch, var(--card-type-color) 12%, transparent);
-  }
+
   .cardHoloSupreme.holoShimmer::after {
-    background: color-mix(in oklch, oklch(0.45 0.210 278) 12%, transparent);
+    opacity: 0.45;
   }
 }
 
-/* ── Rendu enrichi (CardInspector uniquement, issue #111) ────────────────── */
+/* ── Rendu enrichi (CardInspector / plein écran uniquement) ────────────────── */
+/* Refonte fidèle à simeydotme/pokemon-cards-css (référence explicitement
+   demandée par l'utilisateur, screenshots cible dans tmp/HOLO-CIBLE). Insight
+   central des tentatives précédentes (ratées) : l'holographie premium ne vient
+   PAS d'un dégradé arc-en-ciel étalé en aplat sur la carte (lu comme un lavis
+   "gay pride"), mais d'un foil DÉCOUPÉ PAR UNE TEXTURE via `mask-image` — la
+   couleur n'apparaît qu'à travers des milliers de petites formes (paillettes,
+   crêtes d'empreinte, symboles tuilés). C'est le masquage qui fait le "vrai
+   foil". Deux calques par palier :
+     ::before = foil (arc-en-ciel ou métal) MASQUÉ par la texture du palier,
+                position pilotée par le pointeur (var --pointer-x/y posées en
+                inline par HoloTilt) → les reflets glissent au tilt.
+     ::after  = balayage lumineux diagonal (bande blanche étroite), MASQUÉ par
+                la même texture, en boucle `holoSweep` → "sans tilt, un
+                balayage fait apparaître le motif" (demande explicite).
+   Variables par palier (--holo-mask / --holo-mask-size / --holo-clip)
+   factorisent la structure ; seule la matière du foil (::before background)
+   diffère vraiment entre SSR (métal grayscale) et UR/LR (arc-en-ciel). */
 
-.richHolo {
+.richHolo,
+.richHoloSupreme,
+.richSatinSSR {
   position: relative;
 }
 
-.richHolo::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: inherit;
-  padding: 2px;
-  background: conic-gradient(
-    from var(--rich-angle, 0deg),
-    color-mix(in oklch, var(--card-type-color) 20%, oklch(0.95 0.01 278)),
-    oklch(0.98 0.01 278),
-    color-mix(in oklch, var(--card-type-color) 55%, oklch(0.55 0.02 278)),
-    oklch(0.98 0.01 278),
-    color-mix(in oklch, var(--card-type-color) 20%, oklch(0.95 0.01 278))
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: richRotate 6s linear infinite;
-  pointer-events: none;
-}
-
-.richHolo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle, oklch(0.98 0.02 90) 1px, transparent 1.5px),
-    radial-gradient(circle, oklch(0.98 0.02 90) 1px, transparent 1.5px),
-    radial-gradient(circle, oklch(0.98 0.02 90) 1px, transparent 1.5px);
-  background-size: 40% 40%, 55% 55%, 30% 30%;
-  background-position: 15% 20%, 70% 60%, 40% 85%;
-  background-repeat: no-repeat;
-  animation: richSparkle 2.4s ease-in-out infinite;
-}
-
-.richHoloSupreme {
-  position: relative;
-}
-
-.richHoloSupreme::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: inherit;
-  padding: 2px;
-  background: conic-gradient(
-    from var(--rich-angle, 0deg),
-    color-mix(in oklch, oklch(0.45 0.210 278) 15%, transparent),
-    oklch(0.55 0.180 55),
-    oklch(0.45 0.210 278),
-    color-mix(in oklch, oklch(0.65 0.200 200) 70%, transparent),
-    color-mix(in oklch, oklch(0.45 0.210 278) 15%, transparent)
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: richRotate 3.5s linear infinite;
-  pointer-events: none;
-}
-
+/* Structure partagée des deux calques : zone (clip), masque texture, et la
+   transition d'opacité au tilt. */
+.richSatinSSR::before,
+.richSatinSSR::after,
+.richHolo::before,
+.richHolo::after,
+.richHoloSupreme::before,
 .richHoloSupreme::after {
   content: '';
   position: absolute;
   inset: 0;
+  /* z-index obligatoire : .artImage et .content sont positionnés en z-auto ;
+     sans z-index, un ::before (généré avant les enfants) est peint SOUS
+     l'illustration absolue → foil invisible sur l'art zone (bug constaté).
+     z-index:2 lève les deux calques au-dessus de l'image ET du contenu, sous
+     les étoiles LR (.lrStars, z-3, dernier enfant du DOM). */
+  z-index: 2;
   pointer-events: none;
-  background-image:
-    radial-gradient(circle at var(--foil-x, 50%) var(--foil-y, 50%), oklch(0.95 0.05 300 / 0.55) 0%, transparent 35%),
-    radial-gradient(circle, oklch(0.98 0.02 90) 1.5px, transparent 2px),
-    radial-gradient(circle, oklch(0.90 0.05 280) 2px, transparent 2.5px),
-    radial-gradient(circle, oklch(0.85 0.09 320) 1px, transparent 1.5px),
-    radial-gradient(circle, oklch(0.90 0.05 280) 1px, transparent 1.5px),
-    radial-gradient(circle, oklch(0.85 0.12 200) 1px, transparent 1.5px);
-  background-size: 140% 140%, 30% 30%, 8% 8%, 25% 25%, 50% 50%, 35% 35%;
-  background-position: 0 0, 10% 15%, 75% 25%, 45% 55%, 20% 80%, 85% 70%;
+  clip-path: var(--holo-clip, inset(0 0 0 0));
+  -webkit-mask-image: var(--holo-mask);
+  mask-image: var(--holo-mask);
+  -webkit-mask-size: var(--holo-mask-size, cover);
+  mask-size: var(--holo-mask-size, cover);
+  -webkit-mask-repeat: var(--holo-mask-repeat, repeat);
+  mask-repeat: var(--holo-mask-repeat, repeat);
+  -webkit-mask-position: center;
+  mask-position: center;
+  transition: opacity 200ms ease-out;
+}
+
+/* Balayage diagonal partagé (::after) : bande blanche étroite qui traverse en
+   diagonale, masquée par la texture du palier → réveille le motif au repos
+   (mécanique validée par l'utilisateur : "fait ressortir les effets sans
+   tilt"). Toujours actif (aperçu tiroir ET plein écran), pour les 3 paliers.
+   Timing demandé : traversée en ~2 s, pause, boucle toutes les 5 s. */
+.richSatinSSR::after,
+.richHolo::after,
+.richHoloSupreme::after {
+  background-image: linear-gradient(
+    115deg,
+    transparent 38%,
+    oklch(1 0 0 / 0.85) 48%,
+    oklch(1 0 0 / 0.9) 50%,
+    oklch(1 0 0 / 0.85) 52%,
+    transparent 62%
+  );
+  background-size: 260% 260%;
   background-repeat: no-repeat;
-  animation: richSparkle 1.6s ease-in-out infinite;
+  mix-blend-mode: overlay;
+  opacity: 0.9;
+  animation: holoSweep 5s linear infinite;
 }
 
-@keyframes richRotate {
-  to { --rich-angle: 360deg; }
+/* 0→70 % du cycle = 3,5 s de traversée (150%→-50%), puis maintien hors carte
+   70→100 % = 1,5 s de pause → boucle 5 s (traversée ralentie, feedback). */
+@keyframes holoSweep {
+  0%   { background-position: 150% 150%; }
+  70%  { background-position: -50% -50%; }
+  100% { background-position: -50% -50%; }
 }
 
-@keyframes richSparkle {
-  0%, 100% { opacity: 0.35; }
-  50%      { opacity: 1; }
+/* ── SSR — "Reverse Holo" : symboles de type tuilés, métal, dans le cadre ──── */
+/* Le CADRE est holo (l'inverse d'une holo classique), l'illustration reste
+   plate. Le foil ::before est GRAYSCALE (métal argenté, indépendant du type,
+   comme un vrai foil qui diffracte sans se teinter) ; c'est le fond du cadre
+   (teinté couleur type, plus bas) qui donne la couleur — l'utilisateur aime
+   « que la carte porte la couleur du type ». Masque = motif de symboles tuilés
+   (var --type-pattern, posée en inline par CardBase). */
+.richSatinSSR {
+  --holo-mask: var(--type-pattern);
+  --holo-mask-size: 42px 42px;
+  --holo-mask-repeat: repeat;
+  --holo-clip: inset(50% 0 0 0);
 }
 
-@property --rich-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
+/* Métal gravé argenté : un dégradé métal (sombre→clair) posé en `overlay` (pas
+   `color-dodge`, qui saturait tout au blanc sur un cadre clair — "pois blancs")
+   → les symboles rendent gris/argent, plus SOMBRES que le cadre là où le métal
+   est sombre, plus clairs sous la bande de reflet. Le dégradé suit le pointeur
+   pour un vrai "catch-light" métallique au tilt. La brillance vive ponctuelle
+   est portée par le balayage ::after (color-dodge, partagé). */
+.richSatinSSR::before {
+  background-image: linear-gradient(
+    115deg,
+    oklch(0.18 0.01 250) 30%,
+    oklch(0.6 0.02 250) 45%,
+    oklch(1 0.01 250) 50%,
+    oklch(0.6 0.02 250) 55%,
+    oklch(0.18 0.01 250) 70%
+  );
+  background-size: 300% 300%;
+  background-position: var(--pointer-x, 50%) var(--pointer-y, 50%);
+  /* hard-light (au lieu d'overlay) + contraste étendu → métal plus franc
+     (feedback : "augmenter l'intensité du métal"). */
+  mix-blend-mode: hard-light;
+  /* Gaté sur l'interaction : invisible au repos (tiroir), révélé au tilt. */
+  opacity: calc(1 * var(--holo-interact, 0));
+}
+
+/* SSR : le cadre est le cœur de l'effet reverse holo → tint un peu plus soutenu
+   que le tint global de .content (le métal argenté ressort mieux dessus). */
+.richSatinSSR .content {
+  background-color: color-mix(in oklch, var(--card-type-color) 26%, transparent);
+}
+
+/* ── UR — "Cosmos/Galaxy Holo" : paillettes colorées sur l'illustration ────── */
+/* Cantonné à l'art zone (à l'inverse de SSR qui vit dans le cadre). Foil
+   arc-en-ciel masqué par le champ d'étoiles (glitter.webp) → des paillettes
+   multicolores scintillent sur l'illustration, changent de couleur au tilt.
+   Un radial sombre est mélangé (background-blend multiply) sous l'arc-en-ciel
+   pour que color-dodge donne des paillettes COLORÉES (et pas blanches lavées)
+   même sur une illustration claire. */
+.richHolo {
+  --holo-mask: url('/textures/holo/glitter.webp');
+  --holo-mask-size: 175px 175px;
+  --holo-mask-repeat: repeat;
+  --holo-clip: inset(0 0 50% 0);
+}
+
+.richHolo::before {
+  background-image: repeating-linear-gradient(
+    70deg,
+    oklch(0.62 0.22 20) 0%,
+    oklch(0.62 0.22 90) 4%,
+    oklch(0.62 0.22 160) 8%,
+    oklch(0.62 0.22 230) 12%,
+    oklch(0.62 0.22 300) 16%,
+    oklch(0.62 0.22 20) 20%
+  );
+  background-size: 300% 300%;
+  background-position: var(--pointer-x, 50%) var(--pointer-y, 50%);
+  mix-blend-mode: color-dodge;
+  filter: saturate(1.4) brightness(1.15);
+  opacity: calc(0.95 * var(--holo-interact, 0));
+}
+
+/* ── LR — "Shiny Vault" : empreinte digitale + arc-en-ciel sur toute la carte ─ */
+/* Aucun clip (couvre l'illustration ET le cadre). Foil arc-en-ciel masqué par
+   l'empreinte (fingerprint.webp) → les reflets suivent les crêtes du whorl.
+   Même astuce de radial sombre mélangé que UR pour la vivacité sur fond clair.
+   La texture est plus grande (250px) pour de longues courbes lisibles. */
+.richHoloSupreme {
+  --holo-mask: url('/textures/holo/fingerprint.webp');
+  --holo-mask-size: 250px 250px;
+  --holo-mask-repeat: repeat;
+  --holo-clip: inset(0 0 0 0);
+}
+
+.richHoloSupreme::before {
+  background-image: repeating-linear-gradient(
+    100deg,
+    oklch(0.62 0.22 20) 0%,
+    oklch(0.62 0.22 90) 3%,
+    oklch(0.62 0.22 160) 6%,
+    oklch(0.62 0.22 230) 9%,
+    oklch(0.62 0.22 300) 12%,
+    oklch(0.62 0.22 20) 15%
+  );
+  background-size: 260% 260%;
+  background-position: var(--pointer-x, 50%) var(--pointer-y, 50%);
+  mix-blend-mode: color-dodge;
+  filter: saturate(1.4) brightness(1.15);
+  opacity: calc(0.95 * var(--holo-interact, 0));
+}
+
+/* Étoiles LR sur l'illustration (façon Shiny Vault Minccino) — span dédié,
+   dernier enfant du DOM (peint par-dessus tout), masqué par quelques petites
+   étoiles (stars.webp). Matière = même foil arc-en-ciel métallisé que UR
+   (repeating rainbow + color-dodge, pilotée pointeur via --pointer-x/y qui
+   s'hérite de .card), et non plus un aplat jaune (feedback). Toujours visible
+   (pas de gate --holo-interact) → grille, inspecteur, reveal et plein écran.
+   `filter: brightness/saturate` assure des étoiles vives même sur fond clair
+   où color-dodge s'atténue. La bande lumineuse ::after les fait scintiller. */
+.lrStars {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  clip-path: inset(0 0 50% 0);
+  -webkit-mask-image: url('/textures/holo/stars.webp');
+  mask-image: url('/textures/holo/stars.webp');
+  -webkit-mask-size: 300px 300px;
+  mask-size: 300px 300px;
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  /* Décalage par carte (--lr-stars-pos, posé inline par CardBase depuis l'id)
+     → arrangement d'étoiles unique par LR. */
+  -webkit-mask-position: var(--lr-stars-pos, 0 0);
+  mask-position: var(--lr-stars-pos, 0 0);
+  background-image: repeating-linear-gradient(
+    70deg,
+    oklch(0.72 0.2 20) 0%,
+    oklch(0.72 0.2 90) 4%,
+    oklch(0.72 0.2 160) 8%,
+    oklch(0.72 0.2 230) 12%,
+    oklch(0.72 0.2 300) 16%,
+    oklch(0.72 0.2 20) 20%
+  );
+  background-size: 300% 300%;
+  background-position: var(--pointer-x, 50%) var(--pointer-y, 50%);
+  mix-blend-mode: color-dodge;
+  filter: saturate(1.5) brightness(1.3);
+  opacity: 0.95;
+}
+
+.lrStars::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: url('/textures/holo/stars.webp');
+  mask-image: url('/textures/holo/stars.webp');
+  -webkit-mask-size: 300px 300px;
+  mask-size: 300px 300px;
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  /* Même décalage que le calque de base → les étoiles scintillantes coïncident
+     avec les étoiles arc-en-ciel, pas un second jeu désaligné. */
+  -webkit-mask-position: var(--lr-stars-pos, 0 0);
+  mask-position: var(--lr-stars-pos, 0 0);
+  background: linear-gradient(
+    115deg,
+    transparent 40%,
+    oklch(1 0 0) 50%,
+    transparent 60%
+  );
+  background-size: 260% 260%;
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  animation: holoSweep 5s linear infinite;
+}
+
+/* Reduced motion : figer le balayage sur une position flatteuse (motif révélé
+   à mi-course), plutôt que boucler. Le foil pointeur reste, il ne bouge que si
+   l'utilisateur incline. */
+@media (prefers-reduced-motion: reduce) {
+  .richSatinSSR::after,
+  .richHolo::after,
+  .richHoloSupreme::after,
+  .lrStars::after {
+    animation: none;
+    background-position: 40% 40%;
+  }
 }
 
 .pulse {
@@ -339,15 +619,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .richHolo::before,
-  .richHoloSupreme::before {
-    animation: none;
-  }
-  .richHolo::after,
-  .richHoloSupreme::after {
-    animation: none;
-    opacity: 0.6;
-  }
   .pulse {
     animation: none;
     filter: brightness(1.15);
@@ -378,6 +649,7 @@
 /* ── Content area ─────────────────────────────────────────────────────────── */
 
 .content {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -385,6 +657,10 @@
   gap: 3px;
   overflow: hidden;
   min-height: 0;
+  /* Le corps de carte porte la couleur de type sur TOUTES les raretés, partout
+     (grille Exposition/Réserve/Panthéon + rendu enrichi) — homogénéité demandée
+     (feedback : c'était réservé au SSR). Tint léger : le lore reste lisible. */
+  background-color: color-mix(in oklch, var(--card-type-color) 15%, transparent);
 }
 
 /* ── Stat strip ───────────────────────────────────────────────────────────── */
@@ -420,6 +696,9 @@
 }
 
 .typeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   color: var(--card-type-color);
   background: color-mix(in oklch, var(--card-type-color) 12%, transparent);
 }

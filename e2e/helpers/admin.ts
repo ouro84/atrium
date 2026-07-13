@@ -11,6 +11,7 @@ export type SeedCard = {
   name_base: string;
   status: 'DECK' | 'HAND' | 'ARCHIVED';
   rarity: 'SR' | 'SSR' | 'UR' | 'LR';
+  type: 'METAL' | 'EARTH' | 'PLANT' | 'FIRE' | 'WATER' | 'LIGHTNING';
   category: string | null;
   hp: number;
   // undefined (par défaut) → une image placeholder est posée, pour que les specs
@@ -33,7 +34,7 @@ async function insertCard(userId: string, overrides: Partial<SeedCard>): Promise
     .insert({
       user_id: userId,
       status: overrides.status ?? 'DECK',
-      type: 'METAL',
+      type: overrides.type ?? 'METAL',
       rarity: overrides.rarity ?? 'SR',
       category: overrides.category ?? null,
       hp: overrides.hp ?? 10,

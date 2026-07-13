@@ -1,0 +1,118 @@
+/* ── Overlay ───────────────────────────────────────────────────────────────── */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50; /* au-dessus du tiroir (aside, z-40) */
+  background: oklch(0.15 0.012 278 / 0.55);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.closeButton {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  min-height: 44px;
+  min-width: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: oklch(0.990 0.004 278 / 0.9);
+  color: oklch(0.15 0.012 278);
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* ── Flip scene (recto/verso) — même mécanique que CardInspector, agrandie ──── */
+
+.flipScene {
+  perspective: 1600px;
+  width: min(78vw, 340px);
+  touch-action: pan-y; /* laisse le swipe horizontal au geste de flip, pas au scroll navigateur */
+}
+
+.flipCard {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  transform-style: preserve-3d;
+  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.back {
+  transform: rotateY(180deg);
+  border-radius: 10px;
+  border: 2px solid var(--card-type-color, oklch(0.60 0.150 278));
+  background:
+    radial-gradient(
+      ellipse at 50% 40%,
+      color-mix(in oklch, var(--card-type-color, oklch(0.60 0.150 278)) 28%, transparent) 0%,
+      transparent 70%
+    ),
+    oklch(0.990 0.004 278);
+  padding: 16px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.backLore {
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: oklch(0.15 0.012 278);
+  margin: 0;
+}
+
+.backLoreLocked {
+  opacity: 0.35;
+  font-style: italic;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flipCard {
+    transition: none;
+  }
+}
+
+/* ── Contrôles ────────────────────────────────────────────────────────────── */
+
+.controls {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: oklch(0.990 0.004 278);
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.hint {
+  margin-top: 4px;
+  color: oklch(0.990 0.004 278 / 0.6);
+  font-size: 0.6875rem;
+  text-align: center;
+}

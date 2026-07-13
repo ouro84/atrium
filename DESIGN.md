@@ -10,12 +10,12 @@ colors:
   primary: "oklch(0.45 0.210 278)"
   primary-dim: "oklch(0.60 0.150 278)"
   gold: "oklch(0.55 0.180 55)"
-  type-metal: "oklch(0.38 0.025 220)"
-  type-earth: "oklch(0.40 0.135 62)"
-  type-plant: "oklch(0.35 0.155 145)"
-  type-fire: "oklch(0.40 0.195 35)"
-  type-water: "oklch(0.35 0.145 210)"
-  type-lightning: "oklch(0.44 0.190 90)"
+  type-metal: "oklch(0.4 0.035 250)"
+  type-earth: "oklch(0.4 0.1 75)"
+  type-plant: "oklch(0.38 0.165 152)"
+  type-fire: "oklch(0.42 0.205 22)"
+  type-water: "oklch(0.38 0.155 200)"
+  type-lightning: "oklch(0.44 0.19 330)"
 typography:
   display:
     fontFamily: "Chakra Petch, system-ui, sans-serif"
@@ -120,24 +120,23 @@ The palette has three layers: the ground (structural), the reliquary system (UI)
 
 - **Deep Slate Ink** (`oklch(0.15 0.012 278)`, token `ink`): All body text, card names, HP and damage numbers. Contrast against `void` ≈ 14.7:1 — comfortably above the 4.5:1 floor.
 - **Dusty Violet Gray** (`oklch(0.48 0.010 278)`, token `muted`): Metadata, lore text, secondary labels, attack names. Contrast against `void` ≈ 4.6:1 — passes AA for normal text but with little headroom; don't drop it further without rechecking.
-- **Danger Red** (`oklch(0.577 0.245 27.325)`, token `danger`): Error text (`role="alert"` messages) and destructive-action hover states (delete/supprimer buttons). Bit-identical to Tailwind's `red-600` — already AA on `surface` — tokenized rather than re-tuned, since the existing value already worked. Paired with **Danger Red Dim** (`oklch(0.808 0.114 19.571)`, token `danger-dim`, ≡ `red-300`) for the hover border on delete affordances. Distinct hue (27°) from `type-fire` (35°) so a danger state never reads as a FIRE-type card.
-
+- **Danger Red** (`oklch(0.577 0.245 27.325)`, token `danger`): Error text (`role="alert"` messages) and destructive-action hover states (delete/supprimer buttons). Bit-identical to Tailwind's `red-600` — already AA on `surface` — tokenized rather than re-tuned, since the existing value already worked. Paired with **Danger Red Dim** (`oklch(0.808 0.114 19.571)`, token `danger-dim`, ≡ `red-300`) for the hover border on delete affordances. Distinct hue (27°) from `type-fire` (22°) so a danger state never reads as a FIRE-type card.
 ### Tertiary (Type Spectrum)
 
-Each card type still owns one color, unchanged in role from the original spec: it drives the card's accent border, type badge, art-zone gradient, and evolved glow, and is never used for UI chrome. Every type value was re-tuned darker (lower L, comparable C) than the original dark-theme spec, because these colors now have to hold their own against a near-white ground instead of a near-black one.
+Each card type still owns one color, unchanged in role from the original spec: it drives the card's **border unconditionally** (see Named Rules — no status or rarity may ever override it), the type badge, art-zone gradient, and evolved glow, and is never used for UI chrome. Re-tuned twice this cycle: first pass widened hue spacing (previous FIRE/EARTH pair sat only 27° apart at near-identical lightness — indistinguishable at a glance and fragile for colorblind users) to ≥36° between any two neighbors, EARTH pulled well away from `gold` in chroma (not just hue) so it never reads as a doré liseré. Second pass recolored LIGHTNING: a yellow-green attempt at h116° (chosen to fit the AA-safe lightness band for badge text) read as a "muddy olive-green" rather than electric yellow — dark-enough-for-AA yellows always drift toward olive, never toward a clean yellow. Moved to violet-magenta (h330°) instead, which sidesteps that contrast trap entirely and stays a clear 52° away from `primary` (h278°) so it never reads as UI chrome. A small SVG glyph per type (`TYPE_ICONS`, `CardBase.tsx`) backs the color as a second, non-color channel — **filled silhouettes, not thin strokes** (a first attempt used 2.4px stroke outlines on detailed shapes, illegible at 10-11px — FIRE and METAL in particular read as unrecognizable blobs; solid single-shape fills hold up at small size), decorative (`aria-hidden`), the text label remains the only accessibility carrier.
 
-- **Steel Shadow** (`oklch(0.38 0.025 220)`, `type-metal`)
-- **Baked Ochre** (`oklch(0.40 0.135 62)`, `type-earth`)
-- **Deep Verdant** (`oklch(0.35 0.155 145)`, `type-plant`)
-- **Ember Red** (`oklch(0.40 0.195 35)`, `type-fire`)
-- **Deep Teal** (`oklch(0.35 0.145 210)`, `type-water`)
-- **Charged Amber** (`oklch(0.44 0.190 90)`, `type-lightning`)
+- **Steel Shadow** (`oklch(0.4 0.035 250)`, `type-metal`) — shield glyph
+- **Baked Ochre** (`oklch(0.4 0.1 75)`, `type-earth`) — mountain glyph
+- **Deep Verdant** (`oklch(0.38 0.165 152)`, `type-plant`) — leaf glyph
+- **Ember Red** (`oklch(0.42 0.205 22)`, `type-fire`) — flame glyph
+- **Deep Teal** (`oklch(0.38 0.155 200)`, `type-water`) — droplet glyph
+- **Charged Violet** (`oklch(0.44 0.19 330)`, `type-lightning`) — bolt glyph
 
 ### Named Rules
 
-**The Gold Scarcity Rule.** `gold` appears only on UR/LR borders and their Holo/Holo Suprême dressing, and the Holo Suprême progress fill — all rarity-driven ([issue #53](https://github.com/ouro84/atrium/issues/53)), never tied to stage or archival status. Never on hover states, active nav, or any structural UI element. If gold appears for an ordinary reason, it stops meaning anything.
+**The Gold Scarcity Rule.** `gold` never appears on a card's border, on any status or rarity — it only shows up as an accent layered *on top of* the type-colored border: a subtle ambient shadow for UR, and an aura + the progress-bar fill for LR ([issue #53](https://github.com/ouro84/atrium/issues/53), refined further after feedback that a gold *border* on UR/LR made every rare card's type unreadable — e.g. a PLANT card in UR read as having an orange border). The former gold inset rim (`.lrGoldRing`) was removed entirely (feedback), and LR's holographic stars are now metallic rainbow, not gold — so gold on LR is down to the aura + progress fill. Never on hover states, active nav, or any structural UI element, and never on the ARCHIVED status either. If gold appears for an ordinary reason, it stops meaning anything.
 
-**The Type Ownership Rule.** Type colors belong to cards, not to the UI. A FIRE card's border, badge, and hover glow are Ember Red; the navigation bar, modal backdrop, and progress track are never ember. The reliquary does not take on the color of what it holds.
+**The Type Ownership Rule (absolute).** The card border is *always* `{type-color}` — full stop, on every status (HAND/DECK/ARCHIVED) and every rarity (SR/SSR/UR/LR). Nothing is allowed to override it; rarity and status are communicated entirely through layers *on top of* the border (texture, foil sweep, aura, gold rim), never by recoloring it. A FIRE card's border is Ember Red whether it's a fresh SR pickup or an archived LR — the type is the one constant identity signal on every card, every screen. The navigation bar, modal backdrop, and progress track are never tinted by a card's type either — ownership runs one way.
 
 **The No-Cream Rule.** `void` is a near-white *violet-tinted* neutral (`oklch(0.965 0.006 278)`), not a warm sand/cream. Do not nudge its hue toward 40–100° (the warm band) even for "elegance" — that drifts straight into the saturated 2026 AI-generic-landing-page default this system needs to avoid on a light ground just as hard as the original spec avoided generic SaaS dark mode.
 
@@ -153,12 +152,12 @@ Each card type still owns one color, unchanged in role from the original spec: i
 | `primary` | `oklch(0.45 0.210 278)` | `oklch(0.58 0.210 278)` |
 | `primary-dim` | `oklch(0.60 0.150 278)` | `oklch(0.38 0.180 278)` |
 | `gold` | `oklch(0.55 0.180 55)` | `oklch(0.75 0.175 55)` |
-| `type-metal` | `oklch(0.38 0.025 220)` | `oklch(0.72 0.018 220)` |
-| `type-earth` | `oklch(0.40 0.135 62)` | `oklch(0.62 0.120 62)` |
-| `type-plant` | `oklch(0.35 0.155 145)` | `oklch(0.55 0.145 145)` |
-| `type-fire` | `oklch(0.40 0.195 35)` | `oklch(0.58 0.185 35)` |
-| `type-water` | `oklch(0.35 0.145 210)` | `oklch(0.48 0.125 210)` |
-| `type-lightning` | `oklch(0.44 0.190 90)` | `oklch(0.78 0.175 90)` |
+| `type-metal` | `oklch(0.4 0.035 250)` | `oklch(0.72 0.03 250)` |
+| `type-earth` | `oklch(0.4 0.1 75)` | `oklch(0.62 0.085 75)` |
+| `type-plant` | `oklch(0.38 0.165 152)` | `oklch(0.58 0.155 152)` |
+| `type-fire` | `oklch(0.42 0.205 22)` | `oklch(0.6 0.195 22)` |
+| `type-water` | `oklch(0.38 0.155 200)` | `oklch(0.51 0.135 200)` |
+| `type-lightning` | `oklch(0.44 0.19 330)` | `oklch(0.62 0.175 330)` |
 
 **Implementation path (not yet built).** Every token above is already declared as a Tailwind v4 `@theme` custom property in `app/globals.css:5-16` (e.g. `--color-void`), so Tailwind utilities like `bg-void` already resolve through `var(--color-void)` rather than a baked literal. A toggle can therefore be added without touching a single component class: define a `:root[data-theme='dark'] { --color-void: oklch(0.08 0.015 270); ... }` override block (redeclaring the same custom properties from the table above), flip `html[data-theme]` client-side, and every existing `bg-void`/`text-ink`/`border-surface-raised` usage repaints for free. `html { color-scheme: light }` (`app/globals.css:60`) becomes `color-scheme: light dark` driven by the same attribute. This is a specification, not a task in flight — no component currently reads `data-theme`.
 
@@ -192,7 +191,7 @@ Atrium uses a **hybrid of soft ambient shadow and card-type glow**, not the flat
 
 - **Card hover lift** (`0 4px 16px 0 oklch(0.15 0.012 278 / 0.10), 0 2px 8px 0 color-mix(in oklch, {type-color} 18%, transparent)`): HAND-state cards on hover/focus. Ambient shadow for lift, type-color tint for identity.
 - **Holo card accent** (`0 2px 10px 0 color-mix(in oklch, {gold} 18%, transparent)`), intensifying on hover to the standard hover lift tinted gold: UR rarity, `.cardHolo`. Subtle, always-on, independent of stage/status — distinguishes UR from SR/SSR at rest without a border color change.
-- **Holo Suprême card aura** (`0 0 40px 8px color-mix(in oklch, {gold} 25%, transparent), 0 0 80px 20px color-mix(in oklch, {primary} 15%, transparent)`), intensifying on hover to `0 0 48px 10px … {gold} 30%, 0 0 90px 24px … {primary} 18%`: LR rarity, `.cardHoloSupreme`. Ceremony, not decoration — the one place gold owns a shadow, driven purely by rarity ([issue #53](https://github.com/ouro84/atrium/issues/53) — no longer tied to 100% completion). Also drives a pointer-tracked parallax tilt (`perspective(900px) rotateX/rotateY`, ±7°), with a static fallback (aura kept, tilt removed) under `prefers-reduced-motion`.
+- **Holo Suprême card aura** (`0 0 40px 8px color-mix(in oklch, {gold} 25%, transparent), 0 0 80px 20px color-mix(in oklch, {type-color} 15%, transparent)`), intensifying on hover to `0 0 48px 10px … {gold} 30%, 0 0 90px 24px … {type-color} 18%`: LR rarity, `.cardHoloSupreme`. Ceremony, not decoration — the one place gold owns a shadow, driven purely by rarity ([issue #53](https://github.com/ouro84/atrium/issues/53) — no longer tied to 100% completion). The second layer used to be a fixed `primary` violet regardless of the card's type — replaced by `{type-color}` so every LR card has its own gold+type signature instead of a shared gold+violet one (rarity refonte). The pointer-tracked parallax tilt (`perspective(900px) rotateX/rotateY`) has been removed entirely — gadget-feeling and non-functional on touch, where 80% of usage happens; the aura alone now carries the preciousness, with no JS and nothing to fall back from under `prefers-reduced-motion`.
 
 ### Named Rules
 
@@ -209,10 +208,46 @@ Atrium uses a **hybrid of soft ambient shadow and card-type glow**, not the flat
 The core unit; every other component serves it or references it.
 - **Aspect ratio:** 5:7 (`aspect-ratio: 5 / 7`), standard TCG proportions.
 - **Corner style:** Gently curved (`radius.card`, 10px).
-- **Border:** 2px solid — `primary-dim` at rest/DECK, `{type-color}` in HAND, `gold` on UR/LR rarity (`.cardHolo`/`.cardHoloSupreme`) regardless of stage/status ([issue #53](https://github.com/ouro84/atrium/issues/53) — rarity-driven, not a completion trophy).
+- **Border:** 2px solid, always `{type-color}` — on every status (HAND/DECK/ARCHIVED) and every rarity (SR/SSR/UR/LR), no exception (Type Ownership Rule, absolute). Earlier iterations let `gold` override the border for UR/LR, which made a card's type unreadable at the tiers where it matters most (a PLANT card in UR rendered with an orange border) — corrected: rarity is now communicated entirely through layers on top of the border, never by recoloring it.
 - **Art zone:** top 50%, a radial `{type-color}`-tinted gradient (16% opacity at Base, 24% at Nv1, 32% at Nv2) over `surface`.
+- **Body tint (all rarities, everywhere):** `.content` carries a light `color-mix(… {type-color} 15% …)` background on **every** rarity, in the grid and in rich rendering alike — so a card visibly "carries its type color" on Exposition/Réserve/Panthéon, not only when holo (user feedback: cards should feel homogeneous on this axis). SSR in rich pushes it a touch further (26%) since its frame *is* the effect. Lore stays legible at these opacities.
 - **Stage badge:** top-right, `ink` at 82% opacity pill with near-white text — purely `base | nv1 | nv2`, never altered by rarity. **This is a color wash, not illustration** — there is no generated card art yet ([issue #25](https://github.com/ouro84/atrium/issues/25) tracks LLM-generated monster art as a separate, coordinated piece of this same "no reliquary atmosphere" gap).
-- **Holo shimmer:** a diagonal gold gradient sweep, 4s ease-in-out loop, on UR and LR cards' art zone (`.holoShimmer`), replaced by a static 10%-opacity gold tint under `prefers-reduced-motion`.
+- **Rarity dressing in the grid, 4 tiers, all layered on top of the type-colored border:**
+  - **SR** — barely-there matte texture (`.cardMatteSR`, `feTurbulence` noise at 5% opacity, `mix-blend-mode: multiply`), clipped to the name/badges band. Static, no color.
+  - **SSR** — **no light effect in the grid** (feedback: the earlier satin sheen and the large type-icon watermark were both removed). SSR reads as SSR in the grid purely through the type-tinted body + type-colored border; `.cardSatinSSR` survives only as a tier *marker* class (a lone custom property keeps the CSS-module key alive). Its full "Reverse Holo" treatment is reserved for rich rendering (below).
+  - **UR** — an ambient foil sweep (`.holoShimmer`, `.cardHolo`) over the **art zone**: a repeating rainbow gradient masked by the `glitter.webp` starfield texture, travelling once then resting (`urFoilSweep`). Reads as coloured sparkles drifting across the illustration.
+  - **LR** — the same ambient sweep over the **whole card**, masked by `fingerprint.webp` (whorl ridges), plus a small ambient `gold`+`{type-color}` aura (`box-shadow`) and **metallic rainbow stars** (`.lrStars`, see below) scattered on the art zone. The old gold corner-glints (`.lrGoldRing`) were **removed** (feedback: "affreux" in the grid); the stars are the always-visible-at-rest LR cue now.
+  - Replaces the previous always-on 4s hue-rotating shimmer and the never-quite-working sparkle particles, both removed.
+  - `prefers-reduced-motion` freezes each sweep at a flattering position rather than collapsing to nothing.
+  - **In rich rendering (`richEffects`), the grid ambient sweep is superseded** by the interactive shine (see "CardInspector rich rendering" below) — they never stack together (would double-tint the card).
+
+### CardInspector rich rendering (UR/LR only)
+
+A WebGL feasibility spike (react-three-fiber, a Fresnel-lit plane overlaid on the DOM card, driven by real device tilt) was built and measured before committing to a direction — not guessed. On a production build, isolated (no surrounding `CardInspector` chrome), after an optimization pass (fixed `dpr`, no antialiasing): desktop 53-54fps (just under the 55fps bar), mobile-emulated 4×-throttled 32-33fps (well under the 45fps bar), 6×-throttled ~5fps (near-frozen) — stable across repeated runs, confirmed on a real phone. **Rejected**: the mobile fluidity bar was the non-negotiable #1 criterion, and optimization didn't close the gap. `three`/`@react-three/fiber` were removed after the spike concluded.
+
+**Shipped instead**: the method behind [`simeydotme/pokemon-cards-css`](https://github.com/simeydotme/pokemon-cards-css) (explicitly the reference the user wants, live demo `poke-holo.simey.me`) — a real, physical tilt (mouse + gyroscope, `react-parallax-tilt` via `HoloTilt.tsx`, ~5KB) driving genuine rainbow-diffraction shine layers, not a fixed hue tied to the card's type or to `gold` — real foil diffracts light independent of the artwork's own pigment, so a true rainbow reads as more authentic "foil" than the type/gold-tinted sweep used everywhere else in the app.
+
+**Where the tilt lives — `CardFullscreen.tsx`, not `CardInspector`'s drawer preview.** A tilt gesture inside a 200px-wide drawer is awkward on a thumb (80% of usage is mobile) — so `HoloTilt` was moved out of the drawer entirely into a new full-viewport overlay (`CardFullscreen.tsx`), opened by tapping the card in the drawer, closed by a "← Retour" button, sitting *on top of* the drawer (which stays open behind it, dimmed — quests/materials still one tap away on close). The drawer's own preview reverts to the plain, static `CardBase` (no `HoloTilt`) — same as the grid. Flip state is independent between the drawer and the fullscreen view (two separate `useState`, not shared): the drawer keeps its existing "Retourner" button; the fullscreen view adds a swipe gesture (left/right) on top of its own "Retourner" button, with the rotation modeled as an unbounded number (`rotation += ±180` per swipe/click, not a boolean) so consecutive same-direction swipes keep "spinning" rather than snapping back — the swipe's *direction* is felt in the animation, not just a generic toggle.
+
+**The core technique — a foil masked by a texture, not a flat wash.** The premium holographic look does *not* come from a rainbow gradient smeared flat over the card (that read as a garish "wash", user feedback) — it comes from a foil **clipped by a texture via `mask-image`**, so colour only appears through thousands of small shapes (sparkles, whorl ridges, tiled symbols). Each tier is two layers on a dedicated child/pseudo:
+- `::before` = the foil (rainbow, or grayscale metal for SSR) **masked by the tier's texture**, its position driven by the pointer (`--pointer-x`/`--pointer-y`, set inline by `HoloTilt`). Its opacity is gated by `--holo-interact` (`calc(peak * var(--holo-interact, 0))`): **0 at rest, 1 while tilting**. This is why the drawer's static preview (no `HoloTilt` mounted → var never set → 0) stays clean instead of showing the whole pattern flat — an earlier version showed every pattern at full opacity at rest and read as "n'importe quoi" (feedback).
+- `::after` = a narrow diagonal light band, masked by the *same* texture, looping on `holoSweep` (traverse ~3.5s, ~1.5s pause per 5s cycle). This is the "reveal at rest" the user liked: with no tilt, the sweep alone lights up the pattern as it passes.
+
+Shared CSS vars factor the structure (`--holo-mask` / `--holo-mask-size` / `--holo-clip`); only the foil *material* really differs per tier. `--pointer-x`/`--pointer-y` are registered via `@property` (typed `<length-percentage>`, `inherits: true`) — **required** so an animation can *interpolate* them (an unregistered custom property jumps instead of tweening); the reveal relies on this.
+
+**Per-rarity art direction — real code read from the reference repo, not guessed**, three tiers, three named treatments, distinguished by *which* physical material each imitates:
+
+- **SSR — "Reverse Holo"**: the *frame* is holographic, the illustration stays flat — `.richSatinSSR` clipped to the frame, foil masked by a **tiled type-symbol lattice** (`--type-pattern`, a per-type data-URI SVG `<pattern>` built in `CardBase.tsx` from `TYPE_SILHOUETTE_PATHS`). The foil itself is a grayscale metal gradient in `mix-blend-mode: hard-light` (not `color-dodge`, which blew out to flat white on the light frame — feedback: "augmenter l'intensité du métal"). Result: engraved silver type-symbols that catch a moving highlight. The frame's type-tint (26%) gives the colour the source card carries. (The single large type watermark was removed — feedback.)
+- **UR — "Cosmos/Galaxy Holo"**: art zone only. Rainbow foil (`mix-blend-mode: color-dodge`, `filter: saturate(1.4) brightness(1.15)`) masked by `glitter.webp` (a starfield of small 4-point sparkles) → coloured sparkles twinkling over the illustration, shifting colour with the pointer.
+- **LR — "Shiny Vault"**: whole card (no clip). Rainbow foil masked by `fingerprint.webp` (concentric whorl ridges) → rainbow reflections following the fingerprint, **plus `.lrStars`**: metallic rainbow stars (masked by `stars.webp`) on the art zone, **randomized per card** via `--lr-stars-pos` (a deterministic mask offset hashed from `card.id`, so no two LR cards share a star layout) and *always visible* (grid + rich + reveal + fullscreen). The stars use the **same** rainbow metal foil as UR (not the earlier flat gold — feedback). LR was chosen over Radiant/VSTAR after reading all three source techniques (Radiant is a different family; VSTAR needs precomputed art silhouettes we don't have).
+
+**Textures are procedural** (`scripts/dev-mock/generate-holo-textures.mjs`, `sharp` rasterizing SVG — never externally sourced, licence-safe): `glitter.webp`, `fingerprint.webp`, `stars.webp`, all white-on-transparent so they double as both a background *and* a `mask-image` (alpha channel). Earlier `ur-foil`/`lr-cosmos`/`crosshatch` textures were removed once superseded; the grid `.holoShimmer` was repointed onto `glitter`/`fingerprint` for grid↔rich consistency.
+
+**Reveal (`RevealOverlay`) — the "wow" moment.** The freshly-generated card renders with `richEffects` + a `revealHolo` class that (a) forces `--holo-interact: 1` so the foil shows without any tilt, and (b) animates `--pointer-x`/`--pointer-y` (`revealPointer`, diagonal glide) so the reflection *slides* across on its own — the card looks turned in the light. `HoloTilt` is deliberately **not** used here: the reveal card sits inside a face pre-rotated `rotateY(180deg)` for the flip, and a nested tilt transform would mirror the tilt direction. The aura glow around the skeleton fades in (`auraIntro`) and its breathing (`auraBreathe`) is phase-aligned to **start at the peak (1)**, matching the fade-in's end — so fade→pulse is seamless, no 1→0.4 jump (feedback: "impression de latence").
+
+**One bug worth remembering (WebGL spike era, still true)**: `THREE.Color`/`getComputedStyle`/`canvas.fillStyle` do **not** normalize `oklch()` to `rgb()` — all keep the original serialization; to read a CSS Color 4 value as sRGB you must *paint a pixel and read it back* (`canvas.getImageData`). The other implementation trap — a foil pseudo painted *under* the absolutely-positioned `.artImage` (invisible on the art zone) — is fixed by `z-index: 2` on the rich pseudos, lifting them above image and content.
+
+The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is active (`CardBase.tsx`: `(isHolo || isHoloSupreme) && !richEffects`) — it existed for the grid where no tilt input is available; the interactive shine replaces it rather than stacking (two colored blend-mode layers at once was an illegibility bug). `.lrStars` is the exception rendered in **both** grid and rich (`isHoloSupreme`), since the user asked for the stars everywhere.
 - **Progress bar:** 3px track at the card's bottom edge, `surface-raised` empty / `{type-color}` fill, `gold` fill on LR (`.progressHoloSupreme`).
 - **DECK scrim:** `surface-raised` at 75% opacity over the whole card — a "milky frost" rather than a darkening overlay, consistent with a light ground.
 - **Mobile size:** fills width minus padding, `max-width: 320px`. **Desktop:** fixed width in grid contexts, expanded in `CardInspector`.
@@ -243,7 +278,7 @@ The core unit; every other component serves it or references it.
 - **Do** use Chakra Petch for card names, screen titles, and short labels; Onest for all prose.
 - **Do** render the CardInspector verso with the active theme's `surface`/`ink` tokens, same as every other surface — fixed in [issue #55](https://github.com/ouro84/atrium/issues/55).
 - **Do** ensure touch targets ≥ 44px — 80% of usage is mobile, one-handed (per `PRODUCT.md`).
-- **Do** respect `prefers-reduced-motion` on every animation — crossfade or instant alternative, already implemented for the Holo shimmer, the Holo Suprême parallax tilt (aura kept, tilt removed), card hover, and skeleton pulse.
+- **Do** respect `prefers-reduced-motion` on every animation — crossfade or instant alternative, already implemented for the Holo/Holo Suprême foil sweep (frozen mid-sweep, not a flat wash), card hover, and skeleton pulse.
 - **Do** compute card progression at render time from `quests` — never store `current_progression`.
 - **Do** treat the dual-theme table in §2 as the normative dark spec if a toggle is ever built — don't re-derive dark values from scratch.
 
