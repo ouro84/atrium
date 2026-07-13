@@ -418,6 +418,43 @@ describe('CardBase — flash d\'évolution au changement de stade (issue #109)',
   });
 });
 
+describe('CardBase — titre du projet (origin_title, issue #133)', () => {
+  it('affiche origin_title sous le nom quand présent', () => {
+    const { container } = render(
+      <CardBase card={makeCard({ origin_title: 'Monter une cuisine IKEA' })} questsCompleted={0} questsTotal={3} stage="base" />
+    );
+    expect(container.querySelector('[class*="cardOrigin"]')).toHaveTextContent('Monter une cuisine IKEA');
+  });
+
+  it('n\'affiche rien quand origin_title est null (carte pré-migration)', () => {
+    const { container } = render(
+      <CardBase card={makeCard({ origin_title: null })} questsCompleted={0} questsTotal={3} stage="base" />
+    );
+    expect(container.querySelector('[class*="cardOrigin"]')).not.toBeInTheDocument();
+  });
+
+  it('n\'affiche rien quand origin_title est absent (undefined)', () => {
+    const { container } = render(
+      <CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" />
+    );
+    expect(container.querySelector('[class*="cardOrigin"]')).not.toBeInTheDocument();
+  });
+});
+
+describe('CardBase — troncature du lore selon le contexte (issue #133)', () => {
+  it('grille (richEffects absent) → lore clampé à 3 lignes, comme avant', () => {
+    render(<CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" />);
+    const article = screen.getByRole('article', { hidden: true });
+    expect(article.style.getPropertyValue('--lore-lines')).toBe('3');
+  });
+
+  it('rendu enrichi (CardInspector/CardFullscreen, richEffects=true) → lore clampé à 2 lignes', () => {
+    render(<CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" richEffects />);
+    const article = screen.getByRole('article', { hidden: true });
+    expect(article.style.getPropertyValue('--lore-lines')).toBe('2');
+  });
+});
+
 describe('CardBaseSkeleton — état loading', () => {
   it('C-14 : role=status + libellé de chargement', () => {
     render(<CardBaseSkeleton />);

@@ -37,7 +37,13 @@ function makeCard(overrides: Partial<Card> & Pick<Card, 'id' | 'type' | 'rarity'
 
 const FIXTURES: Fixture[] = [
   {
-    card: makeCard({ id: 'lab-metal', type: 'METAL', rarity: 'SR', name_base: 'Metallum Lorem' }),
+    card: makeCard({
+      id: 'lab-metal',
+      type: 'METAL',
+      rarity: 'SR',
+      name_base: 'Metallum Lorem',
+      origin_title: 'Réviser la vidange de la voiture',
+    }),
     questsCompleted: 2,
     questsTotal: 6,
   },
@@ -49,6 +55,7 @@ const FIXTURES: Fixture[] = [
       name_base: 'Terra Ipsum',
       name_nv1: 'Terra Ipsum Nv1',
       lore_nv1: LORE_B,
+      origin_title: 'Monter une bibliothèque IKEA Billy dans le salon',
     }),
     questsCompleted: 5,
     questsTotal: 9,
@@ -61,6 +68,7 @@ const FIXTURES: Fixture[] = [
       name_base: 'Herba Lorem',
       name_nv1: 'Herba Lorem Nv1',
       lore_nv1: LORE_B,
+      // Pas de origin_title : simule une carte créée avant la migration.
     }),
     questsCompleted: 6,
     questsTotal: 10,
@@ -75,6 +83,7 @@ const FIXTURES: Fixture[] = [
       lore_nv1: LORE_B,
       name_nv2: 'Ignis Dolor Nv2',
       lore_nv2: LORE_C,
+      origin_title: 'Refaire le potager du fond de jardin',
     }),
     questsCompleted: 10,
     questsTotal: 12,
@@ -87,6 +96,7 @@ const FIXTURES: Fixture[] = [
       name_base: 'Aqua Sit',
       name_nv1: 'Aqua Sit Nv1',
       lore_nv1: LORE_B,
+      origin_title: 'Nettoyer le filtre de la piscine',
     }),
     questsCompleted: 4,
     questsTotal: 8,
@@ -101,6 +111,7 @@ const FIXTURES: Fixture[] = [
       lore_nv1: LORE_B,
       name_nv2: 'Fulgur Amet Nv2',
       lore_nv2: LORE_C,
+      origin_title: 'Refaire toute l\'installation électrique du garage',
     }),
     questsCompleted: 12,
     questsTotal: 12,

@@ -729,6 +729,25 @@
   margin: 0;
 }
 
+/* ── Titre du projet d'origine (issue #133) ──────────────────────────────── */
+/* Repère de contexte, subordonné au nom (~60% de sa taille), jamais la couleur
+   du type (Type Ownership Rule) — un second titre concurrencerait le nom du
+   monstre, ici on veut juste ne pas perdre le fil du projet réel en grille. */
+
+.cardOrigin {
+  font-family: var(--font-body);
+  font-size: 0.45rem;
+  font-weight: 400;
+  font-style: italic;
+  line-height: 1.2;
+  color: oklch(0.48 0.010 278); /* muted */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin: 0;
+}
+
 /* ── Lore ─────────────────────────────────────────────────────────────────── */
 
 .cardLore {
@@ -739,7 +758,10 @@
   color: oklch(0.48 0.010 278); /* muted */
   overflow: hidden;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  /* --lore-lines (issue #133) : 3 en grille, 2 en rendu enrichi (posé par
+     CardBase depuis richEffects) — le sous-titre origin_title fait déborder
+     le tiroir CardInspector/CardFullscreen à 3 lignes. */
+  -webkit-line-clamp: var(--lore-lines, 3);
   -webkit-box-orient: vertical;
   flex: none;
   min-height: 0;

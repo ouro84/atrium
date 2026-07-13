@@ -111,6 +111,7 @@ interface CardStyle extends CSSProperties {
   '--progress-scale'?: string;
   '--type-pattern'?: string;
   '--lr-stars-pos'?: string;
+  '--lore-lines'?: number;
 }
 
 // Décalage déterministe du masque d'étoiles LR, dérivé de l'id de carte : chaque
@@ -195,6 +196,10 @@ export function CardBase({
     ...(card.rarity === 'SSR' ? { '--type-pattern': buildTypePatternUri(card.type) } : {}),
     // Décalage aléatoire (déterministe) des étoiles LR — consommé par .lrStars.
     ...(card.rarity === 'LR' ? { '--lr-stars-pos': starsOffset(card.id) } : {}),
+    // Grille (richEffects=false) : lore 3 lignes, inchangé. Rendu enrichi
+    // (CardInspector/CardFullscreen, richEffects=true) : clampé à 2 lignes —
+    // le sous-titre origin_title (issue #133) fait déborder le tiroir à 3.
+    '--lore-lines': richEffects ? 2 : 3,
   };
 
   const imageUrl = getStageImageUrl(card, stage);
@@ -314,6 +319,13 @@ export function CardBase({
 
         {/* Name (stage-conditional) */}
         <h2 className={styles.cardName} title={name}>{name}</h2>
+
+        {/* Titre du projet réel — repère pour ne pas perdre le fil entre le nom
+            fantaisiste et le projet d'origine (issue #133). Absent sur les
+            cartes créées avant la migration origin_title, pas de placeholder. */}
+        {card.origin_title != null && (
+          <p className={styles.cardOrigin} title={card.origin_title}>{card.origin_title}</p>
+        )}
 
         {/* Lore (stage-conditional, 3 lines max) */}
         <p className={styles.cardLore}>{lore}</p>
