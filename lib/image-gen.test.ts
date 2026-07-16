@@ -84,6 +84,15 @@ describe('generateCardImage — succès direct', () => {
     expect(body.width).toBe(CARD_ART_WIDTH);
     expect(body.height).toBe(CARD_ART_HEIGHT);
   });
+
+  it('le prompt envoyé inclut une consigne de marge/headroom (évite les têtes coupées au crop)', async () => {
+    fetchMock.mockResolvedValueOnce(CF_OK);
+
+    await generateCardImage('a red birdhouse');
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(body.prompt).toContain('headroom');
+  });
 });
 
 describe('generateCardImage — bascule immédiate (quota/404/503)', () => {

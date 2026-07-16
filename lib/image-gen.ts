@@ -18,10 +18,15 @@ type ProviderOutcome =
 
 // RG-13 : suffixe de style fixe, appliqué ici (pas dans buildPrompt de
 // lib/gemini.ts, qui ne gère que le prompt "métier", pas le rendu visuel final).
+// "generous headroom"/"never touching the frame edges" : filet de sécurité
+// contre les têtes coupées au crop serveur (normalizeToCardArt) — ajouté en
+// complément du fix de modèle Cloudflare, cf.
+// docs/superpowers/specs/2026-07-16-cadrage-illustrations-design.md.
 const STYLE_SUFFIX =
   ', creature monster design, single fantastical beast, clear body silhouette with limbs and head, ' +
   'Pokemon-style monster illustration, dynamic pose, vibrant digital painting, trading card art, ' +
-  'dramatic lighting, detailed textures, centered composition, plain simple background';
+  'dramatic lighting, detailed textures, centered composition, full-body shot with generous headroom ' +
+  'above the head, subject never touching the frame edges, plain simple background';
 
 // Ratio exact de .artZone (CardBase.module.css) : carte en aspect-ratio 5/7,
 // artZone = flex 0 0 50% de la hauteur → 5 / (7 × 0.5) = 10/7 ≈ 1.4286
