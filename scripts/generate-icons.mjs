@@ -64,13 +64,19 @@ async function main() {
     .png()
     .toFile('app/apple-icon.png');
 
+  // Fond plein obligatoire (pas de transparence) : Android remplit les zones
+  // transparentes d'une icône "any" en noir au splash screen du WebAPK installé,
+  // même quand une icône maskable séparée existe (bug/comportement connu, voir
+  // GoogleChromeLabs/bubblewrap#112) — reproduit sur Android+Chrome, hors dark mode.
   await sharp(primaryBuffer)
-    .resize(192, 192, { fit: 'contain', background: TRANSPARENT_BG })
+    .resize(192, 192, { fit: 'contain', background: VOID_BG })
+    .flatten({ background: VOID_BG })
     .png()
     .toFile('public/icons/icon-192.png');
 
   await sharp(primaryBuffer)
-    .resize(512, 512, { fit: 'contain', background: TRANSPARENT_BG })
+    .resize(512, 512, { fit: 'contain', background: VOID_BG })
+    .flatten({ background: VOID_BG })
     .png()
     .toFile('public/icons/icon-512.png');
 
