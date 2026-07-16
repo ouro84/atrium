@@ -231,17 +231,18 @@ export async function deleteCard(cardId: string): Promise<{ error?: string }> {
     .from('cards')
     .delete({ count: 'exact' })
     .eq('id', cardId)
-    .eq('status', 'DECK'); // RG-06 : suppression DECK uniquement
+    .in('status', ['DECK', 'ARCHIVED']); // RG-06 : suppression Réserve + Panthéon, jamais en Exposition
 
   if (error) {
     console.error('[deleteCard]', error);
     return { error: 'Erreur base de données' };
   }
   if (count === null || count === 0) {
-    return { error: 'Carte introuvable ou non supprimable depuis la Réserve.' };
+    return { error: 'Carte introuvable ou non supprimable.' };
   }
 
   revalidatePath('/reserve');
+  revalidatePath('/pantheon');
   return {};
 }
 

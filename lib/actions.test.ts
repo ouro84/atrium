@@ -350,8 +350,8 @@ describe('toggleQuestStep (sous-étapes — RG-07, issue #23)', () => {
   });
 });
 
-describe('deleteCard — RG-06 (suppression DECK uniquement)', () => {
-  it('I-11 : carte DECK supprimée (count>0) → succès, revalide /reserve', async () => {
+describe('deleteCard — RG-06 (suppression depuis Réserve ou Panthéon)', () => {
+  it('I-11 : carte DECK supprimée (count>0) → succès, revalide /reserve et /pantheon', async () => {
     const client = makeSupabase({
       user: USER,
       responses: [{ error: null, count: 1 }],
@@ -362,26 +362,38 @@ describe('deleteCard — RG-06 (suppression DECK uniquement)', () => {
 
     expect(res).toEqual({});
     expect(client._builder.delete).toHaveBeenCalledWith({ count: 'exact' });
-    expect(client._builder.eq).toHaveBeenCalledWith('status', 'DECK');
+    expect(client._builder.in).toHaveBeenCalledWith('status', ['DECK', 'ARCHIVED']);
     expect(revalidatePath).toHaveBeenCalledWith('/reserve');
+    expect(revalidatePath).toHaveBeenCalledWith('/pantheon');
   });
 
-  it('I-12a : carte non DECK / inexistante (count=0) → message non supprimable', async () => {
+  it('I-11b : carte ARCHIVED supprimée (count>0) → succès (nouveau, Panthéon)', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [{ error: null, count: 1 }],
+    });
+    useSupabase(client);
+
+    const res = await deleteCard('card-2');
+
+    expect(res).toEqual({});
+    expect(client._builder.in).toHaveBeenCalledWith('status', ['DECK', 'ARCHIVED']);
+  });
+
+  it('I-12a : carte HAND / inexistante (count=0) → message non supprimable', async () => {
     const client = makeSupabase({ user: USER, responses: [{ error: null, count: 0 }] });
     useSupabase(client);
 
     const res = await deleteCard('card-1');
 
-    expect(res.error).toBe('Carte introuvable ou non supprimable depuis la Réserve.');
+    expect(res.error).toBe('Carte introuvable ou non supprimable.');
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('I-12b : count null → message non supprimable', async () => {
     const client = makeSupabase({ user: USER, responses: [{ error: null, count: null }] });
     useSupabase(client);
-    expect((await deleteCard('card-1')).error).toBe(
-      'Carte introuvable ou non supprimable depuis la Réserve.'
-    );
+    expect((await deleteCard('card-1')).error).toBe('Carte introuvable ou non supprimable.');
   });
 
   it('I-12c : erreur DB → « Erreur base de données »', async () => {
