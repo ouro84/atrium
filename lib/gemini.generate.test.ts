@@ -60,7 +60,7 @@ describe('generateCard — retry (modèle unique)', () => {
   it('I-20 : 1er appel échoue (transitoire), 2e réussit → 2 tentatives même modèle', async () => {
     generateContent.mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce(ok());
 
-    const p = generateCard('t', 'c');
+    const p = generateCard('t', 'c', 'FIRE');
     await vi.runAllTimersAsync();
 
     await expect(p).resolves.toMatchObject({ card: { rarity: 'SSR' } });
@@ -72,7 +72,7 @@ describe('generateCard — retry (modèle unique)', () => {
   it('I-21 : les 2 tentatives échouent → erreur propagée', async () => {
     generateContent.mockRejectedValue(new Error('down'));
 
-    const p = generateCard('t', 'c');
+    const p = generateCard('t', 'c', 'FIRE');
     const assertion = expect(p).rejects.toThrow('down');
     await vi.runAllTimersAsync();
     await assertion;
@@ -83,7 +83,7 @@ describe('generateCard — retry (modèle unique)', () => {
   it('I-22 : réponse vide → « empty response » après retry', async () => {
     generateContent.mockResolvedValue({ text: '' });
 
-    const p = generateCard('t', 'c');
+    const p = generateCard('t', 'c', 'FIRE');
     const assertion = expect(p).rejects.toThrow('Gemini returned empty response');
     await vi.runAllTimersAsync();
     await assertion;
@@ -94,7 +94,7 @@ describe('generateCard — retry (modèle unique)', () => {
   it('I-23 : JSON malformé au 1er appel → retry → 2e appel valide', async () => {
     generateContent.mockResolvedValueOnce({ text: '{bad json' }).mockResolvedValueOnce(ok());
 
-    const p = generateCard('t', 'c');
+    const p = generateCard('t', 'c', 'FIRE');
     await vi.runAllTimersAsync();
 
     await expect(p).resolves.toMatchObject({ card: { type: 'FIRE' } });
@@ -104,7 +104,7 @@ describe('generateCard — retry (modèle unique)', () => {
   it('I-24 : réponse invalide (validation) → « failed validation »', async () => {
     generateContent.mockResolvedValue({ text: JSON.stringify({ card: {}, quests: [], materials: [] }) });
 
-    const p = generateCard('t', 'c');
+    const p = generateCard('t', 'c', 'FIRE');
     const assertion = expect(p).rejects.toThrow('Gemini response failed validation');
     await vi.runAllTimersAsync();
     await assertion;
@@ -118,7 +118,7 @@ describe('generateCard — modèle par défaut', () => {
   it('I-26 : premier modèle du défaut = le plus récent gemini-3.5-flash (jamais gemini-2.0-flash)', async () => {
     generateContent.mockResolvedValueOnce(ok());
 
-    await generateCard('t', 'c');
+    await generateCard('t', 'c', 'FIRE');
 
     expect(modelOfCall(0)).toBe('gemini-3.5-flash');
     expect(generateContent).not.toHaveBeenCalledWith(
@@ -136,7 +136,7 @@ describe('generateCard — fallback multi-modèles', () => {
   it('I-27 : quota 429 sur model-a → bascule immédiate sur model-b (pas de retry)', async () => {
     generateContent.mockRejectedValueOnce(quotaError()).mockResolvedValueOnce(ok());
 
-    await expect(generateCard('t', 'c')).resolves.toMatchObject({ card: { rarity: 'SSR' } });
+    await expect(generateCard('t', 'c', 'FIRE')).resolves.toMatchObject({ card: { rarity: 'SSR' } });
 
     expect(generateContent).toHaveBeenCalledTimes(2);
     expect(modelOfCall(0)).toBe('model-a');
@@ -146,7 +146,7 @@ describe('generateCard — fallback multi-modèles', () => {
   it('I-28 : modèle absent 404 → bascule sur le suivant', async () => {
     generateContent.mockRejectedValueOnce(notFoundError()).mockResolvedValueOnce(ok());
 
-    await expect(generateCard('t', 'c')).resolves.toBeTruthy();
+    await expect(generateCard('t', 'c', 'FIRE')).resolves.toBeTruthy();
     expect(modelOfCall(0)).toBe('model-a');
     expect(lastModelOf()).toBe('model-b');
   });
@@ -154,7 +154,7 @@ describe('generateCard — fallback multi-modèles', () => {
   it('I-30 : modèle surchargé 503 UNAVAILABLE → bascule immédiate (pas de retry)', async () => {
     generateContent.mockRejectedValueOnce(unavailableError()).mockResolvedValueOnce(ok());
 
-    await expect(generateCard('t', 'c')).resolves.toBeTruthy();
+    await expect(generateCard('t', 'c', 'FIRE')).resolves.toBeTruthy();
     expect(generateContent).toHaveBeenCalledTimes(2); // pas de retry sur model-a
     expect(modelOfCall(0)).toBe('model-a');
     expect(modelOfCall(1)).toBe('model-b');
@@ -163,7 +163,7 @@ describe('generateCard — fallback multi-modèles', () => {
   it('I-29 : tous les modèles en quota → échec après avoir tout tenté', async () => {
     generateContent.mockRejectedValue(quotaError());
 
-    await expect(generateCard('t', 'c')).rejects.toThrow(/RESOURCE_EXHAUSTED|quota/);
+    await expect(generateCard('t', 'c', 'FIRE')).rejects.toThrow(/RESOURCE_EXHAUSTED|quota/);
     // 2 modèles, bascule immédiate sur quota → 1 appel par modèle
     expect(generateContent).toHaveBeenCalledTimes(2);
   });
@@ -175,7 +175,7 @@ describe('generateCard — modelsOverride (issue #58)', () => {
     process.env.GEMINI_MODELS = 'model-a,model-b';
     generateContent.mockResolvedValueOnce(ok());
 
-    await generateCard('t', 'c', undefined, ['gemini-3.1-flash-lite']);
+    await generateCard('t', 'c', 'FIRE', undefined, ['gemini-3.1-flash-lite']);
 
     expect(modelOfCall(0)).toBe('gemini-3.1-flash-lite');
     expect(generateContent).toHaveBeenCalledTimes(1);
@@ -184,7 +184,7 @@ describe('generateCard — modelsOverride (issue #58)', () => {
   it('I-32 : modelsOverride vide → retombe sur la résolution normale', async () => {
     generateContent.mockResolvedValueOnce(ok());
 
-    await generateCard('t', 'c', undefined, []);
+    await generateCard('t', 'c', 'FIRE', undefined, []);
 
     expect(modelOfCall(0)).toBe('gemini-3.5-flash');
   });
