@@ -81,9 +81,14 @@ async function main() {
     .toFile('public/icons/icon-512.png');
 
   // Maskable : logo dans une zone de sécurité de 80% (410px), fond plein sur 512.
+  // `background` sur resize/extend ne remplit que les marges de letterbox ajoutées par
+  // l'opération, jamais la transparence propre au SVG source (tout l'espace autour du
+  // tracé) — sans `.flatten()`, ~49% du canvas restait transparent malgré le fond
+  // "plein" apparent, rendu noir par Android au splash/install (issue #135, suite).
   await sharp(primaryBuffer)
     .resize(410, 410, { fit: 'contain', background: VOID_BG })
     .extend({ top: 51, bottom: 51, left: 51, right: 51, background: VOID_BG })
+    .flatten({ background: VOID_BG })
     .png()
     .toFile('public/icons/icon-maskable-512.png');
 
