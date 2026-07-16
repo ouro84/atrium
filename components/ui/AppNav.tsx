@@ -33,10 +33,13 @@ export function AppNav({ email, firstName, lastName }: AppNavProps) {
         className="mx-auto flex max-w-page items-center justify-between px-4 py-3 sm:px-6 lg:px-10"
         aria-label="Navigation principale"
       >
-        <span className="flex items-center gap-2 font-display text-sm font-semibold tracking-widest text-primary uppercase">
+        <Link
+          href="/exposition"
+          className="flex items-center gap-2 font-display text-sm font-semibold tracking-widest text-primary uppercase"
+        >
           <Logo size={20} />
           Atrium
-        </span>
+        </Link>
 
         <ul className="hidden items-center gap-1 md:flex" role="list">
           {NAV_ITEMS.map(({ href, label }) => {
