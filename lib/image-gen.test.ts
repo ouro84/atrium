@@ -72,6 +72,26 @@ describe('generateCardImage — succès direct', () => {
     }
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toContain('api.cloudflare.com');
+    expect(fetchMock.mock.calls[0][0]).toContain('flux-2-klein-4b');
+  });
+
+  it('Cloudflare reçoit width/height (issue têtes coupées : plus de carré natif forcé)', async () => {
+    fetchMock.mockResolvedValueOnce(CF_OK);
+
+    await generateCardImage('a red birdhouse');
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(body.width).toBe(CARD_ART_WIDTH);
+    expect(body.height).toBe(CARD_ART_HEIGHT);
+  });
+
+  it('le prompt envoyé inclut une consigne de marge/headroom (évite les têtes coupées au crop)', async () => {
+    fetchMock.mockResolvedValueOnce(CF_OK);
+
+    await generateCardImage('a red birdhouse');
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(body.prompt).toContain('headroom');
   });
 });
 

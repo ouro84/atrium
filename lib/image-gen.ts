@@ -18,24 +18,32 @@ type ProviderOutcome =
 
 // RG-13 : suffixe de style fixe, appliqué ici (pas dans buildPrompt de
 // lib/gemini.ts, qui ne gère que le prompt "métier", pas le rendu visuel final).
+// "generous headroom"/"never touching the frame edges" : filet de sécurité
+// contre les têtes coupées au crop serveur (normalizeToCardArt) — ajouté en
+// complément du fix de modèle Cloudflare, cf.
+// docs/superpowers/specs/2026-07-16-cadrage-illustrations-design.md.
 const STYLE_SUFFIX =
   ', creature monster design, single fantastical beast, clear body silhouette with limbs and head, ' +
   'Pokemon-style monster illustration, dynamic pose, vibrant digital painting, trading card art, ' +
-  'dramatic lighting, detailed textures, centered composition, plain simple background';
+  'dramatic lighting, detailed textures, centered composition, full-body shot with generous headroom ' +
+  'above the head, subject never touching the frame edges, plain simple background';
 
 // Ratio exact de .artZone (CardBase.module.css) : carte en aspect-ratio 5/7,
 // artZone = flex 0 0 50% de la hauteur → 5 / (7 × 0.5) = 10/7 ≈ 1.4286
-// (paysage). Demander ce ratio en sortie évite le bug des bandes verticales
-// (issue #<image-format>) : Cloudflare (flux-1-schnell) n'expose AUCUN
-// paramètre width/height (juste prompt/steps, cf. doc Cloudflare Workers AI)
-// et renvoie un carré natif ; HF/Pollinations honorent WIDTH/HEIGHT mais pas
-// forcément exactement. Avec l'ancien portrait 768×1024 (3:4), object-fit:
-// cover sur artZone (paysage) ne recadrait JAMAIS horizontalement (scaleX >
-// scaleY dans ce sens de désaccord) — toute marge de fond laissée par le
-// modèle sur les côtés de son sujet centré restait donc visible telle quelle.
+// (paysage). Demander ce ratio en sortie évite le bug des bandes verticales :
+// avec l'ancien portrait 768×1024 (3:4) demandé à HF/Pollinations, object-fit:
+// cover sur artZone (paysage) ne recadrait JAMAIS horizontalement (désaccord
+// d'orientation) — toute marge de fond laissée par le modèle sur les côtés
+// de son sujet centré restait donc visible telle quelle.
+// Cloudflare utilisait `flux-1-schnell` (aucun paramètre width/height, carré
+// natif forcé, ~25% de hauteur retirée par normalizeToCardArt — cause
+// principale des têtes coupées, cf. docs/superpowers/specs/2026-07-16-cadrage-illustrations-design.md)
+// jusqu'à son remplacement par `flux-2-klein-4b` (GA janvier 2026), qui
+// honore width/height nativement comme HF/Pollinations.
 // `normalizeToCardArt` (plus bas) recadre TOUJOURS le résultat final à ce
 // ratio via sharp, quel que soit le provider — source de vérité unique,
-// plus robuste qu'un simple ajustement de WIDTH/HEIGHT par provider.
+// filet de sécurité si un provider n'honore pas exactement les dimensions
+// demandées (jamais le seul rempart depuis ce fix).
 export const CARD_ART_WIDTH = 1024;
 export const CARD_ART_HEIGHT = 720;
 const WIDTH = CARD_ART_WIDTH;
@@ -69,11 +77,11 @@ async function callCloudflare(prompt: string): Promise<ProviderOutcome> {
   }
   try {
     const res = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/black-forest-labs/flux-2-klein-4b`,
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: prompt.slice(0, 2048), steps: 4 }),
+        body: JSON.stringify({ prompt: prompt.slice(0, 2048), width: WIDTH, height: HEIGHT }),
       }
     );
     const body = (await res.json().catch(() => null)) as CloudflareResponse | null;
