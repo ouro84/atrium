@@ -8,13 +8,15 @@ import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/lib/reserve-actions', () => ({ exposeCardAction: vi.fn(), deleteCardAction: vi.fn() }));
+vi.mock('@/lib/reserve-actions', () => ({ exposeCardAction: vi.fn() }));
+vi.mock('@/lib/card-actions', () => ({ deleteCardAction: vi.fn() }));
 vi.mock('./useCardImagePoll', () => ({
   useCardImagePoll: () => ({ ready: true, card: null, skip: vi.fn() }),
 }));
 
 import { ReserveClient } from './ReserveClient';
 import { exposeCardAction } from '@/lib/reserve-actions';
+import { deleteCardAction } from '@/lib/card-actions';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { Card } from '@/types';
 
@@ -128,5 +130,44 @@ describe('ReserveClient', () => {
 
     expect(screen.getByRole('heading', { name: 'Bricolage' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Jardinage' })).toBeInTheDocument();
+  });
+
+  it('clic sur Supprimer ouvre une confirmation, n\'appelle pas deleteCardAction avant confirmation', async () => {
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(deleteCardAction).not.toHaveBeenCalled();
+  });
+
+  it('confirmer la suppression appelle deleteCardAction', async () => {
+    (deleteCardAction as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement' }));
+
+    expect(deleteCardAction).toHaveBeenCalledWith('c1');
+  });
+
+  it('annuler la confirmation ne supprime rien', async () => {
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(deleteCardAction).not.toHaveBeenCalled();
+  });
+
+  it('échec de suppression → toast d\'erreur affiché', async () => {
+    (deleteCardAction as ReturnType<typeof vi.fn>).mockResolvedValue({ error: 'Erreur base de données' });
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Erreur base de données');
   });
 });
