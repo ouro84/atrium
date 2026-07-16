@@ -33,8 +33,12 @@ export const metadata: Metadata = {
 };
 
 // Doit rester en synchronisation avec theme_color dans app/manifest.ts.
+// colorScheme force le meta natif <meta name="color-scheme"> dans le <head> HTML
+// (disponible dès le parsing, avant tout CSS) — sans lui, le splash natif PWA se base
+// sur le thème sombre du système et ignore le fond clair de l'app (issue écran noir).
 export const viewport: Viewport = {
   themeColor: '#4436c5',
+  colorScheme: 'light',
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
