@@ -27,7 +27,7 @@ export async function createCardRecord(
 ): Promise<CreateCardResult> {
   let generated;
   try {
-    generated = await generateCard(title, category, opts, modelsOverride);
+    generated = await generateCard(title, category, element, opts, modelsOverride);
   } catch (err) {
     console.error('[card-creation] LLM error:', err);
     return { error: 'Génération échouée après 2 tentatives. Réessaie dans quelques secondes.', step: 'llm' };

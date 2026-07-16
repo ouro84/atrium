@@ -182,29 +182,29 @@ describe('validateGeneratedCard', () => {
 
 describe('buildPrompt (steps hint — issue #23)', () => {
   it('mentionne toujours la décomposition en sous-étapes (steps)', () => {
-    expect(buildPrompt('X', 'Y')).toContain('steps');
+    expect(buildPrompt('X', 'Y', 'FIRE')).toContain('steps');
   });
 });
 
 describe('buildPrompt (qualité créative & calibration — issue #21)', () => {
   it('donne des ancres concrètes de calibration de rareté (RG-04a)', () => {
-    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    const p = buildPrompt('Etagère à épices', 'Bricolage', 'FIRE');
     expect(p).toContain('changer une ampoule');
     expect(p).toContain("poser de l'enduit");
   });
 
   it('rappelle que la granularité des quêtes est indépendante de la rareté (RG-04b)', () => {
-    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    const p = buildPrompt('Etagère à épices', 'Bricolage', 'FIRE');
     expect(p).toContain('INDÉPENDAMMENT de la rareté');
   });
 
   it('interdit les noms génériques sans lien avec le projet', () => {
-    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    const p = buildPrompt('Etagère à épices', 'Bricolage', 'FIRE');
     expect(p).toContain('noms génériques passe-partout');
   });
 
   it("demande d'omettre nv1/nv2 si < 4 quêtes, jamais null (fix mismatch schéma)", () => {
-    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    const p = buildPrompt('Etagère à épices', 'Bricolage', 'FIRE');
     expect(p).toContain('omets name_nv1');
     expect(p.toLowerCase()).not.toContain('null');
   });
@@ -219,7 +219,7 @@ describe('buildPrompt (seuil d\'omission nv2 distinct de nv1 — issue #89)', ()
   // gaspillant tokens + génération d'image pour un stade inatteignable sur
   // tout projet de 4 à 9 quêtes.
   it('donne un seuil d\'omission de nv2 différent (10) de celui de nv1 (4)', () => {
-    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    const p = buildPrompt('Etagère à épices', 'Bricolage', 'FIRE');
     expect(p).toContain('omets name_nv2/lore_nv2');
     // Les deux seuils numériques doivent apparaître, et être différents.
     expect(p).toMatch(/\b4\b/);
@@ -227,7 +227,7 @@ describe('buildPrompt (seuil d\'omission nv2 distinct de nv1 — issue #89)', ()
   });
 
   it('précise que les prompts d\'image suivent la même règle par palier que les noms/lores', () => {
-    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    const p = buildPrompt('Etagère à épices', 'Bricolage', 'FIRE');
     expect(p).toContain('même règle d\'omission par palier');
   });
 });
@@ -277,42 +277,42 @@ describe('applyOverrides (forçage utilisateur — issue #20)', () => {
 
 describe('buildPrompt (hints — issue #20)', () => {
   it('inclut le commentaire quand fourni', () => {
-    const p = buildPrompt('Etagère', 'Bricolage', { comment: 'cuisine 12m²' });
+    const p = buildPrompt('Etagère', 'Bricolage', 'FIRE', { comment: 'cuisine 12m²' });
     expect(p).toContain('cuisine 12m²');
   });
 
   it('inclut le hint de rareté quand fournie', () => {
-    expect(buildPrompt('X', 'Y', { rarity: 'UR' })).toContain('UR');
+    expect(buildPrompt('X', 'Y', 'FIRE', { rarity: 'UR' })).toContain('UR');
   });
 
   it('inclut le hint de durée quand fournie', () => {
-    expect(buildPrompt('X', 'Y', { durationHours: 5 })).toContain('5 h');
+    expect(buildPrompt('X', 'Y', 'FIRE', { durationHours: 5 })).toContain('5 h');
   });
 
   it('aucun bloc contraintes sans opts', () => {
-    expect(buildPrompt('X', 'Y')).not.toContain('Contraintes utilisateur');
+    expect(buildPrompt('X', 'Y', 'FIRE')).not.toContain('Contraintes utilisateur');
   });
 
   it('ignore un commentaire vide/espaces', () => {
-    expect(buildPrompt('X', 'Y', { comment: '   ' })).not.toContain('Contraintes utilisateur');
+    expect(buildPrompt('X', 'Y', 'FIRE', { comment: '   ' })).not.toContain('Contraintes utilisateur');
   });
 });
 
 describe('buildPrompt (calibrage des paliers de quêtes — issue #108)', () => {
   it('donne des paliers de granularité explicites (simple/modéré/complexe)', () => {
-    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    const p = buildPrompt('Etagère à épices', 'Bricolage', 'FIRE');
     expect(p).toContain('3 à 5 quêtes');
     expect(p).toContain('6 à 9');
     expect(p).toContain('10 à 15');
   });
 
   it('demande explicitement le nombre minimal de quêtes (anti-remplissage)', () => {
-    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    const p = buildPrompt('Etagère à épices', 'Bricolage', 'FIRE');
     expect(p).toContain('nombre MINIMAL de quêtes');
   });
 
   it('ne touche pas au rappel d\'indépendance rareté/granularité (RG-04b, non-régression)', () => {
-    const p = buildPrompt('Etagère à épices', 'Bricolage');
+    const p = buildPrompt('Etagère à épices', 'Bricolage', 'FIRE');
     expect(p).toContain('INDÉPENDAMMENT de la rareté');
   });
 });

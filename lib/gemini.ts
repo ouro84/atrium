@@ -1,7 +1,7 @@
 // lib/gemini.ts
 import { GoogleGenAI } from '@google/genai';
 import { STAGE_UNLOCK_THRESHOLDS } from '@/lib/card-evolution';
-import type { Card, CardRarity, Quest, QuestStep, Material } from '@/types';
+import type { Card, CardRarity, CardType, Quest, QuestStep, Material } from '@/types';
 
 export type GeneratedCard = {
   card: Omit<Card, 'id' | 'user_id' | 'status' | 'type'>;
@@ -68,6 +68,35 @@ function shouldSwitchModel(err: unknown): boolean {
   const msg = typeof e?.message === 'string' ? e.message : '';
   return /RESOURCE_EXHAUSTED|quota|\b429\b|NOT_FOUND|not found|\b404\b|\b503\b|UNAVAILABLE/i.test(msg);
 }
+
+// Archétypes de créature suggérés par élément (RG-04c : le type est déjà résolu
+// depuis la catégorie AVANT l'appel LLM, cf. app/api/generate/route.ts). Sans
+// cette contrainte, buildPrompt laissait le LLM choisir librement une espèce
+// (poisson/reptile/oiseau/insecte/mammifère...) indépendamment de l'élément —
+// observé en usage réel : le LLM convergeait très majoritairement vers
+// "insecte" (~3 cartes sur 4) quel que soit l'élément, et l'espèce choisie
+// n'avait aucun lien visuel avec Feu/Eau/Foudre/Terre/Plante/Métal (contraire
+// à l'esprit Pokémon où le type EST l'identité visuelle du monstre — un
+// Pokémon Roche n'est jamais un insecte). Chaque liste ci-dessous couvre 5
+// archétypes variés et cohérents avec l'élément ; l'insecte n'apparaît que
+// dans 2 listes (Plante, Terre) comme UNE option parmi 5, jamais par défaut.
+const ELEMENT_ARCHETYPES: Record<CardType, string[]> = {
+  FIRE:       ['salamandre de braise', 'dragon miniature', 'chien de magma', 'taureau ardent', 'phénix'],
+  WATER:      ['poisson', 'amphibien/grenouille', 'anguille électrique des mers', 'tortue aquatique', 'méduse'],
+  LIGHTNING:  ['oiseau rapace véloce', 'rongeur électrique', 'félin véloce', 'lézard véloce', 'écureuil volant'],
+  PLANT:      ['reptile feuillu (caméléon)', 'insecte feuillu (mante/scarabée)', 'petit mammifère végétal', 'oiseau-fleur', 'champignon ambulant'],
+  EARTH:      ['mammifère massif cuirassé (blaireau/sanglier)', 'reptile cuirassé (tortue/pangolin)', 'insecte cuirassé (scarabée rhinocéros)', 'crustacé terrestre', 'golem minéral animal'],
+  METAL:      ['golem mécanique animal', 'crustacé blindé', 'reptile blindé', 'mammifère à carapace métallique', 'oiseau à plumage métallique'],
+};
+
+const ELEMENT_LABELS_FR: Record<CardType, string> = {
+  METAL: 'Métal',
+  EARTH: 'Terre',
+  PLANT: 'Plante',
+  FIRE: 'Feu',
+  WATER: 'Eau',
+  LIGHTNING: 'Foudre',
+};
 
 export const VALID_RARITIES = ['SR', 'SSR', 'UR', 'LR'] as const;
 
@@ -214,7 +243,7 @@ export const RESPONSE_SCHEMA = {
   required: ['card', 'quests', 'materials'],
 };
 
-export function buildPrompt(title: string, category: string, opts?: GenerateOptions): string {
+export function buildPrompt(title: string, category: string, element: CardType, opts?: GenerateOptions): string {
   const hints: string[] = [];
   // Hints de cohérence : la valeur finale est de toute façon écrasée par
   // applyOverrides, mais on informe le LLM pour que lore/noms/granularité
@@ -230,6 +259,8 @@ export function buildPrompt(title: string, category: string, opts?: GenerateOpti
     hints.push(`- Précisions de l'utilisateur à prendre en compte : "${comment}"`);
   }
   const hintBlock = hints.length > 0 ? `\n\nContraintes utilisateur :\n${hints.join('\n')}` : '';
+  const elementLabel = ELEMENT_LABELS_FR[element];
+  const archetypeList = ELEMENT_ARCHETYPES[element].join(', ');
 
   return `Tu es un générateur de fiches monstres pour un jeu de cartes à collectionner inspiré de Pokémon TCG Pocket.
 Le projet de l'utilisateur est : "${title}" dans la catégorie "${category}".
@@ -253,13 +284,14 @@ Génère une fiche monstre complète :
 - 2 attaques thématiques avec dégâts entiers
 - 3 à 15 quêtes tutorées (étapes concrètes, instruction_details = guide détaillé), calibrées sur la complexité RÉELLE du projet plutôt que sur un compte par défaut : projet simple → 3 à 5 quêtes, modéré → 6 à 9, complexe/expert → 10 à 15 (bornes indicatives, pas rigides). Le nombre de quêtes reflète la granularité du projet (nombre d'étapes distinctes), INDÉPENDAMMENT de la rareté : un projet simple peut compter beaucoup d'étapes, un projet expert peut n'en compter que 3. Vise le nombre MINIMAL de quêtes qui couvre fidèlement le projet : ne crée jamais de quête pour une action triviale qui peut être fusionnée avec la précédente/suivante, ne découpe pas artificiellement pour gonfler le compte
 - sous-étapes (steps) = EXCEPTION rare, pas la norme : sur l'ensemble des quêtes, omets steps pour la grande majorité, ne les ajoute QUE sur 1 ou 2 quêtes maximum, et seulement si cette quête précise enchaîne plusieurs actions physiquement distinctes et non-triviales (ex: "poser le carrelage" = découper, encoller, poser, joint) qui méritent chacune leur propre case à cocher. Si une quête peut se décrire en une seule action (ex: "acheter les matériaux", "poncer la surface"), n'ajoute JAMAIS de steps. Préfère toujours découper un projet complexe en PLUS de quêtes (jusqu'à 15) plutôt qu'en ajoutant des sous-étapes à une quête existante — un projet qui a besoin de beaucoup de granularité doit avoir 7-10 quêtes avec peu ou pas de steps, jamais 3-4 quêtes chacune truffée de steps
-- 3 prompts d'illustration progressifs (image_prompt_base, image_prompt_nv1, image_prompt_nv2) décrivant une CRÉATURE/MONSTRE fantastique distinct — PAS une photo ou un rendu de l'objet/projet lui-même. Choisis d'abord UNE seule espèce/archétype de créature (ex : poisson, reptile, oiseau, insecte, mammifère...) cohérent avec le thème du projet/de la catégorie, et réutilise ce MÊME archétype dans les 3 prompts — chaque prompt doit répéter explicitement le type de créature et ses traits distinctifs de base (forme du corps, nombre de membres, texture de peau/écailles/fourrure/carapace) pour rester identifiable comme LA MÊME créature à chaque stade, jamais une espèce différente (un poisson reste un poisson à tous les stades, il ne devient pas un chat ou un oiseau). Seuls la taille, la posture, l'armure/les ornements et les détails doivent s'intensifier de base → nv1 → nv2. Chaque prompt = une phrase descriptive en anglais, sans indication de style de rendu (déjà géré en code) ; applique EXACTEMENT la même règle d'omission par palier que name_nv1/name_nv2 ci-dessus à image_prompt_nv1/image_prompt_nv2 — ne décris jamais un stade que le nombre de quêtes choisi rend inatteignable
+- 3 prompts d'illustration progressifs (image_prompt_base, image_prompt_nv1, image_prompt_nv2) décrivant une CRÉATURE/MONSTRE fantastique distinct — PAS une photo ou un rendu de l'objet/projet lui-même. Le monstre est de type **${elementLabel}** (imposé, non négociable) : son apparence DOIT exprimer visuellement cet élément, comme dans Pokémon où le type EST l'identité visuelle du monstre (un monstre Roche n'est jamais un insecte ni un oiseau). Choisis UNE seule espèce/archétype PARMI CETTE LISTE, celui qui colle le mieux au thème de "${title}"/"${category}" : ${archetypeList}. Ne choisis JAMAIS un archétype hors de cette liste, et ne pars jamais par défaut sur un insecte s'il n'y figure pas. Réutilise ce MÊME archétype dans les 3 prompts — chaque prompt doit répéter explicitement le type de créature et ses traits distinctifs de base (forme du corps, nombre de membres, texture de peau/écailles/fourrure/carapace) pour rester identifiable comme LA MÊME créature à chaque stade, jamais une espèce différente (un poisson reste un poisson à tous les stades, il ne devient pas un chat ou un oiseau). Seuls la taille, la posture, l'armure/les ornements et les détails doivent s'intensifier de base → nv1 → nv2. Chaque prompt = une phrase descriptive en anglais, sans indication de style de rendu (déjà géré en code) ; applique EXACTEMENT la même règle d'omission par palier que name_nv1/name_nv2 ci-dessus à image_prompt_nv1/image_prompt_nv2 — ne décris jamais un stade que le nombre de quêtes choisi rend inatteignable
 - au moins 1 matériel nécessaire${hintBlock}`;
 }
 
 export async function generateCard(
   title: string,
   category: string,
+  element: CardType,
   opts?: GenerateOptions,
   // Override explicite de la liste de modèles (issue #58 : isole le smoke test
   // prod sur SMOKE_TEST_MODEL, sans toucher à la cascade des vrais users).
@@ -271,7 +303,7 @@ export async function generateCard(
   async function attempt(model: string): Promise<GeneratedCard> {
     const response = await ai.models.generateContent({
       model,
-      contents: buildPrompt(title, category, opts),
+      contents: buildPrompt(title, category, element, opts),
       config: {
         responseMimeType: 'application/json',
         responseSchema: RESPONSE_SCHEMA,

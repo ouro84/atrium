@@ -24,7 +24,7 @@ describe.skipIf(!RUN)('generateCard — appel Gemini réel (check pré-déploiem
       const model = process.env.GEMINI_MODEL ?? process.env.GEMINI_MODELS ?? 'cascade par défaut (gemini-3.5-flash en tête)';
       console.log(`[check:gemini] modèle(s) testé(s) : ${model}`);
 
-      const card = await generateCard('Étagère murale en chêne', 'Bricolage');
+      const card = await generateCard('Étagère murale en chêne', 'Bricolage', 'EARTH');
 
       // Doit passer la même validation que la route de prod avant insert.
       expect(validateGeneratedCard(card)).toBe(true);
