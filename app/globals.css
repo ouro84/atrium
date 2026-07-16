@@ -47,6 +47,10 @@
   --z-modal: 40;
   --z-toast: 50;
   --z-tooltip: 60;
+  /* ConfirmDialog doit passer au-dessus de CardInspector (z-modal=40, drawer
+     hardcodé en z-[40]) quand il est ouvert depuis son intérieur (Panthéon). */
+  --z-confirm-backdrop: 70;
+  --z-confirm: 80;
 
   /* ── Container widths (issue #22) ─────────────────────
      Tailwind v4 génère les utilitaires `max-w-*` depuis le
