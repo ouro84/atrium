@@ -8,7 +8,8 @@ import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/lib/reserve-actions', () => ({ exposeCardAction: vi.fn(), deleteCardAction: vi.fn() }));
+vi.mock('@/lib/reserve-actions', () => ({ exposeCardAction: vi.fn() }));
+vi.mock('@/lib/card-actions', () => ({ deleteCardAction: vi.fn() }));
 vi.mock('./useCardImagePoll', () => ({
   useCardImagePoll: () => ({ ready: true, card: null, skip: vi.fn() }),
 }));
