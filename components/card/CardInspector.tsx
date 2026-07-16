@@ -6,7 +6,9 @@ import { CardBase, TYPE_COLORS, STAGE_LABELS } from '@/components/card/CardBase'
 import { CardFullscreen } from '@/components/card/CardFullscreen';
 import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
 import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard } from '@/lib/actions';
+import { deleteCardAction } from '@/lib/card-actions';
 import { useToast } from '@/components/ui/ToastProvider';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import type { Card, CardStage, Quest, Material } from '@/types';
 import styles from './CardInspector.module.css';
 
@@ -57,6 +59,22 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
   const { showToast } = useToast();
   const [regeneratePending, startRegenerateTransition] = useTransition();
   const [regenerateError, setRegenerateError] = useState<string | null>(null);
+  const [deletePending, startDeleteTransition] = useTransition();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  function handleDelete() {
+    setDeleteError(null);
+    setConfirmingDelete(false);
+    startDeleteTransition(async () => {
+      const result = await deleteCardAction(card.id);
+      if (result.error) {
+        setDeleteError(result.error);
+        return;
+      }
+      showToast('Carte supprimée');
+    });
+  }
 
   function handleRegenerate() {
     setRegenerateError(null);
@@ -341,6 +359,22 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
             </p>
           )}
 
+          {card.status === 'ARCHIVED' && (
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              disabled={deletePending}
+              className="flex min-h-11 items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:border-danger-dim hover:text-danger disabled:opacity-50"
+            >
+              {deletePending ? 'Suppression en cours…' : 'Supprimer'}
+            </button>
+          )}
+          {deleteError && (
+            <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
+              {deleteError}
+            </p>
+          )}
+
           {toggleError && (
             <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
               {toggleError}
@@ -461,6 +495,17 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
           </section>
         </div>
       </aside>
+
+      {confirmingDelete && (
+        <ConfirmDialog
+          open
+          title={`Supprimer ${card.name_base} ?`}
+          description="Cette action est définitive. La carte et sa progression seront perdues."
+          confirmLabel="Supprimer définitivement"
+          onConfirm={handleDelete}
+          onCancel={() => setConfirmingDelete(false)}
+        />
+      )}
     </>
   );
 }

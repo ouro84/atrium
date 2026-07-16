@@ -15,9 +15,11 @@ vi.mock('@/lib/actions', () => ({
   regenerateCardImage: vi.fn(),
   regenerateCard: vi.fn(),
 }));
+vi.mock('@/lib/card-actions', () => ({ deleteCardAction: vi.fn() }));
 
 import { CardInspector } from './CardInspector';
 import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard } from '@/lib/actions';
+import { deleteCardAction } from '@/lib/card-actions';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material, QuestStep } from '@/types';
 
@@ -52,6 +54,7 @@ beforeEach(() => {
   (toggleQuestStep as unknown as Mock).mockResolvedValue({});
   (regenerateCardImage as unknown as Mock).mockResolvedValue({});
   (regenerateCard as unknown as Mock).mockResolvedValue({});
+  (deleteCardAction as unknown as Mock).mockResolvedValue({});
 });
 afterEach(() => cleanup());
 
@@ -612,5 +615,46 @@ describe('CardInspector — rendu holo enrichi (issue #111)', () => {
     );
     const article = screen.getAllByRole('article', { hidden: true })[0];
     expect(article.className).toMatch(/_richHolo_/);
+  });
+});
+
+describe('CardInspector — suppression (RG-06 assoupli, Panthéon)', () => {
+  it('carte HAND → pas de bouton Supprimer', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument();
+  });
+
+  it('carte ARCHIVED → bouton Supprimer ouvre une confirmation, appelle deleteCardAction après confirmation', async () => {
+    const archived: Card = { ...CARD, status: 'ARCHIVED' };
+    renderWithToast(<CardInspector card={archived} quests={[]} materials={[]} onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(deleteCardAction).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement' }));
+    expect(deleteCardAction).toHaveBeenCalledWith('card-1');
+  });
+
+  it('annuler la confirmation ne supprime rien', async () => {
+    const archived: Card = { ...CARD, status: 'ARCHIVED' };
+    renderWithToast(<CardInspector card={archived} quests={[]} materials={[]} onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(deleteCardAction).not.toHaveBeenCalled();
+  });
+
+  it('échec de suppression → message d\'erreur affiché', async () => {
+    (deleteCardAction as unknown as Mock).mockResolvedValue({ error: 'Erreur base de données' });
+    const archived: Card = { ...CARD, status: 'ARCHIVED' };
+    renderWithToast(<CardInspector card={archived} quests={[]} materials={[]} onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur base de données');
   });
 });
