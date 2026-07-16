@@ -8,6 +8,7 @@ import { getStage } from '@/lib/card-evolution';
 import { exposeCardAction } from '@/lib/reserve-actions';
 import { deleteCardAction } from '@/lib/card-actions';
 import { useToast } from '@/components/ui/ToastProvider';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { VALID_RARITIES } from '@/lib/gemini';
 import type { Card } from '@/types';
 
@@ -46,6 +47,7 @@ export function ReserveClient({
   const [sortKey, setSortKey] = useState<SortKey>('created_desc');
   const [filterCategory, setFilterCategory] = useState(ALL_CATEGORIES);
   const [groupByCategory, setGroupByCategory] = useState(false);
+  const [confirmingCard, setConfirmingCard] = useState<CardWithProgress | null>(null);
 
   const categories = useMemo(
     () =>
@@ -85,9 +87,13 @@ export function ReserveClient({
     });
   }
 
-  function handleDelete(cardId: string) {
+  function handleConfirmDelete() {
+    if (!confirmingCard) return;
+    const card = confirmingCard;
+    setConfirmingCard(null);
     startTransition(async () => {
-      await deleteCardAction(cardId);
+      const result = await deleteCardAction(card.id);
+      if (result.error) showToast(result.error);
     });
   }
 
@@ -116,7 +122,7 @@ export function ReserveClient({
           </button>
           <button
             type="button"
-            onClick={() => handleDelete(card.id)}
+            onClick={() => setConfirmingCard(card)}
             aria-label={`Supprimer ${card.name_base}`}
             className="flex min-h-11 w-full items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:border-danger-dim hover:text-danger"
           >
@@ -145,6 +151,7 @@ export function ReserveClient({
   }
 
   return (
+    <>
     <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
       <div className="mb-6 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <h1 className="font-display text-xl font-semibold text-ink">Réserve</h1>
@@ -215,5 +222,16 @@ export function ReserveClient({
         </ul>
       )}
     </div>
+    {confirmingCard && (
+      <ConfirmDialog
+        open
+        title={`Supprimer ${confirmingCard.name_base} ?`}
+        description="Cette action est définitive. La carte et sa progression seront perdues."
+        confirmLabel="Supprimer définitivement"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmingCard(null)}
+      />
+    )}
+    </>
   );
 }
