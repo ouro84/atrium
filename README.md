@@ -24,7 +24,9 @@
 3. **Exposition** — jusqu'à 5 cartes actives simultanément. Cocher les quêtes fait évoluer la carte en direct (Base → Niveau 1 → Niveau 2 selon le nombre de quêtes cochées).
 4. **Panthéon** — à 100% des quêtes cochées, la carte rejoint définitivement le classeur des projets terminés. Les cartes rares (rareté **UR**/**LR**) portent un habillage holographique (Holo/Holo Suprême) visible dès leur création, indépendant de leur progression.
 
-Le détail complet des règles de gestion (RG-01 à RG-08) est dans [`SPECS_FONCTIONNELLES.md`](./SPECS_FONCTIONNELLES.md).
+Chaque carte reçoit aussi une illustration générée (best-effort, jamais bloquant, cascade Cloudflare Workers AI → Hugging Face → Pollinations.ai), et l'app s'installe comme PWA (mode hors-ligne sur le shell applicatif).
+
+Le détail complet des règles de gestion (RG-01 à RG-14) est dans [`SPECS_FONCTIONNELLES.md`](./SPECS_FONCTIONNELLES.md).
 
 ## 🛠️ Stack technique
 
@@ -35,6 +37,8 @@ Le détail complet des règles de gestion (RG-01 à RG-08) est dans [`SPECS_FONC
 | Langage | TypeScript strict |
 | Base de données | Supabase (PostgreSQL + RLS) |
 | Génération LLM | Google Gemini Flash |
+| Génération d'images | Cloudflare Workers AI / Hugging Face / Pollinations.ai |
+| PWA | Serwist (service worker, offline) |
 | Hébergement | Vercel |
 | Tests unitaires/intégration | Vitest |
 | Tests e2e | Playwright |
@@ -59,8 +63,10 @@ Renseigner dans `.env.local` :
 | `SUPABASE_SECRET_KEY` | Clé service Supabase (bypass RLS — serveur/tests uniquement) |
 | `SUPABASE_DB_PASSWORD` | Mot de passe DB (CLI Supabase, dev local) |
 | `GEMINI_API_KEY` | Clé API Google AI Studio |
+| `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | Génération d'images, provider principal |
+| `HUGGINGFACE_API_TOKEN` | Génération d'images, fallback 1 |
 
-`GEMINI_MODEL(S)`, `E2E_USER_*` et `E2E_BASE_URL` sont optionnels — voir [`.env.example`](./.env.example).
+`GEMINI_MODEL(S)`, `POLLINATION_API_KEY`, `IMAGE_PROVIDER`, `IMAGE_GEN_DISABLE`, `GENERATE_MOCK_MODE`, `E2E_USER_*` et `E2E_BASE_URL` sont optionnels — voir [`.env.example`](./.env.example).
 
 ```bash
 npm run dev
@@ -80,6 +86,8 @@ L'app tourne sur [http://localhost:3000](http://localhost:3000).
 | `npm run test:e2e` | Suite Playwright (hors smoke prod) |
 | `npm run test:e2e:smoke` | Smoke test prod (création réelle via Gemini) |
 | `npm run check:gemini` | Vérifie qu'un modèle Gemini free tier répond réellement |
+| `npm run check:image-gen` | Vérifie que la cascade de génération d'images répond réellement |
+| `npm run seed:mock-cards` | Seed des cartes fixtures (`GENERATE_MOCK_MODE`) |
 
 ## ✅ Tests & CI
 
