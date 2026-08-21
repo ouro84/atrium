@@ -5,11 +5,12 @@
 // mock de supabase.storage dans le helper partagé lib/__tests__/supabase-mock.ts.
 
 import type { createClient } from '@/lib/supabase/server';
-import { generateCardImage } from '@/lib/image-gen';
+import { generateCardImage, type ImageStage } from '@/lib/image-gen';
+import type { CreatureFamily, CreatureRegister } from '@/lib/creature-design';
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
-export type ImageStage = 'base' | 'nv1' | 'nv2';
+export type { ImageStage };
 
 function extensionFor(contentType: string): string {
   return contentType.includes('png') ? 'png' : 'jpg';
@@ -47,7 +48,8 @@ type ImageUrlUpdates = Partial<{
 export async function generateAndStoreCardImages(
   supabase: SupabaseClient,
   cardId: string,
-  prompts: { base: string; nv1?: string | null; nv2?: string | null }
+  prompts: { base: string; nv1?: string | null; nv2?: string | null },
+  design: { family: CreatureFamily; register: CreatureRegister }
 ): Promise<ImageUrlUpdates> {
   const stages: Array<[ImageStage, string | null | undefined]> = [
     ['base', prompts.base],
@@ -58,7 +60,11 @@ export async function generateAndStoreCardImages(
   const settled = await Promise.allSettled(
     stages.map(async ([stage, prompt]) => {
       if (!prompt) return null;
-      const result = await generateCardImage(prompt);
+      const result = await generateCardImage(prompt, {
+        stage,
+        family: design.family,
+        register: design.register,
+      });
       if (!result.ok) {
         console.warn(`[image-storage] génération ${stage} échouée: ${result.error}`);
         return null;

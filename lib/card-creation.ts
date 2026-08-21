@@ -7,6 +7,7 @@
 import { after } from 'next/server';
 import { generateCard, type GenerateOptions } from '@/lib/gemini';
 import { generateAndStoreCardImages } from '@/lib/image-storage';
+import { resolveCreatureDesign } from '@/lib/creature-design';
 import type { createClient } from '@/lib/supabase/server';
 import type { CardType } from '@/types';
 
@@ -25,6 +26,20 @@ export async function createCardRecord(
   opts: GenerateOptions,
   modelsOverride?: string[]
 ): Promise<CreateCardResult> {
+  // Issue #142 : les deux axes de design sont tirés en code (jamais par le
+  // LLM, cf. lib/creature-design.ts) ou forcés par l'utilisateur au Labo.
+  const design = resolveCreatureDesign({
+    title,
+    element,
+    familyOverride: opts.creatureFamily ?? null,
+    registerOverride: opts.creatureRegister ?? null,
+  });
+  console.log(
+    `[card-creation] design créature — élément=${element} famille=${design.family}` +
+      `${opts.creatureFamily ? ' (forcée)' : ''} registre=${design.register}` +
+      `${opts.creatureRegister ? ' (forcé)' : ''}`
+  );
+
   let generated;
   try {
     generated = await generateCard(title, category, element, opts, modelsOverride);
@@ -51,6 +66,8 @@ export async function createCardRecord(
       origin_rarity_override: opts.rarity ?? null,
       origin_duration_hours: opts.durationHours ?? null,
       origin_comment: opts.comment ?? null,
+      origin_creature_family: opts.creatureFamily ?? null,
+      origin_creature_register: opts.creatureRegister ?? null,
       status,
       user_id: userId,
     })
@@ -110,11 +127,16 @@ export async function createCardRecord(
   // rollback ci-dessus (déjà tous répondus à ce stade).
   after(async () => {
     try {
-      const imageUpdates = await generateAndStoreCardImages(supabase, card.id, {
-        base: generated.card.image_prompt_base,
-        nv1: generated.card.image_prompt_nv1 ?? null,
-        nv2: generated.card.image_prompt_nv2 ?? null,
-      });
+      const imageUpdates = await generateAndStoreCardImages(
+        supabase,
+        card.id,
+        {
+          base: generated.card.image_prompt_base,
+          nv1: generated.card.image_prompt_nv1 ?? null,
+          nv2: generated.card.image_prompt_nv2 ?? null,
+        },
+        { family: design.family, register: design.register }
+      );
       if (Object.keys(imageUpdates).length > 0) {
         const { error: imageUpdateError } = await supabase.from('cards').update(imageUpdates).eq('id', card.id);
         if (imageUpdateError) {

@@ -7,6 +7,7 @@
 // décide lui-même s'il faut basculer immédiatement.
 
 import sharp from 'sharp';
+import type { CreatureFamily, CreatureRegister } from '@/lib/creature-design';
 
 export type ImageGenResult =
   | { ok: true; buffer: Buffer; contentType: string }
@@ -16,17 +17,84 @@ type ProviderOutcome =
   | { ok: true; buffer: Buffer; contentType: string }
   | { ok: false; switchNow: boolean; message: string };
 
-// RG-13 : suffixe de style fixe, appliqué ici (pas dans buildPrompt de
-// lib/gemini.ts, qui ne gère que le prompt "métier", pas le rendu visuel final).
-// "generous headroom"/"never touching the frame edges" : filet de sécurité
-// contre les têtes coupées au crop serveur (normalizeToCardArt) — ajouté en
-// complément du fix de modèle Cloudflare, cf.
-// docs/superpowers/specs/2026-07-16-cadrage-illustrations-design.md.
-const STYLE_SUFFIX =
-  ', creature monster design, single fantastical beast, clear body silhouette with limbs and head, ' +
-  'Pokemon-style monster illustration, dynamic pose, vibrant digital painting, trading card art, ' +
-  'dramatic lighting, detailed textures, centered composition, full-body shot with generous headroom ' +
-  'above the head, subject never touching the frame edges, plain simple background';
+// Le stade vit ici (module pur) et non dans lib/image-storage.ts, qui dépend
+// de Supabase — lib/image-gen.ts ne doit importer que du pur.
+export type ImageStage = 'base' | 'nv1' | 'nv2';
+
+export type StyleContext = {
+  stage: ImageStage;
+  register: CreatureRegister;
+  family: CreatureFamily;
+};
+
+// RG-13 et RG-15 : la charte de rendu est appliquée en code, jamais déléguée
+// au LLM. Elle est universelle — la spec (§ 3) mesure 5 couleurs dominantes et
+// un remplissage de silhouette autour de 0,50 dans les 6 types et les 4
+// familles du corpus Pokémon, sans exception.
+//
+// ORDRE DES CLAUSES = importance décroissante, volontairement. FLUX.1-schnell
+// (provider Hugging Face) plafonne T5 à 256 tokens par défaut et tronque la
+// FIN du prompt sans erreur ni avertissement ; Cloudflare applique
+// prompt.slice(0, 2048), qui mange également la fin. Ce qui tombe doit donc
+// être le moins critique : silhouette et palette avant rendu et fond.
+//
+// Les deux dernières clauses sont les filets anti-têtes-coupées documentés
+// dans app/api/generate/CLAUDE.md — ne pas les retirer.
+const STYLE_BASE = [
+  'single creature, full body, three-quarter view, standing, facing the viewer',
+  'bold readable silhouette filling the frame, no thin fragile appendages',
+  'limited palette of two dominant colors plus one saturated accent',
+  'one signature feature the creature carries',
+  'thick uniform dark outline, flat cel shading with two shadow tones',
+  'plain flat background contrasting with the creature, no scenery',
+  'trading card creature art',
+  'generous headroom above the head',
+  'subject never touching the frame edges',
+].join(', ');
+
+// RG-18 : trois courbes distinctes, pas une progression unique du mignon vers
+// l'imposant. Le corpus compte des lignes qui ne sont mignonnes à aucun stade
+// (Racaillou, Onix, Voltorbe, Cacturne) et des lignes sans visage du tout
+// (Stari, Terhal, Registeel) — cf. spec § 4.7.
+const REGISTER_CLAUSES: Record<CreatureRegister, Record<ImageStage, string>> = {
+  mignon: {
+    base: 'oversized head larger than the torso, huge wide-set eyes placed low, glossy black eyes with a single highlight, open smiling mouth without teeth, short thick limbs, rounded compact body',
+    nv1: 'head slightly smaller than the torso, narrower eyes with a visible iris, small fangs, longer limbs, alert posture',
+    nv2: 'head much smaller than the body, powerful build, confident stance, still friendly expression',
+  },
+  brut: {
+    base: 'coarse lumpy body, small narrowed eyes under a heavy brow, crooked frowning mouth, grimy uneven texture, squat build',
+    nv1: 'bulkier and rougher, chipped scarred surfaces, bared teeth',
+    nv2: 'massive and menacing, open jaw with bared fangs, spikes and jagged edges',
+  },
+  noble: {
+    base: 'no facial expression, a single large central eye or glowing core instead of a face, faceted geometric body, strict bilateral symmetry, compact mass',
+    nv1: 'more facets and segments, additional identical units, sharper geometry',
+    nv2: 'monumental layered armored geometry, radiant core',
+  },
+};
+
+// Les 4 mécanismes d'escalade du corpus (spec § 4.5) suivent la FAMILLE, pas le
+// registre : les objets escaladent par multiplication de modules identiques
+// (Magnéti vers Magnéton), pas par masse musculaire. Le 4e mécanisme observé,
+// le lissage (Porygon vers Porygon2), n'est pas retenu — contre-exemple isolé.
+const ESCALATION_CLAUSES: Record<CreatureFamily, string> = {
+  'animal-reel': 'a new large appendage breaking the outline',
+  'animal-fantastique': 'a new large appendage breaking the outline',
+  'objet-mecanique': 'additional identical modules fused to the body',
+  'mineral-elemental': 'hardened geometry, layered plates and spikes',
+};
+
+// Plafond vérifié par test sur les 36 combinaisons. 900 caractères laissent la
+// place à creature_identity (~200) et au prompt de stade (~200) sous le plafond
+// dur de 500 tokens (~2000 caractères) fixé par la spec § 6.6.
+export const STYLE_SUFFIX_MAX_CHARS = 900;
+
+export function buildStyleSuffix(ctx: StyleContext): string {
+  const parts = [STYLE_BASE, REGISTER_CLAUSES[ctx.register][ctx.stage]];
+  if (ctx.stage !== 'base') parts.push(ESCALATION_CLAUSES[ctx.family]);
+  return `, ${parts.join(', ')}`;
+}
 
 // Ratio exact de .artZone (CardBase.module.css) : carte en aspect-ratio 5/7,
 // artZone = flex 0 0 50% de la hauteur → 5 / (7 × 0.5) = 10/7 ≈ 1.4286
@@ -189,10 +257,10 @@ async function normalizeToCardArt(result: {
   }
 }
 
-export async function generateCardImage(prompt: string): Promise<ImageGenResult> {
+export async function generateCardImage(prompt: string, ctx: StyleContext): Promise<ImageGenResult> {
   if (isDisabled()) return { ok: false, error: "Génération d'images désactivée (IMAGE_GEN_DISABLE)" };
 
-  const styledPrompt = `${prompt}${STYLE_SUFFIX}`;
+  const styledPrompt = `${prompt}${buildStyleSuffix(ctx)}`;
   let lastMessage = 'Aucun fournisseur disponible';
 
   for (const name of resolveProviders()) {

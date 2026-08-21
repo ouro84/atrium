@@ -23,6 +23,7 @@ import { createCardRecord } from './card-creation';
 import { generateCard } from '@/lib/gemini';
 import { generateAndStoreCardImages } from '@/lib/image-storage';
 import { after } from 'next/server';
+import { resolveCreatureDesign } from '@/lib/creature-design';
 
 async function runDeferredAfterTask(): Promise<void> {
   const task = (after as unknown as Mock).mock.calls.at(-1)?.[0] as (() => Promise<void>) | undefined;
@@ -271,11 +272,13 @@ describe('createCardRecord', () => {
     await runDeferredAfterTask();
 
     expect(res).toEqual({ cardId: 'card-1', status: 'HAND' });
-    expect(generateAndStoreCardImages).toHaveBeenCalledWith(client, 'card-1', {
-      base: 'img',
-      nv1: null,
-      nv2: null,
-    });
+    const design = resolveCreatureDesign({ title: 'Etagère', element: 'FIRE' });
+    expect(generateAndStoreCardImages).toHaveBeenCalledWith(
+      client,
+      'card-1',
+      { base: 'img', nv1: null, nv2: null },
+      { family: design.family, register: design.register }
+    );
     expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn/x.png' });
   });
 
