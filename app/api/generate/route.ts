@@ -11,6 +11,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/scope';
 import { createCardRecord } from '@/lib/card-creation';
 import { createMockCardRecord } from '@/lib/mock-generate';
+import { isValidCreatureFamily, isValidCreatureRegister } from '@/lib/creature-design';
 import type { CardType } from '@/types';
 
 export async function POST(req: NextRequest) {
@@ -20,6 +21,8 @@ export async function POST(req: NextRequest) {
     rarity?: unknown;
     durationHours?: unknown;
     comment?: unknown;
+    creatureFamily?: unknown;
+    creatureRegister?: unknown;
   };
   const { title, category } = body;
 
@@ -54,6 +57,23 @@ export async function POST(req: NextRequest) {
     }
     const trimmed = body.comment.trim();
     if (trimmed) opts.comment = trimmed;
+  }
+
+  // Issue #142 : surcharge des deux axes de design. Même contrat que la
+  // rareté (#20) — valeur hors domaine rejetée ici pour ne pas gaspiller un
+  // appel LLM, champ vide traité comme « laisser le tirage décider ».
+  if (body.creatureFamily != null && body.creatureFamily !== '') {
+    if (!isValidCreatureFamily(body.creatureFamily)) {
+      return NextResponse.json({ error: 'Famille de créature invalide' }, { status: 400 });
+    }
+    opts.creatureFamily = body.creatureFamily;
+  }
+
+  if (body.creatureRegister != null && body.creatureRegister !== '') {
+    if (!isValidCreatureRegister(body.creatureRegister)) {
+      return NextResponse.json({ error: 'Registre de créature invalide' }, { status: 400 });
+    }
+    opts.creatureRegister = body.creatureRegister;
   }
 
   // AUTH CHECK FIRST - before any LLM work
