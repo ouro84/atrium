@@ -355,7 +355,7 @@ describe('buildStyleSuffix', () => {
       'additional identical modules fused to the body'
     );
     expect(buildStyleSuffix({ stage: 'nv2', register: 'mignon', family: 'animal-reel' })).toContain(
-      'a new large appendage breaking the outline'
+      'its wings, tail, horns or claws grow larger and more pronounced, breaking the outline'
     );
     expect(buildStyleSuffix({ stage: 'nv2', register: 'mignon', family: 'mineral-elemental' })).toContain(
       'hardened geometry, layered plates and spikes'

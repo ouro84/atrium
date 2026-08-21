@@ -78,9 +78,17 @@ const REGISTER_CLAUSES: Record<CreatureRegister, Record<ImageStage, string>> = {
 // registre : les objets escaladent par multiplication de modules identiques
 // (Magnéti vers Magnéton), pas par masse musculaire. Le 4e mécanisme observé,
 // le lissage (Porygon vers Porygon2), n'est pas retenu — contre-exemple isolé.
+//
+// Clause animale reformulée après la planche de validation de l'issue #142 :
+// « a new large appendage breaking the outline » (sans ancrage anatomique) a
+// produit une main/bras humanoïde sur un archétype oiseau (FLUX interprétant
+// « appendage » comme un membre générique). Ancrer sur des traits anatomiques
+// EXISTANTS (ailes/queue/cornes/griffes) qui grandissent, plutôt qu'un membre
+// nouveau non spécifié, réduit ce risque — sans changer l'intention du
+// mécanisme (spec § 4.5.1 : « appendice qui casse la silhouette »).
 const ESCALATION_CLAUSES: Record<CreatureFamily, string> = {
-  'animal-reel': 'a new large appendage breaking the outline',
-  'animal-fantastique': 'a new large appendage breaking the outline',
+  'animal-reel': 'its wings, tail, horns or claws grow larger and more pronounced, breaking the outline',
+  'animal-fantastique': 'its wings, tail, horns or claws grow larger and more pronounced, breaking the outline',
   'objet-mecanique': 'additional identical modules fused to the body',
   'mineral-elemental': 'hardened geometry, layered plates and spikes',
 };
