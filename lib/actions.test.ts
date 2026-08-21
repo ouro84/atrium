@@ -420,7 +420,7 @@ describe('regenerateCardImage — retry manuel par stade (issue #25)', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
-        { data: { image_prompt_base: 'a red birdhouse' }, error: null }, // fetch prompt
+        { data: { image_prompt_base: 'a red birdhouse', type: 'EARTH', origin_title: 'Etagère' }, error: null }, // fetch prompt
         { error: null }, // update image_url_base
       ],
     });
@@ -431,7 +431,10 @@ describe('regenerateCardImage — retry manuel par stade (issue #25)', () => {
     const res = await regenerateCardImage('card-1', 'base');
 
     expect(res).toEqual({});
-    expect(generateCardImage).toHaveBeenCalledWith('a red birdhouse');
+    expect(generateCardImage).toHaveBeenCalledWith(
+      'a red birdhouse',
+      expect.objectContaining({ stage: 'base' })
+    );
     expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn.test/card-1/base.png' });
     expect(revalidatePath).toHaveBeenCalledWith('/exposition');
     expect(revalidatePath).toHaveBeenCalledWith('/reserve');
@@ -453,7 +456,7 @@ describe('regenerateCardImage — retry manuel par stade (issue #25)', () => {
   it('génération échouée → erreur, upload jamais appelé', async () => {
     const client = makeSupabase({
       user: USER,
-      responses: [{ data: { image_prompt_base: 'a red birdhouse' }, error: null }],
+      responses: [{ data: { image_prompt_base: 'a red birdhouse', type: 'EARTH', origin_title: 'Etagère' }, error: null }],
     });
     useSupabase(client);
     generateCardImage.mockResolvedValue({ ok: false, error: 'tous providers down' });
@@ -467,7 +470,7 @@ describe('regenerateCardImage — retry manuel par stade (issue #25)', () => {
   it('upload échoué → erreur, pas d’update sur cards', async () => {
     const client = makeSupabase({
       user: USER,
-      responses: [{ data: { image_prompt_base: 'a red birdhouse' }, error: null }],
+      responses: [{ data: { image_prompt_base: 'a red birdhouse', type: 'EARTH', origin_title: 'Etagère' }, error: null }],
     });
     useSupabase(client);
     generateCardImage.mockResolvedValue({ ok: true, buffer: Buffer.from('x'), contentType: 'image/png' });
@@ -620,5 +623,45 @@ describe('regenerateCard (issue #107 — régénération complète, 0 quête coc
 
     expect(res).toEqual({ error: 'Non authentifié' });
     expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it('U-142-13 : regenerateCard rejoue la famille et le registre forcés', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        {
+          data: {
+            category: 'Bricolage',
+            origin_title: 'Refaire le garage',
+            origin_rarity_override: null,
+            origin_duration_hours: null,
+            origin_comment: null,
+            origin_creature_family: 'objet-mecanique',
+            origin_creature_register: 'noble',
+            user_id: 'user-1',
+          },
+          error: null,
+        },
+        { count: 0 },
+        { data: { element: 'EARTH' }, error: null },
+        { error: null, count: 1 },
+      ],
+    });
+    useSupabase(client);
+    createCardRecord.mockResolvedValue({ cardId: 'card-2', status: 'HAND' });
+
+    await regenerateCard('card-1');
+
+    expect(createCardRecord).toHaveBeenCalledWith(
+      expect.anything(),
+      'user-1',
+      'Refaire le garage',
+      'Bricolage',
+      'EARTH',
+      expect.objectContaining({
+        creatureFamily: 'objet-mecanique',
+        creatureRegister: 'noble',
+      })
+    );
   });
 });

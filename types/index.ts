@@ -1,3 +1,5 @@
+import type { CreatureFamily, CreatureRegister } from '@/lib/creature-design';
+
 export type CardStatus = 'HAND' | 'DECK' | 'ARCHIVED';
 export type CardRarity = 'SR' | 'SSR' | 'UR' | 'LR';
 export type CardType = 'METAL' | 'EARTH' | 'PLANT' | 'FIRE' | 'WATER' | 'LIGHTNING';
@@ -34,6 +36,8 @@ export interface Card {
   origin_rarity_override?: CardRarity | null;
   origin_duration_hours?: number | null;
   origin_comment?: string | null;
+  origin_creature_family?: CreatureFamily | null;
+  origin_creature_register?: CreatureRegister | null;
 }
 
 export interface Quest {

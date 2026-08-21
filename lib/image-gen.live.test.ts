@@ -25,7 +25,11 @@ describe.skipIf(!RUN)('generateCardImage — appel réel (check pré-déploiemen
       const provider = process.env.IMAGE_PROVIDER ?? 'cascade par défaut (Cloudflare en tête)';
       console.log(`[check:image-gen] fournisseur(s) testé(s) : ${provider}`);
 
-      const result = await generateCardImage('a small red wooden birdhouse, side view');
+      const result = await generateCardImage('a small red wooden birdhouse, side view', {
+        stage: 'base',
+        register: 'mignon',
+        family: 'animal-reel',
+      });
 
       expect(result.ok).toBe(true);
       if (result.ok) {

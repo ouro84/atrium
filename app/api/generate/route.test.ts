@@ -125,6 +125,70 @@ describe('POST /api/generate', () => {
     );
   });
 
+  it('U-142-32 : 400 si creatureFamily est hors domaine, sans appeler le LLM', async () => {
+    useSupabase(makeSupabase({ user: USER, responses: [{ data: { element: 'FIRE' }, error: null }] }));
+
+    const res = await POST(req({
+      title: 'Refaire le garage',
+      category: 'Bricolage',
+      creatureFamily: 'licorne',
+    }));
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Famille de créature invalide' });
+    expect(createCardRecord).not.toHaveBeenCalled();
+  });
+
+  it('U-142-33 : 400 si creatureRegister est hors domaine, sans appeler le LLM', async () => {
+    useSupabase(makeSupabase({ user: USER, responses: [{ data: { element: 'FIRE' }, error: null }] }));
+
+    const res = await POST(req({
+      title: 'Refaire le garage',
+      category: 'Bricolage',
+      creatureRegister: 'sinistre',
+    }));
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Registre de créature invalide' });
+    expect(createCardRecord).not.toHaveBeenCalled();
+  });
+
+  it('U-142-34 : transmet les deux surcharges valides à createCardRecord', async () => {
+    useSupabase(makeSupabase({ user: USER, responses: [{ data: { element: 'FIRE' }, error: null }] }));
+
+    await POST(req({
+      title: 'Refaire le garage',
+      category: 'Bricolage',
+      creatureFamily: 'objet-mecanique',
+      creatureRegister: 'noble',
+    }));
+
+    expect(createCardRecord).toHaveBeenCalledWith(
+      expect.anything(),
+      'user-1',
+      'Refaire le garage',
+      'Bricolage',
+      'FIRE',
+      expect.objectContaining({ creatureFamily: 'objet-mecanique', creatureRegister: 'noble' }),
+      undefined
+    );
+  });
+
+  it('U-142-35 : une chaîne vide vaut « laisser le tirage décider »', async () => {
+    useSupabase(makeSupabase({ user: USER, responses: [{ data: { element: 'FIRE' }, error: null }] }));
+
+    await POST(req({
+      title: 'Refaire le garage',
+      category: 'Bricolage',
+      creatureFamily: '',
+      creatureRegister: '',
+    }));
+
+    const opts = (createCardRecord as unknown as Mock).mock.calls[0][5] as Record<string, unknown>;
+    expect(opts.creatureFamily).toBeUndefined();
+    expect(opts.creatureRegister).toBeUndefined();
+  });
+
   it('I-47 : succès → 201 { cardId, status } renvoyés tels quels', async () => {
     useSupabase(makeSupabase({ user: USER, responses: [{ data: { element: 'FIRE' }, error: null }] }));
     (createCardRecord as unknown as Mock).mockResolvedValue({ cardId: 'card-1', status: 'HAND' });

@@ -14,6 +14,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { generateCard, validateGeneratedCard } from './gemini';
+import { resolveCreatureDesign } from '@/lib/creature-design';
 
 const RUN = !!process.env.GEMINI_API_KEY;
 
@@ -24,7 +25,8 @@ describe.skipIf(!RUN)('generateCard — appel Gemini réel (check pré-déploiem
       const model = process.env.GEMINI_MODEL ?? process.env.GEMINI_MODELS ?? 'cascade par défaut (gemini-3.5-flash en tête)';
       console.log(`[check:gemini] modèle(s) testé(s) : ${model}`);
 
-      const card = await generateCard('Étagère murale en chêne', 'Bricolage', 'EARTH');
+      const design = resolveCreatureDesign({ title: 'Étagère murale en chêne', element: 'EARTH' });
+      const card = await generateCard('Étagère murale en chêne', 'Bricolage', 'EARTH', design);
 
       // Doit passer la même validation que la route de prod avant insert.
       expect(validateGeneratedCard(card)).toBe(true);

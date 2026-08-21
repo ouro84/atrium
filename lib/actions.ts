@@ -8,6 +8,7 @@ import { uploadCardImage, type ImageStage } from '@/lib/image-storage';
 import { createCardRecord } from '@/lib/card-creation';
 import type { GenerateOptions } from '@/lib/gemini';
 import type { CardRarity, CardType } from '@/types';
+import { resolveCreatureDesign, type CreatureFamily, type CreatureRegister } from '@/lib/creature-design';
 
 export async function getUserOrError(
   supabase: Awaited<ReturnType<typeof createClient>>
@@ -192,15 +193,32 @@ export async function regenerateCardImage(
   const promptColumn = `image_prompt_${stage}` as const;
   const { data: cardRow, error: fetchError } = await supabase
     .from('cards')
-    .select(promptColumn)
+    .select(`${promptColumn}, type, origin_title, origin_creature_family, origin_creature_register`)
     .eq('id', cardId)
     .single();
 
   if (fetchError || !cardRow) return { error: 'Carte introuvable' };
-  const prompt = (cardRow as Record<string, string | null>)[promptColumn];
+  const row = cardRow as Record<string, string | null>;
+  const prompt = row[promptColumn];
   if (!prompt) return { error: 'Aucun prompt disponible pour ce stade' };
 
-  const result = await generateCardImage(prompt);
+  // Le design est re-dérivable : le hash est une fonction pure de
+  // (origin_title, type), et une surcharge éventuelle est persistée (#142).
+  // Les cartes créées avant l'issue #133 n'ont pas d'origin_title — on retombe
+  // alors sur le prompt stocké seul, avec un registre neutre plutôt que de
+  // refuser le retry.
+  const design = resolveCreatureDesign({
+    title: row.origin_title ?? '',
+    element: row.type as CardType,
+    familyOverride: (row.origin_creature_family as CreatureFamily | null) ?? null,
+    registerOverride: (row.origin_creature_register as CreatureRegister | null) ?? null,
+  });
+
+  const result = await generateCardImage(prompt, {
+    stage,
+    family: design.family,
+    register: design.register,
+  });
   if (!result.ok) return { error: 'Génération image échouée — réessaie plus tard' };
 
   const url = await uploadCardImage(supabase, cardId, stage, result.buffer, result.contentType);
@@ -254,7 +272,7 @@ export async function regenerateCard(cardId: string): Promise<{ error?: string }
 
   const { data: cardRow, error: fetchError } = await supabase
     .from('cards')
-    .select('category, origin_title, origin_rarity_override, origin_duration_hours, origin_comment, user_id')
+    .select('category, origin_title, origin_rarity_override, origin_duration_hours, origin_comment, origin_creature_family, origin_creature_register, user_id')
     .eq('id', cardId)
     .single();
 
@@ -266,6 +284,8 @@ export async function regenerateCard(cardId: string): Promise<{ error?: string }
     origin_rarity_override: CardRarity | null;
     origin_duration_hours: number | null;
     origin_comment: string | null;
+    origin_creature_family: CreatureFamily | null;
+    origin_creature_register: CreatureRegister | null;
     user_id: string;
   };
 
@@ -318,6 +338,8 @@ export async function regenerateCard(cardId: string): Promise<{ error?: string }
     rarity: card.origin_rarity_override,
     durationHours: card.origin_duration_hours,
     comment: card.origin_comment,
+    creatureFamily: card.origin_creature_family,
+    creatureRegister: card.origin_creature_register,
   };
 
   const result = await createCardRecord(supabase, card.user_id, card.origin_title, card.category, element, opts);

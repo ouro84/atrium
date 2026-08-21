@@ -116,6 +116,44 @@ describe('AtelierForm — formulaire avancé', () => {
       comment: 'cuisine 12m²',
     });
   });
+
+  it('U-142-36 : les deux selects existent avec « laisser le tirage décider » par défaut', () => {
+    render(<AtelierForm categories={CATEGORIES} />);
+    const family = screen.getByLabelText(/famille de créature/i) as HTMLSelectElement;
+    const register = screen.getByLabelText(/registre/i) as HTMLSelectElement;
+    expect(family.value).toBe('');
+    expect(register.value).toBe('');
+    expect(family.querySelectorAll('option')).toHaveLength(5); // vide + 4 familles
+    expect(register.querySelectorAll('option')).toHaveLength(4); // vide + 3 registres
+  });
+
+  it('U-142-37 : n’envoie pas les champs laissés vides', async () => {
+    const fetchMock = mockFetchOk();
+    render(<AtelierForm categories={CATEGORIES} />);
+
+    await userEvent.type(screen.getByLabelText('Titre du projet'), 'Etagère');
+    await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Bricolage');
+    await userEvent.click(screen.getByRole('button', { name: 'Invoquer la carte' }));
+
+    const payload = bodyOf(fetchMock);
+    expect(payload).not.toHaveProperty('creatureFamily');
+    expect(payload).not.toHaveProperty('creatureRegister');
+  });
+
+  it('U-142-38 : envoie les deux champs quand ils sont renseignés', async () => {
+    const fetchMock = mockFetchOk();
+    render(<AtelierForm categories={CATEGORIES} />);
+
+    await userEvent.type(screen.getByLabelText('Titre du projet'), 'Etagère');
+    await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Bricolage');
+    await userEvent.selectOptions(screen.getByLabelText(/famille de créature/i), 'objet-mecanique');
+    await userEvent.selectOptions(screen.getByLabelText(/registre/i), 'noble');
+    await userEvent.click(screen.getByRole('button', { name: 'Invoquer la carte' }));
+
+    const payload = bodyOf(fetchMock);
+    expect(payload.creatureFamily).toBe('objet-mecanique');
+    expect(payload.creatureRegister).toBe('noble');
+  });
 });
 
 describe('AtelierForm — délégation à RevealOverlay (issue #110)', () => {

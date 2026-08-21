@@ -15,6 +15,19 @@ const RARITIES = [
 
 const COMMENT_MAX = 500;
 
+const CREATURE_FAMILY_OPTIONS = [
+  { value: 'animal-reel', label: 'Animal réel' },
+  { value: 'animal-fantastique', label: 'Animal fantastique' },
+  { value: 'objet-mecanique', label: 'Objet ou machine animé' },
+  { value: 'mineral-elemental', label: 'Minéral ou élémental' },
+] as const;
+
+const CREATURE_REGISTER_OPTIONS = [
+  { value: 'mignon', label: 'Attachant' },
+  { value: 'brut', label: 'Grossier' },
+  { value: 'noble', label: 'Impassible' },
+] as const;
+
 export function AtelierForm({ categories }: { categories: Category[] }) {
   const router = useRouter();
   const [request, setRequest] = useState<Promise<GenerateResponse> | null>(null);
@@ -30,6 +43,8 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
     const rarity = (form.elements.namedItem('rarity') as HTMLSelectElement).value;
     const durationRaw = (form.elements.namedItem('durationHours') as HTMLInputElement).value.trim();
     const comment = (form.elements.namedItem('comment') as HTMLTextAreaElement).value.trim();
+    const creatureFamily = (form.elements.namedItem('creatureFamily') as HTMLSelectElement).value;
+    const creatureRegister = (form.elements.namedItem('creatureRegister') as HTMLSelectElement).value;
 
     // On n'envoie que les champs avancés réellement renseignés : le back
     // retombe sur la décision LLM (RG-04a / RG-05) pour tout champ absent.
@@ -39,10 +54,14 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
       rarity?: string;
       durationHours?: number;
       comment?: string;
+      creatureFamily?: string;
+      creatureRegister?: string;
     } = { title, category };
     if (rarity) payload.rarity = rarity;
     if (durationRaw) payload.durationHours = Number(durationRaw);
     if (comment) payload.comment = comment;
+    if (creatureFamily) payload.creatureFamily = creatureFamily;
+    if (creatureRegister) payload.creatureRegister = creatureRegister;
 
     const req = fetch('/api/generate', {
       method: 'POST',
@@ -174,6 +193,40 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
                 placeholder="ex: J'ai déjà les outils, cuisine de 12m²…"
                     className="resize-y rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
               />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="creatureFamily" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+                Famille de créature
+              </label>
+              <select
+                id="creatureFamily"
+                name="creatureFamily"
+                defaultValue=""
+                className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+              >
+                <option value="">Laisser le tirage décider</option>
+                {CREATURE_FAMILY_OPTIONS.map(f => (
+                  <option key={f.value} value={f.value}>{f.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="creatureRegister" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+                Registre
+              </label>
+              <select
+                id="creatureRegister"
+                name="creatureRegister"
+                defaultValue=""
+                className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+              >
+                <option value="">Laisser le tirage décider</option>
+                {CREATURE_REGISTER_OPTIONS.map(r => (
+                  <option key={r.value} value={r.value}>{r.label}</option>
+                ))}
+              </select>
             </div>
           </div>
         </details>

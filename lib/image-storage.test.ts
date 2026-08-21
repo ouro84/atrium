@@ -26,11 +26,12 @@ describe('generateAndStoreCardImages', () => {
     generateCardImage.mockResolvedValue({ ok: true, buffer: Buffer.from('x'), contentType: 'image/png' });
     const supabase = makeSupabaseStorage();
 
-    const result = await generateAndStoreCardImages(supabase, 'card-1', {
-      base: 'prompt base',
-      nv1: 'prompt nv1',
-      nv2: 'prompt nv2',
-    });
+    const result = await generateAndStoreCardImages(
+      supabase,
+      'card-1',
+      { base: 'prompt base', nv1: 'prompt nv1', nv2: 'prompt nv2' },
+      { family: 'animal-reel', register: 'mignon' }
+    );
 
     expect(generateCardImage).toHaveBeenCalledTimes(3);
     expect(result).toEqual({
@@ -44,14 +45,15 @@ describe('generateAndStoreCardImages', () => {
     generateCardImage.mockResolvedValue({ ok: true, buffer: Buffer.from('x'), contentType: 'image/png' });
     const supabase = makeSupabaseStorage();
 
-    const result = await generateAndStoreCardImages(supabase, 'card-1', {
-      base: 'prompt base',
-      nv1: null,
-      nv2: null,
-    });
+    const result = await generateAndStoreCardImages(
+      supabase,
+      'card-1',
+      { base: 'prompt base', nv1: null, nv2: null },
+      { family: 'animal-reel', register: 'mignon' }
+    );
 
     expect(generateCardImage).toHaveBeenCalledTimes(1);
-    expect(generateCardImage).toHaveBeenCalledWith('prompt base');
+    expect(generateCardImage).toHaveBeenCalledWith('prompt base', expect.objectContaining({ stage: 'base' }));
     expect(result).toEqual({ image_url_base: 'https://cdn.test/card-1/base.png' });
   });
 
@@ -66,11 +68,12 @@ describe('generateAndStoreCardImages', () => {
       typeof uploadCardImage
     >[0];
 
-    const result = await generateAndStoreCardImages(supabase, 'card-1', {
-      base: 'prompt base',
-      nv1: 'prompt nv1',
-      nv2: 'prompt nv2',
-    });
+    const result = await generateAndStoreCardImages(
+      supabase,
+      'card-1',
+      { base: 'prompt base', nv1: 'prompt nv1', nv2: 'prompt nv2' },
+      { family: 'animal-reel', register: 'mignon' }
+    );
 
     expect(result.image_url_base).toBeUndefined();
     expect(result.image_url_nv1).toBe('https://cdn.test/card-1/nv1.png');
@@ -81,7 +84,12 @@ describe('generateAndStoreCardImages', () => {
     generateCardImage.mockResolvedValue({ ok: false, error: 'tous les providers ont échoué' });
     const supabase = makeSupabaseStorage();
 
-    const result = await generateAndStoreCardImages(supabase, 'card-1', { base: 'prompt base' });
+    const result = await generateAndStoreCardImages(
+      supabase,
+      'card-1',
+      { base: 'prompt base' },
+      { family: 'animal-reel', register: 'mignon' }
+    );
 
     expect(result).toEqual({});
   });
