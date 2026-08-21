@@ -24,6 +24,7 @@
 - Pas de 4ᵉ stade, pas d'`image_prompt_shiny` / `image_url_shiny`. Shiny reste l'habillage CSS de rareté (`getShineTier`, issue #53).
 - Ne pas toucher au cadrage : `normalizeToCardArt`, `CARD_ART_WIDTH = 1024`, `CARD_ART_HEIGHT = 720`, `position: sharp.strategy.attention`.
 - Commandes : `npm run test:run` (Vitest complet), `npx vitest run <fichier>` (ciblé), `npm run lint`, `npx tsc --noEmit`.
+- **Aucune stack Supabase locale sur cette machine** : `supabase/config.toml` est absent et Docker n'est pas installé. `supabase start`, `supabase db reset` et `--local` sont hors de portée. Le CLI est lié au projet **distant**, partagé entre le dev et la production — toute écriture de schéma est une écriture de production, donc une action de l'utilisateur, jamais de l'agent. Seul `npx supabase db push --dry-run --linked` est autorisé sans accord. Le SQL est validé par la CI (`.github/workflows/rls.yml`, déclenchée sur `supabase/**`, qui monte une stack éphémère).
 
 ---
 
@@ -431,15 +432,20 @@ comment on column public.cards.origin_creature_register is
   'Issue #142 — registre de créature forcé au Labo. Null = tiré par hash(origin_title, type).';
 ```
 
-- [ ] **Step 2: Appliquer la migration en local et vérifier**
+- [ ] **Step 2: Vérifier la migration SANS l'appliquer**
 
-Run: `npx supabase db reset`
-Expected: la migration s'applique sans erreur, en dernier de la liste
+**Il n'y a pas de stack Supabase locale sur cette machine** : `supabase/config.toml` est absent et Docker n'est pas installé, donc `supabase start` et `supabase db reset` sont impossibles. Le CLI est installé et **lié au projet distant** (`supabase/.temp/linked-project.json`) — et ce projet distant est partagé entre le dev et la production. Appliquer la migration est donc une **écriture sur la base de production**.
 
-Vérifier les contraintes :
+Ne l'applique pas. Vérifie seulement ce qui serait appliqué :
 
-Run: `npx supabase db diff --schema public`
-Expected: aucune différence — le schéma local correspond aux migrations
+Run: `npx supabase db push --dry-run --linked`
+Expected: la sortie liste `20260821000000_creature_design_overrides.sql` comme seule migration en attente, et n'écrit rien
+
+Si la sortie liste d'autres migrations en attente, **arrête-toi et signale-le** : cela veut dire que la base distante est en retard sur le dépôt, ce qui est un problème à traiter avant celui-ci.
+
+La validation réelle du SQL est faite par la CI : `.github/workflows/rls.yml` se déclenche sur `supabase/**`, crée une stack éphémère (`supabase init` puis `supabase start` avec Docker) et applique toutes les migrations. Une erreur de syntaxe ou de contrainte y sera donc détectée à la première push.
+
+**L'application sur la base distante est une action de l'utilisateur**, planifiée en Task 9 Step 0. Les tâches 3 à 8 n'en ont pas besoin : leurs tests mockent entièrement Supabase (`lib/__tests__/supabase-mock.ts`).
 
 - [ ] **Step 3: Écrire le test qui échoue**
 
@@ -1643,8 +1649,12 @@ Ajouter une entrée après celle sur la cascade images :
 Dans la section des prérequis de déploiement :
 
 ```markdown
-**Issue #142 (charte de design des créatures)** — appliquer la migration `20260821000000_creature_design_overrides.sql` (deux colonnes `origin_creature_*` nullables sur `cards`, avec contraintes `check`). Additive et sans backfill : les cartes existantes gardent `null`, ce qui signifie « valeur tirée par hash », re-dérivable depuis `origin_title` et `type`. Aucune colonne n'est ajoutée pour `creature_identity` — elle est fusionnée dans les colonnes `image_prompt_*` existantes.
+**Issue #142 (charte de design des créatures)** — appliquer la migration `20260821000000_creature_design_overrides.sql` (deux colonnes `origin_creature_*` nullables sur `cards`, avec contraintes `check`) **avant** le déploiement du code, sinon l'insert de carte échoue sur colonne inexistante. Additive et sans backfill : les cartes existantes gardent `null`, ce qui signifie « valeur tirée par hash », re-dérivable depuis `origin_title` et `type` — elle peut donc être appliquée en avance sans impact sur le code en place. Aucune colonne n'est ajoutée pour `creature_identity`, fusionnée dans les colonnes `image_prompt_*` existantes. Application : `npx supabase db push --linked` (le poste de dev n'a pas de stack locale — ni `supabase/config.toml`, ni Docker — donc pas de répétition possible en local ; le SQL est validé par le job `rls.yml`, qui monte une stack éphémère en CI).
 ```
+
+- [ ] **Step 5b: Corriger une imprécision de `CLAUDE.md` relevée en cours de route**
+
+L'entrée « CI-DB (RLS) = Supabase local éphémère » de `CLAUDE.md` situe le job `rls-db` dans `ci.yml`. Il est en réalité dans `.github/workflows/rls.yml`. Corriger le nom du fichier dans cette entrée et y ajouter le fait qu'il se déclenche sur les changements de `supabase/**`.
 
 - [ ] **Step 6: Vérifier la cohérence documentaire**
 
@@ -1670,6 +1680,19 @@ Cette tâche ne produit pas de code. Elle produit le verdict humain qui conditio
 **Interfaces:**
 - Consumes: tout le code des tâches 1 à 7.
 - Produces: 36 images et un verdict.
+
+- [ ] **Step 0: Faire appliquer la migration par l'utilisateur — BLOQUANT**
+
+Rappel de Task 2 Step 2 : il n'y a pas de stack locale, le CLI est lié au projet distant, et ce projet est partagé dev + production. Les tâches 3 à 8 s'en passaient (tests mockés) ; à partir d'ici, le code écrit réellement `origin_creature_family` / `origin_creature_register`, donc les colonnes doivent exister.
+
+Ne pousse pas la migration toi-même. Présente à l'utilisateur la sortie de `npx supabase db push --dry-run --linked` et laisse-le l'appliquer, au choix :
+
+- `npx supabase db push --linked` depuis son terminal (dans Claude Code, préfixer par `!` pour que la sortie arrive dans la conversation) ;
+- ou l'éditeur SQL du tableau de bord Supabase, en collant le contenu du fichier de migration.
+
+La migration est additive et sans backfill (deux colonnes nullables plus deux contraintes `check`), donc sans effet sur les cartes existantes ni sur le code déjà en production — les colonnes restent simplement inutilisées jusqu'au déploiement. C'est ce qui permet de l'appliquer avant le merge sans rien casser.
+
+Attendre la confirmation explicite que la migration est passée avant d'aller plus loin.
 
 - [ ] **Step 1: Choisir les 6 titres après avoir fait tourner le tirage**
 
