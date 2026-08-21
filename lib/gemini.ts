@@ -2,6 +2,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { STAGE_UNLOCK_THRESHOLDS } from '@/lib/card-evolution';
 import type { Card, CardRarity, CardType, Quest, QuestStep, Material } from '@/types';
+import type { CreatureFamily, CreatureRegister } from '@/lib/creature-design';
 
 export type GeneratedCard = {
   card: Omit<Card, 'id' | 'user_id' | 'status' | 'type'>;
@@ -22,6 +23,10 @@ export type GenerateOptions = {
   comment?: string | null;
   rarity?: CardRarity | null;
   durationHours?: number | null;
+  // Issue #142 : surcharge des deux axes de design. Null ou absent = tirage
+  // par hash dans resolveCreatureDesign (lib/creature-design.ts).
+  creatureFamily?: CreatureFamily | null;
+  creatureRegister?: CreatureRegister | null;
 };
 
 export const COMMENT_MAX_LENGTH = 500;
