@@ -251,7 +251,8 @@ describe('createCardRecord', () => {
 
     await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {}, ['gemini-3.1-flash-lite']);
 
-    expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', 'FIRE', {}, ['gemini-3.1-flash-lite']);
+    const design = resolveCreatureDesign({ title: 'Etagère', element: 'FIRE' });
+    expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', 'FIRE', design, {}, ['gemini-3.1-flash-lite']);
   });
 
   it('images générées avec succès (différé après la réponse) → update appelé', async () => {

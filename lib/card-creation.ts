@@ -42,7 +42,7 @@ export async function createCardRecord(
 
   let generated;
   try {
-    generated = await generateCard(title, category, element, opts, modelsOverride);
+    generated = await generateCard(title, category, element, design, opts, modelsOverride);
   } catch (err) {
     console.error('[card-creation] LLM error:', err);
     return { error: 'Génération échouée après 2 tentatives. Réessaie dans quelques secondes.', step: 'llm' };
