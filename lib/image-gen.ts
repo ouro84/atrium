@@ -76,12 +76,22 @@ async function callCloudflare(prompt: string): Promise<ProviderOutcome> {
     return { ok: false, switchNow: true, message: 'Cloudflare non configuré (clés absentes)' };
   }
   try {
+    // Depuis son GA (flux-2-klein-4b, janvier 2026), ce modèle expose son
+    // entrée via le binding générique `multipart` de Workers AI — schéma
+    // confirmé via `GET /ai/models/schema?model=@cf/black-forest-labs/flux-2-klein-4b`
+    // (`required: ["multipart"]`) — et n'accepte donc plus un body JSON plat.
+    // `FormData` + `fetch` : ne JAMAIS fixer `Content-Type` à la main, le
+    // boundary du multipart doit être généré par `fetch` lui-même.
+    const form = new FormData();
+    form.append('prompt', prompt.slice(0, 2048));
+    form.append('width', String(WIDTH));
+    form.append('height', String(HEIGHT));
     const res = await fetch(
       `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/black-forest-labs/flux-2-klein-4b`,
       {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: prompt.slice(0, 2048), width: WIDTH, height: HEIGHT }),
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
       }
     );
     const body = (await res.json().catch(() => null)) as CloudflareResponse | null;
@@ -94,7 +104,10 @@ async function callCloudflare(prompt: string): Promise<ProviderOutcome> {
         /quota|limit|exceeded|not.?found|unavailable/i.test(errMsg);
       return { ok: false, switchNow, message: `Cloudflare: ${errMsg}` };
     }
-    return { ok: true, buffer: Buffer.from(body.result.image, 'base64'), contentType: 'image/png' };
+    // Le modèle renvoie un JPEG (vérifié sur les octets magiques FF D8 FF),
+    // pas le PNG supposé par l'ancien code — jamais documenté explicitement
+    // par le schéma Workers AI (`{ image: string }` sans préciser le format).
+    return { ok: true, buffer: Buffer.from(body.result.image, 'base64'), contentType: 'image/jpeg' };
   } catch (err) {
     return { ok: false, switchNow: false, message: `Cloudflare: ${(err as Error).message}` };
   }
