@@ -2,7 +2,7 @@
 
 > Issue : [#142](https://github.com/ouro84/atrium/issues/142)
 > Date : 2026-08-21
-> Statut : spec validée, plan d'implémentation à écrire
+> Statut : spec validée, plan d'implémentation écrit (`docs/superpowers/plans/2026-08-21-charte-design-creatures-issue-142.md`)
 
 ---
 
@@ -286,11 +286,13 @@ Les clauses de marge (« generous headroom », « never touching the frame edges
 
 Nouveau champ de `RESPONSE_SCHEMA`, **requis**, validé par `validateGeneratedCard`. Une phrase en anglais nommant les invariants de la créature : silhouette, marquages, palette, appendice signature. Le LLM l'écrit **une seule fois**.
 
-`app/api/generate/route.ts` la **fusionne en code** dans les trois colonnes à l'insert : `image_prompt_base = creature_identity + ', ' + prompt_base`, idem nv1 et nv2. Le fil conducteur passe d'une consigne — qui casse — à une concaténation — qui ne peut pas casser.
+`lib/card-creation.ts` la **fusionne en code** dans les trois colonnes à l'insert : `image_prompt_base = creature_identity + ', ' + prompt_base`, idem nv1 et nv2. Le fil conducteur passe d'une consigne — qui casse — à une concaténation — qui ne peut pas casser.
+
+`creature_identity` **n'est pas une colonne de `cards`** : elle est retirée de l'objet avant l'insert, exactement comme `quests[].steps` (voir `app/api/generate/CLAUDE.md`). La laisser dans le spread ferait échouer l'insert (`column "creature_identity" does not exist`). Elle vit donc dans le type d'échange `GeneratedCard`, jamais dans le type `Card`.
 
 Conséquences voulues :
 
-- **Aucune migration.** Pas de colonne dédiée, donc aucun cas `null` à traiter pour les cartes antérieures.
+- **Aucune colonne dédiée pour l'identité**, donc aucun cas `null` à traiter pour les cartes antérieures.
 - **`regenerateCardImage` reste cohérent par construction.** Il relit `image_prompt_${stage}` (`lib/actions.ts`), une colonne désormais déjà complète.
 - **Une carte déjà générée garde son identité** même si la charte est révisée plus tard. Un projet en cours ne doit pas changer de créature parce qu'on a retouché un prompt.
 
@@ -325,6 +327,10 @@ D'où la règle d'ordre : **les clauses sont ordonnées par importance décroiss
 ### 6.7 Surcharge utilisateur
 
 Deux nouveaux champs optionnels dans « Options avancées » de l'Atelier — `famille` et `registre` — sur le pattern établi par #20 : validation dans `app/api/generate/route.ts` **avant** tout appel LLM (400 sur valeur hors domaine), forçage écrasant le tirage par hash. Champ vide → tirage. Le parcours nominal titre + catégorie reste inchangé.
+
+**Une migration est nécessaire — pour la surcharge, pas pour l'identité.** `regenerateCard` (`lib/actions.ts`) rejoue une carte à partir de ses colonnes `origin_*` : sans persistance, régénérer une carte dont l'utilisateur avait forcé la famille produirait une autre créature. La surcharge suit donc le même chemin que `origin_rarity_override` / `origin_duration_hours` / `origin_comment` (#20) : deux colonnes `text` nullables sur `cards`, `origin_creature_family` et `origin_creature_register`, avec contrainte `check` sur le domaine.
+
+`null` y signifie « valeur tirée en code », re-dérivable à tout moment depuis `origin_title` et `type` — donc aucun backfill, les cartes existantes restent valides telles quelles. Ces colonnes servent aussi à `regenerateCardImage`, qui a besoin du registre pour recomposer le suffixe de style au retry manuel.
 
 ### 6.8 Observabilité
 
@@ -379,7 +385,7 @@ Couverture automatisée attendue : déterminisme et distribution des deux tirage
 | Hybride « le code tire, le LLM peut passer outre si le thème le commande » | Pas une règle testable. En pratique le modèle passerait outre systématiquement ou jamais. |
 | Moduler la charte par la **rareté** | L'habillage holo et holo-suprême (#53) porte déjà ce signal. Charger aussi la rareté rendrait les LR systématiquement peu attachantes, alors qu'une LR est la carte qu'on veut regarder. |
 | Colonne `creature_identity` en base | Migration et cas `null` legacy pour un seul bénéfice — re-dériver les prompts a posteriori — dont on n'a pas besoin, et qu'on ne veut même pas (§ 6.4). |
-| Colonne `creature_family` pour l'observabilité | Re-dérivable par hash. Une colonne ne stockerait qu'un cache. |
+| Colonne stockant la famille **tirée**, pour l'observabilité | Re-dérivable par hash depuis `origin_title` et `type` : la colonne ne stockerait qu'un cache. À ne pas confondre avec `origin_creature_family` (§ 6.7), qui stocke une **surcharge utilisateur** — celle-là n'est dérivable de rien et doit donc être persistée. |
 | Fermer certaines cases du produit croisé famille × élément | Réduire le nombre de familles atteignables recrée un favori. Une case faible se peuple mieux, elle ne se ferme pas. |
 | Deux registres au lieu de trois | Stari et Racaillou sont tous deux non mignons et n'ont rien en commun visuellement. |
 | Analyser les sprites in-game 64 × 64 | Mesure des contraintes matérielles GBA, pas des principes transposables à un modèle de diffusion. |
