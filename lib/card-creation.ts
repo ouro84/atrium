@@ -17,6 +17,24 @@ export type CreateCardResult =
   | { cardId: string; status: 'HAND' | 'DECK' }
   | { error: string; step: 'llm' | 'card' | 'quests' | 'quest_steps' | 'materials' };
 
+// Issue #142, RG-17 : l'identité est fusionnée EN CODE dans les 3 colonnes de
+// prompt au moment de l'insert. C'est le cœur du fil conducteur d'évolution :
+// avant, la cohérence entre stades reposait sur une consigne de prompt
+// (« répète les traits distinctifs »), donc elle cassait. Une concaténation ne
+// peut pas casser. Effet de bord voulu : regenerateCardImage relit une colonne
+// déjà complète (lib/actions.ts), donc le retry manuel reste cohérent sans
+// aucune colonne supplémentaire, et une carte déjà générée garde SON identité
+// même si la charte est révisée plus tard.
+export function fuseCreatureIdentity(
+  identity: string,
+  prompt: string | null | undefined
+): string | null {
+  if (!prompt) return null;
+  const head = identity.trim().replace(/[,\s]+$/, '');
+  const tail = prompt.trim().replace(/^[,\s]+/, '');
+  return `${head}, ${tail}`;
+}
+
 export async function createCardRecord(
   supabase: SupabaseClient,
   userId: string,
@@ -56,10 +74,22 @@ export async function createCardRecord(
     .eq('status', 'HAND');
   const status: 'HAND' | 'DECK' = (handCount ?? 0) < 5 ? 'HAND' : 'DECK';
 
+  // `creature_identity` ne va JAMAIS en base : elle est fusionnée dans les 3
+  // colonnes de prompt puis retirée du spread, exactement comme
+  // `quests[].steps` (cf. app/api/generate/CLAUDE.md). La laisser passer
+  // ferait échouer l'insert : column "creature_identity" does not exist.
+  const { creature_identity: identity, ...cardColumns } = generated.card;
+  const fusedPrompts = {
+    image_prompt_base: fuseCreatureIdentity(identity, cardColumns.image_prompt_base) ?? cardColumns.image_prompt_base,
+    image_prompt_nv1: fuseCreatureIdentity(identity, cardColumns.image_prompt_nv1),
+    image_prompt_nv2: fuseCreatureIdentity(identity, cardColumns.image_prompt_nv2),
+  };
+
   const { data: card, error: cardError } = await supabase
     .from('cards')
     .insert({
-      ...generated.card,
+      ...cardColumns,
+      ...fusedPrompts,
       type: element,
       category,
       origin_title: title,
@@ -131,9 +161,9 @@ export async function createCardRecord(
         supabase,
         card.id,
         {
-          base: generated.card.image_prompt_base,
-          nv1: generated.card.image_prompt_nv1 ?? null,
-          nv2: generated.card.image_prompt_nv2 ?? null,
+          base: fusedPrompts.image_prompt_base,
+          nv1: fusedPrompts.image_prompt_nv1,
+          nv2: fusedPrompts.image_prompt_nv2,
         },
         { family: design.family, register: design.register }
       );

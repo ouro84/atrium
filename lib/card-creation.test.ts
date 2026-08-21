@@ -19,7 +19,7 @@ vi.mock('next/server', async (importOriginal) => {
   return { ...actual, after: vi.fn() };
 });
 
-import { createCardRecord } from './card-creation';
+import { createCardRecord, fuseCreatureIdentity } from './card-creation';
 import { generateCard } from '@/lib/gemini';
 import { generateAndStoreCardImages } from '@/lib/image-storage';
 import { after } from 'next/server';
@@ -44,6 +44,7 @@ const GENERATED = {
     attack_1_dmg: 20,
     attack_2_name: null,
     attack_2_dmg: null,
+    creature_identity: 'stocky slate-grey creature',
     image_prompt_base: 'img',
   },
   quests: [{ sequence_order: 1, title: 'Q', instruction_details: 'D' }],
@@ -277,7 +278,7 @@ describe('createCardRecord', () => {
     expect(generateAndStoreCardImages).toHaveBeenCalledWith(
       client,
       'card-1',
-      { base: 'img', nv1: null, nv2: null },
+      { base: 'stocky slate-grey creature, img', nv1: null, nv2: null },
       { family: design.family, register: design.register }
     );
     expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn/x.png' });
@@ -299,5 +300,68 @@ describe('createCardRecord', () => {
 
     expect(res).toEqual({ cardId: 'card-1', status: 'HAND' });
     expect(client._builder.delete).not.toHaveBeenCalled();
+  });
+
+  it('U-142-31 : insère les 3 colonnes de prompt préfixées par creature_identity', async () => {
+    (generateCard as unknown as Mock).mockResolvedValue({
+      ...GENERATED,
+      card: {
+        ...GENERATED.card,
+        creature_identity: 'stocky slate-grey creature',
+        image_prompt_base: 'small and round',
+        image_prompt_nv1: 'towering, cracked plates glowing',
+      },
+    });
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: null },
+      ],
+    });
+
+    await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(client._builder.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        image_prompt_base: 'stocky slate-grey creature, small and round',
+        image_prompt_nv1: 'stocky slate-grey creature, towering, cracked plates glowing',
+        image_prompt_nv2: null,
+      })
+    );
+  });
+
+  it("U-142-31b : ne passe jamais creature_identity à l'insert (colonne inexistante)", async () => {
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: null },
+      ],
+    });
+
+    await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    const inserted = client._builder.insert.mock.calls[0][0] as Record<string, unknown>;
+    expect(inserted).not.toHaveProperty('creature_identity');
+  });
+});
+
+describe('fuseCreatureIdentity', () => {
+  it('U-142-28 : préfixe le prompt de stade par l’identité', () => {
+    expect(fuseCreatureIdentity('stocky slate-grey creature with amber plates', 'towering, cracked plates glowing'))
+      .toBe('stocky slate-grey creature with amber plates, towering, cracked plates glowing');
+  });
+
+  it('U-142-29 : retourne null si le stade est absent (règle d’omission #89)', () => {
+    expect(fuseCreatureIdentity('stocky slate-grey creature', null)).toBeNull();
+    expect(fuseCreatureIdentity('stocky slate-grey creature', undefined)).toBeNull();
+    expect(fuseCreatureIdentity('stocky slate-grey creature', '')).toBeNull();
+  });
+
+  it('U-142-30 : ne double jamais la ponctuation de jointure', () => {
+    expect(fuseCreatureIdentity('a creature,', ', towering')).toBe('a creature, towering');
   });
 });
