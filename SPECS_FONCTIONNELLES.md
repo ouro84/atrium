@@ -109,6 +109,12 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 * **RG-13 — Retry manuel par stade :** En cas d'échec, l'utilisateur peut déclencher un retry manuel par stade depuis l'Inspecteur, sans regénérer le texte ni les autres images. Visible uniquement quand le stade est débloqué (seuils RG-04) et son image encore absente.
 * **RG-14 — Style visuel imposé :** Un suffixe de style fixe (rendu carte à collectionner, couleurs vives, composition centrée) est appliqué en code à chaque prompt d'illustration avant envoi au provider, indépendamment de ce que le LLM rédige — garantit une cohérence visuelle entre toutes les cartes.
 
+### Charte de design des créatures (issue #142)
+* **RG-15** : La charte de design universelle des illustrations (silhouette, palette, vue, rendu, fond) est appliquée en code par `buildStyleSuffix` (`lib/image-gen.ts`), jamais déléguée au LLM.
+* **RG-16** : La famille (`animal-reel` | `animal-fantastique` | `objet-mecanique` | `mineral-elemental`) et le registre (`mignon` | `brut` | `noble`) de la créature sont tirés en code par hash stable de `(titre du projet, élément)` (`resolveCreatureDesign`, `lib/creature-design.ts`), surchargeables par l'utilisateur via « Options avancées » du Labo et persistés dans `cards.origin_creature_family` / `origin_creature_register`. Le LLM choisit uniquement l'archétype parmi les 3 de la case résolue.
+* **RG-17** : `creature_identity` est générée une seule fois par le LLM et fusionnée en code dans `image_prompt_base` / `_nv1` / `_nv2` à l'insert. Une carte conserve son identité pour toute sa vie, même si la charte est révisée.
+* **RG-18** : Le curseur base → nv2 est relatif au registre : trois courbes distinctes, pas une progression unique du mignon vers l'imposant.
+
 ---
 
 ## 🗄️ Modèle de Données (Database)

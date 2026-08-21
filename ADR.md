@@ -136,3 +136,9 @@ texte en base ET illustration dans le bucket Storage `card-art`.
 2. Lancer en **dry-run** d'abord pour vérifier le volume concerné : `SUPABASE_SECRET_KEY=... NEXT_PUBLIC_SUPABASE_URL=... node scripts/backfill-purge-unreachable-stages.mjs` (n'écrit rien, log ce qui serait purgé).
 3. Une fois vérifié, relancer avec `--apply` pour purger réellement (Storage puis colonnes DB).
 4. `SUPABASE_SECRET_KEY`/`NEXT_PUBLIC_SUPABASE_URL` doivent pointer sur le projet Supabase de **production** — ce script n'est pas exécuté par la CI ni par un déploiement Vercel, exécution manuelle uniquement.
+
+---
+
+## Prérequis de déploiement — issue #142 (charte de design des créatures)
+
+Appliquer la migration `20260821000000_creature_design_overrides.sql` (deux colonnes `origin_creature_*` nullables sur `cards`, avec contraintes `check`) **avant** le déploiement du code, sinon l'insert de carte échoue sur colonne inexistante. Additive et sans backfill : les cartes existantes gardent `null`, ce qui signifie « valeur tirée par hash », re-dérivable depuis `origin_title` et `type` — elle peut donc être appliquée en avance sans impact sur le code en place. Aucune colonne n'est ajoutée pour `creature_identity`, fusionnée dans les colonnes `image_prompt_*` existantes. Application : `npx supabase db push --linked` (le poste de dev n'a pas de stack locale — ni `supabase/config.toml`, ni Docker — donc pas de répétition possible en local ; le SQL est validé par le job `rls.yml`, qui monte une stack éphémère en CI).
