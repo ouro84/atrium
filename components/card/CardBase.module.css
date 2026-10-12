@@ -847,6 +847,19 @@
   }
 }
 
+/* ── Illustration en attente (PendingCardArt) ──────────────────────────────
+   Seule la zone d'art pulse : nom, stats et clic restent disponibles. */
+
+.artPending {
+  animation: skeletonPulse 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .artPending {
+    animation: none;
+  }
+}
+
 /* ── Skeleton ─────────────────────────────────────────────────────────────── */
 
 .skeleton {

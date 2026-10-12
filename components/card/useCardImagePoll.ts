@@ -37,11 +37,18 @@ export function useCardImagePoll(cardId: string | null): CardImagePoll {
 
     async function tick(): Promise<void> {
       if (cancelled || skippedRef.current) return;
-      const { data } = await supabase.from('cards').select('*').eq('id', cardId).single();
+      let fetched: Card | null = null;
+      try {
+        const { data } = await supabase.from('cards').select('*').eq('id', cardId).single();
+        fetched = (data as Card | null) ?? null;
+      } catch (err) {
+        // Un rejet (réseau, SW) ne doit jamais figer le poll : sans ce catch,
+        // `ready` restait false pour toujours et la carte restait en attente.
+        console.error('[useCardImagePoll] fetch failed', err);
+      }
       if (cancelled || skippedRef.current) return;
 
-      const fetched = (data as Card | null) ?? null;
-      setCard(fetched);
+      if (fetched) setCard(fetched);
 
       if (fetched?.image_url_base || Date.now() >= deadline) {
         setReady(true);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import type { Card } from '@/types';
 
@@ -48,11 +48,20 @@ describe('PendingCardArt', () => {
     expect(screen.queryByLabelText('Chargement de la carte…')).not.toBeInTheDocument();
   });
 
-  it('pas d’image et poll pas prêt → skeleton', () => {
+  it('pas d’image et poll pas prêt → carte complète et cliquable, seule la zone d’art est en attente', () => {
     pollState.ready = false;
     pollState.card = null;
-    render(<PendingCardArt card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" />);
-    expect(screen.getByLabelText('Chargement de la carte…')).toBeInTheDocument();
+    const onClick = vi.fn();
+    render(
+      <PendingCardArt card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" onClick={onClick} />
+    );
+    // Régression prod : le skeleton plein masquait nom/détails et n'était pas
+    // cliquable pendant 25s à chaque visite pour une carte dont l'image a échoué.
+    expect(screen.queryByLabelText('Chargement de la carte…')).not.toBeInTheDocument();
+    expect(screen.getByText('Alpha')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Illustration en cours…' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Alpha/ }));
+    expect(onClick).toHaveBeenCalledOnce();
   });
 
   it('poll résout avec image → bascule sur CardBase avec les données fraîches du poll', () => {
@@ -70,7 +79,7 @@ describe('PendingCardArt', () => {
     const { container } = render(
       <PendingCardArt card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" />
     );
-    expect(screen.queryByLabelText('Chargement de la carte…')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Illustration en cours…' })).not.toBeInTheDocument();
     expect(container.querySelector('img')).not.toBeInTheDocument();
   });
 });

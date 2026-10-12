@@ -76,4 +76,20 @@ describe('useCardImagePoll', () => {
 
     expect(result.current.ready).toBe(true);
   });
+
+  it('une requête qui rejette ne fige pas le poll : il continue puis passe ready au timeout', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockSingle.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    mockSingle.mockResolvedValue({ data: makeCard() });
+    const { result } = renderHook(() => useCardImagePoll('card-1'));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(IMAGE_POLL_TIMEOUT_MS + IMAGE_POLL_INTERVAL_MS);
+    });
+
+    expect(mockSingle.mock.calls.length).toBeGreaterThan(1);
+    expect(result.current.ready).toBe(true);
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
 });

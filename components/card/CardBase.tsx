@@ -136,6 +136,8 @@ export interface CardBaseProps {
   className?: string;
   /** Rendu enrichi (gradient conique + particules) — réservé au contexte CardInspector, jamais en grille (perf). */
   richEffects?: boolean;
+  /** Illustration attendue (poll en cours, voir PendingCardArt) : zone d'art en attente, reste de la carte intact. */
+  artPending?: boolean;
 }
 
 // Repli progressif (nv2 → nv1 → base), cohérent avec getStageContent : une
@@ -172,6 +174,7 @@ export function CardBase({
   onClick,
   className,
   richEffects = false,
+  artPending = false,
 }: CardBaseProps) {
   const typeColor = TYPE_COLORS[card.type];
   const TypeIcon = TYPE_ICONS[card.type];
@@ -288,8 +291,12 @@ export function CardBase({
         className={[
           styles.artZone,
           flashing ? styles.evolutionFlash : '',
+          artPending && !imageUrl ? styles.artPending : '',
         ].filter(Boolean).join(' ')}
       >
+        {artPending && !imageUrl && (
+          <span className="sr-only" role="status" aria-label="Illustration en cours…" />
+        )}
         {flashing && prevImageUrl && (
           <img src={prevImageUrl} alt="" className={`${styles.artImage} ${styles.artImagePrev}`} />
         )}
