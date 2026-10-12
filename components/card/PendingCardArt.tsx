@@ -1,14 +1,16 @@
 'use client';
 
-import { CardBase, CardBaseSkeleton, type CardBaseProps } from '@/components/card/CardBase';
+import { CardBase, type CardBaseProps } from '@/components/card/CardBase';
 import { useCardImagePoll } from '@/components/card/useCardImagePoll';
 
 /**
  * Drop-in pour <CardBase> dans une grille (Exposition/Réserve) : tant qu'une
  * carte n'a pas encore d'illustration (best-effort en arrière-plan, issue #94,
- * ou skip du reveal, issue #125), affiche un skeleton et poll jusqu'à ce
- * qu'elle arrive. Ne bloque jamais indéfiniment : au timeout du poll, retombe
- * sur CardBase sans image (comportement déjà existant, inchangé).
+ * ou skip du reveal, issue #125), poll jusqu'à ce qu'elle arrive. La carte
+ * reste toujours rendue en entier et cliquable : seule la zone d'art affiche
+ * un état d'attente (`artPending`). Un skeleton plein masquait nom/détails et
+ * bloquait le clic pendant tout le poll, à chaque visite, pour une carte dont
+ * la génération d'image avait définitivement échoué.
  */
 export function PendingCardArt(props: CardBaseProps) {
   const needsPoll = !props.card.image_url_base;
@@ -18,9 +20,5 @@ export function PendingCardArt(props: CardBaseProps) {
     return <CardBase {...props} />;
   }
 
-  if (!poll.ready) {
-    return <CardBaseSkeleton className={props.className} />;
-  }
-
-  return <CardBase {...props} card={poll.card ?? props.card} />;
+  return <CardBase {...props} card={poll.card ?? props.card} artPending={!poll.ready} />;
 }
