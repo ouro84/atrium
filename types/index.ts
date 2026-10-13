@@ -32,6 +32,7 @@ export interface Card {
   attack_2_dmg?: number | null;
   created_at?: string;
   archived_at?: string | null;
+  last_activity_at?: string;
   origin_title?: string | null;
   origin_rarity_override?: CardRarity | null;
   origin_duration_hours?: number | null;

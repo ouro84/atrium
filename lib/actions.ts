@@ -11,6 +11,7 @@ import type { GenerateOptions } from '@/lib/llm-card';
 import type { CardRarity, CardType } from '@/types';
 import { resolveCreatureDesign, type CreatureFamily, type CreatureRegister } from '@/lib/creature-design';
 import { MAX_HAND } from '@/lib/hand';
+import { guardQuest, guardQuestStep, maybeArchiveCard, syncQuestCompletion } from '@/lib/quest-guards';
 
 export async function pickCard(cardId: string): Promise<{ error?: string }> {
   const supabase = await createClient();
@@ -70,79 +71,6 @@ export async function pauseCard(cardId: string): Promise<{ error?: string }> {
   return {};
 }
 
-async function maybeArchiveCard(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  cardId: string
-): Promise<{ error?: string }> {
-  const { count: total } = await supabase
-    .from('quests')
-    .select('*', { count: 'exact', head: true })
-    .eq('card_id', cardId);
-
-  const { count: done } = await supabase
-    .from('quests')
-    .select('*', { count: 'exact', head: true })
-    .eq('card_id', cardId)
-    .eq('is_completed', true);
-
-  if (total !== null && done !== null && done >= total && total > 0) {
-    const { error: archiveError } = await supabase
-      .from('cards')
-      .update({ status: 'ARCHIVED', archived_at: new Date().toISOString() })
-      .eq('id', cardId);
-    if (archiveError) {
-      console.error('[maybeArchiveCard]', archiveError);
-      return { error: 'Erreur archivage automatique' };
-    }
-    revalidatePath('/pantheon');
-    revalidatePath('/reserve');
-  }
-  return {};
-}
-
-const NOT_IN_HAND = "Cette carte n'est plus dans l'Exposition.";
-
-// D1 (issue #156) : RG-03 (Réserve gelée) et RG-06 (Panthéon en lecture seule)
-// ne doivent pas reposer sur l'UI seule. La garde relit la quête avec le statut
-// de sa carte AVANT toute écriture, et refuse les ids incohérents (une requête
-// forgée pourrait annoncer une carte HAND pour une quête d'une autre carte).
-async function guardQuest(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  questId: string,
-  cardId: string
-): Promise<{ error?: string }> {
-  const { data, error } = await supabase
-    .from('quests')
-    .select('card_id, cards!inner(status), quest_steps(id)')
-    .eq('id', questId)
-    .single();
-  const row = data as { card_id: string; cards: { status: string }; quest_steps: unknown[] } | null;
-  if (error || !row || row.card_id !== cardId) return { error: 'Quête introuvable' };
-  if (row.cards.status !== 'HAND') return { error: NOT_IN_HAND };
-  // RG-07 : avec sous-étapes, is_completed est dérivé — jamais coché à la main.
-  if (row.quest_steps.length > 0) return { error: 'Cette quête se coche via ses sous-étapes.' };
-  return {};
-}
-
-async function guardQuestStep(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  stepId: string,
-  questId: string,
-  cardId: string
-): Promise<{ error?: string }> {
-  const { data, error } = await supabase
-    .from('quest_steps')
-    .select('quest_id, quests!inner(card_id, cards!inner(status))')
-    .eq('id', stepId)
-    .single();
-  const row = data as { quest_id: string; quests: { card_id: string; cards: { status: string } } } | null;
-  if (error || !row || row.quest_id !== questId || row.quests.card_id !== cardId) {
-    return { error: 'Sous-étape introuvable' };
-  }
-  if (row.quests.cards.status !== 'HAND') return { error: NOT_IN_HAND };
-  return {};
-}
-
 export async function toggleQuest(
   questId: string,
   cardId: string,
@@ -197,28 +125,8 @@ export async function toggleQuestStep(
     return { error: 'Erreur base de données' };
   }
 
-  const { data: steps, error: stepsError } = await supabase
-    .from('quest_steps')
-    .select('is_completed')
-    .eq('quest_id', questId);
-
-  if (stepsError) {
-    console.error('[toggleQuestStep] steps fetch error:', stepsError);
-    return { error: 'Erreur base de données' };
-  }
-
-  if (steps && steps.length > 0) {
-    const allCompleted = (steps as Array<{ is_completed: boolean }>).every(s => s.is_completed);
-    const { error: questError } = await supabase
-      .from('quests')
-      .update({ is_completed: allCompleted })
-      .eq('id', questId);
-
-    if (questError) {
-      console.error('[toggleQuestStep] quest update error:', questError);
-      return { error: 'Erreur base de données' };
-    }
-  }
+  const sync = await syncQuestCompletion(supabase, questId);
+  if (sync.error) return sync;
 
   const archiveResult = await maybeArchiveCard(supabase, cardId);
   if (archiveResult.error) return archiveResult;
