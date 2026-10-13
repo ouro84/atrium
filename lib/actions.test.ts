@@ -528,7 +528,8 @@ describe('regenerateCardImage — retry manuel par stade (issue #25)', () => {
     expect(res).toEqual({});
     expect(generateCardImage).toHaveBeenCalledWith(
       'a red birdhouse',
-      expect.objectContaining({ stage: 'base' })
+      expect.objectContaining({ stage: 'base' }),
+      { startedAt: expect.any(Number) }
     );
     expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn.test/card-1/base.png' });
     expect(revalidatePath).toHaveBeenCalledWith('/exposition');

@@ -1,13 +1,12 @@
 // lib/image-gen.live.test.ts
 // Check "smoke" du VRAI appel à la cascade d'images — la seule chose qui
-// aurait attrapé un contrat API erroné (endpoint HF non confirmé à 100%,
+// aurait attrapé un contrat API erroné (contrat réel des fournisseurs,
 // forme exacte de la réponse Cloudflare) : les autres tests moquent `fetch`.
 //
-// Auto-skip si ni CLOUDFLARE_API_TOKEN ni HUGGINGFACE_API_TOKEN → inerte dans
+// Auto-skip si CLOUDFLARE_API_TOKEN est absent → inerte dans
 // le job CI `test` (pas de clé) et en dev sans clé. À lancer AVANT un
 // déploiement quand on touche à la cascade d'images :
 //   CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... npm run check:image-gen
-//   (ou HUGGINGFACE_API_TOKEN=... IMAGE_PROVIDER=huggingface npm run check:image-gen)
 //
 // Volontairement PAS une gate PR : APIs gratuites externes non maîtrisées,
 // flaky par nature. La détection continue reste le smoke prod (`smoke.yml`) —
@@ -16,7 +15,7 @@
 import { describe, it, expect } from 'vitest';
 import { generateCardImage } from './image-gen';
 
-const RUN = !!process.env.CLOUDFLARE_API_TOKEN || !!process.env.HUGGINGFACE_API_TOKEN;
+const RUN = !!process.env.CLOUDFLARE_API_TOKEN;
 
 describe.skipIf(!RUN)('generateCardImage — appel réel (check pré-déploiement)', () => {
   it(

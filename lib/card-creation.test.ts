@@ -282,7 +282,8 @@ describe('createCardRecord', () => {
       client,
       'card-1',
       { base: 'stocky slate-grey creature, img', nv1: 'stocky slate-grey creature, larger', nv2: 'stocky slate-grey creature, huge' },
-      { family: design.family, register: design.register }
+      { family: design.family, register: design.register },
+      { startedAt: undefined }
     );
     expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn/x.png' });
   });

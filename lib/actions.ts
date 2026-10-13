@@ -231,6 +231,7 @@ export async function regenerateCardImage(
   cardId: string,
   stage: ImageStage
 ): Promise<{ error?: string }> {
+  const startedAt = Date.now();
   const supabase = await createClient();
 
   const auth = await getUserOrError(supabase);
@@ -260,11 +261,11 @@ export async function regenerateCardImage(
     registerOverride: (row.origin_creature_register as CreatureRegister | null) ?? null,
   });
 
-  const result = await generateCardImage(prompt, {
-    stage,
-    family: design.family,
-    register: design.register,
-  });
+  const result = await generateCardImage(
+    prompt,
+    { stage, family: design.family, register: design.register },
+    { startedAt }
+  );
   if (!result.ok) return { error: 'Génération image échouée — réessaie plus tard' };
 
   const url = await uploadCardImage(supabase, cardId, stage, result.buffer, result.contentType);
