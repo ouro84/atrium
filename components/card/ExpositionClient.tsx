@@ -11,6 +11,7 @@ import { useExpositionChecks } from '@/components/card/useExpositionChecks';
 import { celebrationClass } from '@/components/card/celebration';
 import { getStage } from '@/lib/card-evolution';
 import { getNextAction, projectLabel } from '@/lib/next-quests';
+import { dormantLabel } from '@/lib/dormancy';
 import { pauseCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material } from '@/types';
@@ -38,7 +39,14 @@ function markArchived(card: CardFull, finalQuests: Quest[]): CardFull {
   };
 }
 
-export function ExpositionClient({ initialCards }: { initialCards: CardFull[] }) {
+export function ExpositionClient({
+  initialCards,
+  dormantDaysById = {},
+}: {
+  initialCards: CardFull[];
+  /** RG-22 : jours d'inactivité des cartes assoupies, calculés côté serveur. */
+  dormantDaysById?: Record<string, number>;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Snapshot de secours (issue #98) : une fois la carte archivée, elle
   // disparaît de `initialCards` (filtre status='HAND') après revalidation —
@@ -57,11 +65,14 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
   const [, startTransition] = useTransition();
   const { showToast } = useToast();
   const checks = useExpositionChecks(initialCards);
-  // RG-21 : une ligne par carte HAND, dans l'ordre de la grille. Badges
-  // « Assoupie » (#160) et « Dans Dodojo » (#151) : emplacement prévu, vide ici.
+  // RG-21 : une ligne par carte HAND, dans l'ordre de la grille. Badge
+  // « Assoupie » (RG-22) ; « Dans Dodojo » (#151) reste à brancher.
   const rows: NextQuestRow[] = checks.liveCards.flatMap(card => {
     const action = getNextAction(card.quests);
-    return action ? [{ cardId: card.id, projectLabel: projectLabel(card), action, badges: [] }] : [];
+    if (!action) return [];
+    const days = dormantDaysById[card.id];
+    const badges: NextQuestRow['badges'] = days !== undefined ? [{ id: 'dormant', label: dormantLabel(days) }] : [];
+    return [{ cardId: card.id, projectLabel: projectLabel(card), action, badges }];
   });
 
   const liveCard = selectedId ? (initialCards.find(c => c.id === selectedId) ?? null) : null;
@@ -117,9 +128,14 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
               const questsTotal = card.quests.length;
               const retained = checks.retainedIds.has(card.id);
               const celebrationStyle: CelebrationStyle = { '--card-type-color': TYPE_COLORS[card.type] };
+              const dormant = dormantDaysById[card.id];
               return (
                 <li key={card.id} className="flex flex-col gap-1.5 rounded-lg bg-surface p-2">
-                  <div className={celebrationClass(checks.celebrations[card.id] ?? null)} style={celebrationStyle}>
+                  <div
+                    data-dormant={dormant !== undefined ? 'true' : undefined}
+                    className={`${celebrationClass(checks.celebrations[card.id] ?? null)} motion-safe:transition-[filter] motion-safe:duration-500 ${dormant !== undefined ? 'saturate-50' : ''}`}
+                    style={celebrationStyle}
+                  >
                     <PendingCardArt
                       card={card}
                       questsCompleted={questsCompleted}
@@ -128,6 +144,11 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
                       onClick={retained ? undefined : () => setSelectedId(card.id)}
                     />
                   </div>
+                  {dormant !== undefined && (
+                    <span className="self-start rounded-full bg-surface-raised px-2 py-0.5 text-[0.6875rem] font-medium text-muted">
+                      {dormantLabel(dormant)}
+                    </span>
+                  )}
                   {!retained && (
                     <button
                       type="button"
