@@ -1,0 +1,56 @@
+/* ── Stage / completion celebration (issues #44, #159) ───────────────────── */
+/* Partagé par CardInspector (sur .flipScene, jamais .flipCard qui porte le
+   rotateY du flip) et la grille de l'Exposition (wrapper de la carte, coche
+   depuis le bandeau « Prochaines quêtes »). Lit --card-type-color sur
+   l'élément ou un ancêtre. */
+
+.celebrateStage {
+  animation: celebrateStagePulse 1.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes celebrateStagePulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--card-type-color, oklch(0.60 0.150 278)) 0%, transparent);
+  }
+  30% {
+    transform: scale(1.035);
+    box-shadow: 0 0 32px 6px color-mix(in oklch, var(--card-type-color, oklch(0.60 0.150 278)) 35%, transparent);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.celebrateComplete {
+  animation: celebrateCompletePulse 1.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes celebrateCompletePulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in oklch, oklch(0.55 0.180 55) 0%, transparent);
+  }
+  35% {
+    transform: scale(1.06);
+    box-shadow: 0 0 48px 10px color-mix(in oklch, oklch(0.55 0.180 55) 45%, transparent);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celebrateStage,
+  .celebrateComplete {
+    animation: none;
+    outline: 2px solid var(--card-type-color, oklch(0.60 0.150 278));
+    outline-offset: 4px;
+  }
+
+  .celebrateComplete {
+    outline-color: oklch(0.55 0.180 55);
+  }
+}

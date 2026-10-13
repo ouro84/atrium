@@ -1,17 +1,26 @@
 // components/card/ExpositionClient.tsx
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { PendingCardArt } from '@/components/card/PendingCardArt';
 import { CardInspector } from '@/components/card/CardInspector';
+import { TYPE_COLORS } from '@/components/card/CardBase';
+import { NextQuestsPanel, type NextQuestRow } from '@/components/card/NextQuestsPanel';
+import { useExpositionChecks } from '@/components/card/useExpositionChecks';
+import { celebrationClass } from '@/components/card/celebration';
 import { getStage } from '@/lib/card-evolution';
+import { getNextAction, projectLabel } from '@/lib/next-quests';
 import { pauseCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material } from '@/types';
 import { MAX_HAND } from '@/lib/hand';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
+
+interface CelebrationStyle extends CSSProperties {
+  '--card-type-color'?: string;
+}
 
 // Reflet local de l'archivage (RG-06) : statut ARCHIVED et quêtes finales
 // toutes cochées — l'inspecteur passe en lecture seule. Les quêtes finales
@@ -47,6 +56,13 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
   const [completed, setCompleted] = useState<{ id: string; quests: Quest[] } | null>(null);
   const [, startTransition] = useTransition();
   const { showToast } = useToast();
+  const checks = useExpositionChecks(initialCards);
+  // RG-21 : une ligne par carte HAND, dans l'ordre de la grille. Badges
+  // « Assoupie » (#160) et « Dans Dodojo » (#151) : emplacement prévu, vide ici.
+  const rows: NextQuestRow[] = checks.liveCards.flatMap(card => {
+    const action = getNextAction(card.quests);
+    return action ? [{ cardId: card.id, projectLabel: projectLabel(card), action, badges: [] }] : [];
+  });
 
   const liveCard = selectedId ? (initialCards.find(c => c.id === selectedId) ?? null) : null;
   if (selectedId && liveCard && liveCard !== snapshot) {
@@ -68,7 +84,7 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
 
   return (
     <>
-      {initialCards.length === 0 ? (
+      {checks.gridCards.length === 0 ? (
         <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
           <h1 className="font-display mb-8 text-xl font-semibold text-ink">Exposition</h1>
           <div className="flex flex-col items-start gap-3">
@@ -88,27 +104,40 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
             <span className="font-mono text-xs text-muted">{initialCards.length}/{MAX_HAND} cartes actives</span>
           </div>
 
+          <NextQuestsPanel
+            rows={rows}
+            pendingCardIds={checks.pendingCardIds}
+            onCheck={row => checks.check(row.cardId, row.action)}
+            onOpen={setSelectedId}
+          />
+
           <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" role="list">
-            {initialCards.map(card => {
+            {checks.gridCards.map(card => {
               const questsCompleted = card.quests.filter(q => q.is_completed).length;
               const questsTotal = card.quests.length;
+              const retained = checks.retainedIds.has(card.id);
+              const celebrationStyle: CelebrationStyle = { '--card-type-color': TYPE_COLORS[card.type] };
               return (
                 <li key={card.id} className="flex flex-col gap-1.5 rounded-lg bg-surface p-2">
-                  <PendingCardArt
-                    card={card}
-                    questsCompleted={questsCompleted}
-                    questsTotal={questsTotal}
-                    stage={getStage(questsCompleted, questsTotal)}
-                    onClick={() => setSelectedId(card.id)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleRemiser(card.id)}
-                    aria-label={`Remiser ${card.name_base}`}
-                    className="flex min-h-11 w-full items-center justify-center rounded-md bg-primary/10 px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
-                  >
-                    Remiser
-                  </button>
+                  <div className={celebrationClass(checks.celebrations[card.id] ?? null)} style={celebrationStyle}>
+                    <PendingCardArt
+                      card={card}
+                      questsCompleted={questsCompleted}
+                      questsTotal={questsTotal}
+                      stage={getStage(questsCompleted, questsTotal)}
+                      onClick={retained ? undefined : () => setSelectedId(card.id)}
+                    />
+                  </div>
+                  {!retained && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemiser(card.id)}
+                      aria-label={`Remiser ${card.name_base}`}
+                      className="flex min-h-11 w-full items-center justify-center rounded-md bg-primary/10 px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
+                    >
+                      Remiser
+                    </button>
+                  )}
                 </li>
               );
             })}

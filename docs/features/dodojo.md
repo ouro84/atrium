@@ -110,6 +110,7 @@ Dodojo est l'application de tâches du quotidien (« aujourd'hui »). Atrium dé
 - [ ] Synchro : coche seulement, feuilles seulement, ids connus seulement, cartes `HAND` seulement ; archivage et montée de stade appliqués (tests).
 - [ ] Route cron : 401 sans `CRON_SECRET` valide ; comparaison en temps constant.
 - [ ] Clé service utilisée uniquement dans `/api/cron/dodojo-sync` ; « Synchroniser maintenant » sous la session utilisateur.
+- [ ] Pastille « Dans Dodojo » dans le bandeau « Prochaines quêtes » (`NextQuestRow.badges`, `id: 'dodojo'`, emplacement prévu par #159).
 - [ ] Toast de retour, badges « Dans Dodojo » et « Coché via Dodojo ».
 - [ ] `CLAUDE.md` mis à jour : piège du parsing texte de `list_tasks`, exception de la clé service limitée au cron.
 

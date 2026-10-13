@@ -44,9 +44,9 @@ Voir `SPECS_FONCTIONNELLES.md` : à 5/5, la Réserve bloque « Exposer » avec u
 ## Critères d'acceptation
 
 - [ ] Colonne créée, initialisée à `now()` pour l'existant et à la création.
-- [ ] `last_activity_at` mise à jour par chacun des déclencheurs listés (tests sur les Server Actions concernées).
+- [ ] `last_activity_at` mise à jour par chacun des déclencheurs listés (tests sur les Server Actions concernées), dont `toggleQuest` / `toggleQuestStep` — ce qui couvre aussi les coches depuis le bandeau « Prochaines quêtes » (#159).
 - [ ] Fonction pure `isDormant` / `dormantDays` testée aux bornes (13 j 23 h, 14 j, statut non `HAND`).
-- [ ] Badge et désaturation visibles sur la grille et dans Prochaines quêtes ; « Remiser » mis en avant dans l'inspecteur.
+- [ ] Badge et désaturation visibles sur la grille et dans Prochaines quêtes (badge « Assoupie · N j » via `NextQuestRow.badges`, `id: 'dormant'`, emplacement prévu par #159) ; « Remiser » mis en avant dans l'inspecteur.
 - [ ] Animation désactivée sous `prefers-reduced-motion`.
 - [ ] US-03 : message « Exposition pleine » avec lien vers `/exposition` sur la Réserve.
 
