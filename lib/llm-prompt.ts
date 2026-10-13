@@ -86,21 +86,27 @@ export type StageRequest = {
   category: string;
   element: CardType;
   design: CreatureDesign;
-  creatureIdentity: string;
+  /** null : carte très ancienne sans prompt de base (colonne à '') — pas d'identité à respecter. */
+  creatureIdentity: string | null;
   previous: { name: string; lore: string };
 };
 
 const STAGE_LABELS_FR = { nv1: 'Niveau 1', nv2: 'Niveau 2' } as const;
 
 export function buildStagePrompt(req: StageRequest): string {
+  const identity = req.creatureIdentity?.trim() || null;
+  const identityLine = identity ? `\nSon identité invariante (en anglais) : "${identity}".` : '';
+  // Sans identité, le code n'a rien à préfixer : image_prompt doit décrire la créature entière.
+  const imagePromptRule = identity
+    ? "UNE phrase courte EN ANGLAIS décrivant ce que ce stade AJOUTE à l'identité (taille, posture, ornements, intensité). Ne répète pas l'identité, ni la palette, ni le style de rendu, ni le cadrage : le code s'en charge."
+    : "UNE phrase courte EN ANGLAIS décrivant la créature à ce stade (forme du corps, deux couleurs dominantes, posture, ornements). Ne précise ni le style de rendu ni le cadrage : le code s'en charge.";
   return `Tu complètes une fiche monstre d'un jeu de cartes à collectionner inspiré de Pokémon TCG Pocket.
 Le projet de l'utilisateur est : "${req.title}" dans la catégorie "${req.category}".
-La créature est de type **${ELEMENT_LABELS_FR[req.element]}**, famille **${FAMILY_LABELS_FR[req.design.family]}**, traitement **${REGISTER_LABELS_FR[req.design.register]}**.
-Son identité invariante (en anglais) : "${req.creatureIdentity}".
+La créature est de type **${ELEMENT_LABELS_FR[req.element]}**, famille **${FAMILY_LABELS_FR[req.design.family]}**, traitement **${REGISTER_LABELS_FR[req.design.register]}**.${identityLine}
 Stade précédent : nom "${req.previous.name}", lore "${req.previous.lore}".
 
 Génère UNIQUEMENT le stade ${STAGE_LABELS_FR[req.stage]} (évolution du stade précédent) :
 - name : nom monstrisé, CRÉATIF et SPÉCIFIQUE au projet, en FRANÇAIS
 - lore : lore narratif en FRANÇAIS qui prolonge celui du stade précédent
-- image_prompt : UNE phrase courte EN ANGLAIS décrivant ce que ce stade AJOUTE à l'identité (taille, posture, ornements, intensité). Ne répète pas l'identité, ni la palette, ni le style de rendu, ni le cadrage : le code s'en charge.`;
+- image_prompt : ${imagePromptRule}`;
 }

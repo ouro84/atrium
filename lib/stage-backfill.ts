@@ -5,7 +5,9 @@
 //
 // Identité : creature_identity n'est stockée nulle part (fusionnée dans les
 // prompts, absente avant #142). Décision #158 : image_prompt_base entier sert
-// d'identité — transmis au LLM et préfixé au prompt du nouveau stade.
+// d'identité — transmis au LLM et préfixé au prompt du nouveau stade. Les
+// cartes très anciennes ont image_prompt_base = '' (défaut de colonne,
+// migration 20260708130000) : pas d'identité, le prompt du stade seul sert.
 
 import { after } from 'next/server';
 import { generateStage, type GenerationRun } from '@/lib/llm';
@@ -54,6 +56,7 @@ export async function generateAndStoreStage(
       : { name: row.name_base, lore: row.lore_base };
   const title = row.origin_title ?? row.name_base;
   const design = resolveCardDesign(row);
+  const identity = (row.image_prompt_base ?? '').trim() || null;
 
   let generated: Awaited<ReturnType<typeof generateStage>>;
   try {
@@ -64,7 +67,7 @@ export async function generateAndStoreStage(
         category: row.category ?? '',
         element: row.type,
         design,
-        creatureIdentity: row.image_prompt_base,
+        creatureIdentity: identity,
         previous,
       },
       run
@@ -74,7 +77,9 @@ export async function generateAndStoreStage(
     return { error: STAGE_GENERATION_FAILED };
   }
 
-  const prompt = fuseCreatureIdentity(row.image_prompt_base, generated.image_prompt) ?? generated.image_prompt;
+  const prompt = identity
+    ? fuseCreatureIdentity(identity, generated.image_prompt) ?? generated.image_prompt
+    : generated.image_prompt;
 
   // Gardé par name_nvX IS NULL : si un after() et un retry manuel se croisent,
   // le second n'écrase pas le premier.

@@ -129,6 +129,18 @@ describe('generateAndStoreStage', () => {
     expect(c._builder.update).toHaveBeenCalledTimes(1);
   });
 
+  it("image_prompt_base vide (très ancienne carte) → aucune identité transmise, prompt du stade seul", async () => {
+    const { c, sb } = client([{ data: { ...CARD_ROW, image_prompt_base: '  ' } }, { error: null, count: 1 }, { error: null }]);
+    expect(await generateAndStoreStage(sb, 'c1', 'nv2')).toEqual({});
+    expect(generateStage).toHaveBeenCalledWith(expect.objectContaining({ creatureIdentity: null }), undefined);
+    expect(c._builder.update).toHaveBeenNthCalledWith(
+      1,
+      { name_nv2: 'Brasiarque', lore_nv2: 'Lore nv2', image_prompt_nv2: 'towering, crowned with flames' },
+      { count: 'exact' }
+    );
+    expect(generateCardImage).toHaveBeenCalledWith('towering, crowned with flames', expect.anything(), expect.any(Object));
+  });
+
   it('carte sans origin_title (ancienne) → titre = name_base', async () => {
     const { sb } = client([{ data: { ...CARD_ROW, origin_title: null } }, { error: null, count: 1 }, { error: null }]);
     await generateAndStoreStage(sb, 'c1', 'nv2');
