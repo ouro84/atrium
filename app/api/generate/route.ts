@@ -10,6 +10,9 @@ import { createMockCardRecord } from '@/lib/mock-generate';
 import { isValidCreatureFamily, isValidCreatureRegister } from '@/lib/creature-design';
 import type { CardType } from '@/types';
 
+// Les échéances de 270 s (LLM) et 290 s (images) supposent ce plafond de 300 s (issue #150).
+export const maxDuration = 300;
+
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
   const body = await req.json() as {

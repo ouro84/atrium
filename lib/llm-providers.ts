@@ -41,7 +41,9 @@ function isAbort(err: unknown): boolean {
 }
 
 export const callGemini: ProviderCall = async (modelId, prompt, schema, signal) => {
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new LlmCallError('Gemini non configuré (GEMINI_API_KEY absente)', true);
+  const ai = new GoogleGenAI({ apiKey: key });
   let text: string | undefined;
   try {
     const response = await ai.models.generateContent({

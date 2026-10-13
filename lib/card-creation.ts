@@ -80,7 +80,7 @@ async function prepareGeneration(
     generated = await generateCard(title, category, element, design, opts, run);
   } catch (err) {
     console.error('[card-creation] LLM error:', err);
-    return { error: 'Génération échouée après 2 tentatives. Réessaie dans quelques secondes.', step: 'llm' };
+    return { error: 'Génération indisponible pour le moment (tous les modèles sont saturés). Réessaie dans quelques minutes.', step: 'llm' };
   }
 
   // `creature_identity` ne va JAMAIS en base : elle est fusionnée dans les 3

@@ -66,7 +66,7 @@ describe('createCardRecord', () => {
 
     const res = await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
 
-    expect(res).toEqual({ error: expect.stringContaining('Génération échouée'), step: 'llm' });
+    expect(res).toEqual({ error: expect.stringContaining('Génération indisponible'), step: 'llm' });
     expect(client.from).not.toHaveBeenCalled();
   });
 

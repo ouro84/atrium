@@ -682,13 +682,13 @@ describe('regenerateCard (issue #107 — régénération complète, 0 quête coc
     });
     useSupabase(client);
     replaceCardContent.mockResolvedValue({
-      error: 'Génération échouée après 2 tentatives. Réessaie dans quelques secondes.',
+      error: 'Génération indisponible pour le moment (tous les modèles sont saturés). Réessaie dans quelques minutes.',
       step: 'llm',
     });
 
     const res = await regenerateCard('card-1');
 
-    expect(res.error).toBe('Génération échouée après 2 tentatives. Réessaie dans quelques secondes.');
+    expect(res.error).toBe('Génération indisponible pour le moment (tous les modèles sont saturés). Réessaie dans quelques minutes.');
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 

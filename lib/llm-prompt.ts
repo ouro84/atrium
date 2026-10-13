@@ -27,7 +27,6 @@ const REGISTER_LABELS_FR: Record<CreatureRegister, string> = {
   noble: 'impassible et géométrique',
 };
 
-
 export function buildPrompt(
   title: string,
   category: string,

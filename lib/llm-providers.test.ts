@@ -5,6 +5,7 @@ vi.mock('@google/genai', () => ({
   GoogleGenAI: vi.fn(function () { return { models: { generateContent } }; }),
 }));
 
+import { GoogleGenAI } from '@google/genai';
 import { callGemini, callGlm, extractJson, LlmCallError, GLM_ENDPOINT } from './llm-providers';
 
 const fetchMock = vi.fn();
@@ -19,10 +20,21 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal('fetch', fetchMock);
   process.env.GLM_API_KEY = 'test-key';
+  process.env.GEMINI_API_KEY = 'test-gemini-key';
 });
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.GLM_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+});
+
+describe('callGemini sans clé', () => {
+  it('GEMINI_API_KEY absente → bascule immédiate, SDK jamais appelé', async () => {
+    delete process.env.GEMINI_API_KEY;
+    await expect(callGemini('m', 'p', SCHEMA, signal)).rejects.toMatchObject({ switchNow: true });
+    expect(GoogleGenAI).not.toHaveBeenCalled();
+    expect(generateContent).not.toHaveBeenCalled();
+  });
 });
 
 describe('extractJson', () => {

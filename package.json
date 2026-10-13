@@ -15,7 +15,6 @@
     "check:gemini": "node --env-file=.env.local node_modules/vitest/vitest.mjs run lib/llm-gemini.live.test.ts",
     "check:glm": "node --env-file=.env.local node_modules/vitest/vitest.mjs run lib/llm-glm.live.test.ts",
     "check:image-gen": "node --env-file=.env.local node_modules/vitest/vitest.mjs run lib/image-gen.live.test.ts",
-    "backfill:purge-unreachable-stages": "node scripts/backfill-purge-unreachable-stages.mjs",
     "seed:mock-cards": "node scripts/dev-mock/seed-mock-cards.mjs"
   },
   "dependencies": {
