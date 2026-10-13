@@ -1,6 +1,6 @@
 # 📑 Spécifications Fonctionnelles — Atrium
 
-> **Statut :** MVP v1 en production (<https://atrium-lime.vercel.app/>). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19, RG-20 ([#158](https://github.com/ouro84/atrium/issues/158)) et RG-21 ([#159](https://github.com/ouro84/atrium/issues/159)) sont **implémentées** ; RG-22 à RG-26 décrivent des features **spécifiées, pas encore implémentées** (voir « Nouvelles features »).
+> **Statut :** MVP v1 en production (<https://atrium-lime.vercel.app/>). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19, RG-20 ([#158](https://github.com/ouro84/atrium/issues/158)), RG-21 ([#159](https://github.com/ouro84/atrium/issues/159)) et RG-22 ([#160](https://github.com/ouro84/atrium/issues/160)) sont **implémentées** ; RG-23 à RG-26 décrivent des features **spécifiées, pas encore implémentées** (voir « Nouvelles features »).
 
 ---
 
