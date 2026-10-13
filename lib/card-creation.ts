@@ -45,7 +45,7 @@ export async function createCardRecord(
   modelsOverride?: string[]
 ): Promise<CreateCardResult> {
   // Issue #142 : les deux axes de design sont tirés en code (jamais par le
-  // LLM, cf. lib/creature-design.ts) ou forcés par l'utilisateur au Labo.
+  // LLM, cf. lib/creature-design.ts) ou forcés par l'utilisateur à l'Atelier.
   const design = resolveCreatureDesign({
     title,
     element,

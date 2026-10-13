@@ -1,6 +1,6 @@
 # Contexte projet — Atrium
 
-> Dernière mise à jour : 2026-07-12
+> Dernière mise à jour : 2026-10-13
 > Stack : Next.js (App Router) + TypeScript Strict + Supabase + Vercel + Tailwind CSS v4 + Gemini Flash
 
 ---
@@ -36,7 +36,9 @@ Atrium est un gestionnaire de projets personnels solo (Tech, Bricolage, Jardinag
 
 | Fichier | Rôle |
 |---------|------|
-| `SPECS_FONCTIONNELLES.md` | Périmètre MVP, modèle de données, règles métier (RG-01 à RG-08), schéma JSON LLM — source de vérité pour toute décision de code |
+| `SPECS_FONCTIONNELLES.md` | Périmètre MVP, modèle de données, règles métier (RG-01 à RG-26), schéma JSON LLM — source de vérité pour toute décision de code |
+| `docs/features/*.md` | Fiches des features du cycle de refonte (#149) : parcours, textes, modèle de données, critères d'acceptation — font foi pour le détail des RG-19 à RG-26 |
+| `docs/INVENTAIRE_FONCTIONNEL.md` | Inventaire fonctionnel (#148) : écrans, actions, statut conserver / refondre / supprimer |
 | `ADR.md` | Stack, conventions Git, secrets, décision LLM (ADR-04), auth & RLS (ADR-07), cascade images (ADR-08), prérequis de déploiement |
 
 **Lire `SPECS_FONCTIONNELLES.md` et `ADR.md` avant toute session de code.**
@@ -140,17 +142,20 @@ Format : `type: description courte`
 Détail complet dans `SPECS_FONCTIONNELLES.md`.
 
 - **RG-01** : Max 5 cartes en état `HAND` simultanément.
-- **RG-02** : Exposition pleine → obligation d'archiver, remiser ou défausser avant d'en activer une nouvelle.
+- **RG-01a** : Carte générée → `HAND` s'il reste de la place, sinon `DECK`.
+- **RG-02** : Exposition pleine → obligation de remiser ou de compléter une carte avant d'en exposer une nouvelle. Jamais de suppression depuis l'Exposition (RG-06).
 - **RG-03** : Carte en `DECK` → quêtes et matériel gelés, aucune interaction possible.
 - **RG-04** : Stade (Base/Nv1/Nv2) calculé sur quêtes cochées (absolu). Pas de 4e stade : 100% déclenche l'archivage, pas un changement de stade.
-- **RG-04a** : Rareté = difficulté technique (SR→LR), indépendante du nombre de quêtes. **Overridable** : saisie utilisateur au Labo → valeur forcée, LLM = fallback (issue #20). Pilote aussi l'habillage Holo (UR) / Holo Suprême (LR), indépendant du stade (issue #53).
+- **RG-04a** : Rareté = difficulté technique (SR→LR), indépendante du nombre de quêtes. **Overridable** : saisie utilisateur à l'Atelier → valeur forcée, LLM = fallback (issue #20). Pilote aussi l'habillage Holo (UR) / Holo Suprême (LR), indépendant du stade (issue #53).
 - **RG-04b** : Nombre de quêtes = granularité du projet (3–15), indépendant de la rareté.
-- **RG-05** : HP fixes, indexés sur le temps estimé (10 HP = 1h). **Overridable** : durée saisie au Labo → `hp = round(durée × 10)` forcé, LLM = fallback (issue #20).
+- **RG-05** : HP fixes, indexés sur le temps estimé (10 HP = 1h). **Overridable** : durée saisie à l'Atelier → `hp = round(durée × 10)` forcé, LLM = fallback (issue #20).
+- **RG-06** : Suppression seulement depuis `DECK` ou `ARCHIVED`, avec confirmation. `ARCHIVED` = lecture seule (sauf journal photo, RG-23).
 - **RG-07** : Une quête peut avoir 0..N sous-étapes (`quest_steps`). Avec sous-étapes → `is_completed` **dérivé** (toutes cochées ⇔ quête complète, réversible). Sans sous-étape → comportement manuel inchangé.
 - **RG-04c** : Type (élément) déterminé par la catégorie via le référentiel `categories`, jamais par le LLM.
 - **RG-09** : Référentiel des catégories scopé par utilisateur (`public.categories`, RLS propriétaire, seed automatique à l'inscription), géré via la section Catégories de `/profil`.
 - **RG-10 à RG-14** : Illustrations de carte (issue #25) — best-effort jamais bloquant, 3 stades (pas de 4e « shiny »), indépendance par stade, retry manuel, style imposé en code.
 - **RG-15 à RG-18** : Charte de design des créatures (issue #142) — charte universelle en code, famille et registre tirés par hash et surchargeables, `creature_identity` fusionnée aux 3 prompts, curseur de stade relatif au registre.
+- **RG-19 à RG-26** (spécifiées, pas encore implémentées — fiches `docs/features/`) : édition des quêtes 1–15 en `HAND` (RG-19), stades à la demande (RG-20), Prochaines quêtes (RG-21), cartes assoupies à 14 j (RG-22), journal photo (RG-23), découpage IA (RG-24), envoi Dodojo (RG-25), synchro retour Dodojo (RG-26).
 
 ---
 
