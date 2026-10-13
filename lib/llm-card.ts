@@ -5,12 +5,25 @@ import type { Card, CardRarity, Quest, QuestStep, Material } from '@/types';
 import type { CreatureFamily, CreatureRegister } from '@/lib/creature-design';
 import { VALID_RARITIES, isValidRarity } from '@/lib/rarity';
 
+// Depuis #150 (décision #149), toute carte reçoit ses 3 stades quel que soit
+// son nombre de quêtes, pour que l'édition des quêtes (#158, RG-19) puisse
+// débloquer un stade sans génération supplémentaire. Remplace la règle
+// d'omission par palier de #89 et le contrôle de triplet de #92.
+export const STAGE_FIELDS = [
+  'name_nv1', 'lore_nv1', 'image_prompt_nv1',
+  'name_nv2', 'lore_nv2', 'image_prompt_nv2',
+] as const;
+
+type StageField = (typeof STAGE_FIELDS)[number];
+
 export type GeneratedCard = {
   // `creature_identity` n'est PAS une colonne de `cards` — elle est fusionnée
   // dans image_prompt_base/_nv1/_nv2 puis retirée avant l'insert (Task 5),
   // exactement comme `quests[].steps` (cf. app/api/generate/CLAUDE.md). Elle
   // vit donc dans ce type d'échange, jamais dans le type `Card`.
-  card: Omit<Card, 'id' | 'user_id' | 'status' | 'type'> & { creature_identity: string };
+  card: Omit<Card, 'id' | 'user_id' | 'status' | 'type' | StageField> & {
+    creature_identity: string;
+  } & Record<StageField, string>;
   quests: Array<
     Pick<Quest, 'sequence_order' | 'title' | 'instruction_details'> & {
       steps?: Array<Pick<QuestStep, 'sequence_order' | 'label'>>;
@@ -80,20 +93,6 @@ function isNonEmptyString(v: unknown): boolean {
   return typeof v === 'string' && v.length > 0;
 }
 
-// name_nvX/lore_nvX/image_prompt_nvX doivent être générés ensemble par palier
-// (buildPrompt le demande, cf. lib/gemini.ts) — le schéma Gemini les type
-// indépendamment, donc rien ne garantit ça côté LLM. Un triplet incohérent
-// (ex: name_nv1 présent, lore_nv1/image_prompt_nv1 absents) est traité comme
-// une réponse invalide, ce qui déclenche le retry existant (issue #92).
-function isStageTripletConsistent(card: Record<string, unknown>, stage: 'nv1' | 'nv2'): boolean {
-  const present = [
-    isNonEmptyString(card[`name_${stage}`]),
-    isNonEmptyString(card[`lore_${stage}`]),
-    isNonEmptyString(card[`image_prompt_${stage}`]),
-  ];
-  return present.every(Boolean) || present.every(p => !p);
-}
-
 export function validateGeneratedCard(data: unknown): data is GeneratedCard {
   if (!data || typeof data !== 'object') return false;
   const d = data as Record<string, unknown>;
@@ -101,12 +100,11 @@ export function validateGeneratedCard(data: unknown): data is GeneratedCard {
   const card = d.card as Record<string, unknown>;
   if (!(VALID_RARITIES as readonly unknown[]).includes(card.rarity)) return false;
   if (typeof card.hp !== 'number' || card.hp <= 0) return false;
-  // Issue #142 : identité de créature obligatoire, hors triplet de stade —
+  // Issue #142 : identité de créature obligatoire, indépendante des champs de stade —
   // elle est fusionnée en code dans les 3 colonnes de prompt à l'insert
   // (lib/card-creation.ts), donc son absence casse le fil conducteur.
   if (!isNonEmptyString(card.creature_identity)) return false;
-  if (!isStageTripletConsistent(card, 'nv1')) return false;
-  if (!isStageTripletConsistent(card, 'nv2')) return false;
+  if (!STAGE_FIELDS.every(f => isNonEmptyString(card[f]))) return false;
   if (!Array.isArray(d.quests) || d.quests.length < 3 || d.quests.length > 15) return false;
   if (!d.quests.every(q => isValidQuestSteps((q as Record<string, unknown>)?.steps))) return false;
   if (!Array.isArray(d.materials) || d.materials.length < 1) return false;
@@ -136,7 +134,7 @@ export const RESPONSE_SCHEMA = {
         image_prompt_nv1:  { type: 'string' },
         image_prompt_nv2:  { type: 'string' },
       },
-      required: ['rarity', 'hp', 'name_base', 'lore_base', 'attack_1_name', 'attack_1_dmg', 'creature_identity', 'image_prompt_base'],
+      required: ['rarity', 'hp', 'name_base', 'lore_base', 'attack_1_name', 'attack_1_dmg', 'creature_identity', 'image_prompt_base', ...STAGE_FIELDS],
     },
     quests: {
       type: 'array',

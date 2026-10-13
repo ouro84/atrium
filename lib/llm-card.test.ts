@@ -1,6 +1,6 @@
 // lib/llm-card.test.ts
 import { describe, it, expect } from 'vitest';
-import { validateGeneratedCard, applyOverrides, RESPONSE_SCHEMA } from './llm-card';
+import { validateGeneratedCard, applyOverrides, RESPONSE_SCHEMA, STAGE_FIELDS } from './llm-card';
 import type { CardRarity } from '@/types';
 
 type ValidShape = { card: Record<string, unknown>; quests: unknown; materials: unknown };
@@ -87,15 +87,6 @@ describe('validateGeneratedCard', () => {
     expect(validateGeneratedCard({ ...(VALID as object), card: { ...(VALID as ValidShape).card, hp: '40' } })).toBe(false);
   });
 
-  it('U-38b : name_nv1/name_nv2 null (projet < 4 quêtes) accepté', () => {
-    const card = {
-      ...(VALID as ValidShape).card,
-      name_nv1: null, lore_nv1: null, image_prompt_nv1: null,
-      name_nv2: null, lore_nv2: null, image_prompt_nv2: null,
-    };
-    expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(true);
-  });
-
   it('U-39 : divergence — le validator ne vérifie PAS la forme des items (longueur seule)', () => {
     // 3 items vides : la longueur (3) passe, la forme est déléguée au responseSchema Gemini.
     const bogusQuests = [{}, {}, {}];
@@ -139,49 +130,6 @@ describe('validateGeneratedCard', () => {
       steps: 'nope',
     }));
     expect(validateGeneratedCard({ ...(VALID as object), quests: withBadSteps })).toBe(false);
-  });
-
-  // Issue #92 : sur un projet ≥ 10 quêtes (nv2 atteignable), Gemini a renvoyé
-  // name_nv1/name_nv2 remplis mais lore_nv1/nv2 + image_prompt_nv1/nv2 à null —
-  // repro réelle en prod (2 générations indépendantes). name/lore/image_prompt
-  // d'un même palier doivent être générés ensemble, jamais en triplet incohérent.
-  describe('cohérence du triplet name/lore/image_prompt par palier (issue #92)', () => {
-    const base = (VALID as ValidShape).card;
-
-    it('rejette name_nv1 présent avec lore_nv1 et image_prompt_nv1 absents (repro issue #92)', () => {
-      const card = { ...base, name_nv1: 'Décodeur de Nœuds', lore_nv1: null, image_prompt_nv1: undefined };
-      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(false);
-    });
-
-    it('rejette lore_nv1 présent seul (name_nv1 absent)', () => {
-      const card = { ...base, name_nv1: null, lore_nv1: 'Lore Nv1', image_prompt_nv1: undefined };
-      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(false);
-    });
-
-    it('rejette image_prompt_nv1 présent seul (name_nv1/lore_nv1 absents)', () => {
-      const card = { ...base, name_nv1: null, lore_nv1: null, image_prompt_nv1: 'a small robot' };
-      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(false);
-    });
-
-    it('accepte name_nv1/lore_nv1/image_prompt_nv1 tous les trois présents', () => {
-      const card = { ...base, name_nv1: 'Décodeur de Nœuds', lore_nv1: 'Lore Nv1', image_prompt_nv1: 'a small robot' };
-      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(true);
-    });
-
-    it('accepte name_nv1/lore_nv1/image_prompt_nv1 tous les trois absents (projet < 4 quêtes)', () => {
-      const card = { ...base, name_nv1: null, lore_nv1: null, image_prompt_nv1: undefined };
-      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(true);
-    });
-
-    it('rejette name_nv2 présent avec lore_nv2 et image_prompt_nv2 absents (même règle sur nv2)', () => {
-      const card = { ...base, name_nv2: 'Architecte de Synthèse', lore_nv2: null, image_prompt_nv2: undefined };
-      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(false);
-    });
-
-    it('accepte name_nv2/lore_nv2/image_prompt_nv2 tous les trois présents', () => {
-      const card = { ...base, name_nv2: 'Architecte de Synthèse', lore_nv2: 'Lore Nv2', image_prompt_nv2: 'a large robot' };
-      expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(true);
-    });
   });
 });
 
@@ -260,18 +208,27 @@ describe('creature_identity', () => {
     (card.card as Record<string, unknown>).creature_identity = '';
     expect(validateGeneratedCard(card)).toBe(false);
   });
+});
 
-  it('U-142-23 : creature_identity reste requise même sans stade nv1 ni nv2', () => {
-    const card = validCardFixture();
-    const c = card.card as Record<string, unknown>;
-    delete c.name_nv1;
-    delete c.lore_nv1;
-    delete c.image_prompt_nv1;
-    delete c.name_nv2;
-    delete c.lore_nv2;
-    delete c.image_prompt_nv2;
-    expect(validateGeneratedCard(card)).toBe(true);
-    delete c.creature_identity;
-    expect(validateGeneratedCard(card)).toBe(false);
+describe('3 stades obligatoires (#150)', () => {
+  const base = (VALID as ValidShape).card;
+
+  it('RESPONSE_SCHEMA requiert les 6 champs nv1/nv2', () => {
+    expect(RESPONSE_SCHEMA.properties.card.required).toEqual(expect.arrayContaining([...STAGE_FIELDS]));
+  });
+
+  it.each(STAGE_FIELDS)('rejette une carte sans %s', field => {
+    const card = { ...base, [field]: undefined };
+    expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(false);
+  });
+
+  it.each(STAGE_FIELDS)('rejette une carte où %s est une chaîne vide', field => {
+    const card = { ...base, [field]: '' };
+    expect(validateGeneratedCard({ ...(VALID as object), card })).toBe(false);
+  });
+
+  it('accepte une carte de 3 quêtes avec ses 3 stades', () => {
+    const quests = ((VALID as ValidShape).quests as unknown[]).slice(0, 3);
+    expect(validateGeneratedCard({ ...(VALID as object), quests })).toBe(true);
   });
 });

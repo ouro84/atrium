@@ -36,10 +36,12 @@ const GENERATED = {
     hp: 40,
     name_base: 'Titan',
     lore_base: 'Lore',
-    name_nv1: null,
-    lore_nv1: null,
-    name_nv2: null,
-    lore_nv2: null,
+    name_nv1: 'Titan II',
+    lore_nv1: 'Lore 2',
+    image_prompt_nv1: 'larger',
+    name_nv2: 'Titan III',
+    lore_nv2: 'Lore 3',
+    image_prompt_nv2: 'huge',
     attack_1_name: 'Frappe',
     attack_1_dmg: 20,
     attack_2_name: null,
@@ -278,7 +280,7 @@ describe('createCardRecord', () => {
     expect(generateAndStoreCardImages).toHaveBeenCalledWith(
       client,
       'card-1',
-      { base: 'stocky slate-grey creature, img', nv1: null, nv2: null },
+      { base: 'stocky slate-grey creature, img', nv1: 'stocky slate-grey creature, larger', nv2: 'stocky slate-grey creature, huge' },
       { family: design.family, register: design.register }
     );
     expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn/x.png' });
@@ -327,7 +329,7 @@ describe('createCardRecord', () => {
       expect.objectContaining({
         image_prompt_base: 'stocky slate-grey creature, small and round',
         image_prompt_nv1: 'stocky slate-grey creature, towering, cracked plates glowing',
-        image_prompt_nv2: null,
+        image_prompt_nv2: 'stocky slate-grey creature, huge',
       })
     );
   });

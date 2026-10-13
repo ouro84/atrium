@@ -288,16 +288,13 @@ export async function replaceCardContent(
   const newMaterialIds = newMaterials.map(m => m.id as string);
 
   // Les colonnes optionnelles sont remises à null explicitement : un update
-  // ne touche que les clés présentes, et une ancienne valeur nv1/nv2 ou
-  // attaque 2 survivrait sinon à une génération qui ne la produit plus.
+  // ne touche que les clés présentes, et une ancienne attaque 2 survivrait
+  // sinon à une génération qui ne la produit plus (nv1/nv2 : toujours fournis
+  // depuis #150, donc écrasés par cardColumns).
   const { error: cardError, count: updated } = await supabase
     .from('cards')
     .update(
       {
-        name_nv1: null,
-        lore_nv1: null,
-        name_nv2: null,
-        lore_nv2: null,
         attack_2_name: null,
         attack_2_dmg: null,
         ...cardColumns,
