@@ -44,11 +44,35 @@ describe('ReservePage — D4 (erreurs Supabase)', () => {
     await expect(ReservePage()).rejects.toThrow('quests boom');
   });
 
+  it('erreur sur le compte de photos → lève', async () => {
+    useResponses([
+      { data: [CARD], error: null },
+      { count: 1, error: null },
+      { data: [], error: null },
+      { data: null, error: { message: 'photos boom' } },
+    ]);
+
+    await expect(ReservePage()).rejects.toThrow('photos boom');
+  });
+
+  it('compte les photos par carte pour la confirmation de suppression', async () => {
+    useResponses([
+      { data: [CARD], error: null },
+      { count: 1, error: null },
+      { data: [], error: null },
+      { data: [{ card_id: 'c1' }, { card_id: 'c1' }], error: null },
+    ]);
+
+    const element = await ReservePage();
+
+    expect(element.props.photoCountById).toEqual({ c1: 2 });
+  });
+
   it('Réserve réellement vide → rend la page sans requête de quêtes', async () => {
     useResponses([{ data: [], error: null }, { count: 2, error: null }]);
 
     const element = await ReservePage();
 
-    expect(element.props).toEqual({ initialCards: [], expositionFull: false });
+    expect(element.props).toEqual({ initialCards: [], expositionFull: false, photoCountById: {} });
   });
 });

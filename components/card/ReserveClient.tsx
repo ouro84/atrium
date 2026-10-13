@@ -9,6 +9,7 @@ import { pickCard, deleteCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { VALID_RARITIES } from '@/lib/rarity';
+import { deleteCardDescription } from '@/lib/journal';
 import type { Card } from '@/types';
 
 type CardWithProgress = Card & { questsTotal: number; questsCompleted: number };
@@ -37,9 +38,11 @@ function sortCards(cards: CardWithProgress[], sortKey: SortKey): CardWithProgres
 export function ReserveClient({
   initialCards,
   expositionFull,
+  photoCountById = {},
 }: {
   initialCards: CardWithProgress[];
   expositionFull: boolean;
+  photoCountById?: Record<string, number>;
 }) {
   const [, startTransition] = useTransition();
   const { showToast } = useToast();
@@ -228,7 +231,7 @@ export function ReserveClient({
       <ConfirmDialog
         open
         title={`Supprimer ${confirmingCard.name_base} ?`}
-        description="Cette action est définitive. La carte et sa progression seront perdues."
+        description={deleteCardDescription(photoCountById[confirmingCard.id] ?? 0)}
         confirmLabel="Supprimer définitivement"
         onConfirm={handleConfirmDelete}
         onCancel={() => setConfirmingCard(null)}

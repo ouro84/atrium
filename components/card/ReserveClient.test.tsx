@@ -4,7 +4,7 @@
 // bouton Supprimer présent par carte (issue #102).
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
@@ -147,6 +147,26 @@ describe('ReserveClient', () => {
 
     expect(screen.getByRole('heading', { name: 'Bricolage' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Jardinage' })).toBeInTheDocument();
+  });
+
+  it('RG-23 : la confirmation de suppression annonce les photos du journal', () => {
+    renderWithToast(
+      <ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} photoCountById={{ c1: 3 }} />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'La carte et sa progression seront perdues, ainsi que ses 3 photos du journal.'
+    );
+  });
+
+  it('RG-23 : carte sans photo → texte d’origine', () => {
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'Cette action est définitive. La carte et sa progression seront perdues.'
+    );
   });
 
   it('clic sur Supprimer ouvre une confirmation, n\'appelle pas deleteCard avant confirmation', async () => {
