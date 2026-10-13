@@ -24,6 +24,17 @@ export type MockUser = {
   user_metadata?: Record<string, unknown>;
 };
 
+export type StorageMethod = 'createSignedUploadUrl' | 'createSignedUrls' | 'remove' | 'list';
+const STORAGE_METHODS: readonly StorageMethod[] = ['createSignedUploadUrl', 'createSignedUrls', 'remove', 'list'];
+
+// Réponse quand la file d'une méthode Storage est vide : succès vide.
+const STORAGE_DEFAULTS: Record<StorageMethod, QueryResult> = {
+  createSignedUploadUrl: { data: { signedUrl: 'https://storage.test/upload', token: 'upload-token', path: '' }, error: null },
+  createSignedUrls: { data: [], error: null },
+  remove: { data: [], error: null },
+  list: { data: [], error: null },
+};
+
 export type MockSupabaseOptions = {
   /** Utilisateur retourné par auth.getUser (null = non authentifié). */
   user?: MockUser | null;
@@ -35,6 +46,8 @@ export type MockSupabaseOptions = {
   verifyOtpError?: unknown;
   /** Erreur renvoyée par auth.updateUser. */
   updateUserError?: unknown;
+  /** Files FIFO par méthode Storage (tous buckets confondus) ; file vide → STORAGE_DEFAULTS. */
+  storage?: Partial<Record<StorageMethod, QueryResult[]>>;
 };
 
 const CHAIN_METHODS = [
@@ -81,9 +94,20 @@ export function makeSupabase(opts: MockSupabaseOptions = {}) {
     updateUser: vi.fn(async () => ({ error: opts.updateUserError ?? null })),
   };
 
+  const storageQueues = Object.fromEntries(
+    STORAGE_METHODS.map(m => [m, [...(opts.storage?.[m] ?? [])]])
+  ) as Record<StorageMethod, QueryResult[]>;
+  const bucket = Object.fromEntries(
+    STORAGE_METHODS.map(m => [m, vi.fn(async () => storageQueues[m].shift() ?? STORAGE_DEFAULTS[m])])
+  ) as Record<StorageMethod, ReturnType<typeof vi.fn>>;
+  const storage = { from: vi.fn(() => bucket) };
+
   return {
     from,
     auth,
+    storage,
+    /** Méthodes Storage partagées par tous les buckets — pour asserter les appels (ex. remove). */
+    _bucket: bucket,
     /** Builder partagé — pour asserter les appels de chaîne (ex. eq('status','DECK')). */
     _builder: builder,
     /** Nombre de réponses non consommées (0 attendu si le flux est complet). */
