@@ -1,13 +1,13 @@
 import type { CardStats } from '@/lib/stats';
+import { VALID_RARITIES } from '@/lib/rarity';
 
-const RARITY_ORDER = ['SR', 'SSR', 'UR', 'LR'] as const;
 const BAR_HEIGHT = 22;
 const GAP = 10;
 const LABEL_WIDTH = 34;
 const CHART_WIDTH = 240;
 
 export function StatsChart({ stats }: { stats: CardStats }) {
-  const max = Math.max(1, ...RARITY_ORDER.map(r => stats.byRarity[r]));
+  const max = Math.max(1, ...VALID_RARITIES.map(r => stats.byRarity[r]));
   const trackWidth = CHART_WIDTH - LABEL_WIDTH - 30;
 
   return (
@@ -15,10 +15,10 @@ export function StatsChart({ stats }: { stats: CardStats }) {
       role="img"
       aria-label="Répartition des cartes archivées par rareté"
       width={CHART_WIDTH}
-      height={RARITY_ORDER.length * (BAR_HEIGHT + GAP)}
+      height={VALID_RARITIES.length * (BAR_HEIGHT + GAP)}
       className="text-primary"
     >
-      {RARITY_ORDER.map((r, i) => {
+      {VALID_RARITIES.map((r, i) => {
         const value = stats.byRarity[r];
         const barWidth = Math.max(2, (value / max) * trackWidth);
         const y = i * (BAR_HEIGHT + GAP);

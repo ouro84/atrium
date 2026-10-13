@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { CardBase } from '@/components/card/CardBase';
 import { CardInspector } from '@/components/card/CardInspector';
 import { getStage } from '@/lib/card-evolution';
-import { VALID_RARITIES } from '@/lib/gemini';
+import { VALID_RARITIES } from '@/lib/rarity';
 import type { CardStats } from '@/lib/stats';
 import type { Card, CardRarity, Quest, Material } from '@/types';
 import styles from './PantheonClient.module.css';
@@ -52,7 +52,6 @@ function sortCards(cards: CardFull[], sortKey: SortKey): CardFull[] {
   return sorted;
 }
 
-const RARITY_ORDER_BADGES = ['SR', 'SSR', 'UR', 'LR'] as const;
 
 export function PantheonClient({ initialCards, stats }: { initialCards: CardFull[]; stats: CardStats }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -112,7 +111,7 @@ export function PantheonClient({ initialCards, stats }: { initialCards: CardFull
           </div>
 
           <div className="mt-4 flex flex-wrap gap-3">
-            {RARITY_ORDER_BADGES.map(r => (
+            {VALID_RARITIES.map(r => (
               <span key={r} className="rounded-md border border-surface-raised bg-surface px-2.5 py-1 text-xs text-muted">
                 <span className="font-mono font-semibold text-ink">{stats.byRarity[r]}</span> {r}
               </span>

@@ -4,14 +4,8 @@
 import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Category } from '@/types';
+import { VALID_RARITIES, RARITY_LABELS } from '@/lib/rarity';
 import { RevealOverlay, type GenerateResponse } from './RevealOverlay';
-
-const RARITIES = [
-  { value: 'SR', label: 'SR — Facile' },
-  { value: 'SSR', label: 'SSR — Technique' },
-  { value: 'UR', label: 'UR — Expert' },
-  { value: 'LR', label: 'LR — Maîtrise rare' },
-] as const;
 
 const COMMENT_MAX = 500;
 
@@ -159,8 +153,8 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
                 className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
               >
                 <option value="">Laisser le LLM décider</option>
-                {RARITIES.map(r => (
-                  <option key={r.value} value={r.value}>{r.label}</option>
+                {VALID_RARITIES.map(r => (
+                  <option key={r} value={r}>{RARITY_LABELS[r]}</option>
                 ))}
               </select>
             </div>

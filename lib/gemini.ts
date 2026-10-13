@@ -3,6 +3,10 @@ import { GoogleGenAI } from '@google/genai';
 import { STAGE_UNLOCK_THRESHOLDS } from '@/lib/card-evolution';
 import type { Card, CardRarity, CardType, Quest, QuestStep, Material } from '@/types';
 import type { CreatureDesign, CreatureFamily, CreatureRegister } from '@/lib/creature-design';
+import { VALID_RARITIES, isValidRarity } from '@/lib/rarity';
+
+// Réexport temporaire : lib/gemini.ts est supprimé plus tard, ses importeurs (route.ts) restent valides d'ici là.
+export { VALID_RARITIES, isValidRarity };
 
 export type GeneratedCard = {
   // `creature_identity` n'est PAS une colonne de `cards` — elle est fusionnée
@@ -100,16 +104,9 @@ const REGISTER_LABELS_FR: Record<CreatureRegister, string> = {
   noble: 'impassible et géométrique',
 };
 
-export const VALID_RARITIES = ['SR', 'SSR', 'UR', 'LR'] as const;
-
 // Vrai si la valeur est une durée exploitable (nombre fini > 0).
 export function isValidDurationHours(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v > 0;
-}
-
-// Vrai si la valeur est une rareté du domaine.
-export function isValidRarity(v: unknown): v is CardRarity {
-  return typeof v === 'string' && (VALID_RARITIES as readonly string[]).includes(v);
 }
 
 // Applique le forçage utilisateur sur la carte générée AVANT validation/insert.
@@ -190,7 +187,7 @@ export const RESPONSE_SCHEMA = {
     card: {
       type: 'object',
       properties: {
-        rarity:       { type: 'string', enum: ['SR', 'SSR', 'UR', 'LR'] },
+        rarity:       { type: 'string', enum: [...VALID_RARITIES] },
         hp:           { type: 'integer' },
         name_base:    { type: 'string' },
         lore_base:    { type: 'string' },
