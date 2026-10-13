@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   CREATURE_ARCHETYPES,
   CREATURE_FAMILIES,
-  CREATURE_REGISTERS,
   isValidCreatureFamily,
   isValidCreatureRegister,
   resolveCardDesign,
