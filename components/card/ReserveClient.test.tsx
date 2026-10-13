@@ -8,15 +8,13 @@ import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/lib/reserve-actions', () => ({ exposeCardAction: vi.fn() }));
-vi.mock('@/lib/card-actions', () => ({ deleteCardAction: vi.fn() }));
+vi.mock('@/lib/actions', () => ({ pickCard: vi.fn(), deleteCard: vi.fn() }));
 vi.mock('./useCardImagePoll', () => ({
   useCardImagePoll: () => ({ ready: true, card: null, skip: vi.fn() }),
 }));
 
 import { ReserveClient } from './ReserveClient';
-import { exposeCardAction } from '@/lib/reserve-actions';
-import { deleteCardAction } from '@/lib/card-actions';
+import { pickCard, deleteCard } from '@/lib/actions';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { Card } from '@/types';
 
@@ -66,14 +64,27 @@ describe('ReserveClient', () => {
     expect(screen.getByText(/Exposition pleine \(5\/5\)/)).toBeInTheDocument();
   });
 
-  it('issue #102 : cliquer Exposer appelle exposeCardAction et affiche un toast', async () => {
-    (exposeCardAction as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+  it('issue #102 : cliquer Exposer appelle pickCard et affiche un toast', async () => {
+    (pickCard as ReturnType<typeof vi.fn>).mockResolvedValue({});
     renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Exposer Alpha' }));
 
-    expect(exposeCardAction).toHaveBeenCalledWith('c1');
+    expect(pickCard).toHaveBeenCalledWith('c1');
     expect(await screen.findByRole('status')).toHaveTextContent('Carte exposée en Exposition');
+  });
+
+  it('D2 (#156) : Exposer en échec → toast d’erreur, jamais le toast de succès', async () => {
+    (pickCard as ReturnType<typeof vi.fn>).mockResolvedValue({
+      error: "Exposition pleine — libère un emplacement avant d'exposer.",
+    });
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Exposer Alpha' }));
+
+    const toast = await screen.findByRole('status');
+    expect(toast).toHaveTextContent("Exposition pleine — libère un emplacement avant d'exposer.");
+    expect(toast).not.toHaveTextContent('Carte exposée en Exposition');
   });
 
   it('issue #105 : trie par rareté (SR < SSR < UR < LR)', async () => {
@@ -132,23 +143,23 @@ describe('ReserveClient', () => {
     expect(screen.getByRole('heading', { name: 'Jardinage' })).toBeInTheDocument();
   });
 
-  it('clic sur Supprimer ouvre une confirmation, n\'appelle pas deleteCardAction avant confirmation', async () => {
+  it('clic sur Supprimer ouvre une confirmation, n\'appelle pas deleteCard avant confirmation', async () => {
     renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
 
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-    expect(deleteCardAction).not.toHaveBeenCalled();
+    expect(deleteCard).not.toHaveBeenCalled();
   });
 
-  it('confirmer la suppression appelle deleteCardAction', async () => {
-    (deleteCardAction as ReturnType<typeof vi.fn>).mockResolvedValue({});
+  it('confirmer la suppression appelle deleteCard', async () => {
+    (deleteCard as ReturnType<typeof vi.fn>).mockResolvedValue({});
     renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement' }));
 
-    expect(deleteCardAction).toHaveBeenCalledWith('c1');
+    expect(deleteCard).toHaveBeenCalledWith('c1');
   });
 
   it('annuler la confirmation ne supprime rien', async () => {
@@ -158,11 +169,11 @@ describe('ReserveClient', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(deleteCardAction).not.toHaveBeenCalled();
+    expect(deleteCard).not.toHaveBeenCalled();
   });
 
   it('échec de suppression → toast d\'erreur affiché', async () => {
-    (deleteCardAction as ReturnType<typeof vi.fn>).mockResolvedValue({ error: 'Erreur base de données' });
+    (deleteCard as ReturnType<typeof vi.fn>).mockResolvedValue({ error: 'Erreur base de données' });
     renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));

@@ -2,11 +2,11 @@
 'use client';
 
 import { useEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react';
+import Link from 'next/link';
 import { CardBase, TYPE_COLORS, STAGE_LABELS } from '@/components/card/CardBase';
 import { CardFullscreen } from '@/components/card/CardFullscreen';
 import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
-import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard } from '@/lib/actions';
-import { deleteCardAction } from '@/lib/card-actions';
+import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import type { Card, CardStage, Quest, Material } from '@/types';
@@ -17,6 +17,10 @@ interface CardInspectorProps {
   quests: Quest[];
   materials: Material[];
   onClose: () => void;
+  /** Appelé quand la coche qui complète la carte a été acceptée par le serveur (carte archivée). */
+  onCompleted?: () => void;
+  /** Carte archivée depuis l'Exposition pendant que l'inspecteur était ouvert. */
+  archivedNotice?: boolean;
 }
 
 interface FlipStyle extends CSSProperties {
@@ -46,7 +50,7 @@ function applyQuestOptimisticAction(state: Quest[], action: QuestOptimisticActio
   });
 }
 
-export function CardInspector({ card, quests, materials, onClose }: CardInspectorProps) {
+export function CardInspector({ card, quests, materials, onClose, onCompleted, archivedNotice }: CardInspectorProps) {
   const [isPending, startTransition] = useTransition();
   const [flipped, setFlipped] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -62,12 +66,13 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
   const [deletePending, startDeleteTransition] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmingRegenerate, setConfirmingRegenerate] = useState(false);
 
   function handleDelete() {
     setDeleteError(null);
     setConfirmingDelete(false);
     startDeleteTransition(async () => {
-      const result = await deleteCardAction(card.id);
+      const result = await deleteCard(card.id);
       if (result.error) {
         setDeleteError(result.error);
         return;
@@ -78,6 +83,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
 
   function handleRegenerate() {
     setRegenerateError(null);
+    setConfirmingRegenerate(false);
     startRegenerateTransition(async () => {
       const result = await regenerateCard(card.id);
       if (result.error) {
@@ -140,6 +146,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
       applyOptimisticToggle({ type: 'toggleQuest', questId, completed: willComplete });
       const result = await toggleQuest(questId, card.id, willComplete);
       if (result.error) setToggleError(result.error);
+      else if (isFinal) onCompleted?.();
     });
   }
 
@@ -147,12 +154,13 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
     const willComplete = !currentState;
     setToggleError(null);
 
+    let isFinal = false;
     if (willComplete) {
       const quest = optimisticQuests.find(q => q.id === questId);
       const steps = quest?.steps ?? [];
       const otherStepsCompleted = steps.filter(s => s.id !== stepId).every(s => s.is_completed);
       const willCompleteQuest = otherStepsCompleted && quest?.is_completed !== true;
-      const isFinal = willCompleteQuest && questsTotal > 0 && questsCompleted + 1 === questsTotal;
+      isFinal = willCompleteQuest && questsTotal > 0 && questsCompleted + 1 === questsTotal;
 
       if (isFinal) {
         suppressStagePulseRef.current = true;
@@ -165,6 +173,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
       applyOptimisticToggle({ type: 'toggleStep', stepId, questId, completed: willComplete });
       const result = await toggleQuestStep(stepId, questId, card.id, willComplete);
       if (result.error) setToggleError(result.error);
+      else if (isFinal) onCompleted?.();
     });
   }
 
@@ -346,7 +355,7 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
           {card.origin_title != null && questsCompleted === 0 && (
             <button
               type="button"
-              onClick={handleRegenerate}
+              onClick={() => setConfirmingRegenerate(true)}
               disabled={regeneratePending}
               className="flex min-h-11 items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink disabled:opacity-50"
             >
@@ -378,6 +387,15 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
           {toggleError && (
             <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
               {toggleError}
+            </p>
+          )}
+
+          {archivedNotice && (
+            <p className="rounded-md bg-surface px-3 py-2 text-sm text-ink">
+              Projet terminé — la carte a rejoint le Panthéon.{' '}
+              <Link href="/pantheon" className="font-semibold text-primary underline-offset-2 hover:underline">
+                Voir au Panthéon
+              </Link>
             </p>
           )}
 
@@ -504,6 +522,16 @@ export function CardInspector({ card, quests, materials, onClose }: CardInspecto
           confirmLabel="Supprimer définitivement"
           onConfirm={handleDelete}
           onCancel={() => setConfirmingDelete(false)}
+        />
+      )}
+      {confirmingRegenerate && (
+        <ConfirmDialog
+          open
+          title="Régénérer toute la carte ?"
+          description="Nom, lore, quêtes, matériel et illustrations seront remplacés. Tes modifications de quêtes seront perdues. Le journal photo est conservé."
+          confirmLabel="Régénérer"
+          onConfirm={handleRegenerate}
+          onCancel={() => setConfirmingRegenerate(false)}
         />
       )}
     </>

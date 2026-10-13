@@ -4,19 +4,17 @@
 // bouton remiser présent par carte + toast de confirmation (issue #102).
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, within } from '@testing-library/react';
+import { render, screen, cleanup, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/lib/exposition-actions', () => ({ remiserCardAction: vi.fn() }));
-vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn() }));
+vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn(), toggleQuestStep: vi.fn(), pauseCard: vi.fn() }));
 vi.mock('./useCardImagePoll', () => ({
   useCardImagePoll: () => ({ ready: true, card: null, skip: vi.fn() }),
 }));
 
 import { ExpositionClient } from './ExpositionClient';
-import { remiserCardAction } from '@/lib/exposition-actions';
-import { toggleQuest } from '@/lib/actions';
+import { toggleQuest, toggleQuestStep, pauseCard } from '@/lib/actions';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material } from '@/types';
 
@@ -98,14 +96,25 @@ describe('ExpositionClient', () => {
     ).toBeInTheDocument();
   });
 
-  it('issue #102 : cliquer Remiser appelle remiserCardAction et affiche un toast de confirmation', async () => {
-    (remiserCardAction as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+  it('issue #102 : cliquer Remiser appelle pauseCard et affiche un toast de confirmation', async () => {
+    (pauseCard as ReturnType<typeof vi.fn>).mockResolvedValue({});
     renderWithToast(<ExpositionClient initialCards={[makeCard('c1', 'Alpha')]} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Remiser Alpha' }));
 
-    expect(remiserCardAction).toHaveBeenCalledWith('c1');
+    expect(pauseCard).toHaveBeenCalledWith('c1');
     expect(await screen.findByRole('status')).toHaveTextContent('Carte remisée en Réserve');
+  });
+
+  it('D2 (#156) : Remiser en échec → toast d’erreur, jamais le toast de succès', async () => {
+    (pauseCard as ReturnType<typeof vi.fn>).mockResolvedValue({ error: 'Carte introuvable ou déjà remisée.' });
+    renderWithToast(<ExpositionClient initialCards={[makeCard('c1', 'Alpha')]} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remiser Alpha' }));
+
+    const toast = await screen.findByRole('status');
+    expect(toast).toHaveTextContent('Carte introuvable ou déjà remisée.');
+    expect(toast).not.toHaveTextContent('Carte remisée en Réserve');
   });
 
   it('issue #110 : cocher une quête ne revient pas en arrière une fois la Server Action résolue', async () => {
@@ -138,4 +147,70 @@ describe('ExpositionClient', () => {
 
     expect(await screen.findByRole('checkbox', { name: 'Q' })).toBeChecked();
   });
+  it('dernière quête cochée → la carte archivée reste cochée dans l’inspecteur (plus de décoche après revalidation)', async () => {
+    let resolveToggle: () => void;
+    (toggleQuest as ReturnType<typeof vi.fn>).mockReturnValue(
+      new Promise(resolve => {
+        resolveToggle = () => resolve({});
+      })
+    );
+    const card = makeCard('c1', 'Alpha');
+    const { rerender } = renderWithToast(<ExpositionClient initialCards={[card]} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /^Alpha — Feu/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Q' }));
+
+    // Server Action résolue, puis revalidatePath('/exposition') : la carte,
+    // désormais ARCHIVED, n'est plus dans la liste.
+    await act(async () => resolveToggle!());
+    rerender(
+      <ToastProvider>
+        <ExpositionClient initialCards={[]} />
+      </ToastProvider>
+    );
+
+    const checkbox = await screen.findByRole('checkbox', { name: 'Q' });
+    expect(checkbox).toBeChecked();
+    expect(checkbox).toBeDisabled();
+    const inspector = screen.getByRole('complementary');
+    expect(inspector).toHaveTextContent('Projet terminé — la carte a rejoint le Panthéon.');
+    expect(within(inspector).getByRole('link', { name: 'Voir au Panthéon' })).toHaveAttribute('href', '/pantheon');
+  });
+
+  it('dernière quête en échec serveur → pas d’annonce Panthéon', async () => {
+    (toggleQuest as ReturnType<typeof vi.fn>).mockResolvedValue({ error: "Cette carte n'est plus dans l'Exposition." });
+    renderWithToast(<ExpositionClient initialCards={[makeCard('c1', 'Alpha')]} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /^Alpha — Feu/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Q' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Cette carte n'est plus dans l'Exposition.");
+    expect(screen.queryByText(/a rejoint le Panthéon/)).not.toBeInTheDocument();
+  });
+  it('dernière sous-étape cochée → même correctif : carte archivée affichée cochée, en lecture seule', async () => {
+    let resolveToggle: () => void;
+    (toggleQuestStep as ReturnType<typeof vi.fn>).mockReturnValue(
+      new Promise(resolve => {
+        resolveToggle = () => resolve({});
+      })
+    );
+    const card = makeCard('c1', 'Alpha');
+    card.quests[0].steps = [{ id: 's1', quest_id: 'c1-q1', sequence_order: 1, label: 'Étape', is_completed: false }];
+    const { rerender } = renderWithToast(<ExpositionClient initialCards={[card]} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /^Alpha — Feu/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Étape' }));
+    await act(async () => resolveToggle!());
+    rerender(
+      <ToastProvider>
+        <ExpositionClient initialCards={[]} />
+      </ToastProvider>
+    );
+
+    const step = await screen.findByRole('checkbox', { name: 'Étape' });
+    expect(step).toBeChecked();
+    expect(step).toBeDisabled();
+    expect(screen.getByRole('complementary')).toHaveTextContent('la carte a rejoint le Panthéon');
+  });
 });
+

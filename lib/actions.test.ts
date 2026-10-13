@@ -15,8 +15,8 @@ vi.mock('@/lib/image-gen', () => ({ generateCardImage }));
 const { uploadCardImage } = vi.hoisted(() => ({ uploadCardImage: vi.fn() }));
 vi.mock('@/lib/image-storage', () => ({ uploadCardImage }));
 
-const { createCardRecord } = vi.hoisted(() => ({ createCardRecord: vi.fn() }));
-vi.mock('@/lib/card-creation', () => ({ createCardRecord }));
+const { replaceCardContent } = vi.hoisted(() => ({ replaceCardContent: vi.fn() }));
+vi.mock('@/lib/card-creation', () => ({ replaceCardContent }));
 
 import {
   pickCard,
@@ -44,7 +44,7 @@ describe('pickCard — RG-01 (max 5 HAND)', () => {
   it('I-01 : Main < 5, carte DECK → passe HAND et revalide /reserve + /exposition', async () => {
     const client = makeSupabase({
       user: USER,
-      responses: [{ count: 2 }, { error: null }], // count HAND, puis update
+      responses: [{ count: 2 }, { error: null, count: 1 }], // count HAND, puis update
     });
     useSupabase(client);
 
@@ -52,7 +52,7 @@ describe('pickCard — RG-01 (max 5 HAND)', () => {
 
     expect(res).toEqual({});
     // update({ status: 'HAND' }) guardée par .eq('status','DECK')
-    expect(client._builder.update).toHaveBeenCalledWith({ status: 'HAND' });
+    expect(client._builder.update).toHaveBeenCalledWith({ status: 'HAND' }, { count: 'exact' });
     expect(client._builder.eq).toHaveBeenCalledWith('status', 'DECK');
     expect(revalidatePath).toHaveBeenCalledWith('/reserve');
     expect(revalidatePath).toHaveBeenCalledWith('/exposition');
@@ -72,14 +72,14 @@ describe('pickCard — RG-01 (max 5 HAND)', () => {
   it('I-03 : count null → traité comme 0, l’update est tenté', async () => {
     const client = makeSupabase({
       user: USER,
-      responses: [{ count: null }, { error: null }],
+      responses: [{ count: null }, { error: null, count: 1 }],
     });
     useSupabase(client);
 
     const res = await pickCard('card-1');
 
     expect(res).toEqual({});
-    expect(client._builder.update).toHaveBeenCalledWith({ status: 'HAND' });
+    expect(client._builder.update).toHaveBeenCalledWith({ status: 'HAND' }, { count: 'exact' });
   });
 
   it('I-04 : erreur DB sur l’update → « Erreur base de données »', async () => {
@@ -92,6 +92,16 @@ describe('pickCard — RG-01 (max 5 HAND)', () => {
     const res = await pickCard('card-1');
 
     expect(res.error).toBe('Erreur base de données');
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('D3 : update sans ligne modifiée (carte déjà HAND, autre utilisateur…) → erreur, pas de succès silencieux', async () => {
+    const client = makeSupabase({ user: USER, responses: [{ count: 1 }, { error: null, count: 0 }] });
+    useSupabase(client);
+
+    const res = await pickCard('card-1');
+
+    expect(res).toEqual({ error: 'Carte introuvable ou déjà exposée.' });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -108,13 +118,13 @@ describe('pickCard — RG-01 (max 5 HAND)', () => {
 
 describe('pauseCard (HAND → DECK)', () => {
   it('I-05 : carte HAND → repasse DECK, guard .eq(status,HAND), revalide', async () => {
-    const client = makeSupabase({ user: USER, responses: [{ error: null }] });
+    const client = makeSupabase({ user: USER, responses: [{ error: null, count: 1 }] });
     useSupabase(client);
 
     const res = await pauseCard('card-1');
 
     expect(res).toEqual({});
-    expect(client._builder.update).toHaveBeenCalledWith({ status: 'DECK' });
+    expect(client._builder.update).toHaveBeenCalledWith({ status: 'DECK' }, { count: 'exact' });
     expect(client._builder.eq).toHaveBeenCalledWith('status', 'HAND');
     expect(revalidatePath).toHaveBeenCalledWith('/exposition');
     expect(revalidatePath).toHaveBeenCalledWith('/reserve');
@@ -127,6 +137,14 @@ describe('pauseCard (HAND → DECK)', () => {
     const res = await pauseCard('card-1');
 
     expect(res.error).toBe('Erreur base de données');
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('D2 : update sans ligne modifiée (carte déjà remisée…) → erreur, pas de succès silencieux', async () => {
+    const client = makeSupabase({ user: USER, responses: [{ error: null, count: 0 }] });
+    useSupabase(client);
+
+    expect(await pauseCard('card-1')).toEqual({ error: 'Carte introuvable ou déjà remisée.' });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -143,6 +161,7 @@ describe('toggleQuest (progression + auto-archive)', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { card_id: 'card-1', cards: { status: 'HAND' }, quest_steps: [] }, error: null }, // garde (D1)
         { error: null }, // update quest
         { count: 5 }, // total
         { count: 2 }, // done
@@ -164,6 +183,7 @@ describe('toggleQuest (progression + auto-archive)', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { card_id: 'card-1', cards: { status: 'HAND' }, quest_steps: [] }, error: null }, // garde (D1)
         { error: null }, // update quest
         { count: 3 }, // total
         { count: 3 }, // done
@@ -188,6 +208,7 @@ describe('toggleQuest (progression + auto-archive)', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { card_id: 'card-1', cards: { status: 'HAND' }, quest_steps: [] }, error: null }, // garde (D1)
         { error: null }, // update quest -> false
         { count: 3 }, // total
         { count: 2 }, // done
@@ -205,7 +226,7 @@ describe('toggleQuest (progression + auto-archive)', () => {
   it('I-10a : total === 0 → pas d’archivage (garde total>0)', async () => {
     const client = makeSupabase({
       user: USER,
-      responses: [{ error: null }, { count: 0 }, { count: 0 }],
+      responses: [{ data: { card_id: 'card-1', cards: { status: 'HAND' }, quest_steps: [] }, error: null }, { error: null }, { count: 0 }, { count: 0 }],
     });
     useSupabase(client);
 
@@ -216,16 +237,17 @@ describe('toggleQuest (progression + auto-archive)', () => {
   });
 
   it('I-10b : erreur update quête → « Erreur base de données »', async () => {
-    const client = makeSupabase({ user: USER, responses: [{ error: { message: 'x' } }] });
+    const client = makeSupabase({ user: USER, responses: [{ data: { card_id: 'card-1', cards: { status: 'HAND' }, quest_steps: [] }, error: null }, { error: { message: 'x' } }] });
     useSupabase(client);
 
-    expect(await toggleQuest('q', 'c', true)).toEqual({ error: 'Erreur base de données' });
+    expect(await toggleQuest('q', 'card-1', true)).toEqual({ error: 'Erreur base de données' });
   });
 
   it('I-10c : erreur archivage → « Erreur archivage automatique »', async () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { card_id: 'card-1', cards: { status: 'HAND' }, quest_steps: [] }, error: null }, // garde (D1)
         { error: null },
         { count: 2 },
         { count: 2 },
@@ -234,7 +256,7 @@ describe('toggleQuest (progression + auto-archive)', () => {
     });
     useSupabase(client);
 
-    expect(await toggleQuest('q', 'c', true)).toEqual({ error: 'Erreur archivage automatique' });
+    expect(await toggleQuest('q', 'card-1', true)).toEqual({ error: 'Erreur archivage automatique' });
   });
 
   it('I-13c : sans session → « Non authentifié »', async () => {
@@ -250,6 +272,7 @@ describe('toggleQuestStep (sous-étapes — RG-07, issue #23)', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { quest_id: 'quest-1', quests: { card_id: 'card-1', cards: { status: 'HAND' } } }, error: null }, // garde (D1)
         { error: null }, // update quest_steps
         { data: [{ is_completed: true }, { is_completed: false }], error: null }, // select steps
       ],
@@ -268,6 +291,7 @@ describe('toggleQuestStep (sous-étapes — RG-07, issue #23)', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { quest_id: 'quest-1', quests: { card_id: 'card-1', cards: { status: 'HAND' } } }, error: null }, // garde (D1)
         { error: null }, // update quest_steps
         { data: [{ is_completed: true }, { is_completed: true }], error: null }, // select steps (toutes cochées)
         { error: null }, // update quests -> is_completed true
@@ -294,6 +318,7 @@ describe('toggleQuestStep (sous-étapes — RG-07, issue #23)', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { quest_id: 'quest-1', quests: { card_id: 'card-1', cards: { status: 'HAND' } } }, error: null }, // garde (D1)
         { error: null }, // update quest_steps -> false
         { data: [{ is_completed: false }, { is_completed: true }], error: null }, // select steps
         { error: null }, // update quests -> is_completed false
@@ -313,7 +338,7 @@ describe('toggleQuestStep (sous-étapes — RG-07, issue #23)', () => {
   it('I-14d : erreur update quest_steps → « Erreur base de données », rien d’autre appelé', async () => {
     const client = makeSupabase({
       user: USER,
-      responses: [{ error: { message: 'boom' } }],
+      responses: [{ data: { quest_id: 'quest-1', quests: { card_id: 'card-1', cards: { status: 'HAND' } } }, error: null }, { error: { message: 'boom' } }],
     });
     useSupabase(client);
 
@@ -327,6 +352,7 @@ describe('toggleQuestStep (sous-étapes — RG-07, issue #23)', () => {
     const client = makeSupabase({
       user: USER,
       responses: [
+        { data: { quest_id: 'quest-1', quests: { card_id: 'card-1', cards: { status: 'HAND' } } }, error: null }, // garde (D1)
         { error: null }, // update quest_steps
         { data: [{ is_completed: true }], error: null }, // select steps
         { error: { message: 'boom' } }, // update quests
@@ -347,6 +373,75 @@ describe('toggleQuestStep (sous-étapes — RG-07, issue #23)', () => {
 
     expect(res).toEqual({ error: 'Non authentifié' });
     expect(client.from).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('D1 — garde serveur RG-03 / RG-06 / RG-07 (issue #156)', () => {
+  const quest = (status: string, steps: unknown[] = [], cardId = 'card-1') => ({
+    data: { card_id: cardId, cards: { status }, quest_steps: steps },
+    error: null,
+  });
+  const step = (status: string, cardId = 'card-1', questId = 'quest-1') => ({
+    data: { quest_id: questId, quests: { card_id: cardId, cards: { status } } },
+    error: null,
+  });
+
+  it.each(['DECK', 'ARCHIVED'])('D1-a : toggleQuest refuse une carte %s, aucune écriture', async status => {
+    const client = makeSupabase({ user: USER, responses: [quest(status)] });
+    useSupabase(client);
+
+    const res = await toggleQuest('quest-1', 'card-1', true);
+
+    expect(res).toEqual({ error: "Cette carte n'est plus dans l'Exposition." });
+    expect(client._builder.update).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('D1-b : toggleQuest refuse une quête qui a des sous-étapes (is_completed dérivé, RG-07)', async () => {
+    const client = makeSupabase({ user: USER, responses: [quest('HAND', [{ id: 's1' }])] });
+    useSupabase(client);
+
+    const res = await toggleQuest('quest-1', 'card-1', true);
+
+    expect(res).toEqual({ error: 'Cette quête se coche via ses sous-étapes.' });
+    expect(client._builder.update).not.toHaveBeenCalled();
+  });
+
+  it('D1-c : toggleQuest refuse une quête introuvable (RLS ou id inconnu)', async () => {
+    const client = makeSupabase({ user: USER, responses: [{ data: null, error: { message: 'no rows' } }] });
+    useSupabase(client);
+
+    expect(await toggleQuest('quest-x', 'card-1', true)).toEqual({ error: 'Quête introuvable' });
+    expect(client._builder.update).not.toHaveBeenCalled();
+  });
+
+  it("D1-d : toggleQuest refuse une quête qui n'appartient pas à la carte annoncée", async () => {
+    const client = makeSupabase({ user: USER, responses: [quest('HAND', [], 'card-2')] });
+    useSupabase(client);
+
+    expect(await toggleQuest('quest-1', 'card-1', true)).toEqual({ error: 'Quête introuvable' });
+    expect(client._builder.update).not.toHaveBeenCalled();
+  });
+
+  it.each(['DECK', 'ARCHIVED'])('D1-e : toggleQuestStep refuse une carte %s, aucune écriture', async status => {
+    const client = makeSupabase({ user: USER, responses: [step(status)] });
+    useSupabase(client);
+
+    const res = await toggleQuestStep('step-1', 'quest-1', 'card-1', true);
+
+    expect(res).toEqual({ error: "Cette carte n'est plus dans l'Exposition." });
+    expect(client._builder.update).not.toHaveBeenCalled();
+  });
+
+  it("D1-f : toggleQuestStep refuse une sous-étape qui n'appartient pas à la quête/carte annoncées", async () => {
+    const client = makeSupabase({ user: USER, responses: [step('HAND', 'card-1', 'quest-9')] });
+    useSupabase(client);
+
+    expect(await toggleQuestStep('step-1', 'quest-1', 'card-1', true)).toEqual({
+      error: 'Sous-étape introuvable',
+    });
+    expect(client._builder.update).not.toHaveBeenCalled();
   });
 });
 
@@ -504,26 +599,26 @@ describe('regenerateCard (issue #107 — régénération complète, 0 quête coc
   };
 
   beforeEach(() => {
-    createCardRecord.mockReset();
+    replaceCardContent.mockReset();
   });
 
-  it('succès : 0 quête cochée, catégorie active, delete + createCardRecord OK → revalide', async () => {
+  it('succès (D5) : contenu remplacé sur la MÊME carte, jamais de delete de la carte → revalide', async () => {
     const client = makeSupabase({
       user: USER,
       responses: [
         { data: cardRow, error: null }, // fetch card
         { count: 0 }, // completed quests
         { data: { element: 'EARTH' }, error: null }, // category lookup
-        { error: null, count: 1 }, // delete cards
       ],
     });
     useSupabase(client);
-    createCardRecord.mockResolvedValue({ cardId: 'card-2', status: 'HAND' });
+    replaceCardContent.mockResolvedValue({ cardId: 'card-1' });
 
     const res = await regenerateCard('card-1');
 
     expect(res).toEqual({});
-    expect(createCardRecord).toHaveBeenCalledWith(client, 'user-1', 'Etagère', 'Bricolage', 'EARTH', {
+    expect(client._builder.delete).not.toHaveBeenCalled();
+    expect(replaceCardContent).toHaveBeenCalledWith(client, 'card-1', 'Etagère', 'Bricolage', 'EARTH', {
       rarity: null,
       durationHours: null,
       comment: null,
@@ -542,7 +637,7 @@ describe('regenerateCard (issue #107 — régénération complète, 0 quête coc
     const res = await regenerateCard('card-1');
 
     expect(res.error).toBe('Impossible de régénérer : au moins une quête est déjà cochée.');
-    expect(createCardRecord).not.toHaveBeenCalled();
+    expect(replaceCardContent).not.toHaveBeenCalled();
   });
 
   it('refuse si origin_title absent (carte pré-migration)', async () => {
@@ -555,7 +650,7 @@ describe('regenerateCard (issue #107 — régénération complète, 0 quête coc
     const res = await regenerateCard('card-1');
 
     expect(res.error).toBe('Cette carte a été créée avant la fonctionnalité de régénération.');
-    expect(createCardRecord).not.toHaveBeenCalled();
+    expect(replaceCardContent).not.toHaveBeenCalled();
   });
 
   it('refuse si catégorie introuvable/désactivée', async () => {
@@ -572,39 +667,20 @@ describe('regenerateCard (issue #107 — régénération complète, 0 quête coc
     const res = await regenerateCard('card-1');
 
     expect(res.error).toBe("Catégorie d'origine introuvable ou désactivée.");
-    expect(createCardRecord).not.toHaveBeenCalled();
+    expect(replaceCardContent).not.toHaveBeenCalled();
   });
 
-  it('erreur de suppression → erreur, createCardRecord jamais appelé', async () => {
+  it('replaceCardContent échoue → erreur transmise', async () => {
     const client = makeSupabase({
       user: USER,
       responses: [
         { data: cardRow, error: null },
         { count: 0 },
         { data: { element: 'EARTH' }, error: null },
-        { error: { message: 'boom' }, count: null },
       ],
     });
     useSupabase(client);
-
-    const res = await regenerateCard('card-1');
-
-    expect(res.error).toBe('Erreur base de données (suppression)');
-    expect(createCardRecord).not.toHaveBeenCalled();
-  });
-
-  it('createCardRecord échoue → erreur transmise', async () => {
-    const client = makeSupabase({
-      user: USER,
-      responses: [
-        { data: cardRow, error: null },
-        { count: 0 },
-        { data: { element: 'EARTH' }, error: null },
-        { error: null, count: 1 },
-      ],
-    });
-    useSupabase(client);
-    createCardRecord.mockResolvedValue({
+    replaceCardContent.mockResolvedValue({
       error: 'Génération échouée après 2 tentatives. Réessaie dans quelques secondes.',
       step: 'llm',
     });
@@ -644,17 +720,16 @@ describe('regenerateCard (issue #107 — régénération complète, 0 quête coc
         },
         { count: 0 },
         { data: { element: 'EARTH' }, error: null },
-        { error: null, count: 1 },
       ],
     });
     useSupabase(client);
-    createCardRecord.mockResolvedValue({ cardId: 'card-2', status: 'HAND' });
+    replaceCardContent.mockResolvedValue({ cardId: 'card-1' });
 
     await regenerateCard('card-1');
 
-    expect(createCardRecord).toHaveBeenCalledWith(
+    expect(replaceCardContent).toHaveBeenCalledWith(
       expect.anything(),
-      'user-1',
+      'card-1',
       'Refaire le garage',
       'Bricolage',
       'EARTH',
@@ -663,5 +738,13 @@ describe('regenerateCard (issue #107 — régénération complète, 0 quête coc
         creatureRegister: 'noble',
       })
     );
+  });
+});
+
+describe('surface Server Actions (refactor #156)', () => {
+  it("getUserOrError n'est plus exporté par le module 'use server' (il serait appelable comme Server Action)", async () => {
+    const actions = await import('@/lib/actions');
+
+    expect(Object.keys(actions)).not.toContain('getUserOrError');
   });
 });

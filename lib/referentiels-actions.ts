@@ -3,7 +3,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
-import { getUserOrError } from '@/lib/actions';
+import { getUserOrError } from '@/lib/auth-user';
 import type { CardType } from '@/types';
 
 export async function createCategory(name: string, element: CardType): Promise<{ error?: string }> {

@@ -1,7 +1,7 @@
 // components/profil/ReferentielsClient.test.tsx
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach, type Mock } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
@@ -71,11 +71,35 @@ describe('ReferentielsClient — actions par ligne', () => {
     expect(toggleCategoryActive).toHaveBeenCalledWith('cat-1', false);
   });
 
-  it('supprime via deleteCategory', async () => {
+  it('D7 (#156) : Supprimer ouvre une confirmation, rien n’est supprimé avant validation', async () => {
+    render(<ReferentielsClient initialCategories={CATEGORIES} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer Bricolage' }));
+
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Supprimer la catégorie « Bricolage » ?');
+    expect(dialog).toHaveTextContent(
+      'Les cartes existantes gardent leur élément, mais ne pourront plus être régénérées.'
+    );
+    expect(deleteCategory).not.toHaveBeenCalled();
+  });
+
+  it('D7 (#156) : annuler la confirmation ne supprime rien', async () => {
+    render(<ReferentielsClient initialCategories={CATEGORIES} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer Bricolage' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(deleteCategory).not.toHaveBeenCalled();
+  });
+
+  it('confirmer → supprime via deleteCategory', async () => {
     (deleteCategory as unknown as Mock).mockResolvedValue({});
     render(<ReferentielsClient initialCategories={CATEGORIES} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer Bricolage' }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }));
 
     expect(deleteCategory).toHaveBeenCalledWith('cat-1');
   });

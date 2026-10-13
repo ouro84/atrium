@@ -19,7 +19,7 @@ vi.mock('next/server', async (importOriginal) => {
   return { ...actual, after: vi.fn() };
 });
 
-import { createCardRecord, fuseCreatureIdentity } from './card-creation';
+import { createCardRecord, fuseCreatureIdentity, replaceCardContent } from './card-creation';
 import { generateCard } from '@/lib/gemini';
 import { generateAndStoreCardImages } from '@/lib/image-storage';
 import { after } from 'next/server';
@@ -363,5 +363,96 @@ describe('fuseCreatureIdentity', () => {
 
   it('U-142-30 : ne double jamais la ponctuation de jointure', () => {
     expect(fuseCreatureIdentity('a creature,', ', towering')).toBe('a creature, towering');
+  });
+});
+
+describe('replaceCardContent — régénération sans delete/insert de carte (D5, issue #156)', () => {
+  type Client = Parameters<typeof replaceCardContent>[0];
+  const OLD_QUESTS = { data: [{ id: 'old-q1' }], error: null };
+  const OLD_MATERIALS = { data: [{ id: 'old-m1' }], error: null };
+  const NEW_QUESTS = { data: [{ id: 'new-q1', sequence_order: 1 }], error: null };
+  const NEW_MATERIALS = { data: [{ id: 'new-m1' }], error: null };
+
+  it('LLM en échec → { error, step: "llm" }, aucune requête DB', async () => {
+    (generateCard as unknown as Mock).mockRejectedValue(new Error('quota'));
+    const client = makeSupabase();
+
+    const res = await replaceCardContent(client as unknown as Client, 'card-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(res).toMatchObject({ step: 'llm' });
+    expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it('succès : nouveau contenu écrit sur la MÊME carte (statut intact), ancien contenu supprimé ensuite', async () => {
+    const client = makeSupabase({
+      responses: [
+        OLD_QUESTS,
+        OLD_MATERIALS,
+        NEW_QUESTS,
+        NEW_MATERIALS,
+        { error: null, count: 1 }, // update cards
+        { error: null }, // delete anciennes quêtes
+        { error: null }, // delete ancien matériel
+      ],
+    });
+
+    const res = await replaceCardContent(client as unknown as Client, 'card-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(res).toEqual({ cardId: 'card-1' });
+    const cardUpdate = client._builder.update.mock.calls[0][0] as Record<string, unknown>;
+    expect(cardUpdate).toMatchObject({
+      name_base: 'Titan',
+      type: 'FIRE',
+      category: 'Bricolage',
+      image_prompt_base: 'stocky slate-grey creature, img',
+      image_url_base: null,
+      image_url_nv1: null,
+      image_url_nv2: null,
+    });
+    expect(cardUpdate).not.toHaveProperty('status');
+    expect(cardUpdate).not.toHaveProperty('creature_identity');
+    expect(client._builder.insert).toHaveBeenCalledWith([
+      { sequence_order: 1, title: 'Q', instruction_details: 'D', card_id: 'card-1' },
+    ]);
+    expect(client._builder.in).toHaveBeenCalledWith('id', ['old-q1']);
+    expect(client._builder.in).toHaveBeenCalledWith('id', ['old-m1']);
+    expect(after).toHaveBeenCalledTimes(1);
+  });
+
+  it('insert des nouvelles quêtes en échec → erreur, carte et ancien contenu intacts', async () => {
+    const client = makeSupabase({ responses: [OLD_QUESTS, OLD_MATERIALS, { data: null, error: { message: 'x' } }] });
+
+    const res = await replaceCardContent(client as unknown as Client, 'card-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(res).toMatchObject({ step: 'quests' });
+    expect(client._builder.update).not.toHaveBeenCalled();
+    expect(client._builder.delete).not.toHaveBeenCalled();
+  });
+
+  it('insert du matériel en échec → nouvelles quêtes compensées, carte non modifiée', async () => {
+    const client = makeSupabase({
+      responses: [OLD_QUESTS, OLD_MATERIALS, NEW_QUESTS, { data: null, error: { message: 'x' } }, { error: null }],
+    });
+
+    const res = await replaceCardContent(client as unknown as Client, 'card-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(res).toMatchObject({ step: 'materials' });
+    expect(client._builder.update).not.toHaveBeenCalled();
+    expect(client._builder.in).toHaveBeenCalledWith('id', ['new-q1']);
+    expect(client._builder.in).not.toHaveBeenCalledWith('id', ['old-q1']);
+  });
+
+  it('update de la carte sans ligne modifiée → nouveau contenu compensé, ancien conservé', async () => {
+    const client = makeSupabase({
+      responses: [OLD_QUESTS, OLD_MATERIALS, NEW_QUESTS, NEW_MATERIALS, { error: null, count: 0 }, { error: null }, { error: null }],
+    });
+
+    const res = await replaceCardContent(client as unknown as Client, 'card-1', 'Etagère', 'Bricolage', 'FIRE', {});
+
+    expect(res).toMatchObject({ step: 'card' });
+    expect(client._builder.in).toHaveBeenCalledWith('id', ['new-q1']);
+    expect(client._builder.in).toHaveBeenCalledWith('id', ['new-m1']);
+    expect(client._builder.in).not.toHaveBeenCalledWith('id', ['old-q1']);
+    expect(after).not.toHaveBeenCalled();
   });
 });

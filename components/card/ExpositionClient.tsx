@@ -6,11 +6,26 @@ import Link from 'next/link';
 import { PendingCardArt } from '@/components/card/PendingCardArt';
 import { CardInspector } from '@/components/card/CardInspector';
 import { getStage } from '@/lib/card-evolution';
-import { remiserCardAction } from '@/lib/exposition-actions';
+import { pauseCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material } from '@/types';
+import { MAX_HAND } from '@/lib/hand';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
+
+// Reflet local de l'archivage (RG-06) : toutes les quêtes et sous-étapes
+// cochées, statut ARCHIVED — l'inspecteur passe en lecture seule.
+function markArchived(card: CardFull): CardFull {
+  return {
+    ...card,
+    status: 'ARCHIVED',
+    quests: card.quests.map(q => ({
+      ...q,
+      is_completed: true,
+      steps: q.steps?.map(st => ({ ...st, is_completed: true })),
+    })),
+  };
+}
 
 export function ExpositionClient({ initialCards }: { initialCards: CardFull[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -22,6 +37,11 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
   // d'un snapshot figé au moment du clic, qui faisait revenir la coche en
   // arrière une fois la Server Action résolue.
   const [snapshot, setSnapshot] = useState<CardFull | null>(null);
+  // Carte dont la dernière coche a été acceptée par le serveur. Le snapshot
+  // date d'AVANT cette coche : sans ce marqueur, useOptimistic retomberait
+  // dessus une fois l'action résolue et la dernière quête se décocherait à
+  // l'écran alors que la carte est bien archivée.
+  const [completedId, setCompletedId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const { showToast } = useToast();
 
@@ -32,12 +52,14 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
   if (!selectedId && snapshot) {
     setSnapshot(null);
   }
-  const selectedCard = selectedId ? (liveCard ?? snapshot) : null;
+  const archivedSnapshot =
+    !liveCard && snapshot && snapshot.id === completedId ? markArchived(snapshot) : null;
+  const selectedCard = selectedId ? (liveCard ?? archivedSnapshot ?? snapshot) : null;
 
   function handleRemiser(cardId: string) {
     startTransition(async () => {
-      await remiserCardAction(cardId);
-      showToast('Carte remisée en Réserve');
+      const result = await pauseCard(cardId);
+      showToast(result.error ?? 'Carte remisée en Réserve');
     });
   }
 
@@ -60,7 +82,7 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
         <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
           <div className="mb-8 flex items-center justify-between">
             <h1 className="font-display text-xl font-semibold text-ink">Exposition</h1>
-            <span className="font-mono text-xs text-muted">{initialCards.length}/5 cartes actives</span>
+            <span className="font-mono text-xs text-muted">{initialCards.length}/{MAX_HAND} cartes actives</span>
           </div>
 
           <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" role="list">
@@ -97,6 +119,8 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
           quests={selectedCard.quests}
           materials={selectedCard.materials}
           onClose={() => setSelectedId(null)}
+          onCompleted={() => setCompletedId(selectedCard.id)}
+          archivedNotice={archivedSnapshot !== null}
         />
       )}
     </>

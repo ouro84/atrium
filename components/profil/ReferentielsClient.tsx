@@ -5,6 +5,7 @@ import { useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { createCategory, toggleCategoryActive, deleteCategory } from '@/lib/referentiels-actions';
 import { TYPE_LABELS } from '@/components/card/CardBase';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import type { Category, CardType } from '@/types';
 
 const ELEMENTS = Object.keys(TYPE_LABELS) as CardType[];
@@ -15,6 +16,7 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
   const [element, setElement] = useState<CardType>('METAL');
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [confirmingDelete, setConfirmingDelete] = useState<Category | null>(null);
 
   function handleAdd(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -44,6 +46,7 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
 
   function handleDelete(cat: Category) {
     setError(null);
+    setConfirmingDelete(null);
     startTransition(async () => {
       const result = await deleteCategory(cat.id);
       if (result.error) {
@@ -128,7 +131,7 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDelete(cat)}
+                    onClick={() => setConfirmingDelete(cat)}
                     disabled={isPending}
                     aria-label={`Supprimer ${cat.name}`}
                     className="rounded-md border border-surface-raised px-2 py-1 text-xs text-muted transition-colors hover:border-danger-dim hover:text-danger disabled:opacity-50"
@@ -141,6 +144,16 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
           ))}
         </tbody>
       </table>
+      {confirmingDelete && (
+        <ConfirmDialog
+          open
+          title={`Supprimer la catégorie « ${confirmingDelete.name} » ?`}
+          description="Les cartes existantes gardent leur élément, mais ne pourront plus être régénérées."
+          confirmLabel="Supprimer"
+          onConfirm={() => handleDelete(confirmingDelete)}
+          onCancel={() => setConfirmingDelete(null)}
+        />
+      )}
     </div>
   );
 }

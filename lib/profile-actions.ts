@@ -2,7 +2,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import { getUserOrError } from '@/lib/actions';
+import { getUserOrError } from '@/lib/auth-user';
 
 export async function updateProfile(
   firstName: string,

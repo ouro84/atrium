@@ -1,21 +1,26 @@
 // lib/card-creation.ts
 // Orchestration de création de carte (LLM → insert card/quests/quest_steps/
 // materials, tout-ou-rien, placement HAND/DECK, génération d'images
-// différée). Extrait de app/api/generate/route.ts (issue #107) pour être
-// réutilisable par regenerateCard (lib/actions.ts).
+// différée). Extrait de app/api/generate/route.ts (issue #107). La
+// régénération (regenerateCard, lib/actions.ts) passe par replaceCardContent,
+// qui réécrit le contenu d'une carte existante sans changer son id ni son
+// statut (D5, issue #156).
 
 import { after } from 'next/server';
 import { generateCard, type GenerateOptions } from '@/lib/gemini';
 import { generateAndStoreCardImages } from '@/lib/image-storage';
-import { resolveCreatureDesign } from '@/lib/creature-design';
+import { resolveCreatureDesign, type CreatureDesign } from '@/lib/creature-design';
 import type { createClient } from '@/lib/supabase/server';
 import type { CardType } from '@/types';
+import { MAX_HAND } from '@/lib/hand';
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
-export type CreateCardResult =
-  | { cardId: string; status: 'HAND' | 'DECK' }
-  | { error: string; step: 'llm' | 'card' | 'quests' | 'quest_steps' | 'materials' };
+type FailureStep = 'llm' | 'card' | 'quests' | 'quest_steps' | 'materials' | 'cleanup';
+type Failure = { error: string; step: FailureStep };
+
+export type CreateCardResult = { cardId: string; status: 'HAND' | 'DECK' } | Failure;
+export type ReplaceCardResult = { cardId: string } | Failure;
 
 // Issue #142, RG-17 : l'identité est fusionnée EN CODE dans les 3 colonnes de
 // prompt au moment de l'insert. C'est le cœur du fil conducteur d'évolution :
@@ -35,15 +40,26 @@ export function fuseCreatureIdentity(
   return `${head}, ${tail}`;
 }
 
-export async function createCardRecord(
-  supabase: SupabaseClient,
-  userId: string,
+type Generated = Awaited<ReturnType<typeof generateCard>>;
+type FusedPrompts = {
+  image_prompt_base: string;
+  image_prompt_nv1: string | null;
+  image_prompt_nv2: string | null;
+};
+type Prepared = {
+  generated: Generated;
+  design: CreatureDesign;
+  cardColumns: Omit<Generated['card'], 'creature_identity'>;
+  fusedPrompts: FusedPrompts;
+};
+
+async function prepareGeneration(
   title: string,
   category: string,
   element: CardType,
   opts: GenerateOptions,
   modelsOverride?: string[]
-): Promise<CreateCardResult> {
+): Promise<Prepared | Failure> {
   // Issue #142 : les deux axes de design sont tirés en code (jamais par le
   // LLM, cf. lib/creature-design.ts) ou forcés par l'utilisateur à l'Atelier.
   const design = resolveCreatureDesign({
@@ -58,7 +74,7 @@ export async function createCardRecord(
       `${opts.creatureRegister ? ' (forcé)' : ''}`
   );
 
-  let generated;
+  let generated: Generated;
   try {
     generated = await generateCard(title, category, element, design, opts, modelsOverride);
   } catch (err) {
@@ -66,24 +82,120 @@ export async function createCardRecord(
     return { error: 'Génération échouée après 2 tentatives. Réessaie dans quelques secondes.', step: 'llm' };
   }
 
+  // `creature_identity` ne va JAMAIS en base : elle est fusionnée dans les 3
+  // colonnes de prompt puis retirée du spread, exactement comme
+  // `quests[].steps` (cf. app/api/generate/CLAUDE.md). La laisser passer
+  // ferait échouer l'écriture : column "creature_identity" does not exist.
+  const { creature_identity: identity, ...cardColumns } = generated.card;
+  const fusedPrompts: FusedPrompts = {
+    image_prompt_base: fuseCreatureIdentity(identity, cardColumns.image_prompt_base) ?? cardColumns.image_prompt_base,
+    image_prompt_nv1: fuseCreatureIdentity(identity, cardColumns.image_prompt_nv1),
+    image_prompt_nv2: fuseCreatureIdentity(identity, cardColumns.image_prompt_nv2),
+  };
+  return { generated, design, cardColumns, fusedPrompts };
+}
+
+// Insère les quêtes puis leurs sous-étapes. Ne compense rien : la reprise
+// diffère selon l'appelant (création → supprimer la carte ; remplacement →
+// supprimer les seules nouvelles quêtes).
+async function insertQuestsAndSteps(
+  supabase: SupabaseClient,
+  cardId: string,
+  quests: Generated['quests']
+): Promise<{ questIds: string[] } | (Failure & { questIds: string[] })> {
+  const { data: insertedQuests, error: questsError } = await supabase
+    .from('quests')
+    .insert(
+      quests.map(q => ({
+        sequence_order: q.sequence_order,
+        title: q.title,
+        instruction_details: q.instruction_details,
+        card_id: cardId,
+      }))
+    )
+    .select();
+
+  if (questsError || !insertedQuests) {
+    console.error('[card-creation] quests insert error:', questsError);
+    return { error: 'Erreur base de données (quêtes)', step: 'quests', questIds: [] };
+  }
+  const questIds = insertedQuests.map(q => q.id as string);
+
+  const stepsToInsert = quests.flatMap(q => {
+    const insertedQuest = insertedQuests.find(iq => iq.sequence_order === q.sequence_order);
+    if (!insertedQuest || !q.steps?.length) return [];
+    return q.steps.map(s => ({ ...s, quest_id: insertedQuest.id }));
+  });
+
+  if (stepsToInsert.length > 0) {
+    const { error: stepsError } = await supabase.from('quest_steps').insert(stepsToInsert);
+    if (stepsError) {
+      console.error('[card-creation] quest_steps insert error:', stepsError);
+      return { error: 'Erreur base de données (sous-étapes)', step: 'quest_steps', questIds };
+    }
+  }
+  return { questIds };
+}
+
+// Génération d'images best-effort, différée via after() (issue #94) — la
+// réponse n'attend jamais ce bloc, un échec ici ne déclenche jamais de
+// rollback (le texte est déjà écrit à ce stade).
+function scheduleCardImages(
+  supabase: SupabaseClient,
+  cardId: string,
+  fusedPrompts: FusedPrompts,
+  design: CreatureDesign
+): void {
+  after(async () => {
+    try {
+      const imageUpdates = await generateAndStoreCardImages(
+        supabase,
+        cardId,
+        {
+          base: fusedPrompts.image_prompt_base,
+          nv1: fusedPrompts.image_prompt_nv1,
+          nv2: fusedPrompts.image_prompt_nv2,
+        },
+        { family: design.family, register: design.register }
+      );
+      if (Object.keys(imageUpdates).length > 0) {
+        const { error: imageUpdateError } = await supabase.from('cards').update(imageUpdates).eq('id', cardId);
+        if (imageUpdateError) {
+          console.error('[card-creation] image url update error:', imageUpdateError);
+        }
+      }
+    } catch (err) {
+      console.error('[card-creation] image generation error (best-effort, carte conservée):', err);
+    }
+  });
+}
+
+async function deleteByIds(supabase: SupabaseClient, table: 'quests' | 'materials', ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await supabase.from(table).delete().in('id', ids);
+  if (error) console.error(`[card-creation] ${table} cleanup error:`, error);
+}
+
+export async function createCardRecord(
+  supabase: SupabaseClient,
+  userId: string,
+  title: string,
+  category: string,
+  element: CardType,
+  opts: GenerateOptions,
+  modelsOverride?: string[]
+): Promise<CreateCardResult> {
+  const prepared = await prepareGeneration(title, category, element, opts, modelsOverride);
+  if ('error' in prepared) return prepared;
+  const { generated, design, cardColumns, fusedPrompts } = prepared;
+
   // RG-01/RG-02 (issue #104) : la carte s'expose directement si une place
   // HAND est libre, sinon elle part en DECK.
   const { count: handCount } = await supabase
     .from('cards')
     .select('*', { count: 'exact', head: true })
     .eq('status', 'HAND');
-  const status: 'HAND' | 'DECK' = (handCount ?? 0) < 5 ? 'HAND' : 'DECK';
-
-  // `creature_identity` ne va JAMAIS en base : elle est fusionnée dans les 3
-  // colonnes de prompt puis retirée du spread, exactement comme
-  // `quests[].steps` (cf. app/api/generate/CLAUDE.md). La laisser passer
-  // ferait échouer l'insert : column "creature_identity" does not exist.
-  const { creature_identity: identity, ...cardColumns } = generated.card;
-  const fusedPrompts = {
-    image_prompt_base: fuseCreatureIdentity(identity, cardColumns.image_prompt_base) ?? cardColumns.image_prompt_base,
-    image_prompt_nv1: fuseCreatureIdentity(identity, cardColumns.image_prompt_nv1),
-    image_prompt_nv2: fuseCreatureIdentity(identity, cardColumns.image_prompt_nv2),
-  };
+  const status: 'HAND' | 'DECK' = (handCount ?? 0) < MAX_HAND ? 'HAND' : 'DECK';
 
   const { data: card, error: cardError } = await supabase
     .from('cards')
@@ -109,37 +221,10 @@ export async function createCardRecord(
     return { error: 'Erreur base de données (carte)', step: 'card' };
   }
 
-  const questsToInsert = generated.quests.map(q => ({
-    sequence_order: q.sequence_order,
-    title: q.title,
-    instruction_details: q.instruction_details,
-    card_id: card.id,
-  }));
-
-  const { data: insertedQuests, error: questsError } = await supabase
-    .from('quests')
-    .insert(questsToInsert)
-    .select();
-
-  if (questsError || !insertedQuests) {
-    console.error('[card-creation] quests insert error:', questsError);
+  const inserted = await insertQuestsAndSteps(supabase, card.id, generated.quests);
+  if ('error' in inserted) {
     await supabase.from('cards').delete().eq('id', card.id);
-    return { error: 'Erreur base de données (quêtes)', step: 'quests' };
-  }
-
-  const stepsToInsert = generated.quests.flatMap(q => {
-    const insertedQuest = insertedQuests.find(iq => iq.sequence_order === q.sequence_order);
-    if (!insertedQuest || !q.steps?.length) return [];
-    return q.steps.map(s => ({ ...s, quest_id: insertedQuest.id }));
-  });
-
-  if (stepsToInsert.length > 0) {
-    const { error: stepsError } = await supabase.from('quest_steps').insert(stepsToInsert);
-    if (stepsError) {
-      console.error('[card-creation] quest_steps insert error:', stepsError);
-      await supabase.from('cards').delete().eq('id', card.id);
-      return { error: 'Erreur base de données (sous-étapes)', step: 'quest_steps' };
-    }
+    return { error: inserted.error, step: inserted.step };
   }
 
   const { error: materialsError } = await supabase
@@ -152,31 +237,101 @@ export async function createCardRecord(
     return { error: 'Erreur base de données (matériaux)', step: 'materials' };
   }
 
-  // Génération d'images best-effort, différée via after() (issue #94) — la
-  // réponse n'attend jamais ce bloc, un échec ici ne déclenche jamais le
-  // rollback ci-dessus (déjà tous répondus à ce stade).
-  after(async () => {
-    try {
-      const imageUpdates = await generateAndStoreCardImages(
-        supabase,
-        card.id,
-        {
-          base: fusedPrompts.image_prompt_base,
-          nv1: fusedPrompts.image_prompt_nv1,
-          nv2: fusedPrompts.image_prompt_nv2,
-        },
-        { family: design.family, register: design.register }
-      );
-      if (Object.keys(imageUpdates).length > 0) {
-        const { error: imageUpdateError } = await supabase.from('cards').update(imageUpdates).eq('id', card.id);
-        if (imageUpdateError) {
-          console.error('[card-creation] image url update error:', imageUpdateError);
-        }
-      }
-    } catch (err) {
-      console.error('[card-creation] image generation error (best-effort, carte conservée):', err);
-    }
-  });
-
+  scheduleCardImages(supabase, card.id, fusedPrompts, design);
   return { cardId: card.id, status };
+}
+
+// D5 (issue #156) : régénère le contenu d'une carte EXISTANTE. L'id, le
+// statut, l'origine et le créateur sont conservés — la carte ne quitte jamais
+// l'Exposition (RG-06) et ce qui est rattaché à son id (journal photo à venir,
+// liens Dodojo) survit. Sans transaction côté supabase-js, l'ordre garantit
+// qu'un échec laisse l'ancien contenu intact : on écrit le nouveau contenu,
+// puis la carte, et on ne supprime l'ancien qu'en dernier.
+export async function replaceCardContent(
+  supabase: SupabaseClient,
+  cardId: string,
+  title: string,
+  category: string,
+  element: CardType,
+  opts: GenerateOptions,
+  modelsOverride?: string[]
+): Promise<ReplaceCardResult> {
+  const prepared = await prepareGeneration(title, category, element, opts, modelsOverride);
+  if ('error' in prepared) return prepared;
+  const { generated, design, cardColumns, fusedPrompts } = prepared;
+
+  const { data: oldQuests, error: oldQuestsError } = await supabase.from('quests').select('id').eq('card_id', cardId);
+  const { data: oldMaterials, error: oldMaterialsError } = await supabase
+    .from('materials')
+    .select('id')
+    .eq('card_id', cardId);
+  if (oldQuestsError || oldMaterialsError || !oldQuests || !oldMaterials) {
+    console.error('[card-creation] replace read error:', oldQuestsError ?? oldMaterialsError);
+    return { error: 'Erreur base de données (lecture)', step: 'card' };
+  }
+
+  const inserted = await insertQuestsAndSteps(supabase, cardId, generated.quests);
+  if ('error' in inserted) {
+    await deleteByIds(supabase, 'quests', inserted.questIds);
+    return { error: inserted.error, step: inserted.step };
+  }
+
+  const { data: newMaterials, error: materialsError } = await supabase
+    .from('materials')
+    .insert(generated.materials.map(m => ({ ...m, card_id: cardId })))
+    .select('id');
+  if (materialsError || !newMaterials) {
+    console.error('[card-creation] materials insert error:', materialsError);
+    await deleteByIds(supabase, 'quests', inserted.questIds);
+    return { error: 'Erreur base de données (matériaux)', step: 'materials' };
+  }
+  const newMaterialIds = newMaterials.map(m => m.id as string);
+
+  // Les colonnes optionnelles sont remises à null explicitement : un update
+  // ne touche que les clés présentes, et une ancienne valeur nv1/nv2 ou
+  // attaque 2 survivrait sinon à une génération qui ne la produit plus.
+  const { error: cardError, count: updated } = await supabase
+    .from('cards')
+    .update(
+      {
+        name_nv1: null,
+        lore_nv1: null,
+        name_nv2: null,
+        lore_nv2: null,
+        attack_2_name: null,
+        attack_2_dmg: null,
+        ...cardColumns,
+        ...fusedPrompts,
+        type: element,
+        category,
+        image_url_base: null,
+        image_url_nv1: null,
+        image_url_nv2: null,
+      },
+      { count: 'exact' }
+    )
+    .eq('id', cardId);
+  if (cardError || !updated) {
+    console.error('[card-creation] card update error:', cardError);
+    await deleteByIds(supabase, 'quests', inserted.questIds);
+    await deleteByIds(supabase, 'materials', newMaterialIds);
+    return { error: 'Erreur base de données (carte)', step: 'card' };
+  }
+
+  const oldQuestIds = oldQuests.map(q => q.id as string);
+  const oldMaterialIds = oldMaterials.map(m => m.id as string);
+  const { error: questsCleanupError } = oldQuestIds.length
+    ? await supabase.from('quests').delete().in('id', oldQuestIds)
+    : { error: null };
+  const { error: materialsCleanupError } = oldMaterialIds.length
+    ? await supabase.from('materials').delete().in('id', oldMaterialIds)
+    : { error: null };
+
+  scheduleCardImages(supabase, cardId, fusedPrompts, design);
+
+  if (questsCleanupError || materialsCleanupError) {
+    console.error('[card-creation] replace cleanup error:', questsCleanupError ?? materialsCleanupError);
+    return { error: "Régénération incomplète : l'ancien contenu n'a pas pu être retiré. Recharge la page.", step: 'cleanup' };
+  }
+  return { cardId };
 }
