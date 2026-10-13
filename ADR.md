@@ -165,3 +165,9 @@ Avant d'appliquer la migration `20260702120000_auth_rls.sql` et de déployer l'a
 ## Prérequis de déploiement — issue #142 (charte de design des créatures)
 
 Appliquer la migration `20260821000000_creature_design_overrides.sql` (deux colonnes `origin_creature_*` nullables sur `cards`, avec contraintes `check`) **avant** le déploiement du code, sinon l'insert de carte échoue sur colonne inexistante. Additive et sans backfill : les cartes existantes gardent `null`, ce qui signifie « valeur tirée par hash », re-dérivable depuis `origin_title` et `type` — elle peut donc être appliquée en avance sans impact sur le code en place. Aucune colonne n'est ajoutée pour `creature_identity`, fusionnée dans les colonnes `image_prompt_*` existantes. Application : `npx supabase db push --linked` (le poste de dev n'a pas de stack locale — ni `supabase/config.toml`, ni Docker — donc pas de répétition possible en local ; le SQL est validé par le job `rls.yml`, qui monte une stack éphémère en CI).
+
+---
+
+## Prérequis de déploiement — issue #158 (édition des quêtes)
+
+Appliquer la migration `20261013120000_cards_last_activity_at.sql` (colonne `cards.last_activity_at timestamptz not null default now()`) **avant** le déploiement du code. Sans elle, `touchCardActivity` logue `Could not find the 'last_activity_at' column` à chaque édition de quête : non bloquant (l'édition est enregistrée, l'échec est best-effort) mais bruyant dans les logs runtime. Additive et sans backfill : les cartes existantes reçoivent `now()` (aucune carte assoupie le jour de la mise en prod), elle peut donc être appliquée en avance sans impact sur le code en place. Application : `npx supabase db push --linked` ; le SQL est validé en CI par le job `rls.yml`.
