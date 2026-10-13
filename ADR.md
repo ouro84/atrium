@@ -103,6 +103,40 @@
   * `IMAGE_GEN_DISABLE=true` (job `e2e` de `ci.yml`) coupe la génération en CI — évite une dépendance réseau réelle à 3 fournisseurs externes pendant les tests automatisés.
   * Détection avant déploiement : `npm run check:image-gen` (vrai appel, auto-skip sans `CLOUDFLARE_API_TOKEN`/`HUGGINGFACE_API_TOKEN`).
 
+## ADR-09 — Intégration Dodojo : client MCP OAuth, tokens chiffrés, cron avec clé service (issue #151)
+* **Statut :** Acceptée (#149) — implémentation [#151](https://github.com/ouro84/atrium/issues/151). Spécification : `docs/features/dodojo.md`, RG-25/RG-26.
+* **Contexte :** Envoyer des quêtes d'Atrium vers Dodojo (application de tâches voisine, repo `../TODOGaming`, projet Supabase distinct, prod `https://dodojo.vercel.app`) et rapatrier les coches. Contrainte : **aucune modification du repo Dodojo**. Dodojo expose un webhook et un serveur MCP (`POST /api/mcp`, JSON-RPC, OAuth 2.1).
+* **Décision :**
+  * Atrium est un **client MCP OAuth 2.1** de Dodojo : enregistrement dynamique du client (RFC 7591) au moment de la connexion, `redirect_uri = <origine courante>/api/dodojo/callback` (prod et previews sans configuration), PKCE (verifier et `state` dans un cookie httpOnly), scopes `tasks:read tasks:write`, révocation par `/oauth/revoke`.
+  * Tokens stockés dans `dodojo_connections` (RLS propriétaire), **chiffrés en AES-GCM** côté applicatif (`lib/crypto.ts`, clé `DODOJO_TOKEN_ENC_KEY`), jamais renvoyés au navigateur.
+  * Synchro retour par **cron Vercel** `0 21 * * *` UTC sur `/api/cron/dodojo-sync`, protégé par `CRON_SECRET` (comparaison en temps constant). Le cron utilise la **clé service** (`SUPABASE_SECRET_KEY`) : c'est la **seule** route applicative autorisée à le faire, puisqu'il agit pour tous les utilisateurs sans session. Le bouton « Synchroniser maintenant » exécute le même code sous la session de l'utilisateur (RLS normale).
+* **Justification :**
+  * Le webhook Dodojo n'accepte que `{title}` : pas de sous-tâches, pas d'id retourné exploitable pour la synchro. Le MCP couvre `add_task` (avec `parent_id`) et `list_tasks`.
+  * L'enregistrement dynamique évite de déclarer un client par environnement dans Dodojo (impossible sans modifier Dodojo).
+  * Le chiffrement applicatif protège les tokens en cas de fuite d'un dump ou d'une lecture via la clé service : la base seule ne suffit pas à agir dans Dodojo.
+  * Un cron quotidien suffit : on accepte de manquer environ 20 % des coches (tâche cochée un autre jour, abandonnée), au lieu d'un mécanisme temps réel qu'il faudrait ajouter côté Dodojo.
+* **Alternatives écartées :**
+  * *Clé saisie dans le profil + webhook* (version initiale de #151) : le webhook ne couvre ni les sous-tâches ni la lecture des tâches, donc ni l'envoi structuré ni la synchro retour.
+  * *Webhook sortant Dodojo → Atrium* : demande une modification de Dodojo.
+  * *Synchro sous session utilisateur uniquement* (au chargement de l'app) : rate les jours sans ouverture d'Atrium ; conservée comme complément manuel.
+* **Contraintes d'implémentation :**
+  * `list_tasks` renvoie du **texte** (`[x] <uuid> — titre`, sous-tâches indentées), pas du JSON : parsing par regex stricte, test de contrat sur une sortie réelle enregistrée. À documenter dans `CLAUDE.md` avec l'implémentation.
+  * La route cron s'exécute sans session : elle doit être exemptée de la garde de session (`lib/auth-guard.ts`) et refuser toute requête sans `CRON_SECRET` valide (401).
+  * Un échec de refresh fait passer la connexion à l'état `reconnect` ; aucun token en clair dans les logs.
+  * Nouvelles variables : `DODOJO_TOKEN_ENC_KEY`, `CRON_SECRET`, `DODOJO_BASE_URL` (Vercel prod + preview, `.env.example`).
+
+## ADR-10 — Journal photo : bucket Supabase privé et URL signées (feature D)
+* **Statut :** Acceptée (#149) — implémentation : issue de la feature D. Spécification : `docs/features/journal-photo.md`, RG-23.
+* **Contexte :** Les photos d'avancement d'un projet personnel peuvent montrer l'intérieur d'un logement : contrairement aux illustrations générées (bucket public `card-art`, ADR-08), elles sont sensibles.
+* **Décision :** Bucket Supabase Storage **privé** `card-journal`, chemins `{user_id}/{card_id}/{photo_id}.webp`, policies `storage.objects` limitées au dossier `auth.uid()`. Lecture par **URL signées** à durée courte, générées côté serveur. Métadonnées dans `card_photos` (RLS propriétaire). Compression côté client (WebP, 1600 px max), quota de 12 photos par carte vérifié côté serveur.
+* **Justification :** Le free tier Supabase Storage (1 Go) suffit avec des photos compressées (~200–400 Ko × 12 par carte). Un bucket privé évite qu'une URL devinée ou partagée expose une photo. La compression côté client réduit le volume transféré sur mobile et le stockage consommé.
+* **Alternatives écartées :**
+  * *Bucket public comme `card-art`* : URL non révocables, exposition de photos personnelles.
+  * *Vercel Blob* : second fournisseur de stockage et de facturation, alors que Supabase Storage et sa RLS sont déjà en place.
+* **Contraintes d'implémentation :**
+  * La suppression d'une carte purge **explicitement** ses objets (une cascade SQL ne supprime pas les objets Storage), avant la suppression de la ligne `cards` ; un échec de purge annule la suppression. À la différence de `card-art`, aucun orphelin n'est toléré.
+  * L'isolation du bucket est testée dans `lib/__tests__/rls.integration.test.ts` (job `rls-db`).
+
 ---
 
 ## 🤝 Conventions & Workflow Git
