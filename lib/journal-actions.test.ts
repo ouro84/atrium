@@ -15,7 +15,7 @@ import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
 const USER = { id: 'user-1' };
-const CARD = 'card-1';
+const CARD = '99999999-8888-4777-8666-555555555555';
 const PHOTO = '11111111-2222-4333-8444-555555555555';
 
 function useSupabase(client: MockSupabase) {
@@ -38,8 +38,8 @@ describe('surface', () => {
 describe('listCardPhotos', () => {
   it('ordre chronologique, URL signées 1 h, objet manquant écarté', async () => {
     const rows = [
-      { id: 'p1', card_id: CARD, storage_path: 'user-1/card-1/p1.webp', caption: null, width: 10, height: 10, created_at: '2026-10-01T00:00:00Z' },
-      { id: 'p2', card_id: CARD, storage_path: 'user-1/card-1/p2.webp', caption: 'Mur', width: 10, height: 10, created_at: '2026-10-02T00:00:00Z' },
+      { id: 'p1', card_id: CARD, storage_path: `user-1/${CARD}/p1.webp`, caption: null, width: 10, height: 10, created_at: '2026-10-01T00:00:00Z' },
+      { id: 'p2', card_id: CARD, storage_path: `user-1/${CARD}/p2.webp`, caption: 'Mur', width: 10, height: 10, created_at: '2026-10-02T00:00:00Z' },
     ];
     const client = makeSupabase({
       user: USER,
@@ -47,8 +47,8 @@ describe('listCardPhotos', () => {
       storage: {
         createSignedUrls: [{
           data: [
-            { path: 'user-1/card-1/p1.webp', signedUrl: 'https://s/p1', error: null },
-            { path: 'user-1/card-1/p2.webp', signedUrl: '', error: 'Object not found' },
+            { path: `user-1/${CARD}/p1.webp`, signedUrl: 'https://s/p1', error: null },
+            { path: `user-1/${CARD}/p2.webp`, signedUrl: '', error: 'Object not found' },
           ],
           error: null,
         }],
@@ -64,7 +64,7 @@ describe('listCardPhotos', () => {
     });
     expect(client._builder.order).toHaveBeenCalledWith('created_at', { ascending: true });
     expect(client.storage.from).toHaveBeenCalledWith('card-journal');
-    expect(client._bucket.createSignedUrls).toHaveBeenCalledWith(['user-1/card-1/p1.webp', 'user-1/card-1/p2.webp'], 3600);
+    expect(client._bucket.createSignedUrls).toHaveBeenCalledWith([`user-1/${CARD}/p1.webp`, `user-1/${CARD}/p2.webp`], 3600);
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
   });
@@ -103,8 +103,8 @@ describe('preparePhotoUpload', () => {
 
     const res = await preparePhotoUpload(CARD, 'webp');
 
-    expect(res).toEqual({ photoId: PHOTO, path: `user-1/card-1/${PHOTO}.webp`, token: 'tok' });
-    expect(client._bucket.createSignedUploadUrl).toHaveBeenCalledWith(`user-1/card-1/${PHOTO}.webp`);
+    expect(res).toEqual({ photoId: PHOTO, path: `user-1/${CARD}/${PHOTO}.webp`, token: 'tok' });
+    expect(client._bucket.createSignedUploadUrl).toHaveBeenCalledWith(`user-1/${CARD}/${PHOTO}.webp`);
   });
 
   it('carte ARCHIVED → autorisé (exception RG-06)', async () => {
@@ -167,7 +167,7 @@ describe('addPhoto', () => {
       id: PHOTO,
       card_id: CARD,
       user_id: 'user-1',
-      storage_path: `user-1/card-1/${PHOTO}.webp`,
+      storage_path: `user-1/${CARD}/${PHOTO}.webp`,
       width: 1600,
       height: 1200,
     });
@@ -182,35 +182,82 @@ describe('addPhoto', () => {
       responses: [
         { data: { status: 'HAND' }, error: null },
         { error: { message: 'card_photos_quota_exceeded' } },
+        { data: null, error: null }, // aucune ligne pour cet id : l'objet est orphelin
       ],
     });
     useSupabase(client);
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
     expect(await addPhoto(CARD, PHOTO, 'webp', 10, 10)).toEqual({ error: JOURNAL_MESSAGES.quota });
-    expect(client._bucket.remove).toHaveBeenCalledWith([`user-1/card-1/${PHOTO}.webp`]);
+    expect(client._bucket.remove).toHaveBeenCalledWith([`user-1/${CARD}/${PHOTO}.webp`]);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('autre erreur d’insert → objet supprimé, erreur DB', async () => {
     const client = makeSupabase({
       user: USER,
-      responses: [{ data: { status: 'ARCHIVED' }, error: null }, { error: { message: 'x' } }],
+      responses: [
+        { data: { status: 'ARCHIVED' }, error: null },
+        { error: { message: 'x' } },
+        { data: null, error: null },
+      ],
     });
     useSupabase(client);
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
     expect(await addPhoto(CARD, PHOTO, 'jpeg', 10, 10)).toEqual({ error: JOURNAL_MESSAGES.db });
-    expect(client._bucket.remove).toHaveBeenCalledWith([`user-1/card-1/${PHOTO}.jpg`]);
+    expect(client._bucket.remove).toHaveBeenCalledWith([`user-1/${CARD}/${PHOTO}.jpg`]);
   });
 
   it('carte passée en Réserve entre-temps → refus, objet supprimé', async () => {
-    const client = makeSupabase({ user: USER, responses: [{ data: { status: 'DECK' }, error: null }] });
+    const client = makeSupabase({
+      user: USER,
+      responses: [{ data: { status: 'DECK' }, error: null }, { data: null, error: null }],
+    });
     useSupabase(client);
 
     expect(await addPhoto(CARD, PHOTO, 'webp', 10, 10)).toEqual({ error: JOURNAL_MESSAGES.frozen });
-    expect(client._bucket.remove).toHaveBeenCalledWith([`user-1/card-1/${PHOTO}.webp`]);
+    expect(client._bucket.remove).toHaveBeenCalledWith([`user-1/${CARD}/${PHOTO}.webp`]);
     expect(client._builder.insert).not.toHaveBeenCalled();
+  });
+
+  it('carte en Réserve mais photo déjà enregistrée sous cet id → objet conservé', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [{ data: { status: 'DECK' }, error: null }, { data: { id: PHOTO }, error: null }],
+    });
+    useSupabase(client);
+
+    expect(await addPhoto(CARD, PHOTO, 'webp', 10, 10)).toEqual({ error: JOURNAL_MESSAGES.frozen });
+    expect(client._bucket.remove).not.toHaveBeenCalled();
+  });
+
+  it('double envoi : conflit de clé primaire sur une photo vivante → objet conservé', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: { status: 'HAND' }, error: null },
+        { error: { message: 'duplicate key value violates unique constraint "card_photos_pkey"' } },
+        { data: { id: PHOTO }, error: null }, // la ligne existe : l'objet est celui d'une photo vivante
+      ],
+    });
+    useSupabase(client);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await addPhoto(CARD, PHOTO, 'webp', 10, 10)).toEqual({ error: JOURNAL_MESSAGES.db });
+    expect(client._bucket.remove).not.toHaveBeenCalled();
+  });
+
+  it("lecture d'existence en échec → objet conservé (dans le doute, on ne supprime pas)", async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [{ data: { status: 'DECK' }, error: null }, { data: null, error: { message: 'boom' } }],
+    });
+    useSupabase(client);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await addPhoto(CARD, PHOTO, 'webp', 10, 10)).toEqual({ error: JOURNAL_MESSAGES.frozen });
+    expect(client._bucket.remove).not.toHaveBeenCalled();
   });
 
   it('id non UUID ou dimensions hors bornes → refus sans requête', async () => {
@@ -220,7 +267,9 @@ describe('addPhoto', () => {
     expect(await addPhoto(CARD, '../autre/x', 'webp', 10, 10)).toEqual({ error: JOURNAL_MESSAGES.invalid });
     expect(await addPhoto(CARD, PHOTO, 'webp', 0, 10)).toEqual({ error: JOURNAL_MESSAGES.invalid });
     expect(await addPhoto(CARD, PHOTO, 'webp', 1601, 10)).toEqual({ error: JOURNAL_MESSAGES.invalid });
+    expect(await addPhoto('../autre', PHOTO, 'webp', 10, 10)).toEqual({ error: JOURNAL_MESSAGES.invalid });
     expect(client.from).not.toHaveBeenCalled();
+    expect(createClient).not.toHaveBeenCalled();
   });
 });
 
@@ -272,37 +321,55 @@ describe('updatePhotoCaption', () => {
 });
 
 describe('deletePhoto', () => {
-  it('objet supprimé puis ligne, revalide', async () => {
+  it('ligne supprimée puis objet, revalide', async () => {
     const client = makeSupabase({
       user: USER,
       responses: [
         { data: { status: 'HAND' }, error: null }, // garde
-        { data: { storage_path: 'user-1/card-1/p1.webp' }, error: null }, // lecture de la photo
+        { data: { storage_path: `user-1/${CARD}/p1.webp` }, error: null }, // lecture de la photo
         { error: null, count: 1 }, // delete
       ],
     });
     useSupabase(client);
 
     expect(await deletePhoto(PHOTO, CARD)).toEqual({});
-    expect(client._bucket.remove).toHaveBeenCalledWith(['user-1/card-1/p1.webp']);
     expect(client._builder.delete).toHaveBeenCalledWith({ count: 'exact' });
+    expect(client._bucket.remove).toHaveBeenCalledWith([`user-1/${CARD}/p1.webp`]);
     expect(revalidatePath).toHaveBeenCalledWith('/exposition');
   });
 
-  it('échec Storage → ligne conservée, erreur de stockage', async () => {
+  it('échec Storage après suppression de la ligne → succès, erreur loggée', async () => {
     const client = makeSupabase({
       user: USER,
       responses: [
         { data: { status: 'ARCHIVED' }, error: null },
-        { data: { storage_path: 'user-1/card-1/p1.webp' }, error: null },
+        { data: { storage_path: `user-1/${CARD}/p1.webp` }, error: null },
+        { error: null, count: 1 },
       ],
       storage: { remove: [{ data: null, error: { message: 'storage down' } }] },
     });
     useSupabase(client);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await deletePhoto(PHOTO, CARD)).toEqual({});
+    expect(errorSpy).toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
+  });
+
+  it('suppression de la ligne en échec → erreur DB, objet conservé', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: { status: 'HAND' }, error: null },
+        { data: { storage_path: `user-1/${CARD}/p1.webp` }, error: null },
+        { error: { message: 'boom' } },
+      ],
+    });
+    useSupabase(client);
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    expect(await deletePhoto(PHOTO, CARD)).toEqual({ error: JOURNAL_MESSAGES.storage });
-    expect(client._builder.delete).not.toHaveBeenCalled();
+    expect(await deletePhoto(PHOTO, CARD)).toEqual({ error: JOURNAL_MESSAGES.db });
+    expect(client._bucket.remove).not.toHaveBeenCalled();
   });
 
   it('photo absente de cette carte → « Photo introuvable. »', async () => {
@@ -319,5 +386,24 @@ describe('deletePhoto', () => {
 
     expect(await deletePhoto(PHOTO, CARD)).toEqual({ error: JOURNAL_MESSAGES.frozen });
     expect(client._bucket.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe('identifiants non UUID', () => {
+  it('chaque action refuse un id invalide sans aucune requête', async () => {
+    const client = makeSupabase({ user: USER });
+    useSupabase(client);
+    const invalid = { error: JOURNAL_MESSAGES.invalid };
+
+    expect(await listCardPhotos('card-1')).toEqual(invalid);
+    expect(await preparePhotoUpload('a/b', 'webp')).toEqual(invalid);
+    expect(await addPhoto('a/b', PHOTO, 'webp', 10, 10)).toEqual(invalid);
+    expect(await updatePhotoCaption(PHOTO, 'card-1', 'x')).toEqual(invalid);
+    expect(await updatePhotoCaption('p1', CARD, 'x')).toEqual(invalid);
+    expect(await deletePhoto(PHOTO, 'card-1')).toEqual(invalid);
+    expect(await deletePhoto('p1', CARD)).toEqual(invalid);
+
+    expect(createClient).not.toHaveBeenCalled();
+    expect(client.from).not.toHaveBeenCalled();
   });
 });
