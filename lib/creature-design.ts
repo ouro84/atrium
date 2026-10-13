@@ -150,3 +150,22 @@ export function resolveCreatureDesign(args: {
 
   return { family, register, archetypes: CREATURE_ARCHETYPES[element][family] };
 }
+
+// Le design d'une carte existante est re-dérivable : le hash est une fonction
+// pure de (origin_title, type), et une surcharge éventuelle est persistée
+// (#142). Les cartes créées avant l'issue #133 n'ont pas d'origin_title — on
+// retombe alors sur un titre vide (design neutre) plutôt que de refuser.
+// Source unique pour regenerateCardImage et la génération de stade (RG-20).
+export function resolveCardDesign(row: {
+  origin_title: string | null;
+  type: CardType;
+  origin_creature_family: CreatureFamily | null;
+  origin_creature_register: CreatureRegister | null;
+}): CreatureDesign {
+  return resolveCreatureDesign({
+    title: row.origin_title ?? '',
+    element: row.type,
+    familyOverride: row.origin_creature_family,
+    registerOverride: row.origin_creature_register,
+  });
+}

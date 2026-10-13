@@ -4,12 +4,12 @@
 import { createClient } from '@/lib/supabase/server';
 import { getUserOrError } from '@/lib/auth-user';
 import { revalidatePath } from 'next/cache';
-import { generateCardImage } from '@/lib/image-gen';
-import { uploadCardImage, type ImageStage } from '@/lib/image-storage';
+import type { ImageStage } from '@/lib/image-storage';
+import { renderAndStoreStageImage } from '@/lib/stage-image';
 import { replaceCardContent } from '@/lib/card-creation';
 import type { GenerateOptions } from '@/lib/llm-card';
 import type { CardRarity, CardType } from '@/types';
-import { resolveCreatureDesign, type CreatureFamily, type CreatureRegister } from '@/lib/creature-design';
+import { resolveCardDesign, type CreatureFamily, type CreatureRegister } from '@/lib/creature-design';
 import { MAX_HAND } from '@/lib/hand';
 import { guardQuest, guardQuestStep, maybeArchiveCard, syncQuestCompletion } from '@/lib/quest-guards';
 
@@ -157,35 +157,17 @@ export async function regenerateCardImage(
   const prompt = row[promptColumn];
   if (!prompt) return { error: 'Aucun prompt disponible pour ce stade' };
 
-  // Le design est re-dérivable : le hash est une fonction pure de
-  // (origin_title, type), et une surcharge éventuelle est persistée (#142).
-  // Les cartes créées avant l'issue #133 n'ont pas d'origin_title — on retombe
-  // alors sur le prompt stocké seul, avec un registre neutre plutôt que de
-  // refuser le retry.
-  const design = resolveCreatureDesign({
-    title: row.origin_title ?? '',
-    element: row.type as CardType,
-    familyOverride: (row.origin_creature_family as CreatureFamily | null) ?? null,
-    registerOverride: (row.origin_creature_register as CreatureRegister | null) ?? null,
+  const design = resolveCardDesign({
+    origin_title: row.origin_title,
+    type: row.type as CardType,
+    origin_creature_family: row.origin_creature_family as CreatureFamily | null,
+    origin_creature_register: row.origin_creature_register as CreatureRegister | null,
   });
 
-  const result = await generateCardImage(
-    prompt,
-    { stage, family: design.family, register: design.register },
-    { startedAt }
-  );
-  if (!result.ok) return { error: 'Génération image échouée — réessaie plus tard' };
-
-  const url = await uploadCardImage(supabase, cardId, stage, result.buffer, result.contentType);
-  if (!url) return { error: "Échec de sauvegarde de l'image" };
-
-  const { error: updateError } = await supabase
-    .from('cards')
-    .update({ [`image_url_${stage}`]: url })
-    .eq('id', cardId);
-
-  if (updateError) {
-    console.error('[regenerateCardImage]', updateError);
+  const rendered = await renderAndStoreStageImage(supabase, cardId, stage, prompt, design, startedAt);
+  if (!rendered.ok) {
+    if (rendered.reason === 'generation') return { error: 'Génération image échouée — réessaie plus tard' };
+    if (rendered.reason === 'upload') return { error: "Échec de sauvegarde de l'image" };
     return { error: 'Erreur base de données' };
   }
 

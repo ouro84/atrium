@@ -5,6 +5,7 @@ import {
   CREATURE_REGISTERS,
   isValidCreatureFamily,
   isValidCreatureRegister,
+  resolveCardDesign,
   resolveCreatureDesign,
 } from '@/lib/creature-design';
 import type { CardType } from '@/types';
@@ -140,5 +141,28 @@ describe('resolveCreatureDesign', () => {
     // 4 familles x 3 registres = 12 couples possibles ; un tirage corrélé
     // n'en produirait que 3 ou 4.
     expect(pairs.size).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe('resolveCardDesign', () => {
+  it('surcharges origin_creature_* respectées', () => {
+    const d = resolveCardDesign({
+      origin_title: 'Monter une cuisine',
+      type: 'FIRE',
+      origin_creature_family: 'objet-mecanique',
+      origin_creature_register: 'noble',
+    });
+    expect(d.family).toBe('objet-mecanique');
+    expect(d.register).toBe('noble');
+  });
+
+  it('origin_title null (ancienne carte) → repli sur titre vide, identique à resolveCreatureDesign', () => {
+    const d = resolveCardDesign({
+      origin_title: null,
+      type: 'WATER',
+      origin_creature_family: null,
+      origin_creature_register: null,
+    });
+    expect(d).toEqual(resolveCreatureDesign({ title: '', element: 'WATER' }));
   });
 });

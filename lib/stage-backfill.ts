@@ -9,10 +9,9 @@
 
 import { after } from 'next/server';
 import { generateStage, type GenerationRun } from '@/lib/llm';
-import { generateCardImage } from '@/lib/image-gen';
-import { uploadCardImage } from '@/lib/image-storage';
+import { renderAndStoreStageImage } from '@/lib/stage-image';
 import { fuseCreatureIdentity } from '@/lib/card-creation';
-import { resolveCreatureDesign, type CreatureFamily, type CreatureRegister } from '@/lib/creature-design';
+import { resolveCardDesign, type CreatureFamily, type CreatureRegister } from '@/lib/creature-design';
 import type { ServerSupabase } from '@/lib/quest-guards';
 import type { MissingStage } from '@/lib/quest-edit';
 import type { CardType } from '@/types';
@@ -54,12 +53,7 @@ export async function generateAndStoreStage(
       ? { name: row.name_nv1, lore: row.lore_nv1 ?? row.lore_base }
       : { name: row.name_base, lore: row.lore_base };
   const title = row.origin_title ?? row.name_base;
-  const design = resolveCreatureDesign({
-    title: row.origin_title ?? '',
-    element: row.type,
-    familyOverride: row.origin_creature_family,
-    registerOverride: row.origin_creature_register,
-  });
+  const design = resolveCardDesign(row);
 
   let generated: Awaited<ReturnType<typeof generateStage>>;
   try {
@@ -100,22 +94,8 @@ export async function generateAndStoreStage(
 
   // Illustration best-effort (RG-10) : un échec laisse le bouton
   // « Générer l'illustration » de l'inspecteur (RG-13).
-  const image = await generateCardImage(
-    prompt,
-    { stage, family: design.family, register: design.register },
-    { startedAt: run?.startedAt ?? Date.now() }
-  );
-  if (!image.ok) {
-    console.warn(`[stage-backfill] image ${stage} non générée:`, image.error);
-    return {};
-  }
-  const url = await uploadCardImage(supabase, cardId, stage, image.buffer, image.contentType);
-  if (!url) return {};
-  const { error: imageUpdateError } = await supabase
-    .from('cards')
-    .update({ [`image_url_${stage}`]: url })
-    .eq('id', cardId);
-  if (imageUpdateError) console.error('[stage-backfill] image url update error:', imageUpdateError);
+  const rendered = await renderAndStoreStageImage(supabase, cardId, stage, prompt, design, run?.startedAt ?? Date.now());
+  if (!rendered.ok) console.warn(`[stage-backfill] image ${stage} non enregistrée (${rendered.reason})`);
   return {};
 }
 

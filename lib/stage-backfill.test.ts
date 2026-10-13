@@ -74,6 +74,24 @@ describe('generateAndStoreStage', () => {
     expect(c._builder.update).toHaveBeenNthCalledWith(2, { image_url_nv2: 'https://cdn/card/nv2.webp?v=1' });
   });
 
+  it("design résolu (surcharges origin_creature_*) transmis au LLM et à la génération d'image", async () => {
+    const { sb } = client([
+      { data: { ...CARD_ROW, origin_creature_family: 'objet-mecanique', origin_creature_register: 'noble' } },
+      { error: null, count: 1 },
+      { error: null },
+    ]);
+    await generateAndStoreStage(sb, 'c1', 'nv2');
+    expect(generateStage).toHaveBeenCalledWith(
+      expect.objectContaining({ design: expect.objectContaining({ family: 'objet-mecanique', register: 'noble' }) }),
+      undefined
+    );
+    expect(generateCardImage).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ stage: 'nv2', family: 'objet-mecanique', register: 'noble' }),
+      expect.any(Object)
+    );
+  });
+
   it('Nv1 : le stade précédent est la base', async () => {
     const { sb } = client([{ data: { ...CARD_ROW, name_nv1: null, lore_nv1: null } }, { error: null, count: 1 }, { error: null }]);
     await generateAndStoreStage(sb, 'c1', 'nv1');
