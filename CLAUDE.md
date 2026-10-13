@@ -157,7 +157,8 @@ Détail complet dans `SPECS_FONCTIONNELLES.md`.
 - **RG-10 à RG-14** : Illustrations de carte (issue #25) — best-effort jamais bloquant, 3 stades (pas de 4e « shiny »), indépendance par stade, retry manuel, style imposé en code.
 - **RG-15 à RG-18** : Charte de design des créatures (issue #142) — charte universelle en code, famille et registre tirés par hash et surchargeables, `creature_identity` fusionnée aux 3 prompts, curseur de stade relatif au registre.
 - **RG-19/RG-20** : implémentées (#158) — édition des quêtes 1–15 en `HAND`, stades à la demande ; voir `lib/CLAUDE.md` et `components/card/CLAUDE.md`. Prérequis de déploiement : migration `last_activity_at` (`ADR.md`).
-- **RG-21 à RG-26** (spécifiées, pas encore implémentées — fiches `docs/features/`) : Prochaines quêtes (RG-21), cartes assoupies à 14 j (RG-22), journal photo (RG-23), découpage IA (RG-24), envoi Dodojo (RG-25), synchro retour Dodojo (RG-26).
+- **RG-21** : implémentée (#159) — bandeau « Prochaines quêtes » sur `/exposition` ; voir `components/card/CLAUDE.md`.
+- **RG-22 à RG-26** (spécifiées, pas encore implémentées — fiches `docs/features/`) : cartes assoupies à 14 j (RG-22), journal photo (RG-23), découpage IA (RG-24), envoi Dodojo (RG-25), synchro retour Dodojo (RG-26).
 
 ---
 

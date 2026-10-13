@@ -37,13 +37,20 @@ Aucun. Dérivé des données déjà chargées par `/exposition` (quêtes et sous
 
 ## Critères d'acceptation
 
-- [ ] Bandeau affiché sur `/exposition`, absent si l'Exposition est vide.
-- [ ] Sélection de la prochaine action conforme à RG-21 (tests unitaires : quête sans sous-étape, sous-étapes partiellement cochées, première quête cochée).
-- [ ] Coche optimiste avec retour arrière en cas d'échec et toast d'erreur.
-- [ ] Toast « Coché · Annuler » fonctionnel ; célébration seulement sur changement de stade ou archivage.
-- [ ] Repli par défaut desktop, dépli par défaut mobile, état mémorisé ; aucun crash si `localStorage` est indisponible.
-- [ ] Le libellé ouvre l'inspecteur ; la case se coche au clavier (`button` ou `checkbox` accessible, nom accessible incluant le projet).
+- [x] Bandeau affiché sur `/exposition`, absent si l'Exposition est vide.
+- [x] Sélection de la prochaine action conforme à RG-21 (tests unitaires : quête sans sous-étape, sous-étapes partiellement cochées, première quête cochée).
+- [x] Coche optimiste avec retour arrière en cas d'échec et toast d'erreur.
+- [x] Toast « Coché · Annuler » fonctionnel ; célébration seulement sur changement de stade ou archivage.
+- [x] Repli par défaut desktop, dépli par défaut mobile, état mémorisé ; aucun crash si `localStorage` est indisponible.
+- [x] Le libellé ouvre l'inspecteur ; la case se coche au clavier (`button` ou `checkbox` accessible, nom accessible incluant le projet).
 - [ ] **Revue à J+14** après la mise en prod : décision conserver / ajuster / retirer notée dans l'issue.
+
+## Décisions d'implémentation (#159)
+
+- Célébration hors inspecteur : animation de stade ou de complétion sur la carte de la grille, puis toast sans « Annuler ». Une carte archivée reste affichée à sa place le temps de l'animation.
+- Célébration et toast partent après la réponse serveur ; la coche elle-même est optimiste.
+- Badges « Assoupie » et « Dans Dodojo » : emplacement prévu (`NextQuestRow.badges`), alimenté par #160 et #151.
+- `last_activity_at` sur les coches : branché par #160 (RG-22).
 
 ## Hors périmètre
 
