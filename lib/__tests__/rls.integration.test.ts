@@ -140,11 +140,10 @@ describe.skipIf(!RUN)('RLS card_photos + bucket card-journal (RG-23, issue #161)
   let userA: { id: string; client: SupabaseClient };
   let userB: { id: string; client: SupabaseClient };
   let cardId: string;
+  let secondCardId: string;
   let path: string;
 
-  beforeAll(async () => {
-    userA = await makeUser(`photo-a-${Date.now()}@test.local`);
-    userB = await makeUser(`photo-b-${Date.now()}@test.local`);
+  const insertCard = async (name: string): Promise<string> => {
     const { data: card, error: cardError } = await userA.client
       .from('cards')
       .insert({
@@ -154,7 +153,7 @@ describe.skipIf(!RUN)('RLS card_photos + bucket card-journal (RG-23, issue #161)
         rarity: 'SR',
         hp: 10,
         image_prompt_base: 'a metal creature',
-        name_base: 'Carte photo de A',
+        name_base: name,
         lore_base: 'lore',
         attack_1_name: 'Coup',
         attack_1_dmg: 10,
@@ -162,7 +161,14 @@ describe.skipIf(!RUN)('RLS card_photos + bucket card-journal (RG-23, issue #161)
       .select()
       .single();
     if (cardError || !card) throw new Error(cardError?.message ?? 'card insert failed');
-    cardId = card.id;
+    return card.id;
+  };
+
+  beforeAll(async () => {
+    userA = await makeUser(`photo-a-${Date.now()}@test.local`);
+    userB = await makeUser(`photo-b-${Date.now()}@test.local`);
+    cardId = await insertCard('Carte photo de A');
+    secondCardId = await insertCard('Seconde carte photo de A');
     path = `${userA.id}/${cardId}/photo-1.webp`;
 
     const { error: uploadError } = await userA.client.storage
@@ -178,12 +184,17 @@ describe.skipIf(!RUN)('RLS card_photos + bucket card-journal (RG-23, issue #161)
 
   afterAll(async () => {
     const a = admin();
-    const { data: objects } = await a.storage.from('card-journal').list(`${userA.id}/${cardId}`);
-    const paths = (objects ?? []).map(o => `${userA.id}/${cardId}/${o.name}`);
-    if (paths.length > 0) await a.storage.from('card-journal').remove(paths);
-    await a.from('cards').delete().eq('user_id', userA.id);
-    await a.auth.admin.deleteUser(userA.id);
-    await a.auth.admin.deleteUser(userB.id);
+    if (userA) {
+      for (const id of [cardId, secondCardId]) {
+        if (!id) continue;
+        const { data: objects } = await a.storage.from('card-journal').list(`${userA.id}/${id}`);
+        const paths = (objects ?? []).map(o => `${userA.id}/${id}/${o.name}`);
+        if (paths.length > 0) await a.storage.from('card-journal').remove(paths);
+      }
+      await a.from('cards').delete().eq('user_id', userA.id);
+      await a.auth.admin.deleteUser(userA.id);
+    }
+    if (userB) await a.auth.admin.deleteUser(userB.id);
   });
 
   it('A lit sa photo via une URL signée', async () => {
@@ -223,6 +234,52 @@ describe.skipIf(!RUN)('RLS card_photos + bucket card-journal (RG-23, issue #161)
     const { error } = await userB.client
       .from('card_photos')
       .insert({ card_id: cardId, user_id: userB.id, storage_path: `${userB.id}/${cardId}/x.webp` });
+    expect(error).not.toBeNull();
+  });
+
+  it('B ne peut ni modifier ni supprimer la ligne card_photos de A', async () => {
+    await userB.client.from('card_photos').update({ caption: 'piratée' }).eq('storage_path', path);
+    await userB.client.from('card_photos').delete().eq('storage_path', path);
+    const { data } = await userA.client.from('card_photos').select('caption').eq('storage_path', path);
+    expect(data).toHaveLength(1);
+    expect(data?.[0]?.caption).toBeNull();
+  });
+
+  it("B ne peut ni écraser ni supprimer l'objet de A", async () => {
+    const overwrite = await userB.client.storage
+      .from('card-journal')
+      .upload(path, new Blob([new Uint8Array([7, 7, 7, 7, 7])], { type: 'image/webp' }), {
+        contentType: 'image/webp',
+        upsert: true,
+      });
+    expect(overwrite.error).not.toBeNull();
+    await userB.client.storage.from('card-journal').remove([path]);
+
+    const { data, error } = await userA.client.storage.from('card-journal').download(path);
+    expect(error).toBeNull();
+    expect(data?.size).toBe(3);
+  });
+
+  it('une légende de plus de 280 caractères est refusée', async () => {
+    const { error } = await userA.client
+      .from('card_photos')
+      .update({ caption: 'x'.repeat(281) })
+      .eq('storage_path', path);
+    expect(error).not.toBeNull();
+  });
+
+  it("A ne peut pas déplacer une photo vers une autre de ses cartes (contournement du quota)", async () => {
+    const { error } = await userA.client
+      .from('card_photos')
+      .update({ card_id: secondCardId })
+      .eq('storage_path', path);
+    expect(error?.message).toContain('card_photos_immutable_columns');
+  });
+
+  it("un storage_path hors du dossier {user}/{carte}/ est refusé", async () => {
+    const { error } = await userA.client
+      .from('card_photos')
+      .insert({ card_id: secondCardId, user_id: userA.id, storage_path: `${userA.id}/${cardId}/mauvais-dossier.webp` });
     expect(error).not.toBeNull();
   });
 
