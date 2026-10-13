@@ -65,6 +65,8 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [busy, setBusy] = useState(false);
+  // Miroir synchrone de « tiles » : les mises à jour passent par commitTiles, jamais par un updater (qui doit rester pur).
+  const tilesRef = useRef<Tile[]>([]);
   const nextKey = useRef(0);
   const lastItemRef = useRef<HTMLLIElement>(null);
   const scrolledRef = useRef(false);
@@ -104,15 +106,32 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
     lastItemRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [photos]);
 
+  // Libère les aperçus restants au démontage.
+  useEffect(() => {
+    return () => {
+      for (const t of tilesRef.current) URL.revokeObjectURL(t.previewUrl);
+    };
+  }, []);
+
+  function commitTiles(next: Tile[]) {
+    tilesRef.current = next;
+    setTiles(next);
+  }
+
   function setTileState(key: number, state: Tile['state']) {
-    setTiles(current => current.map(t => (t.key === key ? { ...t, state } : t)));
+    commitTiles(tilesRef.current.map(t => (t.key === key ? { ...t, state } : t)));
   }
 
   function dropTiles(predicate: (t: Tile) => boolean) {
-    setTiles(current => {
-      for (const t of current) if (predicate(t)) URL.revokeObjectURL(t.previewUrl);
-      return current.filter(t => !predicate(t));
-    });
+    const dropped = tilesRef.current.filter(predicate);
+    if (dropped.length === 0) return;
+    for (const t of dropped) URL.revokeObjectURL(t.previewUrl);
+    commitTiles(tilesRef.current.filter(t => !predicate(t)));
+  }
+
+  // Les photos envoyées remplacent leur vignette locale une fois signées ; si le rechargement échoue, la vignette reste.
+  async function reloadAndDropDone() {
+    if (await load()) dropTiles(t => t.state === 'done');
   }
 
   async function runUploads(batch: Tile[]) {
@@ -130,12 +149,12 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
         setTileState(tile.key, 'error');
       }
     }
-    if (unsupported > 0) showToast(JOURNAL_MESSAGES.unsupportedFormat);
-    if (failed > 0) showToast(failedUploadsMessage(failed));
-    if (batch.length - unsupported - failed > 0) {
-      // Les photos envoyées remplacent leur vignette locale une fois signées.
-      if (await load()) dropTiles(t => t.state === 'done');
-    }
+    // Un seul toast à la fois (ToastProvider) : les deux messages sont réunis.
+    const messages: string[] = [];
+    if (unsupported > 0) messages.push(JOURNAL_MESSAGES.unsupportedFormat);
+    if (failed > 0) messages.push(failedUploadsMessage(failed));
+    if (messages.length > 0) showToast(messages.join(' '));
+    if (batch.length - unsupported - failed > 0) await reloadAndDropDone();
     setBusy(false);
   }
 
@@ -152,7 +171,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
       state: 'compressing',
     }));
     if (batch.length === 0) return;
-    setTiles(current => [...current, ...batch]);
+    commitTiles([...tilesRef.current, ...batch]);
     void runUploads(batch);
   }
 
@@ -203,6 +222,19 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
             onChange={e => handleFiles(e.currentTarget.files, e.currentTarget)}
           />
         </label>
+      )}
+
+      {loadError !== null && (
+        <div className="flex flex-col items-start gap-2">
+          <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => void reloadAndDropDone()}
+            className="flex min-h-11 items-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink"
+          >
+            Réessayer
+          </button>
+        </div>
       )}
 
       {empty ? (

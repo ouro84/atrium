@@ -144,6 +144,40 @@ describe('CardJournal — ajout', () => {
     expect(uploadPhoto).toHaveBeenCalledTimes(2);
   });
 
+  it('lot mixte : format illisible + échec → un seul toast avec les deux messages', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [] });
+    (uploadPhoto as Mock)
+      .mockResolvedValueOnce({ status: 'unsupported' })
+      .mockResolvedValueOnce({ status: 'failed', error: 'network' });
+    renderJournal();
+    await screen.findByText("Aucune photo. Garde une trace de l'avancement.");
+
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(2) } });
+
+    const toast = await screen.findByText(/Format non pris en charge/);
+    expect(toast).toHaveTextContent('Format non pris en charge — utilise JPEG, PNG ou WebP. 1 photo(s) non envoyée(s).');
+  });
+
+  it('rechargement échoué après envoi → alerte inline, Réessayer recharge et retire « Envoyée »', async () => {
+    (listCardPhotos as Mock)
+      .mockResolvedValueOnce({ photos: [] })
+      .mockResolvedValueOnce({ error: 'Erreur base de données' })
+      .mockResolvedValueOnce({ photos: [photo(1)] });
+    (uploadPhoto as Mock).mockResolvedValue({ status: 'done' });
+    renderJournal();
+    await screen.findByText("Aucune photo. Garde une trace de l'avancement.");
+
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(1) } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur base de données');
+    expect(screen.getByText('Envoyée')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+
+    expect(await screen.findByRole('button', { name: 'Ouvrir la photo 1' })).toBeInTheDocument();
+    expect(screen.queryByText('Envoyée')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('pendant un envoi, la vignette affiche l’étape et l’ajout est désactivé', async () => {
     (listCardPhotos as Mock).mockResolvedValue({ photos: [] });
     let finish: (v: { status: 'done' }) => void = () => {};
