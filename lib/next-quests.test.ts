@@ -62,6 +62,13 @@ describe('projectLabel', () => {
     expect(Array.from(label)).toHaveLength(40);
     expect(label).toBe(`${'🔨'.repeat(39)}…`);
   });
+
+  it('ne coupe pas un emoji composé (drapeau, séquence ZWJ) à la troncature', () => {
+    expect(projectLabel({ origin_title: `${'a'.repeat(38)}🇫🇷bcd`, name_base: 'x' })).toBe(`${'a'.repeat(38)}🇫🇷…`);
+    const family = '👨‍👩‍👧';
+    expect(projectLabel({ origin_title: `${'a'.repeat(38)}${family}bcd`, name_base: 'x' })).toBe(`${'a'.repeat(38)}${family}…`);
+    expect(projectLabel({ origin_title: `${'a'.repeat(39)}${family}`, name_base: 'x' })).toBe(`${'a'.repeat(39)}${family}`);
+  });
 });
 
 describe('toggleFor', () => {

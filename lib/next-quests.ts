@@ -41,12 +41,14 @@ export function getNextAction(quests: Quest[]): NextAction | null {
   return { kind: 'quest', questId: quest.id, label: quest.title };
 }
 
+const graphemes = new Intl.Segmenter('fr', { granularity: 'grapheme' });
+
 // Titre du projet (origin_title), repli sur name_base pour les cartes d'avant
-// la migration. Tronqué par caractère Unicode (Array.from) : un emoji n'est
-// jamais coupé en deux.
+// la migration. Tronqué par graphème (Intl.Segmenter), pas par point de code :
+// un emoji composé (drapeau, teinte de peau, séquence ZWJ) n'est jamais coupé.
 export function projectLabel(card: Pick<Card, 'origin_title' | 'name_base'>): string {
   const title = card.origin_title?.trim() || card.name_base;
-  const chars = Array.from(title);
+  const chars = Array.from(graphemes.segment(title), s => s.segment);
   return chars.length > PROJECT_LABEL_MAX ? `${chars.slice(0, PROJECT_LABEL_MAX - 1).join('')}…` : title;
 }
 

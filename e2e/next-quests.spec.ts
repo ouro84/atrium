@@ -22,6 +22,12 @@ function serverAction(page: Page) {
   );
 }
 
+// La liste est rendue dès le HTML serveur (défaut CSS) mais n'est cliquable
+// qu'après hydratation : aria-expanded n'apparaît qu'à ce moment-là.
+async function waitForHydratedPanel(page: Page, expanded: 'true' | 'false') {
+  await expect(page.getByRole('button', { name: 'Prochaines quêtes' })).toHaveAttribute('aria-expanded', expanded);
+}
+
 test.describe('mobile (390x844) — bandeau déplié par défaut', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -29,6 +35,7 @@ test.describe('mobile (390x844) — bandeau déplié par défaut', () => {
     await seedCard(userId, { status: 'HAND', name_base: 'Projet bandeau' });
     await page.goto('/exposition');
     const panel = page.getByRole('region', { name: 'Prochaines quêtes' });
+    await waitForHydratedPanel(page, 'true');
     await expect(panel.getByText('Étape 1')).toBeVisible();
 
     await Promise.all([
@@ -49,6 +56,7 @@ test.describe('mobile (390x844) — bandeau déplié par défaut', () => {
     await seedCardWithSteps(userId);
     await page.goto('/exposition');
     const panel = page.getByRole('region', { name: 'Prochaines quêtes' });
+    await waitForHydratedPanel(page, 'true');
 
     await Promise.all([
       serverAction(page),

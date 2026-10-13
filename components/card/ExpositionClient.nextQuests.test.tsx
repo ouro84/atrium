@@ -135,13 +135,13 @@ describe('ExpositionClient — Prochaines quêtes (RG-21)', () => {
     expect(screen.getByRole('status')).toHaveTextContent(CHECK_FAILED);
   });
 
-  it('double tap : la case de la carte est désactivée tant que sa coche est en cours', () => {
+  it('double tap : la case de la carte est inerte tant que sa coche est en cours', () => {
     vi.mocked(toggleQuest).mockReturnValueOnce(new Promise(() => {}));
     renderExpo([makeCard('a', 'Alpha', [makeQuest('a', 1), makeQuest('a', 2)])]);
 
     act(() => { fireEvent.click(checkBox('Étape 1', 'Alpha')); });
     const next = checkBox('Étape 2', 'Alpha');
-    expect(next).toBeDisabled();
+    expect(next).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(next);
     expect(toggleQuest).toHaveBeenCalledTimes(1);
   });

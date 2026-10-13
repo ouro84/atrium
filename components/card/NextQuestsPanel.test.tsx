@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { renderToString } from 'react-dom/server';
 import { NextQuestsPanel, type NextQuestRow } from './NextQuestsPanel';
 
 function row(over: Partial<NextQuestRow> = {}): NextQuestRow {
@@ -81,10 +82,33 @@ describe('NextQuestsPanel', () => {
     expect(screen.getByRole('listitem')).toBeInTheDocument();
   });
 
-  it('case désactivée pendant la coche de cette carte', () => {
-    renderPanel([row(), row({ cardId: 'b', projectLabel: 'Potager' })], new Set(['a']));
-    expect(screen.getByRole('button', { name: 'Cocher « Poncer les murs » — Refaire le garage' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Cocher « Poncer les murs » — Potager' })).toBeEnabled();
+  it('case inerte pendant la coche de cette carte, sans perdre le focus (aria-disabled, pas disabled)', () => {
+    const { onCheck } = renderPanel([row(), row({ cardId: 'b', projectLabel: 'Potager' })], new Set(['a']));
+    const busy = screen.getByRole('button', { name: 'Cocher « Poncer les murs » — Refaire le garage' });
+    // `disabled` sur le bouton focalisé renverrait le focus sur <body> (navigation clavier).
+    expect(busy).toBeEnabled();
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(busy);
+    expect(onCheck).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Cocher « Poncer les murs » — Potager' })).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('rendu serveur (avant hydratation) : liste rendue, masquée en CSS sur desktop seulement, sans aria-expanded', () => {
+    // Sans ce défaut CSS, le HTML serveur arrive replié et la liste surgit à
+    // l'hydratation sur mobile : toute la grille saute de ~220 px à chaque chargement.
+    const html = renderToString(
+      <NextQuestsPanel rows={[row()]} pendingCardIds={new Set()} onCheck={vi.fn()} onOpen={vi.fn()} />
+    );
+    expect(html).toContain('Poncer les murs');
+    expect(html).toMatch(/<ul[^>]*class="[^"]*\bmd:hidden\b/);
+    expect(html).not.toContain('aria-expanded');
+  });
+
+  it('après hydratation, la liste ne garde pas le masquage CSS', () => {
+    viewport(true);
+    renderPanel([row()]);
+    fireEvent.click(screen.getByRole('button', { name: 'Prochaines quêtes' }));
+    expect(screen.getByRole('listitem').closest('ul')).not.toHaveClass('md:hidden');
   });
 
   it('la liste n’a pas d’attribut role="list" (sélecteurs e2e de la grille)', () => {
