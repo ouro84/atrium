@@ -275,7 +275,7 @@ Le LLM **ne fournit pas** : le `type` (résolu depuis la catégorie, RG-04c), la
 > - `creature_identity` et `image_prompt_base` non vides
 > - `quests` : entre 3 et 15 items, chacun avec `sequence_order`, `title`, `instruction_details` ; `steps` optionnel (0..N, chacun avec `sequence_order`, `label`)
 > - `materials` : au moins 1 item
-> - `name_nv1` / `lore_nv1` / `name_nv2` / `lore_nv2` / `image_prompt_nv1` / `image_prompt_nv2` : aujourd'hui optionnels selon le nombre de quêtes ; **obligatoires après #150** (3 stades toujours générés)
+> - `name_nv1` / `lore_nv1` / `name_nv2` / `lore_nv2` / `image_prompt_nv1` / `image_prompt_nv2` : **obligatoires** (3 stades toujours générés depuis #150)
 
 ### Formulaire avancé — forçage utilisateur (issue #20, #142)
 
