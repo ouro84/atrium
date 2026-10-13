@@ -87,7 +87,7 @@ describe('QuestEditor', () => {
 
   it('ajouter une sous-étape', () => {
     const { onEdit } = setup([q('q1', 1)]);
-    fireEvent.click(screen.getByRole('button', { name: '+ Sous-étape' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter une sous-étape à la quête 1' }));
     const draft = screen.getByRole('textbox', { name: 'Nouvelle sous-étape' });
     fireEvent.change(draft, { target: { value: 'Scotcher' } });
     fireEvent.blur(draft);
@@ -137,5 +137,56 @@ describe('QuestEditor', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Terminé' }));
     expect(onDone).toHaveBeenCalled();
+  });
+
+  it('détail invalide (> 2000) : valeur restaurée, alerte, aucun onEdit', () => {
+    const { onEdit } = setup([q('q1', 1, { instruction_details: 'Détail' })]);
+    const area = screen.getByRole('textbox', { name: 'Détail de la quête 1' });
+    fireEvent.change(area, { target: { value: 'x'.repeat(2001) } });
+    fireEvent.blur(area);
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(area).toHaveValue('Détail');
+    expect(screen.getByRole('alert')).toHaveTextContent('Le détail dépasse 2000 caractères.');
+    expect(area).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('le focus reste sur le champ quand le parent applique le nouveau titre', () => {
+    const onEdit = vi.fn();
+    const props = { disabled: false, onEdit, onDone: vi.fn() };
+    const { rerender } = render(<QuestEditor quests={[q('q1', 1)]} {...props} />);
+    const input = screen.getByRole('textbox', { name: 'Titre de la quête 1' });
+    input.focus();
+    fireEvent.change(input, { target: { value: 'Poncer' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    rerender(<QuestEditor quests={[q('q1', 1, { title: 'Poncer' })]} {...props} />);
+    const same = screen.getByRole('textbox', { name: 'Titre de la quête 1' });
+    expect(same).toBe(input);
+    expect(same).toHaveFocus();
+    expect(same).toHaveValue('Poncer');
+  });
+
+  it('Entrée dans le brouillon de quête rend le focus à « + Ajouter une quête »', () => {
+    setup([q('q1', 1)]);
+    fireEvent.click(screen.getByRole('button', { name: '+ Ajouter une quête' }));
+    const draft = screen.getByRole('textbox', { name: 'Nouvelle quête' });
+    fireEvent.change(draft, { target: { value: 'Peindre' } });
+    fireEvent.keyDown(draft, { key: 'Enter' });
+    expect(screen.getByRole('button', { name: '+ Ajouter une quête' })).toHaveFocus();
+  });
+
+  it('Échap dans le brouillon de sous-étape rend le focus à son bouton', () => {
+    setup([q('q1', 1)]);
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter une sous-étape à la quête 1' }));
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Nouvelle sous-étape' }), { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Ajouter une sous-étape à la quête 1' })).toHaveFocus();
+  });
+
+  it('changement + Entrée + blur n’émet qu’une seule fois', () => {
+    const { onEdit } = setup([q('q1', 1)]);
+    const input = screen.getByRole('textbox', { name: 'Titre de la quête 1' });
+    fireEvent.change(input, { target: { value: 'Poncer' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.blur(input);
+    expect(onEdit).toHaveBeenCalledTimes(1);
   });
 });

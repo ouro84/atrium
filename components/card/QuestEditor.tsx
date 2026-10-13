@@ -34,24 +34,101 @@ function nextTempId(): string {
 
 const INPUT_CLASS =
   'min-h-11 w-full rounded-md border border-surface-raised bg-void px-2 text-sm text-ink focus:border-primary focus:outline-none read-only:opacity-60';
+const TEXTAREA_CLASS =
+  'mt-1 w-full rounded-md border border-surface-raised bg-void p-2 text-xs text-ink focus:border-primary focus:outline-none read-only:opacity-60';
 const ICON_BUTTON_CLASS =
   'flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted transition-colors hover:text-danger disabled:cursor-not-allowed disabled:opacity-40';
 const LINK_BUTTON_CLASS =
   'flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-primary transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-40';
 
-// Champ texte qui s'enregistre au blur ou sur Entrée, et se restaure sur
-// Échap ou sur valeur invalide. Le `key` posé par le parent (id + valeur)
-// le resynchronise quand le serveur renvoie une autre valeur.
-function CommitInput(props: {
+// Champ de saisie partagé (input ou textarea) : câblage aria, message
+// d'erreur `role="alert"`, clavier Entrée (valider) / Échap (annuler), blur
+// (valider). Présentationnel : l'état vit chez CommitField / DraftInput.
+function TextField(props: {
+  label: string;
+  value: string;
+  error: string | null;
+  readOnly?: boolean;
+  autoFocus?: boolean;
+  multiline?: boolean;
+  onChange: (value: string) => void;
+  onCommit: (via: 'enter' | 'blur') => void;
+  onCancel: () => void;
+}) {
+  const errorId = useId();
+  const common = {
+    'aria-label': props.label,
+    'aria-invalid': props.error ? true : undefined,
+    'aria-describedby': props.error ? errorId : undefined,
+    value: props.value,
+    readOnly: props.readOnly,
+    autoFocus: props.autoFocus,
+    onBlur: () => props.onCommit('blur'),
+  } as const;
+
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) {
+    if (e.key === 'Enter' && !props.multiline) {
+      e.preventDefault();
+      props.onCommit('enter');
+    } else if (e.key === 'Escape') {
+      e.stopPropagation();
+      props.onCancel();
+    }
+  }
+
+  return (
+    <div className="min-w-0 flex-1">
+      {props.multiline ? (
+        <textarea
+          {...common}
+          rows={3}
+          onChange={e => props.onChange(e.target.value)}
+          onKeyDown={onKeyDown}
+          className={TEXTAREA_CLASS}
+        />
+      ) : (
+        <input
+          {...common}
+          type="text"
+          onChange={e => props.onChange(e.target.value)}
+          onKeyDown={onKeyDown}
+          className={INPUT_CLASS}
+        />
+      )}
+      {props.error && (
+        <p id={errorId} role="alert" className="mt-1 text-xs text-danger">
+          {props.error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Champ existant : s'enregistre au blur ou sur Entrée, se restaure sur Échap
+// ou sur valeur invalide (avec message). Le parent le clé par id seul pour
+// garder le focus quand l'optimiste applique la valeur : la valeur locale se
+// resynchronise alors quand `initial` change (état ajusté pendant le rendu,
+// pas d'effet — cf. `trackedStage` dans CardInspector).
+function CommitField(props: {
   label: string;
   initial: string;
   readOnly: boolean;
+  multiline?: boolean;
   validate: (raw: string) => FieldResult;
   onCommit: (value: string) => void;
 }) {
   const [value, setValue] = useState(props.initial);
   const [error, setError] = useState<string | null>(null);
-  const errorId = useId();
+  const [trackedInitial, setTrackedInitial] = useState(props.initial);
+  // Dernière valeur émise pour cet `initial` : évite le double commit
+  // (Entrée puis blur) tant que le parent n'a pas appliqué la valeur.
+  const emittedRef = useRef<{ initial: string; value: string } | null>(null);
+
+  if (trackedInitial !== props.initial) {
+    setTrackedInitial(props.initial);
+    setValue(props.initial);
+    setError(null);
+  }
 
   function commit() {
     if (props.readOnly) return;
@@ -63,61 +140,53 @@ function CommitInput(props: {
     }
     setError(null);
     setValue(result.value);
-    if (result.value !== props.initial) props.onCommit(result.value);
-  }
-
-  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      commit();
-    } else if (e.key === 'Escape') {
-      e.stopPropagation();
-      setValue(props.initial);
-      setError(null);
-    }
+    if (result.value === props.initial) return;
+    const last = emittedRef.current;
+    if (last && last.initial === props.initial && last.value === result.value) return;
+    emittedRef.current = { initial: props.initial, value: result.value };
+    props.onCommit(result.value);
   }
 
   return (
-    <div className="min-w-0 flex-1">
-      <input
-        type="text"
-        aria-label={props.label}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        value={value}
-        readOnly={props.readOnly}
-        onChange={e => setValue(e.target.value)}
-        onBlur={commit}
-        onKeyDown={onKeyDown}
-        className={INPUT_CLASS}
-      />
-      {error && (
-        <p id={errorId} role="alert" className="mt-1 text-xs text-danger">
-          {error}
-        </p>
-      )}
-    </div>
+    <TextField
+      label={props.label}
+      value={value}
+      error={error}
+      readOnly={props.readOnly}
+      multiline={props.multiline}
+      onChange={v => {
+        emittedRef.current = null;
+        setValue(v);
+      }}
+      onCommit={commit}
+      onCancel={() => {
+        setValue(props.initial);
+        setError(null);
+      }}
+    />
   );
 }
 
 // Brouillon d'ajout : Entrée ou blur avec une valeur valide → émis ; vide →
-// fermé sans rien émettre ; Échap → fermé.
+// fermé sans rien émettre ; Échap → fermé. `onClose(true)` demande de rendre
+// le focus au bouton « + » (fermeture clavier) ; au blur on ne vole jamais
+// le focus.
 function DraftInput(props: {
   label: string;
   validate: (raw: string) => FieldResult;
   onSubmit: (value: string) => void;
-  onClose: () => void;
+  onClose: (restoreFocus: boolean) => void;
 }) {
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const doneRef = useRef(false);
-  const errorId = useId();
 
-  function submit() {
+  function submit(via: 'enter' | 'blur') {
     if (doneRef.current) return;
+    const restore = via === 'enter';
     if (!value.trim()) {
       doneRef.current = true;
-      props.onClose();
+      props.onClose(restore);
       return;
     }
     const result = props.validate(value);
@@ -127,38 +196,22 @@ function DraftInput(props: {
     }
     doneRef.current = true;
     props.onSubmit(result.value);
-    props.onClose();
+    props.onClose(restore);
   }
 
   return (
-    <div className="min-w-0 flex-1">
-      <input
-        type="text"
-        autoFocus
-        aria-label={props.label}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        value={value}
-        onChange={e => setValue(e.target.value)}
-        onBlur={submit}
-        onKeyDown={e => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            submit();
-          } else if (e.key === 'Escape') {
-            e.stopPropagation();
-            doneRef.current = true;
-            props.onClose();
-          }
-        }}
-        className={INPUT_CLASS}
-      />
-      {error && (
-        <p id={errorId} role="alert" className="mt-1 text-xs text-danger">
-          {error}
-        </p>
-      )}
-    </div>
+    <TextField
+      label={props.label}
+      value={value}
+      error={error}
+      autoFocus
+      onChange={setValue}
+      onCommit={submit}
+      onCancel={() => {
+        doneRef.current = true;
+        props.onClose(true);
+      }}
+    />
   );
 }
 
@@ -173,6 +226,14 @@ function TrashIcon() {
 export function QuestEditor({ quests, disabled, onEdit, onDone }: QuestEditorProps) {
   const [draftQuest, setDraftQuest] = useState(false);
   const [draftStepFor, setDraftStepFor] = useState<string | null>(null);
+  // Bouton « + » à re-focaliser après la fermeture clavier d'un brouillon.
+  const focusKeyRef = useRef<string | null>(null);
+  const focusTrigger = (key: string) => (el: HTMLButtonElement | null) => {
+    if (el && focusKeyRef.current === key) {
+      focusKeyRef.current = null;
+      el.focus();
+    }
+  };
   const minHelpId = useId();
   const maxHelpId = useId();
   const sorted = [...quests].sort((a, b) => a.sequence_order - b.sequence_order);
@@ -189,8 +250,7 @@ export function QuestEditor({ quests, disabled, onEdit, onDone }: QuestEditorPro
           return (
             <li key={quest.id} className="rounded-md border border-surface-raised p-2">
               <div className="flex items-start gap-1">
-                <CommitInput
-                  key={`${quest.id}:${quest.title}`}
+                <CommitField
                   label={`Titre de la quête ${n}`}
                   initial={quest.title}
                   readOnly={temp}
@@ -210,19 +270,14 @@ export function QuestEditor({ quests, disabled, onEdit, onDone }: QuestEditorPro
               </div>
 
               <details className="mt-1">
-                <summary className="min-h-8 cursor-pointer text-xs text-muted">Détail</summary>
-                <textarea
-                  key={`${quest.id}:${quest.instruction_details}`}
-                  aria-label={`Détail de la quête ${n}`}
-                  defaultValue={quest.instruction_details}
+                <summary className="min-h-11 cursor-pointer text-xs leading-11 text-muted">Détail</summary>
+                <CommitField
+                  label={`Détail de la quête ${n}`}
+                  initial={quest.instruction_details}
                   readOnly={temp}
-                  rows={3}
-                  onBlur={e => {
-                    const d = validateQuestDetails(e.target.value);
-                    if ('error' in d || d.value === quest.instruction_details) return;
-                    onEdit({ type: 'updateQuest', questId: quest.id, title: quest.title, details: d.value });
-                  }}
-                  className="mt-1 w-full rounded-md border border-surface-raised bg-void p-2 text-xs text-ink focus:border-primary focus:outline-none"
+                  multiline
+                  validate={validateQuestDetails}
+                  onCommit={details => onEdit({ type: 'updateQuest', questId: quest.id, title: quest.title, details })}
                 />
               </details>
 
@@ -232,8 +287,7 @@ export function QuestEditor({ quests, disabled, onEdit, onDone }: QuestEditorPro
                     const stepTemp = isTempId(step.id);
                     return (
                       <li key={step.id} className="flex items-start gap-1">
-                        <CommitInput
-                          key={`${step.id}:${step.label}`}
+                        <CommitField
                           label={`Sous-étape ${stepIndex + 1} de la quête ${n}`}
                           initial={step.label}
                           readOnly={stepTemp}
@@ -261,11 +315,16 @@ export function QuestEditor({ quests, disabled, onEdit, onDone }: QuestEditorPro
                     label="Nouvelle sous-étape"
                     validate={validateStepLabel}
                     onSubmit={label => onEdit({ type: 'addStep', questId: quest.id, tempId: nextTempId(), label })}
-                    onClose={() => setDraftStepFor(null)}
+                    onClose={restore => {
+                      if (restore) focusKeyRef.current = `step:${quest.id}`;
+                      setDraftStepFor(null);
+                    }}
                   />
                 ) : (
                   <button
                     type="button"
+                    ref={focusTrigger(`step:${quest.id}`)}
+                    aria-label={`Ajouter une sous-étape à la quête ${n}`}
                     disabled={disabled || temp}
                     onClick={() => setDraftStepFor(quest.id)}
                     className={LINK_BUTTON_CLASS}
@@ -284,11 +343,15 @@ export function QuestEditor({ quests, disabled, onEdit, onDone }: QuestEditorPro
           label="Nouvelle quête"
           validate={validateQuestTitle}
           onSubmit={title => onEdit({ type: 'addQuest', tempId: nextTempId(), title })}
-          onClose={() => setDraftQuest(false)}
+          onClose={restore => {
+            if (restore) focusKeyRef.current = 'quest';
+            setDraftQuest(false);
+          }}
         />
       ) : (
         <button
           type="button"
+          ref={focusTrigger('quest')}
           disabled={disabled || atMax}
           aria-describedby={atMax ? maxHelpId : undefined}
           onClick={() => setDraftQuest(true)}
