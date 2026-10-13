@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 
 // Contexte vierge : le smoke se connecte lui-même (pas de storageState réutilisé).
@@ -9,12 +9,24 @@ test.use({ extraHTTPHeaders: { 'x-smoke-test-token': process.env.SMOKE_TEST_TOKE
 
 let userId: string;
 
+// Attente du reveal : le serveur peut faire 3 tentatives sur SMOKE_TEST_CASCADE
+// (3 × 45 s + 2 pauses de 5 s, lib/llm.ts), d'où 180 s. Si la génération
+// échoue, l'Atelier réaffiche le formulaire avec un role=alert : on échoue
+// tout de suite avec son message au lieu d'attendre le timeout.
+async function skipReveal(page: Page) {
+  const skip = page.getByRole('button', { name: 'Passer' });
+  const error = page.locator('form [role="alert"]');
+  await expect(skip.or(error)).toBeVisible({ timeout: 180_000 });
+  if (await error.isVisible()) throw new Error(`Génération échouée : ${await error.innerText()}`);
+  await skip.click();
+}
+
 test.afterAll(async () => {
   if (userId) await cleanupUserCards(userId);
 });
 
 test('@smoke prod : login → création réelle → visible à la Réserve → cleanup', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const email = process.env.E2E_USER_EMAIL!;
   const password = process.env.E2E_USER_PASSWORD!;
   userId = await getUserIdByEmail(email);
@@ -38,7 +50,7 @@ test('@smoke prod : login → création réelle → visible à la Réserve → c
   // résolu et toujours actif jusqu'au bout — pour sortir immédiatement sans
   // attendre les paliers timeline (skeleton/aura/bandeau) ni l'image.
   await expect(page.getByRole('status')).toBeVisible({ timeout: 10_000 });
-  await page.getByRole('button', { name: 'Passer' }).click({ timeout: 90_000 });
+  await skipReveal(page);
 
   // 4. Redirection Exposition ou Réserve (RG-01a : HAND si une place est libre —
   // toujours le cas ici, compte nettoyé juste avant) + carte visible.
@@ -47,7 +59,7 @@ test('@smoke prod : login → création réelle → visible à la Réserve → c
 });
 
 test('@smoke prod : formulaire avancé → rareté + HP forcés (issue #20)', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const email = process.env.E2E_USER_EMAIL!;
   const password = process.env.E2E_USER_PASSWORD!;
   userId = await getUserIdByEmail(email);
@@ -70,7 +82,7 @@ test('@smoke prod : formulaire avancé → rareté + HP forcés (issue #20)', as
   await page.getByRole('button', { name: 'Invoquer la carte' }).click();
 
   // 3. Reveal gacha v2 (issue #125) : "Passer" redirige immédiatement.
-  await page.getByRole('button', { name: 'Passer' }).click({ timeout: 90_000 });
+  await skipReveal(page);
 
   // 4. Exposition ou Réserve (RG-01a) : la carte porte rarity=UR et 50 HP quelle
   // que soit la sortie LLM.

@@ -11,7 +11,7 @@ vi.mock('./llm-providers', async importOriginal => ({
   callGlm: (...a: unknown[]) => callGlm(...a),
 }));
 
-import { generateCard, generateStage, resolveCascade, DEFAULT_CASCADE, SMOKE_TEST_MODEL } from './llm';
+import { generateCard, generateStage, resolveCascade, DEFAULT_CASCADE, SMOKE_TEST_MODEL, SMOKE_TEST_CASCADE } from './llm';
 import { LlmCallError } from './llm-providers';
 import { resolveCreatureDesign } from '@/lib/creature-design';
 
@@ -164,6 +164,25 @@ describe('generateCard — cascade', () => {
     callGemini.mockResolvedValueOnce(ok());
     await generateCard('t', 'c', 'FIRE', DESIGN, undefined, { models: [SMOKE_TEST_MODEL] });
     expect(modelsCalled()).toEqual(['gemini-3.5-flash-lite']);
+  });
+
+  it('smoke : 3 tentatives sur le même modèle, 5 s de pause après un 503', async () => {
+    callGemini.mockRejectedValueOnce(switchErr()).mockRejectedValueOnce(switchErr()).mockResolvedValueOnce(ok());
+    const p = generateCard('t', 'c', 'FIRE', DESIGN, undefined, { models: [...SMOKE_TEST_CASCADE] });
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(callGemini).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(5_001);
+    await expect(p).resolves.toBeDefined();
+    expect(modelsCalled()).toEqual(['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite']);
+  });
+
+  it('smoke : modèle retiré (404 à chaque tentative) → toujours en échec', async () => {
+    callGemini.mockRejectedValue(new LlmCallError('Gemini gemini-3.5-flash-lite : 404 NOT_FOUND', true));
+    const p = generateCard('t', 'c', 'FIRE', DESIGN, undefined, { models: [...SMOKE_TEST_CASCADE] });
+    const assertion = expect(p).rejects.toThrow('404');
+    await vi.advanceTimersByTimeAsync(10_000);
+    await assertion;
+    expect(callGemini).toHaveBeenCalledTimes(3);
   });
 
   it('overrides appliqués AVANT validation (RG-04a/RG-05)', async () => {

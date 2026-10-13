@@ -16,7 +16,7 @@ import { POST } from './route';
 import { createClient } from '@/lib/supabase/server';
 import { createCardRecord } from '@/lib/card-creation';
 import { createMockCardRecord } from '@/lib/mock-generate';
-import { SMOKE_TEST_MODEL } from '@/lib/llm';
+import { SMOKE_TEST_CASCADE } from '@/lib/llm';
 
 const USER = { id: 'user-1' };
 
@@ -233,7 +233,7 @@ describe('POST /api/generate', () => {
       delete process.env.SMOKE_TEST_TOKEN;
     });
 
-    it('I-61 : token correct → createCardRecord forcé sur SMOKE_TEST_MODEL', async () => {
+    it('I-61 : token correct → createCardRecord forcé sur SMOKE_TEST_CASCADE', async () => {
       process.env.SMOKE_TEST_TOKEN = 'secret';
       useSupabase(makeSupabase({ user: USER, responses: [{ data: { element: 'FIRE' }, error: null }] }));
 
@@ -241,7 +241,7 @@ describe('POST /api/generate', () => {
 
       expect(createCardRecord).toHaveBeenCalledWith(
         expect.anything(), 'user-1', 'Etagère', 'Bricolage', 'FIRE', {},
-        expect.objectContaining({ models: [SMOKE_TEST_MODEL], startedAt: expect.any(Number) })
+        expect.objectContaining({ models: [...SMOKE_TEST_CASCADE], startedAt: expect.any(Number) })
       );
     });
 
