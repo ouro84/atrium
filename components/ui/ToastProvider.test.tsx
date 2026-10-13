@@ -17,6 +17,15 @@ function Trigger({ message }: { message: string }) {
   );
 }
 
+function ActionTrigger({ onUndo }: { onUndo: () => void }) {
+  const { showToast } = useToast();
+  return (
+    <button type="button" onClick={() => showToast('Coché', { durationMs: 5000, action: { label: 'Annuler', onClick: onUndo } })}>
+      Cocher
+    </button>
+  );
+}
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -73,5 +82,45 @@ describe('ToastProvider', () => {
     act(() => button.click());
 
     expect(screen.getAllByRole('status').length).toBe(1);
+  });
+
+  it('toast avec action : bouton rendu, clic → callback puis fermeture', () => {
+    const onUndo = vi.fn();
+    render(
+      <ToastProvider>
+        <ActionTrigger onUndo={onUndo} />
+      </ToastProvider>
+    );
+    act(() => screen.getByRole('button', { name: 'Cocher' }).click());
+    expect(screen.getByRole('status')).toHaveTextContent('Coché');
+
+    act(() => screen.getByRole('button', { name: 'Annuler' }).click());
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('durationMs remplace la durée par défaut', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <ActionTrigger onUndo={vi.fn()} />
+      </ToastProvider>
+    );
+    act(() => screen.getByRole('button', { name: 'Cocher' }).click());
+
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('toast sans action : aucun bouton', () => {
+    render(
+      <ToastProvider>
+        <Trigger message="Carte remisée en Réserve" />
+      </ToastProvider>
+    );
+    act(() => screen.getByRole('button', { name: 'Déclencher' }).click());
+    expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
   });
 });
