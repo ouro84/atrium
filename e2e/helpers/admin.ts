@@ -18,6 +18,8 @@ export type SeedCard = {
   // qui ne testent pas les illustrations ne se heurtent pas au skeleton de
   // PendingCardArt (issue #125). Passer explicitement `null` pour tester ce cas.
   image_url_base: string | null;
+  // RG-22 : ISO. Absent → défaut base (now()).
+  last_activity_at: string;
 };
 
 export async function getUserIdByEmail(email: string): Promise<string> {
@@ -46,6 +48,7 @@ async function insertCard(userId: string, overrides: Partial<SeedCard>): Promise
       lore_base: 'Générée pour les tests e2e.',
       attack_1_name: 'Coup de test',
       attack_1_dmg: 10,
+      ...(overrides.last_activity_at ? { last_activity_at: overrides.last_activity_at } : {}),
     })
     .select()
     .single();
