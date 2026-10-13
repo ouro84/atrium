@@ -622,7 +622,7 @@ describe('regenerateCard (issue #107 — régénération complète, 0 quête coc
       rarity: null,
       durationHours: null,
       comment: null,
-    });
+    }, { startedAt: expect.any(Number) });
     expect(revalidatePath).toHaveBeenCalledWith('/exposition');
     expect(revalidatePath).toHaveBeenCalledWith('/reserve');
   });
@@ -736,7 +736,8 @@ describe('regenerateCard (issue #107 — régénération complète, 0 quête coc
       expect.objectContaining({
         creatureFamily: 'objet-mecanique',
         creatureRegister: 'noble',
-      })
+      }),
+      { startedAt: expect.any(Number) }
     );
   });
 });

@@ -16,7 +16,7 @@ import { POST } from './route';
 import { createClient } from '@/lib/supabase/server';
 import { createCardRecord } from '@/lib/card-creation';
 import { createMockCardRecord } from '@/lib/mock-generate';
-import { SMOKE_TEST_MODEL } from '@/lib/gemini';
+import { SMOKE_TEST_MODEL } from '@/lib/llm';
 
 const USER = { id: 'user-1' };
 
@@ -121,7 +121,7 @@ describe('POST /api/generate', () => {
       'Bricolage',
       'FIRE',
       { rarity: 'UR', durationHours: 5, comment: 'contexte' },
-      undefined
+      expect.objectContaining({ startedAt: expect.any(Number) })
     );
   });
 
@@ -170,7 +170,7 @@ describe('POST /api/generate', () => {
       'Bricolage',
       'FIRE',
       expect.objectContaining({ creatureFamily: 'objet-mecanique', creatureRegister: 'noble' }),
-      undefined
+      expect.objectContaining({ startedAt: expect.any(Number) })
     );
   });
 
@@ -233,14 +233,15 @@ describe('POST /api/generate', () => {
       delete process.env.SMOKE_TEST_TOKEN;
     });
 
-    it('I-61 : token correct → createCardRecord forcé sur [SMOKE_TEST_MODEL]', async () => {
+    it('I-61 : token correct → createCardRecord forcé sur SMOKE_TEST_MODEL', async () => {
       process.env.SMOKE_TEST_TOKEN = 'secret';
       useSupabase(makeSupabase({ user: USER, responses: [{ data: { element: 'FIRE' }, error: null }] }));
 
       await POST(req({ title: 'Etagère', category: 'Bricolage' }, { 'x-smoke-test-token': 'secret' }));
 
       expect(createCardRecord).toHaveBeenCalledWith(
-        expect.anything(), 'user-1', 'Etagère', 'Bricolage', 'FIRE', {}, [SMOKE_TEST_MODEL]
+        expect.anything(), 'user-1', 'Etagère', 'Bricolage', 'FIRE', {},
+        expect.objectContaining({ models: [SMOKE_TEST_MODEL], startedAt: expect.any(Number) })
       );
     });
 
@@ -251,7 +252,8 @@ describe('POST /api/generate', () => {
       await POST(req({ title: 'Etagère', category: 'Bricolage' }, { 'x-smoke-test-token': 'wrong' }));
 
       expect(createCardRecord).toHaveBeenCalledWith(
-        expect.anything(), 'user-1', 'Etagère', 'Bricolage', 'FIRE', {}, undefined
+        expect.anything(), 'user-1', 'Etagère', 'Bricolage', 'FIRE', {},
+        expect.objectContaining({ startedAt: expect.any(Number) })
       );
     });
 
@@ -262,7 +264,8 @@ describe('POST /api/generate', () => {
       await POST(req({ title: 'Etagère', category: 'Bricolage' }, { 'x-smoke-test-token': '' }));
 
       expect(createCardRecord).toHaveBeenCalledWith(
-        expect.anything(), 'user-1', 'Etagère', 'Bricolage', 'FIRE', {}, undefined
+        expect.anything(), 'user-1', 'Etagère', 'Bricolage', 'FIRE', {},
+        expect.objectContaining({ startedAt: expect.any(Number) })
       );
     });
   });

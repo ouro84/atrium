@@ -7,7 +7,8 @@
 // statut (D5, issue #156).
 
 import { after } from 'next/server';
-import { generateCard, type GenerateOptions } from '@/lib/gemini';
+import { generateCard, type GenerationRun } from '@/lib/llm';
+import type { GenerateOptions } from '@/lib/llm-card';
 import { generateAndStoreCardImages } from '@/lib/image-storage';
 import { resolveCreatureDesign, type CreatureDesign } from '@/lib/creature-design';
 import type { createClient } from '@/lib/supabase/server';
@@ -58,7 +59,7 @@ async function prepareGeneration(
   category: string,
   element: CardType,
   opts: GenerateOptions,
-  modelsOverride?: string[]
+  run?: GenerationRun
 ): Promise<Prepared | Failure> {
   // Issue #142 : les deux axes de design sont tirés en code (jamais par le
   // LLM, cf. lib/creature-design.ts) ou forcés par l'utilisateur à l'Atelier.
@@ -76,7 +77,7 @@ async function prepareGeneration(
 
   let generated: Generated;
   try {
-    generated = await generateCard(title, category, element, design, opts, modelsOverride);
+    generated = await generateCard(title, category, element, design, opts, run);
   } catch (err) {
     console.error('[card-creation] LLM error:', err);
     return { error: 'Génération échouée après 2 tentatives. Réessaie dans quelques secondes.', step: 'llm' };
@@ -183,9 +184,9 @@ export async function createCardRecord(
   category: string,
   element: CardType,
   opts: GenerateOptions,
-  modelsOverride?: string[]
+  run?: GenerationRun
 ): Promise<CreateCardResult> {
-  const prepared = await prepareGeneration(title, category, element, opts, modelsOverride);
+  const prepared = await prepareGeneration(title, category, element, opts, run);
   if ('error' in prepared) return prepared;
   const { generated, design, cardColumns, fusedPrompts } = prepared;
 
@@ -254,9 +255,9 @@ export async function replaceCardContent(
   category: string,
   element: CardType,
   opts: GenerateOptions,
-  modelsOverride?: string[]
+  run?: GenerationRun
 ): Promise<ReplaceCardResult> {
-  const prepared = await prepareGeneration(title, category, element, opts, modelsOverride);
+  const prepared = await prepareGeneration(title, category, element, opts, run);
   if ('error' in prepared) return prepared;
   const { generated, design, cardColumns, fusedPrompts } = prepared;
 

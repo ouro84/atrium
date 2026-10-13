@@ -13,7 +13,8 @@
 // prod (`smoke.yml` : cron + post-déploiement).
 
 import { describe, it, expect } from 'vitest';
-import { generateCard, validateGeneratedCard } from './gemini';
+import { generateCard } from './llm';
+import { validateGeneratedCard } from './llm-card';
 import { resolveCreatureDesign } from '@/lib/creature-design';
 
 const RUN = !!process.env.GEMINI_API_KEY;
