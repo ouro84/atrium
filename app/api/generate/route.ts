@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isValidDurationHours, COMMENT_MAX_LENGTH, type GenerateOptions } from '@/lib/llm-card';
 import { isValidRarity } from '@/lib/rarity';
-import { SMOKE_TEST_MODEL } from '@/lib/llm';
+import { SMOKE_TEST_CASCADE } from '@/lib/llm';
 import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/scope';
 import { createCardRecord } from '@/lib/card-creation';
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ cardId: mockResult.cardId, status: mockResult.status }, { status: 201 });
   }
 
-  // Smoke test prod (issue #58) : force SMOKE_TEST_MODEL pour CETTE requête.
+  // Smoke test prod (issue #58) : force SMOKE_TEST_CASCADE pour CETTE requête.
   const smokeToken = process.env.SMOKE_TEST_TOKEN;
   const isSmokeTest = !!smokeToken && req.headers.get('x-smoke-test-token') === smokeToken;
 
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
     category.trim(),
     element,
     opts,
-    isSmokeTest ? { models: [SMOKE_TEST_MODEL], startedAt } : { startedAt }
+    isSmokeTest ? { models: [...SMOKE_TEST_CASCADE], startedAt } : { startedAt }
   );
 
   if ('error' in result) {
