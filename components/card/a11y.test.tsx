@@ -8,6 +8,15 @@ import { render, screen, cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn(), regenerateCard: vi.fn() }));
+vi.mock('@/lib/quest-edit-actions', () => ({
+  addQuest: vi.fn(),
+  updateQuest: vi.fn(),
+  deleteQuest: vi.fn(),
+  addQuestStep: vi.fn(),
+  updateQuestStep: vi.fn(),
+  deleteQuestStep: vi.fn(),
+  generateMissingStage: vi.fn(),
+}));
 
 import { CardBase } from './CardBase';
 import { CardInspector } from './CardInspector';

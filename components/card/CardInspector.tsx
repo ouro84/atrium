@@ -5,9 +5,16 @@ import { useEffect, useOptimistic, useRef, useState, useTransition, type CSSProp
 import Link from 'next/link';
 import { CardBase, TYPE_COLORS, STAGE_LABELS } from '@/components/card/CardBase';
 import { CardFullscreen } from '@/components/card/CardFullscreen';
-import { isStageRise } from '@/lib/quest-edit';
+import { QuestEditor } from '@/components/card/QuestEditor';
+import {
+  applyQuestEdit, editConfirmation, editImpact, isStageRise, missingReachableStages, EDIT_MESSAGES,
+  type EditConfirmation, type EditResult, type MissingStage, type QuestEditOp,
+} from '@/lib/quest-edit';
 import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
 import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard } from '@/lib/actions';
+import {
+  addQuest, updateQuest, deleteQuest, addQuestStep, updateQuestStep, deleteQuestStep, generateMissingStage,
+} from '@/lib/quest-edit-actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import type { Card, CardStage, Quest, Material } from '@/types';
@@ -36,9 +43,11 @@ const COMPLETE_CELEBRATION_MS = 1600;
 
 type QuestOptimisticAction =
   | { type: 'toggleQuest'; questId: string; completed: boolean }
-  | { type: 'toggleStep'; stepId: string; questId: string; completed: boolean };
+  | { type: 'toggleStep'; stepId: string; questId: string; completed: boolean }
+  | { type: 'edit'; op: QuestEditOp };
 
 function applyQuestOptimisticAction(state: Quest[], action: QuestOptimisticAction): Quest[] {
+  if (action.type === 'edit') return applyQuestEdit(state, action.op);
   if (action.type === 'toggleQuest') {
     return state.map(q => (q.id === action.questId ? { ...q, is_completed: action.completed } : q));
   }
@@ -50,6 +59,22 @@ function applyQuestOptimisticAction(state: Quest[], action: QuestOptimisticActio
     return { ...q, steps, is_completed: steps.length > 0 ? steps.every(s => s.is_completed) : q.is_completed };
   });
 }
+
+// Aiguillage d'une opération d'édition (RG-19) vers sa Server Action.
+function callEditAction(cardId: string, op: QuestEditOp): Promise<EditResult> {
+  switch (op.type) {
+    case 'addQuest': return addQuest(cardId, op.title);
+    case 'updateQuest': return updateQuest(op.questId, cardId, op.title, op.details);
+    case 'deleteQuest': return deleteQuest(op.questId, cardId);
+    case 'addStep': return addQuestStep(op.questId, cardId, op.label);
+    case 'updateStep': return updateQuestStep(op.stepId, op.questId, cardId, op.label);
+    case 'deleteStep': return deleteQuestStep(op.stepId, op.questId, cardId);
+  }
+}
+
+// Seuls le refus « hors Exposition » et les bornes sont montrés tels quels ;
+// toute autre erreur serveur prend le message générique de la fiche.
+const SHOWN_AS_IS = new Set<string>([EDIT_MESSAGES.notInHand, EDIT_MESSAGES.maxQuests, EDIT_MESSAGES.minQuests]);
 
 export function CardInspector({ card, quests, materials, onClose, onCompleted, archivedNotice }: CardInspectorProps) {
   const [isPending, startTransition] = useTransition();
@@ -68,6 +93,12 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [confirmingRegenerate, setConfirmingRegenerate] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [pendingEdit, setPendingEdit] = useState<{ op: QuestEditOp; confirmation: EditConfirmation } | null>(null);
+  const [stagePending, startStageTransition] = useTransition();
+  const [generatingStage, setGeneratingStage] = useState<MissingStage | null>(null);
+  const [stageError, setStageError] = useState<string | null>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
 
   function handleDelete() {
     setDeleteError(null);
@@ -115,6 +146,13 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   const visibleStages: CardStage[] = (['base', 'nv1', 'nv2'] as const)
     .filter(s => isStageReachable(s, questsTotal) && (isStageUnlocked(s, questsCompleted) || !readOnly));
 
+  // RG-19 : édition en HAND uniquement ; une carte complétée (même en
+  // optimiste) sort du mode édition d'elle-même.
+  const canEdit = card.status === 'HAND' && !readOnly;
+  const isEditing = editing && canEdit;
+  // RG-20 : stade devenu atteignable sur une ancienne carte, jamais généré.
+  const missingStages = card.status === 'HAND' ? missingReachableStages(card, questsTotal) : [];
+
   const prevStageRef = useRef(stage);
   // Une complétion finale (→ Panthéon) déclenche déjà sa propre célébration
   // 'complete' ; ce flag évite que l'effet de changement de stade générique
@@ -132,8 +170,22 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
         const t = setTimeout(() => setCelebration(null), STAGE_CELEBRATION_MS);
         return () => clearTimeout(t);
       }
+      // Montée suivie d'une rétrogradation rapide (édition, décoche) : le
+      // nettoyage ci-dessus a annulé le timer, on retire donc la classe ici
+      // pour qu'elle ne reste pas figée et qu'une prochaine montée la rejoue.
+      // Une célébration 'complete' en cours n'est jamais touchée.
+      setCelebration(c => (c === 'stage' ? null : c));
     }
   }, [stage]);
+
+  // Rend le focus au bouton « Modifier » quand le mode édition se ferme
+  // (navigation clavier, RG-19). Si la carte est complétée, le bouton n'est
+  // plus rendu : la ref est nulle, rien n'est focalisé.
+  const wasEditingRef = useRef(false);
+  useEffect(() => {
+    if (wasEditingRef.current && !isEditing) editButtonRef.current?.focus();
+    wasEditingRef.current = isEditing;
+  }, [isEditing]);
 
   function handleToggleQuest(questId: string, currentState: boolean) {
     const willComplete = !currentState;
@@ -180,6 +232,39 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
       const result = await toggleQuestStep(stepId, questId, card.id, willComplete);
       if (result.error) setToggleError(result.error);
       else if (isFinal) onCompleted?.(applyQuestOptimisticAction(optimisticQuests, action));
+    });
+  }
+
+  function runEdit(op: QuestEditOp) {
+    const after = applyQuestEdit(optimisticQuests, op);
+    const { completes } = editImpact(optimisticQuests, after);
+    if (completes) {
+      suppressStagePulseRef.current = true;
+      setCelebration('complete');
+      setTimeout(() => setCelebration(null), COMPLETE_CELEBRATION_MS);
+    }
+    startTransition(async () => {
+      applyOptimisticToggle({ type: 'edit', op });
+      const result = await callEditAction(card.id, op);
+      if (result.error) showToast(SHOWN_AS_IS.has(result.error) ? result.error : EDIT_MESSAGES.saveFailed);
+      else if (result.archived) onCompleted?.(after);
+    });
+  }
+
+  function handleEdit(op: QuestEditOp) {
+    const confirmation = editConfirmation(optimisticQuests, op);
+    if (confirmation) setPendingEdit({ op, confirmation });
+    else runEdit(op);
+  }
+
+  function handleGenerateStage(s: MissingStage) {
+    setGeneratingStage(s);
+    setStageError(null);
+    startStageTransition(async () => {
+      const result = await generateMissingStage(card.id, s);
+      if (result.error) setStageError(result.error);
+      else showToast('Stade généré');
+      setGeneratingStage(null);
     });
   }
 
@@ -358,6 +443,24 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
             </p>
           )}
 
+          {/* RG-20 : stade devenu atteignable sur une ancienne carte, jamais généré. */}
+          {missingStages.map(s => (
+            <button
+              key={`stage-${s}`}
+              type="button"
+              onClick={() => handleGenerateStage(s)}
+              disabled={stagePending}
+              className="flex min-h-11 items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink disabled:opacity-50"
+            >
+              {stagePending && generatingStage === s ? 'Génération du stade…' : `Générer le stade (${STAGE_LABELS[s]})`}
+            </button>
+          ))}
+          {stageError && (
+            <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
+              {stageError}
+            </p>
+          )}
+
           {card.origin_title != null && questsCompleted === 0 && (
             <button
               type="button"
@@ -407,94 +510,120 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
 
           {/* Quests */}
           <section aria-label="Quêtes">
-            <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-widest text-muted">
-              Quêtes
-            </h2>
-            <ul className="flex flex-col gap-2" role="list">
-              {[...optimisticQuests]
-                .sort((a, b) => a.sequence_order - b.sequence_order)
-                .flatMap((quest, index) => {
-                  const steps = quest.steps ?? [];
-                  const hasSteps = steps.length > 0;
-                  const questChecked = quest.is_completed;
-                  const nodes = [];
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+                Quêtes
+              </h2>
+              {canEdit && !isEditing && (
+                <button
+                  ref={editButtonRef}
+                  type="button"
+                  aria-label="Modifier les quêtes"
+                  onClick={() => setEditing(true)}
+                  className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted transition-colors hover:text-ink"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  Modifier
+                </button>
+              )}
+            </div>
+            {isEditing ? (
+              <QuestEditor
+                quests={optimisticQuests}
+                disabled={isPending}
+                onEdit={handleEdit}
+                onDone={() => setEditing(false)}
+                autoFocusFirst
+              />
+            ) : (
+              <ul className="flex flex-col gap-2" role="list">
+                {[...optimisticQuests]
+                  .sort((a, b) => a.sequence_order - b.sequence_order)
+                  .flatMap((quest, index) => {
+                    const steps = quest.steps ?? [];
+                    const hasSteps = steps.length > 0;
+                    const questChecked = quest.is_completed;
+                    const nodes = [];
 
-                  // Regroupement visuel des listes longues (issue #42, RG-04b
-                  // autorise jusqu'à 15 quêtes) — simple espaceur toutes les 5
-                  // quêtes, indépendant des seuils de stade réels.
-                  if (index > 0 && index % 5 === 0) {
+                    // Regroupement visuel des listes longues (issue #42, RG-04b
+                    // autorise jusqu'à 15 quêtes) — simple espaceur toutes les 5
+                    // quêtes, indépendant des seuils de stade réels.
+                    if (index > 0 && index % 5 === 0) {
+                      nodes.push(
+                        <li key={`divider-${quest.id}`} aria-hidden="true">
+                          <hr className="my-1 border-t border-surface-raised" />
+                        </li>
+                      );
+                    }
+
                     nodes.push(
-                      <li key={`divider-${quest.id}`} aria-hidden="true">
-                        <hr className="my-1 border-t border-surface-raised" />
+                      <li key={quest.id}>
+                        <label
+                          className={[
+                            'flex items-start gap-3 rounded-md p-2 transition-colors',
+                            hasSteps ? '' : 'cursor-pointer hover:bg-surface',
+                          ].join(' ')}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={questChecked}
+                            disabled={hasSteps || isPending || celebration === 'complete' || readOnly}
+                            onChange={() => {
+                              if (!hasSteps) handleToggleQuest(quest.id, quest.is_completed);
+                            }}
+                            className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-surface-raised accent-primary"
+                            aria-label={quest.title}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className={['flex items-center gap-1.5 text-sm leading-snug', questChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
+                              {quest.title}
+                              {hasSteps && (
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="flex-shrink-0 text-muted">
+                                  <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="2.4" />
+                                  <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" strokeWidth="2.4" />
+                                </svg>
+                              )}
+                            </p>
+                            {!questChecked && (
+                              <p className="mt-0.5 text-xs text-muted">{quest.instruction_details}</p>
+                            )}
+                          </div>
+                        </label>
+                        {hasSteps && (
+                          <ul className="mt-1 flex flex-col gap-1.5 pl-8" role="list">
+                            {[...steps]
+                              .sort((a, b) => a.sequence_order - b.sequence_order)
+                              .map(s => {
+                                const stepChecked = s.is_completed;
+                                return (
+                                  <li key={s.id}>
+                                    <label className="flex cursor-pointer items-start gap-2 rounded-md p-1 transition-colors hover:bg-surface">
+                                      <input
+                                        type="checkbox"
+                                        checked={stepChecked}
+                                        disabled={isPending || celebration === 'complete' || readOnly}
+                                        onChange={() => handleToggleStep(s.id, quest.id, s.is_completed)}
+                                        className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 rounded border-surface-raised accent-primary"
+                                        aria-label={s.label}
+                                      />
+                                      <span className={['text-xs leading-snug', stepChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
+                                        {s.label}
+                                      </span>
+                                    </label>
+                                  </li>
+                                );
+                              })}
+                          </ul>
+                        )}
                       </li>
                     );
-                  }
 
-                  nodes.push(
-                    <li key={quest.id}>
-                      <label
-                        className={[
-                          'flex items-start gap-3 rounded-md p-2 transition-colors',
-                          hasSteps ? '' : 'cursor-pointer hover:bg-surface',
-                        ].join(' ')}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={questChecked}
-                          disabled={hasSteps || isPending || celebration === 'complete' || readOnly}
-                          onChange={() => {
-                            if (!hasSteps) handleToggleQuest(quest.id, quest.is_completed);
-                          }}
-                          className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-surface-raised accent-primary"
-                          aria-label={quest.title}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className={['flex items-center gap-1.5 text-sm leading-snug', questChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
-                            {quest.title}
-                            {hasSteps && (
-                              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="flex-shrink-0 text-muted">
-                                <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="2.4" />
-                                <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" strokeWidth="2.4" />
-                              </svg>
-                            )}
-                          </p>
-                          {!questChecked && (
-                            <p className="mt-0.5 text-xs text-muted">{quest.instruction_details}</p>
-                          )}
-                        </div>
-                      </label>
-                      {hasSteps && (
-                        <ul className="mt-1 flex flex-col gap-1.5 pl-8" role="list">
-                          {[...steps]
-                            .sort((a, b) => a.sequence_order - b.sequence_order)
-                            .map(s => {
-                              const stepChecked = s.is_completed;
-                              return (
-                                <li key={s.id}>
-                                  <label className="flex cursor-pointer items-start gap-2 rounded-md p-1 transition-colors hover:bg-surface">
-                                    <input
-                                      type="checkbox"
-                                      checked={stepChecked}
-                                      disabled={isPending || celebration === 'complete' || readOnly}
-                                      onChange={() => handleToggleStep(s.id, quest.id, s.is_completed)}
-                                      className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 rounded border-surface-raised accent-primary"
-                                      aria-label={s.label}
-                                    />
-                                    <span className={['text-xs leading-snug', stepChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
-                                      {s.label}
-                                    </span>
-                                  </label>
-                                </li>
-                              );
-                            })}
-                        </ul>
-                      )}
-                    </li>
-                  );
-
-                  return nodes;
-                })}
-            </ul>
+                    return nodes;
+                  })}
+              </ul>
+            )}
           </section>
 
           {/* Materials */}
@@ -538,6 +667,20 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
           confirmLabel="Régénérer"
           onConfirm={handleRegenerate}
           onCancel={() => setConfirmingRegenerate(false)}
+        />
+      )}
+      {pendingEdit && (
+        <ConfirmDialog
+          open
+          title={pendingEdit.confirmation.title}
+          description={pendingEdit.confirmation.description}
+          confirmLabel={pendingEdit.confirmation.confirmLabel}
+          onConfirm={() => {
+            const { op } = pendingEdit;
+            setPendingEdit(null);
+            runEdit(op);
+          }}
+          onCancel={() => setPendingEdit(null)}
         />
       )}
     </>

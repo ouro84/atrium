@@ -24,6 +24,8 @@ export interface QuestEditorProps {
   disabled: boolean;
   onEdit: (op: QuestEditOp) => void;
   onDone: () => void;
+  /** Focalise le titre de la première quête au montage (ouverture du mode édition au clavier). */
+  autoFocusFirst?: boolean;
 }
 
 let tempSeq = 0;
@@ -113,6 +115,7 @@ function CommitField(props: {
   label: string;
   initial: string;
   readOnly: boolean;
+  autoFocus?: boolean;
   multiline?: boolean;
   validate: (raw: string) => FieldResult;
   onCommit: (value: string) => void;
@@ -153,6 +156,7 @@ function CommitField(props: {
       value={value}
       error={error}
       readOnly={props.readOnly}
+      autoFocus={props.autoFocus}
       multiline={props.multiline}
       onChange={v => {
         emittedRef.current = null;
@@ -223,7 +227,7 @@ function TrashIcon() {
   );
 }
 
-export function QuestEditor({ quests, disabled, onEdit, onDone }: QuestEditorProps) {
+export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst = false }: QuestEditorProps) {
   const [draftQuest, setDraftQuest] = useState(false);
   const [draftStepFor, setDraftStepFor] = useState<string | null>(null);
   // Bouton « + » à re-focaliser après la fermeture clavier d'un brouillon.
@@ -254,6 +258,7 @@ export function QuestEditor({ quests, disabled, onEdit, onDone }: QuestEditorPro
                   label={`Titre de la quête ${n}`}
                   initial={quest.title}
                   readOnly={temp}
+                  autoFocus={autoFocusFirst && index === 0}
                   validate={validateQuestTitle}
                   onCommit={title => onEdit({ type: 'updateQuest', questId: quest.id, title, details: quest.instruction_details })}
                 />
