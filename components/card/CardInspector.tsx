@@ -562,7 +562,6 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
             {isEditing ? (
               <QuestEditor
                 quests={optimisticQuests}
-                disabled={isPending}
                 onEdit={handleEdit}
                 onDone={() => setEditing(false)}
                 autoFocusFirst

@@ -29,7 +29,7 @@ vi.mock('@/lib/quest-edit-actions', () => ({
 
 import { CardInspector } from './CardInspector';
 import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard } from '@/lib/actions';
-import { addQuest, deleteQuest, deleteQuestStep, generateMissingStage } from '@/lib/quest-edit-actions';
+import { addQuest, updateQuest, deleteQuest, deleteQuestStep, generateMissingStage } from '@/lib/quest-edit-actions';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material, QuestStep } from '@/types';
 
@@ -70,6 +70,7 @@ beforeEach(() => {
   (regenerateCard as unknown as Mock).mockResolvedValue({});
   (deleteCard as unknown as Mock).mockResolvedValue({});
   (addQuest as unknown as Mock).mockResolvedValue({});
+  (updateQuest as unknown as Mock).mockResolvedValue({});
   (deleteQuest as unknown as Mock).mockResolvedValue({});
   (deleteQuestStep as unknown as Mock).mockResolvedValue({});
   (generateMissingStage as unknown as Mock).mockResolvedValue({});
@@ -795,10 +796,12 @@ describe('édition des quêtes (RG-19, issue #158)', () => {
     expect(screen.queryByRole('button', { name: 'Modifier les quêtes' })).toBeNull();
   });
 
-  it('mode édition : coches retirées, « Terminé » rend le focus au bouton Modifier', () => {
+  it('mode édition : coches visibles mais désactivées, « Terminé » rend le focus au bouton Modifier', () => {
     renderWithToast(<CardInspector card={CARD} quests={two()} materials={[]} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Modifier les quêtes' }));
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    const checks = screen.getAllByRole('checkbox');
+    expect(checks.map(cb => cb.getAttribute('aria-label'))).toEqual(['Quête 1 terminée', 'Quête 2 terminée']);
+    for (const cb of checks) expect(cb).toBeDisabled();
     expect(screen.getByRole('textbox', { name: 'Titre de la quête 1' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Terminé' }));
     expect(screen.getByRole('button', { name: 'Modifier les quêtes' })).toHaveFocus();
@@ -898,6 +901,30 @@ describe('édition des quêtes (RG-19, issue #158)', () => {
       resolveDelete({});
     });
     expect(trigger).toHaveFocus();
+  });
+
+  it('premier clic après un commit au blur : « + Sous-étape » répond malgré la transition en cours', async () => {
+    let resolveUpdate!: (r: { error?: string }) => void;
+    (updateQuest as unknown as Mock).mockImplementation(
+      () => new Promise(resolve => { resolveUpdate = resolve; })
+    );
+    renderWithToast(<CardInspector card={CARD} quests={two()} materials={[]} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier les quêtes' }));
+    const title = screen.getByRole('textbox', { name: 'Titre de la quête 1' });
+    fireEvent.change(title, { target: { value: 'Poncer' } });
+    // Le blur (causé par le clic à venir) démarre la Server Action : elle reste en attente.
+    await act(async () => {
+      fireEvent.blur(title);
+    });
+    expect(updateQuest).toHaveBeenCalledWith('q1', 'card-1', 'Poncer', 'détail');
+    const addStep = screen.getByRole('button', { name: 'Ajouter une sous-étape à la quête 1' });
+    expect(addStep).toBeEnabled();
+    expect(addStep).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(addStep);
+    expect(screen.getByRole('textbox', { name: 'Nouvelle sous-étape' })).toHaveFocus();
+    await act(async () => {
+      resolveUpdate({});
+    });
   });
 
   it('focus : confirmation annulée → focus rendu au bouton 🗑', () => {

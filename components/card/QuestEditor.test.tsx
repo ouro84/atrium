@@ -18,7 +18,7 @@ function q(id: string, order: number, o: Partial<Quest> = {}): Quest {
 function setup(quests: Quest[]) {
   const onEdit = vi.fn();
   const onDone = vi.fn();
-  render(<QuestEditor quests={quests} disabled={false} onEdit={onEdit} onDone={onDone} />);
+  render(<QuestEditor quests={quests} onEdit={onEdit} onDone={onDone} />);
   return { onEdit, onDone };
 }
 
@@ -132,9 +132,27 @@ describe('QuestEditor', () => {
     expect(screen.getByRole('button', { name: 'Supprimer la quête « En cours »' })).toBeDisabled();
   });
 
-  it('aucune case à cocher en mode édition ; « Terminé » appelle onDone', () => {
-    const { onDone } = setup([q('q1', 1, { is_completed: true })]);
-    expect(screen.queryByRole('checkbox')).toBeNull();
+  it('coches visibles mais désactivées, reflétant l’état ; « Terminé » appelle onDone', () => {
+    const { onDone } = setup([
+      q('q1', 1, { is_completed: true }),
+      q('q2', 2, {
+        steps: [
+          { id: 's1', quest_id: 'q2', sequence_order: 1, label: 'Faite', is_completed: true },
+          { id: 's2', quest_id: 'q2', sequence_order: 2, label: 'À faire', is_completed: false },
+        ],
+      }),
+    ]);
+    const done = screen.getByRole('checkbox', { name: 'Quête 1 terminée' });
+    const open = screen.getByRole('checkbox', { name: 'Quête 2 terminée' });
+    const stepDone = screen.getByRole('checkbox', { name: 'Sous-étape 1 de la quête 2 terminée' });
+    const stepOpen = screen.getByRole('checkbox', { name: 'Sous-étape 2 de la quête 2 terminée' });
+    for (const cb of [done, open, stepDone, stepOpen]) expect(cb).toBeDisabled();
+    expect(done).toBeChecked();
+    expect(open).not.toBeChecked();
+    expect(stepDone).toBeChecked();
+    expect(stepOpen).not.toBeChecked();
+    // Les noms des coches ne collisionnent pas avec ceux des champs texte.
+    expect(screen.getByRole('textbox', { name: 'Sous-étape 1 de la quête 2' })).toHaveValue('Faite');
     fireEvent.click(screen.getByRole('button', { name: 'Terminé' }));
     expect(onDone).toHaveBeenCalled();
   });
@@ -152,7 +170,7 @@ describe('QuestEditor', () => {
 
   it('le focus reste sur le champ quand le parent applique le nouveau titre', () => {
     const onEdit = vi.fn();
-    const props = { disabled: false, onEdit, onDone: vi.fn() };
+    const props = { onEdit, onDone: vi.fn() };
     const { rerender } = render(<QuestEditor quests={[q('q1', 1)]} {...props} />);
     const input = screen.getByRole('textbox', { name: 'Titre de la quête 1' });
     input.focus();
@@ -190,18 +208,27 @@ describe('QuestEditor', () => {
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
 
-  it('opération en cours (disabled) : boutons « + » focalisables mais inactifs (aria-disabled)', () => {
-    render(<QuestEditor quests={[q('q1', 1)]} disabled onEdit={vi.fn()} onDone={vi.fn()} />);
-    const addQuestBtn = screen.getByRole('button', { name: '+ Ajouter une quête' });
-    const addStepBtn = screen.getByRole('button', { name: 'Ajouter une sous-étape à la quête 1' });
-    for (const btn of [addQuestBtn, addStepBtn]) {
-      expect(btn).not.toHaveAttribute('disabled');
-      expect(btn).toHaveAttribute('aria-disabled', 'true');
-      btn.focus();
-      expect(btn).toHaveFocus();
-      fireEvent.click(btn);
+  it('boutons « + » et 🗑 jamais bloqués par une opération en cours (ni disabled ni aria-disabled)', () => {
+    setup([q('q1', 1), q('q2', 2, { steps: [{ id: 's1', quest_id: 'q2', sequence_order: 1, label: 'Un', is_completed: false }] })]);
+    const buttons = [
+      screen.getByRole('button', { name: '+ Ajouter une quête' }),
+      screen.getByRole('button', { name: 'Ajouter une sous-étape à la quête 1' }),
+      screen.getByRole('button', { name: 'Supprimer la quête « Quête q1 »' }),
+      screen.getByRole('button', { name: 'Supprimer la sous-étape « Un »' }),
+    ];
+    for (const btn of buttons) {
+      expect(btn).toBeEnabled();
+      expect(btn).not.toHaveAttribute('aria-disabled');
     }
-    expect(screen.queryByRole('textbox', { name: 'Nouvelle quête' })).toBeNull();
-    expect(screen.queryByRole('textbox', { name: 'Nouvelle sous-étape' })).toBeNull();
+  });
+
+  it('commit au blur puis clic sur « + Sous-étape » : le rename est émis et le brouillon s’ouvre', () => {
+    const { onEdit } = setup([q('q1', 1)]);
+    const input = screen.getByRole('textbox', { name: 'Titre de la quête 1' });
+    fireEvent.change(input, { target: { value: 'Poncer' } });
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter une sous-étape à la quête 1' }));
+    expect(onEdit).toHaveBeenCalledWith({ type: 'updateQuest', questId: 'q1', title: 'Poncer', details: '' });
+    expect(screen.getByRole('textbox', { name: 'Nouvelle sous-étape' })).toHaveFocus();
   });
 });

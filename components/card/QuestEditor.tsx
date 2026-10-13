@@ -3,7 +3,8 @@
 
 // Mode édition des quêtes (RG-19, issue #158). Présentationnel : émet des
 // QuestEditOp, CardInspector les confirme, les applique en optimiste et
-// appelle les Server Actions. Les coches n'existent pas ici.
+// appelle les Server Actions. Les coches restent visibles mais désactivées
+// (lecture seule de l'état coché, fiche edition-quetes.md, parcours 2).
 
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import {
@@ -21,7 +22,6 @@ import type { Quest } from '@/types';
 
 export interface QuestEditorProps {
   quests: Quest[];
-  disabled: boolean;
   onEdit: (op: QuestEditOp) => void;
   onDone: () => void;
   /** Focalise le titre de la première quête au montage (ouverture du mode édition au clavier). */
@@ -34,19 +34,24 @@ function nextTempId(): string {
   return `tmp-${tempSeq}`;
 }
 
+// text-base (16px) sous md : en dessous, Safari iOS zoome au focus du champ.
 const INPUT_CLASS =
-  'min-h-11 w-full rounded-md border border-surface-raised bg-void px-2 text-sm text-ink focus:border-primary focus:outline-none read-only:opacity-60';
+  'min-h-11 w-full rounded-md border border-surface-raised bg-void px-2 text-base md:text-sm text-ink focus:border-primary focus:outline-none read-only:opacity-60';
 const TEXTAREA_CLASS =
-  'mt-1 w-full rounded-md border border-surface-raised bg-void p-2 text-xs text-ink focus:border-primary focus:outline-none read-only:opacity-60';
+  'mt-1 w-full rounded-md border border-surface-raised bg-void p-2 text-base md:text-xs text-ink focus:border-primary focus:outline-none read-only:opacity-60';
 const ICON_BUTTON_CLASS =
   'flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted transition-colors hover:text-danger disabled:cursor-not-allowed disabled:opacity-40';
-// Les deux boutons « + » reçoivent le focus juste après une opération,
-// pendant que la transition est en cours (`disabled` vrai) : un vrai
-// attribut `disabled` rendrait `focus()` sans effet (focus perdu sur
-// <body>). L'indisponibilité transitoire passe donc par `aria-disabled` +
-// garde au clic ; `disabled` reste réservé aux cas durables (temp, 15 max).
+// Aucun bouton n'est bloqué pendant qu'une Server Action est en cours : un
+// commit au blur démarre la transition AVANT le clic qui a causé ce blur, et
+// un bouton désactivé sur `isPending` avalerait ce premier clic. Next
+// sérialise les Server Actions et `useOptimistic` compose les mises à jour ;
+// seules les conditions durables, calculées sur l'état optimiste, désactivent
+// (élément temporaire `tmp-`, 1 quête minimum, 15 maximum).
 const LINK_BUTTON_CLASS =
-  'flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-primary transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40';
+  'flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-primary transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-40';
+// Coche en lecture seule : mêmes tailles que les coches du mode normal de
+// CardInspector, centrée sur la hauteur (min-h-11) du champ voisin.
+const CHECK_WRAPPER_CLASS = 'flex min-h-11 flex-shrink-0 items-center';
 
 // Champ de saisie partagé (input ou textarea) : câblage aria, message
 // d'erreur `role="alert"`, clavier Entrée (valider) / Échap (annuler), blur
@@ -232,7 +237,7 @@ function TrashIcon() {
   );
 }
 
-export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst = false }: QuestEditorProps) {
+export function QuestEditor({ quests, onEdit, onDone, autoFocusFirst = false }: QuestEditorProps) {
   const [draftQuest, setDraftQuest] = useState(false);
   const [draftStepFor, setDraftStepFor] = useState<string | null>(null);
   // Bouton « + » à re-focaliser après la fermeture clavier d'un brouillon.
@@ -283,6 +288,16 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
           return (
             <li key={quest.id} className="rounded-md border border-surface-raised p-2">
               <div className="flex items-start gap-1">
+                <span className={CHECK_WRAPPER_CLASS}>
+                  <input
+                    type="checkbox"
+                    checked={quest.is_completed}
+                    disabled
+                    readOnly
+                    aria-label={`Quête ${n} terminée`}
+                    className="h-4 w-4 rounded border-surface-raised accent-primary"
+                  />
+                </span>
                 <CommitField
                   label={`Titre de la quête ${n}`}
                   initial={quest.title}
@@ -295,7 +310,7 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
                   type="button"
                   aria-label={`Supprimer la quête « ${quest.title} »`}
                   aria-describedby={atMin ? minHelpId : undefined}
-                  disabled={disabled || temp || atMin}
+                  disabled={temp || atMin}
                   onClick={() => emit({ type: 'deleteQuest', questId: quest.id })}
                   className={ICON_BUTTON_CLASS}
                 >
@@ -321,6 +336,16 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
                     const stepTemp = isTempId(step.id);
                     return (
                       <li key={step.id} className="flex items-start gap-1">
+                        <span className={CHECK_WRAPPER_CLASS}>
+                          <input
+                            type="checkbox"
+                            checked={step.is_completed}
+                            disabled
+                            readOnly
+                            aria-label={`Sous-étape ${stepIndex + 1} de la quête ${n} terminée`}
+                            className="h-3.5 w-3.5 rounded border-surface-raised accent-primary"
+                          />
+                        </span>
                         <CommitField
                           label={`Sous-étape ${stepIndex + 1} de la quête ${n}`}
                           initial={step.label}
@@ -331,7 +356,7 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
                         <button
                           type="button"
                           aria-label={`Supprimer la sous-étape « ${step.label} »`}
-                          disabled={disabled || stepTemp}
+                          disabled={stepTemp}
                           onClick={() => emit({ type: 'deleteStep', questId: quest.id, stepId: step.id })}
                           className={ICON_BUTTON_CLASS}
                         >
@@ -360,10 +385,7 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
                     ref={focusTrigger(`step:${quest.id}`)}
                     aria-label={`Ajouter une sous-étape à la quête ${n}`}
                     disabled={temp}
-                    aria-disabled={disabled || undefined}
-                    onClick={() => {
-                      if (!disabled) setDraftStepFor(quest.id);
-                    }}
+                    onClick={() => setDraftStepFor(quest.id)}
                     className={LINK_BUTTON_CLASS}
                   >
                     + Sous-étape
@@ -390,11 +412,8 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
           type="button"
           ref={focusTrigger('quest')}
           disabled={atMax}
-          aria-disabled={disabled || undefined}
           aria-describedby={atMax ? maxHelpId : undefined}
-          onClick={() => {
-            if (!disabled) setDraftQuest(true);
-          }}
+          onClick={() => setDraftQuest(true)}
           className={LINK_BUTTON_CLASS}
         >
           + Ajouter une quête
