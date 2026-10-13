@@ -3,7 +3,7 @@
 // RG-22 (issue #160) : badge « Assoupie · N j » et désaturation sur la grille et
 // dans Prochaines quêtes. Le calcul est fait côté serveur (dormantDaysById).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, within } from '@testing-library/react';
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn(), toggleQuestStep: vi.fn(), pauseCard: vi.fn() }));
@@ -13,6 +13,7 @@ vi.mock('./useCardImagePoll', () => ({
 
 import { ExpositionClient } from './ExpositionClient';
 import { ToastProvider } from '@/components/ui/ToastProvider';
+import { pauseCard } from '@/lib/actions';
 import type { Card, Quest, Material } from '@/types';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
@@ -62,6 +63,17 @@ describe('ExpositionClient — cartes assoupies (RG-22)', () => {
     renderExpo([makeCard('a', 'Alpha'), makeCard('b', 'Beta')], { a: 21 });
     const panel = screen.getByRole('region', { name: 'Prochaines quêtes' });
     expect(within(panel).getAllByText('Assoupie · 21 j')).toHaveLength(1);
+  });
+
+  it('« Remiser la carte » de l’inspecteur remise la carte et ferme l’inspecteur', async () => {
+    (pauseCard as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    renderExpo([makeCard('a', 'Alpha')], { a: 21 });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Alpha — Feu/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remiser la carte' }));
+
+    expect(pauseCard).toHaveBeenCalledWith('a');
+    expect(screen.queryByRole('button', { name: "Fermer l'inspecteur" })).not.toBeInTheDocument();
   });
 
   it('sans map (défaut) → aucune carte assoupie', () => {

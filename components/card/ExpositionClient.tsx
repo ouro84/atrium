@@ -174,6 +174,11 @@ export function ExpositionClient({
           onClose={() => setSelectedId(null)}
           onCompleted={finalQuests => setCompleted({ id: selectedCard.id, quests: finalQuests })}
           archivedNotice={archivedSnapshot !== null}
+          dormantDays={dormantDaysById[selectedCard.id]}
+          onRemiser={() => {
+            handleRemiser(selectedCard.id);
+            setSelectedId(null);
+          }}
         />
       )}
     </>

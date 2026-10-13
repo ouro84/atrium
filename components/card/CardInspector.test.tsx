@@ -1093,3 +1093,30 @@ describe('RG-20 — bouton « Générer le stade »', () => {
     consoleError.mockRestore();
   });
 });
+
+describe('RG-22 — carte assoupie (issue #160)', () => {
+  const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1' })];
+
+  it('encart et bouton « Remiser la carte » pour une carte assoupie', () => {
+    const onRemiser = vi.fn();
+    renderWithToast(
+      <CardInspector card={CARD} quests={quests} materials={[]} onClose={() => {}} dormantDays={21} onRemiser={onRemiser} />
+    );
+
+    expect(screen.getByText('Aucune activité depuis 21 jours. La remiser libère une place dans l’Exposition.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remiser la carte' }));
+    expect(onRemiser).toHaveBeenCalledTimes(1);
+  });
+
+  it('carte active (pas de dormantDays) → pas d’encart', () => {
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={() => {}} onRemiser={() => {}} />);
+    expect(screen.queryByRole('button', { name: 'Remiser la carte' })).not.toBeInTheDocument();
+  });
+
+  it('carte hors HAND → pas d’encart même avec dormantDays', () => {
+    renderWithToast(
+      <CardInspector card={{ ...CARD, status: 'DECK' }} quests={quests} materials={[]} onClose={() => {}} dormantDays={21} onRemiser={() => {}} />
+    );
+    expect(screen.queryByRole('button', { name: 'Remiser la carte' })).not.toBeInTheDocument();
+  });
+});
