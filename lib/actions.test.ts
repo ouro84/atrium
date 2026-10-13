@@ -52,7 +52,11 @@ describe('pickCard — RG-01 (max 5 HAND)', () => {
 
     expect(res).toEqual({});
     // update({ status: 'HAND' }) guardée par .eq('status','DECK')
-    expect(client._builder.update).toHaveBeenCalledWith({ status: 'HAND' }, { count: 'exact' });
+    // RG-22 : le passage DECK → HAND remet l'activité à maintenant, dans le même update.
+    expect(client._builder.update).toHaveBeenCalledWith(
+      { status: 'HAND', last_activity_at: expect.any(String) },
+      { count: 'exact' }
+    );
     expect(client._builder.eq).toHaveBeenCalledWith('status', 'DECK');
     expect(revalidatePath).toHaveBeenCalledWith('/reserve');
     expect(revalidatePath).toHaveBeenCalledWith('/exposition');
@@ -79,7 +83,11 @@ describe('pickCard — RG-01 (max 5 HAND)', () => {
     const res = await pickCard('card-1');
 
     expect(res).toEqual({});
-    expect(client._builder.update).toHaveBeenCalledWith({ status: 'HAND' }, { count: 'exact' });
+    // RG-22 : le passage DECK → HAND remet l'activité à maintenant, dans le même update.
+    expect(client._builder.update).toHaveBeenCalledWith(
+      { status: 'HAND', last_activity_at: expect.any(String) },
+      { count: 'exact' }
+    );
   });
 
   it('I-04 : erreur DB sur l’update → « Erreur base de données »', async () => {
@@ -760,5 +768,111 @@ describe('surface Server Actions (refactor #156)', () => {
       'updateQuest',
       'updateQuestStep',
     ]);
+  });
+});
+
+describe('RG-22 — last_activity_at (issue #160)', () => {
+  const touched = (client: MockSupabase) =>
+    expect(client._builder.update).toHaveBeenCalledWith({ last_activity_at: expect.any(String) });
+
+  it('toggleQuest : coche enregistrée → activité mise à jour', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: { card_id: 'card-1', cards: { status: 'HAND' }, quest_steps: [] }, error: null }, // garde
+        { error: null }, // update quest
+        { count: 5 }, // total
+        { count: 2 }, // done
+        { error: null }, // touch
+      ],
+    });
+    useSupabase(client);
+
+    expect(await toggleQuest('quest-1', 'card-1', true)).toEqual({});
+    touched(client);
+  });
+
+  it('toggleQuest : décoche aussi une activité', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: { card_id: 'card-1', cards: { status: 'HAND' }, quest_steps: [] }, error: null },
+        { error: null },
+        { count: 5 },
+        { count: 1 },
+        { error: null },
+      ],
+    });
+    useSupabase(client);
+
+    expect(await toggleQuest('quest-1', 'card-1', false)).toEqual({});
+    touched(client);
+  });
+
+  it('toggleQuest : échec de l’update → pas de touch', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: { card_id: 'card-1', cards: { status: 'HAND' }, quest_steps: [] }, error: null },
+        { error: { message: 'boom' } },
+      ],
+    });
+    useSupabase(client);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect((await toggleQuest('quest-1', 'card-1', true)).error).toBe('Erreur base de données');
+    expect(client._builder.update).not.toHaveBeenCalledWith({ last_activity_at: expect.any(String) });
+  });
+
+  it('toggleQuestStep : coche enregistrée → activité mise à jour', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: { quest_id: 'quest-1', quests: { card_id: 'card-1', cards: { status: 'HAND' } } }, error: null }, // garde
+        { error: null }, // update step
+        { data: [{ is_completed: true }, { is_completed: false }], error: null }, // steps
+        { error: null }, // update quest (sync)
+        { count: 3 }, // total
+        { count: 1 }, // done
+        { error: null }, // touch
+      ],
+    });
+    useSupabase(client);
+
+    expect(await toggleQuestStep('step-1', 'quest-1', 'card-1', true)).toEqual({});
+    touched(client);
+  });
+
+  it('regenerateCard : régénération réussie → activité mise à jour', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: { category: 'Bricolage', origin_title: 'Etagère', origin_rarity_override: null, origin_duration_hours: null, origin_comment: null }, error: null },
+        { count: 0 },
+        { data: { element: 'EARTH' }, error: null },
+        { error: null }, // touch
+      ],
+    });
+    useSupabase(client);
+    replaceCardContent.mockResolvedValue({ cardId: 'card-1' });
+
+    expect(await regenerateCard('card-1')).toEqual({});
+    touched(client);
+  });
+
+  it('regenerateCard : échec → pas de touch', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [
+        { data: { category: 'Bricolage', origin_title: 'Etagère', origin_rarity_override: null, origin_duration_hours: null, origin_comment: null }, error: null },
+        { count: 0 },
+        { data: { element: 'EARTH' }, error: null },
+      ],
+    });
+    useSupabase(client);
+    replaceCardContent.mockResolvedValue({ error: 'LLM indisponible', step: 'llm' });
+
+    expect((await regenerateCard('card-1')).error).toBe('LLM indisponible');
+    expect(client._builder.update).not.toHaveBeenCalledWith({ last_activity_at: expect.any(String) });
   });
 });

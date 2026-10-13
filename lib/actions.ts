@@ -11,7 +11,7 @@ import type { GenerateOptions } from '@/lib/llm-card';
 import type { CardRarity, CardType } from '@/types';
 import { resolveCardDesign, type CreatureFamily, type CreatureRegister } from '@/lib/creature-design';
 import { MAX_HAND } from '@/lib/hand';
-import { guardQuest, guardQuestStep, maybeArchiveCard, syncQuestCompletion } from '@/lib/quest-guards';
+import { guardQuest, guardQuestStep, maybeArchiveCard, syncQuestCompletion, touchCardActivity } from '@/lib/quest-guards';
 
 export async function pickCard(cardId: string): Promise<{ error?: string }> {
   const supabase = await createClient();
@@ -31,9 +31,12 @@ export async function pickCard(cardId: string): Promise<{ error?: string }> {
   // D3 (issue #156) : comme delete, un update qui ne matche aucune ligne
   // renvoie { error: null } — count exact obligatoire pour ne pas annoncer
   // un succès sur une carte qui n'était pas en Réserve.
+  // RG-22 : remise à maintenant dans le MÊME update que le statut. Une écriture
+  // séparée best-effort pourrait échouer et afficher assoupie une carte qu'on
+  // vient d'exposer après des mois en Réserve.
   const { error, count: updated } = await supabase
     .from('cards')
-    .update({ status: 'HAND' }, { count: 'exact' })
+    .update({ status: 'HAND', last_activity_at: new Date().toISOString() }, { count: 'exact' })
     .eq('id', cardId)
     .eq('status', 'DECK');
 
@@ -97,6 +100,7 @@ export async function toggleQuest(
   const archiveResult = await maybeArchiveCard(supabase, cardId);
   if (archiveResult.error) return archiveResult;
 
+  await touchCardActivity(supabase, cardId);
   revalidatePath('/exposition');
   return {};
 }
@@ -131,6 +135,7 @@ export async function toggleQuestStep(
   const archiveResult = await maybeArchiveCard(supabase, cardId);
   if (archiveResult.error) return archiveResult;
 
+  await touchCardActivity(supabase, cardId);
   revalidatePath('/exposition');
   return {};
 }
@@ -272,6 +277,9 @@ export async function regenerateCard(cardId: string): Promise<{ error?: string }
 
   if ('error' in result) return { error: result.error };
 
+  // Décision #160 : une régénération complète est une activité (RG-22) ;
+  // regenerateCardImage et generateMissingStage n'en sont pas.
+  await touchCardActivity(supabase, cardId);
   revalidatePath('/exposition');
   revalidatePath('/reserve');
   return {};
