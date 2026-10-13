@@ -688,3 +688,55 @@ describe('CardInspector — suppression (RG-06 assoupli, Panthéon)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Erreur base de données');
   });
 });
+
+describe('célébration de stade — hausse uniquement (RG-19)', () => {
+  it('décocher la 4e quête (Nv1 → Base) ne joue aucune célébration', () => {
+    vi.useFakeTimers();
+    const quests = Array.from({ length: 6 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i < 4 })
+    );
+    const { container } = renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Q1' })); });
+    expect(container.querySelector('[class*="celebrateStage"]')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('cocher la 4e quête (Base → Nv1) joue la célébration de stade', () => {
+    vi.useFakeTimers();
+    const quests = Array.from({ length: 6 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i < 3 })
+    );
+    const { container } = renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Q4' })); });
+    expect(container.querySelector('[class*="celebrateStage"]')).not.toBeNull();
+    vi.useRealTimers();
+  });
+});
+
+it('onCompleted reçoit les quêtes finales (toutes cochées) quand la coche finale est acceptée', async () => {
+  const onCompleted = vi.fn();
+  const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Seule', is_completed: false })];
+  renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} onCompleted={onCompleted} />);
+  await act(async () => {
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Seule' }));
+  });
+  expect(onCompleted).toHaveBeenCalledWith([expect.objectContaining({ id: 'q1', is_completed: true })]);
+});
+
+it('onCompleted reçoit les quêtes finales quand la dernière sous-étape est cochée', async () => {
+  const onCompleted = vi.fn();
+  const quests = [
+    quest({ id: 'q1', sequence_order: 1, title: 'Seule', steps: [step({ id: 's1', sequence_order: 1, label: 'Étape' })] }),
+  ];
+  renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} onCompleted={onCompleted} />);
+  await act(async () => {
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Étape' }));
+  });
+  expect(onCompleted).toHaveBeenCalledWith([
+    expect.objectContaining({
+      id: 'q1',
+      is_completed: true,
+      steps: [expect.objectContaining({ id: 's1', is_completed: true })],
+    }),
+  ]);
+});

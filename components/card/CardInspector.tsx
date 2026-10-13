@@ -5,6 +5,7 @@ import { useEffect, useOptimistic, useRef, useState, useTransition, type CSSProp
 import Link from 'next/link';
 import { CardBase, TYPE_COLORS, STAGE_LABELS } from '@/components/card/CardBase';
 import { CardFullscreen } from '@/components/card/CardFullscreen';
+import { isStageRise } from '@/lib/quest-edit';
 import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
 import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -17,8 +18,8 @@ interface CardInspectorProps {
   quests: Quest[];
   materials: Material[];
   onClose: () => void;
-  /** Appelé quand la coche qui complète la carte a été acceptée par le serveur (carte archivée). */
-  onCompleted?: () => void;
+  /** Appelé quand l'opération qui complète la carte a été acceptée par le serveur (carte archivée), avec les quêtes finales. */
+  onCompleted?: (finalQuests: Quest[]) => void;
   /** Carte archivée depuis l'Exposition pendant que l'inspecteur était ouvert. */
   archivedNotice?: boolean;
 }
@@ -122,8 +123,11 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
 
   useEffect(() => {
     if (prevStageRef.current !== stage) {
+      // RG-19 : une rétrogradation (suppression, décoche, sous-étape ajoutée)
+      // ne joue jamais de célébration — seule une montée en joue une.
+      const rose = isStageRise(prevStageRef.current, stage);
       prevStageRef.current = stage;
-      if (!suppressStagePulseRef.current) {
+      if (rose && !suppressStagePulseRef.current) {
         setCelebration('stage');
         const t = setTimeout(() => setCelebration(null), STAGE_CELEBRATION_MS);
         return () => clearTimeout(t);
@@ -142,11 +146,12 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
       setTimeout(() => setCelebration(null), COMPLETE_CELEBRATION_MS);
     }
 
+    const action: QuestOptimisticAction = { type: 'toggleQuest', questId, completed: willComplete };
     startTransition(async () => {
-      applyOptimisticToggle({ type: 'toggleQuest', questId, completed: willComplete });
+      applyOptimisticToggle(action);
       const result = await toggleQuest(questId, card.id, willComplete);
       if (result.error) setToggleError(result.error);
-      else if (isFinal) onCompleted?.();
+      else if (isFinal) onCompleted?.(applyQuestOptimisticAction(optimisticQuests, action));
     });
   }
 
@@ -169,11 +174,12 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
       }
     }
 
+    const action: QuestOptimisticAction = { type: 'toggleStep', stepId, questId, completed: willComplete };
     startTransition(async () => {
-      applyOptimisticToggle({ type: 'toggleStep', stepId, questId, completed: willComplete });
+      applyOptimisticToggle(action);
       const result = await toggleQuestStep(stepId, questId, card.id, willComplete);
       if (result.error) setToggleError(result.error);
-      else if (isFinal) onCompleted?.();
+      else if (isFinal) onCompleted?.(applyQuestOptimisticAction(optimisticQuests, action));
     });
   }
 
