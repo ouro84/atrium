@@ -33,6 +33,14 @@ import { generateAndStoreStage, scheduleMissingStages } from '@/lib/stage-backfi
 
 const DB_ERROR = 'Erreur base de données';
 
+// L'écriture principale a réussi mais un recalcul qui la suit (RG-07,
+// archivage) a échoué : on revalide quand même, sinon le retour arrière
+// optimiste réafficherait un élément pourtant supprimé/ajouté en base.
+function failAfterWrite(error: string): EditResult {
+  revalidatePath('/exposition');
+  return { error };
+}
+
 export async function addQuest(cardId: string, title: string): Promise<EditResult> {
   const v = validateQuestTitle(title);
   if ('error' in v) return { error: v.error };
@@ -129,7 +137,7 @@ export async function deleteQuest(questId: string, cardId: string): Promise<Edit
 
   // Supprimer la seule quête non cochée complète la carte (RG-19).
   const archive = await maybeArchiveCard(supabase, cardId);
-  if (archive.error) return { error: archive.error };
+  if (archive.error) return failAfterWrite(archive.error);
 
   await touchCardActivity(supabase, cardId);
   revalidatePath('/exposition');
@@ -170,7 +178,7 @@ export async function addQuestStep(questId: string, cardId: string, label: strin
   // Une sous-étape non cochée décoche une quête cochée (RG-19). Aucun
   // archivage possible : la quête ne peut que perdre sa coche.
   const sync = await syncQuestCompletion(supabase, questId);
-  if (sync.error) return sync;
+  if (sync.error) return failAfterWrite(sync.error);
 
   await touchCardActivity(supabase, cardId);
   revalidatePath('/exposition');
@@ -219,10 +227,10 @@ export async function deleteQuestStep(stepId: string, questId: string, cardId: s
   if (!count) return { error: 'Sous-étape introuvable' };
 
   const sync = await syncQuestCompletion(supabase, questId);
-  if (sync.error) return sync;
+  if (sync.error) return failAfterWrite(sync.error);
 
   const archive = await maybeArchiveCard(supabase, cardId);
-  if (archive.error) return { error: archive.error };
+  if (archive.error) return failAfterWrite(archive.error);
 
   await touchCardActivity(supabase, cardId);
   revalidatePath('/exposition');
@@ -244,7 +252,10 @@ export async function generateMissingStage(cardId: string, stage: MissingStage):
     .from('quests')
     .select('*', { count: 'exact', head: true })
     .eq('card_id', cardId);
-  if (countError || total === null) return { error: DB_ERROR };
+  if (countError || total === null) {
+    console.error('[generateMissingStage] count error:', countError);
+    return { error: DB_ERROR };
+  }
   if (!isStageReachable(stage, total)) return { error: "Ce stade n'est pas encore atteignable." };
 
   const result = await generateAndStoreStage(supabase, cardId, stage, { startedAt });

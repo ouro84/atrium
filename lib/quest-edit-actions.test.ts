@@ -3,7 +3,7 @@
 // sans la garde), bornes 1–15, longueurs, recalcul, archivage, activité.
 // RG-20 : déclenchement de la génération des stades devenus atteignables.
 
-import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { makeSupabase, type MockSupabase } from './__tests__/supabase-mock';
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }));
@@ -56,6 +56,7 @@ describe('garde HAND côté serveur (RG-19) — chaque action refuse DECK et ARC
     const refused = { data: { card_id: 'c1', cards: { status }, quest_steps: [] } };
     let client = use([refused]);
     expect(await updateQuest('q1', 'c1', 'T', '')).toEqual({ error: EDIT_MESSAGES.notInHand });
+    expect(client._builder.update).not.toHaveBeenCalled();
     client = use([refused]);
     expect(await deleteQuest('q1', 'c1')).toEqual({ error: EDIT_MESSAGES.notInHand });
     expect(client._builder.delete).not.toHaveBeenCalled();
@@ -65,9 +66,10 @@ describe('garde HAND côté serveur (RG-19) — chaque action refuse DECK et ARC
   });
   it.each(['DECK', 'ARCHIVED'])('updateQuestStep / deleteQuestStep sur carte %s → refus', async status => {
     const refused = { data: { quest_id: 'q1', quests: { card_id: 'c1', cards: { status } } } };
-    use([refused]);
+    let client = use([refused]);
     expect(await updateQuestStep('s1', 'q1', 'c1', 'L')).toEqual({ error: EDIT_MESSAGES.notInHand });
-    const client = use([refused]);
+    expect(client._builder.update).not.toHaveBeenCalled();
+    client = use([refused]);
     expect(await deleteQuestStep('s1', 'q1', 'c1')).toEqual({ error: EDIT_MESSAGES.notInHand });
     expect(client._builder.delete).not.toHaveBeenCalled();
   });
@@ -192,6 +194,34 @@ describe('deleteQuestStep', () => {
   });
 });
 
+describe('écriture réussie puis recalcul en échec → erreur ET revalidation (pas de retour arrière trompeur)', () => {
+  const DB_FAIL = { error: { message: 'boom' } };
+  let errorSpy: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => { errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {}); });
+  afterEach(() => errorSpy.mockRestore());
+
+  it('deleteQuest : archivage en échec', async () => {
+    use([QUEST_OK(), { count: 3 }, { error: null, count: 1 }, { count: 2 }, { count: 2 }, DB_FAIL]);
+    expect(await deleteQuest('q1', 'c1')).toEqual({ error: 'Erreur archivage automatique' });
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
+  });
+  it('addQuestStep : recalcul RG-07 en échec', async () => {
+    use([QUEST_OK(1), { data: [{ sequence_order: 1 }] }, { error: null }, DB_FAIL]);
+    expect(await addQuestStep('q1', 'c1', 'Vérifier')).toEqual({ error: 'Erreur base de données' });
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
+  });
+  it('deleteQuestStep : recalcul RG-07 en échec', async () => {
+    use([STEP_OK, { error: null, count: 1 }, DB_FAIL]);
+    expect(await deleteQuestStep('s1', 'q1', 'c1')).toEqual({ error: 'Erreur base de données' });
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
+  });
+  it('deleteQuestStep : archivage en échec', async () => {
+    use([STEP_OK, { error: null, count: 1 }, { data: [] }, { count: 1 }, { count: 1 }, DB_FAIL]);
+    expect(await deleteQuestStep('s1', 'q1', 'c1')).toEqual({ error: 'Erreur archivage automatique' });
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
+  });
+});
+
 describe('generateMissingStage (RG-20, bouton « Générer le stade »)', () => {
   it('stade atteignable → délègue à generateAndStoreStage', async () => {
     use([{ data: { status: 'HAND', name_nv1: 'A', name_nv2: null } }, { count: 10 }]);
@@ -208,6 +238,14 @@ describe('generateMissingStage (RG-20, bouton « Générer le stade »)', () => 
     const client = use([]);
     expect(await generateMissingStage('c1', 'base' as never)).toEqual({ error: 'Stade invalide' });
     expect(client.from).not.toHaveBeenCalled();
+  });
+  it('erreur du comptage des quêtes → « Erreur base de données », loggée', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    use([{ data: { status: 'HAND', name_nv1: null, name_nv2: null } }, { count: null, error: { message: 'boom' } }]);
+    expect(await generateMissingStage('c1', 'nv1')).toEqual({ error: 'Erreur base de données' });
+    expect(errorSpy).toHaveBeenCalledWith('[generateMissingStage] count error:', { message: 'boom' });
+    expect(generateAndStoreStage).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
   it('erreur de génération transmise', async () => {
     (generateAndStoreStage as Mock).mockResolvedValue({ error: 'Génération du stade indisponible — réessaie plus tard.' });
