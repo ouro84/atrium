@@ -3,20 +3,20 @@ import { cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 
 // Contexte vierge : le smoke se connecte lui-même (pas de storageState réutilisé).
 test.use({ storageState: { cookies: [], origins: [] } });
-// Isolation quota (issue #58) : force /api/generate sur SMOKE_TEST_MODEL au lieu
+// Isolation quota (issue #58) : force /api/generate sur SMOKE_TEST_CASCADE au lieu
 // de la cascade normale. Header ignoré côté serveur si SMOKE_TEST_TOKEN absent.
 test.use({ extraHTTPHeaders: { 'x-smoke-test-token': process.env.SMOKE_TEST_TOKEN ?? '' } });
 
 let userId: string;
 
-// Attente du reveal : le serveur peut faire 3 tentatives sur SMOKE_TEST_CASCADE
-// (3 × 45 s + 2 pauses de 5 s, lib/llm.ts), d'où 180 s. Si la génération
+// Attente du reveal : SMOKE_TEST_CASCADE a 2 modèles, chacun jusqu'à 45 s plus
+// un retry de 2 s + 45 s sur erreur transitoire (lib/llm.ts), d'où 200 s. Si la génération
 // échoue, l'Atelier réaffiche le formulaire avec un role=alert : on échoue
 // tout de suite avec son message au lieu d'attendre le timeout.
 async function skipReveal(page: Page) {
   const skip = page.getByRole('button', { name: 'Passer' });
   const error = page.locator('form [role="alert"]');
-  await expect(skip.or(error)).toBeVisible({ timeout: 180_000 });
+  await expect(skip.or(error)).toBeVisible({ timeout: 200_000 });
   if (await error.isVisible()) throw new Error(`Génération échouée : ${await error.innerText()}`);
   await skip.click();
 }

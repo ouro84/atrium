@@ -36,19 +36,17 @@ export const DEFAULT_CASCADE: readonly LlmModel[] = [...GEMINI_DEFAULT.map(gemin
 // Smoke prod (issue #58) : modèle isolé, pour ne pas consommer le quota du
 // premier maillon à chaque déploiement.
 export const SMOKE_TEST_MODEL: LlmModel = gemini('gemini-3.5-flash-lite');
-// Le smoke n'a pas de modèle de secours : un 503 « high demand » passager le
-// faisait rougir sans régression (2026-10-13). Trois tentatives sur le même
-// modèle l'absorbent ; un modèle retiré (404) échoue aux trois, donc le smoke
-// signale toujours une dépréciation.
-export const SMOKE_TEST_CASCADE: readonly LlmModel[] = [SMOKE_TEST_MODEL, SMOKE_TEST_MODEL, SMOKE_TEST_MODEL];
+// Le smoke vérifie la chaîne de bout en bout, pas un modèle précis : un seul
+// modèle le faisait rougir sans régression, gemini-3.5-flash-lite pouvant
+// rester saturé (503) plus de 10 min (2026-10-13). Le second maillon n'est pas
+// non plus la tête de la cascade normale. Un modèle retiré se détecte avec
+// `npm run check:gemini`.
+export const SMOKE_TEST_CASCADE: readonly LlmModel[] = [SMOKE_TEST_MODEL, gemini('gemini-2.5-flash-lite')];
 
 export const PROVIDER_TIMEOUT_MS: Record<LlmProvider, number> = { gemini: 45_000, glm: 120_000 };
 export const LLM_BUDGET_MS = 270_000;
 export const MIN_ATTEMPT_MS = 5_000;
 const RETRY_DELAY_MS = 2_000;
-// Pause avant de retenter un modèle qui vient de basculer (cascade où il se
-// répète, ex. SMOKE_TEST_CASCADE) : une surcharge ne se résorbe pas en 0 s.
-const SAME_MODEL_SWITCH_DELAY_MS = 5_000;
 
 const CALLS: Record<LlmProvider, ProviderCall> = { gemini: callGemini, glm: callGlm };
 
@@ -89,7 +87,7 @@ export async function runCascade<T>(
   };
 
   let lastError: unknown;
-  for (const [i, model] of models.entries()) {
+  for (const model of models) {
     if (deadline.remainingMs() < MIN_ATTEMPT_MS) break;
     try {
       return await attempt(model);
@@ -97,11 +95,6 @@ export async function runCascade<T>(
       lastError = err;
       if (isSwitchError(err)) {
         console.warn(`[llm] ${model.provider}:${model.id} indisponible (${(err as Error).message}) — modèle suivant`);
-        const next = models[i + 1];
-        const sameNext = next && next.provider === model.provider && next.id === model.id;
-        if (sameNext && deadline.remainingMs() >= SAME_MODEL_SWITCH_DELAY_MS + MIN_ATTEMPT_MS) {
-          await sleep(SAME_MODEL_SWITCH_DELAY_MS);
-        }
         continue;
       }
     }
