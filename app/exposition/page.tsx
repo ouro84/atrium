@@ -3,6 +3,12 @@ import { createClient } from '@/lib/supabase/server';
 import { ExpositionClient } from '@/components/card/ExpositionClient';
 import type { Card, Quest, QuestStep, Material } from '@/types';
 
+// Les Server Actions invoquées depuis cette page (generateMissingStage,
+// regenerateCardImage, regenerateCard, et l'after() RG-20 d'addQuest)
+// héritent de ce plafond : leurs échéances de 270 s (LLM) et 290 s (images)
+// le supposent, comme pour /api/generate (issues #150, #158).
+export const maxDuration = 300;
+
 type CardFull = Card & {
   quests: Quest[];
   materials: Material[];

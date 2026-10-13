@@ -16,6 +16,19 @@ export function ConfirmDialog({ open, title, description, confirmLabel, onConfir
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
 
+  // Rend le focus à l'élément actif à l'ouverture quand la modale se ferme
+  // (open → false ou démontage par le parent), s'il est toujours dans le DOM.
+  // Effet distinct, dépendant de `open` seul : un `onCancel` inline change
+  // d'identité à chaque rendu et ne doit pas re-capturer le focus (qui est
+  // alors dans la modale). Déclaré AVANT l'effet qui focalise « Annuler ».
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     cancelButtonRef.current?.focus();

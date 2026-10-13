@@ -143,4 +143,11 @@ describe('buildStagePrompt (#150, RG-20)', () => {
   it('interdit de répéter l’identité dans image_prompt', () => {
     expect(prompt).toMatch(/Ne répète pas l'identité/);
   });
+  it.each([null, '', '   '])('identité absente (%j) → aucune ligne d’identité, image_prompt décrit la créature entière', identity => {
+    const p = buildStagePrompt({ ...req, creatureIdentity: identity });
+    expect(p).not.toMatch(/identité invariante/);
+    expect(p).not.toMatch(/""/);
+    expect(p).not.toMatch(/Ne répète pas l'identité/);
+    expect(p).toMatch(/décrivant la créature à ce stade/);
+  });
 });

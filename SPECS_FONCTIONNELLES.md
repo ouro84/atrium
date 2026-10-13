@@ -1,6 +1,6 @@
 # 📑 Spécifications Fonctionnelles — Atrium
 
-> **Statut :** MVP v1 en production (<https://atrium-lime.vercel.app/>). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19 à RG-26 décrivent des features **spécifiées, pas encore implémentées** (voir « Nouvelles features »).
+> **Statut :** MVP v1 en production (<https://atrium-lime.vercel.app/>). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19 et RG-20 sont **implémentées** ([#158](https://github.com/ouro84/atrium/issues/158)) ; RG-21 à RG-26 décrivent des features **spécifiées, pas encore implémentées** (voir « Nouvelles features »).
 
 ---
 
@@ -142,8 +142,8 @@ Chaque feature a une fiche détaillée (parcours, textes, modèle de données, c
 Non retenues : liste d'achats / matériel interactif (le matériel reste informatif, US-02) ; notifications push (contredit `PRODUCT.md`).
 
 ### Édition
-* **RG-19 — Édition des quêtes :** En `HAND` uniquement (vérifié côté serveur), l'utilisateur ajoute, renomme et supprime quêtes et sous-étapes ; chaque opération est enregistrée immédiatement. Une carte compte entre **1 et 15 quêtes**. Le stade (RG-04) et l'état dérivé (RG-07) sont recalculés honnêtement, rétrogradation comprise ; si toutes les quêtes deviennent cochées, la carte est archivée (la confirmation l'annonce). Supprimer une quête est toujours confirmé. Pas de réordonnancement.
-* **RG-20 — Stades à la demande :** Sur une ancienne carte sans contenu Nv1/Nv2, quand une édition rend un stade atteignable (total de quêtes ≥ 4 ou ≥ 10), son nom, son lore et son illustration sont générés en arrière-plan en réutilisant `creature_identity` (RG-17). Best-effort : en cas d'échec, bouton « Générer le stade ». Pas de backfill global.
+* **RG-19 — Édition des quêtes** *(implémentée, #158)* **:** En `HAND` uniquement (vérifié côté serveur), l'utilisateur ajoute, renomme et supprime quêtes et sous-étapes ; chaque opération est enregistrée immédiatement. Une carte compte entre **1 et 15 quêtes**. Le stade (RG-04) et l'état dérivé (RG-07) sont recalculés honnêtement, rétrogradation comprise ; si toutes les quêtes deviennent cochées, la carte est archivée (la confirmation l'annonce). Supprimer une quête est toujours confirmé. Pas de réordonnancement.
+* **RG-20 — Stades à la demande** *(implémentée, #158)* **:** Sur une ancienne carte sans contenu Nv1/Nv2, quand un ajout de quête rend un stade atteignable (total de quêtes ≥ 4 ou ≥ 10), son nom, son lore et son illustration sont générés en arrière-plan avec la même identité de créature (RG-17) ; la génération est replanifiée à chaque ajout tant que le stade reste atteignable et absent. Best-effort : en cas d'échec, bouton « Générer le stade ». Pas de backfill global. **Identité = `image_prompt_base` en entier (décision #158)** : `creature_identity` n'étant stockée nulle part, le prompt de base complet tient lieu d'identité (vide sur les très anciennes cartes : le stade est alors décrit sans identité imposée).
 
 ### Pilotage
 * **RG-21 — Prochaines quêtes (à l'essai) :** Bandeau repliable en haut de `/exposition` : une ligne par carte `HAND` avec sa prochaine action (première sous-étape non cochée de la première quête non cochée, ou la quête elle-même), libellée par le titre du projet. Un tap coche (optimiste, Server Actions existantes) ; célébration seulement sur changement de stade ou archivage, sinon toast « Coché · Annuler ». Replié par défaut sur desktop, déplié sur mobile, état mémorisé en `localStorage`. Réévalué après 2 semaines d'usage.
@@ -181,7 +181,7 @@ Légende : les éléments marqués **(à venir — X)** sont spécifiés par une
 * **Origine (saisie Atelier, sert à la régénération) :** `origin_title`, `origin_rarity_override`, `origin_duration_hours`, `origin_comment`, `origin_creature_family`, `origin_creature_register`
 * `created_at` : TIMESTAMPTZ
 * `archived_at` : TIMESTAMPTZ — date d'archivage (tri du Panthéon)
-* `last_activity_at` : TIMESTAMPTZ NOT NULL, défaut `now()` — **(à venir — A/F, RG-22)**
+* `last_activity_at` : TIMESTAMPTZ NOT NULL, défaut `now()` — créée par [#158](https://github.com/ouro84/atrium/issues/158) (migration `20261013120000_cards_last_activity_at.sql`), mise à jour par l'édition des quêtes (RG-19) ; les coches et le passage `DECK` → `HAND` restent à brancher par F ([#160](https://github.com/ouro84/atrium/issues/160), RG-22)
 
 ### 2. Table `quests`
 * `id` : UUID (Primary Key)

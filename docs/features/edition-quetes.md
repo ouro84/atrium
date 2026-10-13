@@ -2,6 +2,7 @@
 
 > Cycle de refonte, issue [#149](https://github.com/ouro84/atrium/issues/149). Règles : **RG-19**, **RG-20** (`SPECS_FONCTIONNELLES.md`).
 > Ordre d'exécution : après [#156](https://github.com/ouro84/atrium/issues/156) et [#150](https://github.com/ouro84/atrium/issues/150).
+> **Implémentée par [#158](https://github.com/ouro84/atrium/issues/158).**
 
 ## Problème résolu
 
@@ -20,6 +21,8 @@ Les quêtes sont figées à la création. Quand le LLM a mal découpé le projet
 5. **« Terminé »** referme le mode édition.
 
 En mode normal (hors édition), chaque quête et chaque sous-étape porte un menu **« ⋯ »** qui accueille les actions ponctuelles des autres features : « Envoyer vers Dodojo » ([dodojo.md](dodojo.md)) et « Découper avec l'IA » ([decoupage-ia.md](decoupage-ia.md)).
+
+> **Livraison #158 :** le menu « ⋯ » n'est **pas** livré avec A. Il arrive avec la première feature qui l'utilise ([#162](https://github.com/ouro84/atrium/issues/162) ou [#151](https://github.com/ouro84/atrium/issues/151)) ; A ne porte que le bouton « Modifier ».
 
 Le mode édition n'existe pas en `DECK` (carte non ouvrable, RG-03) ni en `ARCHIVED` (inspecteur en lecture seule, RG-06).
 
@@ -44,8 +47,9 @@ Le mode édition n'existe pas en `DECK` (carte non ouvrable, RG-03) ni en `ARCHI
 
 Concerne les **anciennes cartes** générées sans contenu Nv1/Nv2 (projet de moins de 4 ou de 10 quêtes avant #150). Après #150, toute carte possède ses 3 stades : cette règle ne s'applique plus qu'au stock existant. **Pas de backfill global.**
 
-- **Déclencheur :** une édition fait franchir au **total** de quêtes le seuil d'un stade (4 → Nv1, 10 → Nv2) alors que `name_nv{n}` est nul. Le stade devient *atteignable* ; on n'attend pas qu'il soit *atteint*.
-- **Génération :** asynchrone via `after()` — nom, lore, `image_prompt_nv{n}` et illustration du stade. Le prompt réutilise la `creature_identity` de la carte (RG-17) et la famille/le registre résolus (RG-16, RG-18), pour que le stade reste la même créature.
+- **Déclencheur :** un ajout de quête alors que le **total** de quêtes rend un stade atteignable (≥ 4 → Nv1, ≥ 10 → Nv2) et que `name_nv{n}` est nul. Le stade est *atteignable* ; on n'attend pas qu'il soit *atteint*. La génération est planifiée à **chaque** ajout tant que ces conditions tiennent, pas seulement au franchissement du seuil : un ajout ultérieur relance automatiquement une génération échouée, et un doublon est sans effet (mise à jour gardée par `name_nv{n} IS NULL`).
+- **Génération :** asynchrone via `after()` — nom, lore, `image_prompt_nv{n}` et illustration du stade. Le prompt réutilise l'identité de la créature et la famille/le registre résolus (RG-16, RG-18), pour que le stade reste la même créature.
+- **Identité (décision #158) :** `creature_identity` (RG-17) n'est stockée nulle part (fusionnée dans les prompts, absente avant #142). L'identité transmise au LLM et préfixée au prompt du stade est donc **`image_prompt_base` en entier**. Les cartes très anciennes dont `image_prompt_base` est vide (défaut de colonne) n'ont pas d'identité : le LLM décrit alors la créature entière et ce prompt sert seul. La mise à jour de la carte est gardée par `name_nv{n} IS NULL` : une génération concurrente (`after()` et retry manuel) n'en écrase pas une autre.
 - **Best-effort, jamais bloquant** (même logique que RG-10) : l'édition est enregistrée quoi qu'il arrive. Tant que `name_nv{n}` est nul, l'onglet du stade affiche le nom et le lore du stade précédent et un bouton **« Générer le stade »** (retry manuel, même principe que RG-13).
 - Si le stade est atteint avant la fin de la génération, la célébration de montée de stade a lieu quand même, sur le visuel en attente.
 - Une suppression qui fait repasser le total sous un seuil **ne supprime pas** le contenu déjà généré : il redevient simplement inatteignable.
@@ -68,21 +72,21 @@ Concerne les **anciennes cartes** générées sans contenu Nv1/Nv2 (projet de mo
 
 ## Impact sur le modèle de données
 
-- Aucune nouvelle table ni colonne propre à A.
-- Dépend de `cards.last_activity_at` (RG-22, introduite par F) : si A est livrée avant F, A crée la colonne dans sa migration et F la consomme.
+- Aucune nouvelle table.
+- `cards.last_activity_at` (RG-22) : A étant livrée avant F, **A crée la colonne** (migration `20261013120000_cards_last_activity_at.sql`, `timestamptz not null default now()`, sans backfill) et la met à jour à chaque édition ; F (#160) la consomme et branche coches et `DECK → HAND`. La migration doit être appliquée avant le déploiement (`ADR.md`).
 - RLS existante (propriétaire) sur `quests` / `quest_steps` : suffisante pour insert, update et delete.
 
 ## Critères d'acceptation
 
-- [ ] Ajouter, renommer et supprimer une quête et une sous-étape depuis l'inspecteur d'une carte `HAND`.
-- [ ] Les Server Actions refusent toute édition sur une carte `DECK` ou `ARCHIVED` (test qui échoue sans la garde).
-- [ ] Bornes 1–15 quêtes et longueurs de champs validées côté serveur.
-- [ ] Chaque cas de recalcul de RG-19 couvert par un test unitaire (rétrogradation, décoche par ajout de sous-étape, passage en mode manuel, complétion par suppression, archivage).
-- [ ] Confirmations conformes au tableau des textes, y compris l'annonce explicite de l'archivage.
-- [ ] Montée de stade et archivage par édition jouent la célébration ; rétrogradation non.
-- [ ] RG-20 : une ancienne carte passée à 4 (ou 10) quêtes reçoit nom, lore et illustration du stade, avec la même `creature_identity` ; un échec laisse le bouton « Générer le stade ».
-- [ ] `last_activity_at` mis à jour à chaque opération.
-- [ ] Trois états UI (loading, error, empty) sur chaque action ; navigation clavier et lecteur d'écran dans le mode édition.
+- [x] Ajouter, renommer et supprimer une quête et une sous-étape depuis l'inspecteur d'une carte `HAND`.
+- [x] Les Server Actions refusent toute édition sur une carte `DECK` ou `ARCHIVED` (test qui échoue sans la garde).
+- [x] Bornes 1–15 quêtes et longueurs de champs validées côté serveur.
+- [x] Chaque cas de recalcul de RG-19 couvert par un test unitaire (rétrogradation, décoche par ajout de sous-étape, passage en mode manuel, complétion par suppression, archivage).
+- [x] Confirmations conformes au tableau des textes, y compris l'annonce explicite de l'archivage.
+- [x] Montée de stade et archivage par édition jouent la célébration ; rétrogradation non. *(inclut les décoches : aucune célébration quand le stade baisse)*
+- [x] RG-20 : une ancienne carte passée à 4 (ou 10) quêtes reçoit nom, lore et illustration du stade, avec la même identité (`image_prompt_base`, voir RG-20) ; un échec laisse le bouton « Générer le stade ».
+- [x] `last_activity_at` mis à jour à chaque opération. *(migration à appliquer avant déploiement, voir `ADR.md`)*
+- [x] Trois états UI (loading, error, empty) sur chaque action ; navigation clavier et lecteur d'écran dans le mode édition.
 
 ## Hors périmètre
 

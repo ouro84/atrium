@@ -13,13 +13,15 @@ import { MAX_HAND } from '@/lib/hand';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
 
-// Reflet local de l'archivage (RG-06) : toutes les quêtes et sous-étapes
-// cochées, statut ARCHIVED — l'inspecteur passe en lecture seule.
-function markArchived(card: CardFull): CardFull {
+// Reflet local de l'archivage (RG-06) : statut ARCHIVED et quêtes finales
+// toutes cochées — l'inspecteur passe en lecture seule. Les quêtes finales
+// viennent de l'inspecteur (issue #158) : une suppression peut avoir archivé
+// la carte, et le snapshot date d'avant cette suppression.
+function markArchived(card: CardFull, finalQuests: Quest[]): CardFull {
   return {
     ...card,
     status: 'ARCHIVED',
-    quests: card.quests.map(q => ({
+    quests: finalQuests.map(q => ({
       ...q,
       is_completed: true,
       steps: q.steps?.map(st => ({ ...st, is_completed: true })),
@@ -37,11 +39,12 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
   // d'un snapshot figé au moment du clic, qui faisait revenir la coche en
   // arrière une fois la Server Action résolue.
   const [snapshot, setSnapshot] = useState<CardFull | null>(null);
-  // Carte dont la dernière coche a été acceptée par le serveur. Le snapshot
-  // date d'AVANT cette coche : sans ce marqueur, useOptimistic retomberait
-  // dessus une fois l'action résolue et la dernière quête se décocherait à
-  // l'écran alors que la carte est bien archivée.
-  const [completedId, setCompletedId] = useState<string | null>(null);
+  // Carte dont la dernière coche ou édition a été acceptée par le serveur, avec
+  // ses quêtes finales. Le snapshot date d'AVANT cette opération : sans ce
+  // marqueur, useOptimistic retomberait dessus une fois l'action résolue et la
+  // dernière quête se décocherait à l'écran alors que la carte est bien
+  // archivée.
+  const [completed, setCompleted] = useState<{ id: string; quests: Quest[] } | null>(null);
   const [, startTransition] = useTransition();
   const { showToast } = useToast();
 
@@ -53,7 +56,7 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
     setSnapshot(null);
   }
   const archivedSnapshot =
-    !liveCard && snapshot && snapshot.id === completedId ? markArchived(snapshot) : null;
+    !liveCard && snapshot && completed && snapshot.id === completed.id ? markArchived(snapshot, completed.quests) : null;
   const selectedCard = selectedId ? (liveCard ?? archivedSnapshot ?? snapshot) : null;
 
   function handleRemiser(cardId: string) {
@@ -119,7 +122,7 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
           quests={selectedCard.quests}
           materials={selectedCard.materials}
           onClose={() => setSelectedId(null)}
-          onCompleted={() => setCompletedId(selectedCard.id)}
+          onCompleted={finalQuests => setCompleted({ id: selectedCard.id, quests: finalQuests })}
           archivedNotice={archivedSnapshot !== null}
         />
       )}

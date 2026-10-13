@@ -9,6 +9,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
+import { useState } from 'react';
 import { ConfirmDialog } from './ConfirmDialog';
 
 afterEach(() => cleanup());
@@ -80,5 +81,46 @@ describe('ConfirmDialog', () => {
     const backdrop = container.querySelector('[aria-hidden="true"]') as HTMLElement;
     await userEvent.click(backdrop);
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('fermeture → focus rendu à l’élément actif à l’ouverture (s’il est toujours dans le DOM)', () => {
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>Ouvrir</button>
+          {/* onCancel inline : nouvelle identité à chaque rendu, ne doit pas re-capturer le focus. */}
+          <ConfirmDialog open={open} title="T" description="D" confirmLabel="Supprimer" onConfirm={vi.fn()} onCancel={() => setOpen(false)} />
+        </>
+      );
+    }
+    render(<Harness />);
+    const trigger = screen.getByRole('button', { name: 'Ouvrir' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('démontage (rendu conditionnel par le parent) → focus rendu au déclencheur', () => {
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>Ouvrir</button>
+          {open && (
+            <ConfirmDialog open title="T" description="D" confirmLabel="Supprimer" onConfirm={vi.fn()} onCancel={() => setOpen(false)} />
+          )}
+        </>
+      );
+    }
+    render(<Harness />);
+    const trigger = screen.getByRole('button', { name: 'Ouvrir' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(trigger).toHaveFocus();
   });
 });

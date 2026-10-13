@@ -4,13 +4,14 @@
 import { createClient } from '@/lib/supabase/server';
 import { getUserOrError } from '@/lib/auth-user';
 import { revalidatePath } from 'next/cache';
-import { generateCardImage } from '@/lib/image-gen';
-import { uploadCardImage, type ImageStage } from '@/lib/image-storage';
+import type { ImageStage } from '@/lib/image-storage';
+import { renderAndStoreStageImage } from '@/lib/stage-image';
 import { replaceCardContent } from '@/lib/card-creation';
 import type { GenerateOptions } from '@/lib/llm-card';
 import type { CardRarity, CardType } from '@/types';
-import { resolveCreatureDesign, type CreatureFamily, type CreatureRegister } from '@/lib/creature-design';
+import { resolveCardDesign, type CreatureFamily, type CreatureRegister } from '@/lib/creature-design';
 import { MAX_HAND } from '@/lib/hand';
+import { guardQuest, guardQuestStep, maybeArchiveCard, syncQuestCompletion } from '@/lib/quest-guards';
 
 export async function pickCard(cardId: string): Promise<{ error?: string }> {
   const supabase = await createClient();
@@ -70,79 +71,6 @@ export async function pauseCard(cardId: string): Promise<{ error?: string }> {
   return {};
 }
 
-async function maybeArchiveCard(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  cardId: string
-): Promise<{ error?: string }> {
-  const { count: total } = await supabase
-    .from('quests')
-    .select('*', { count: 'exact', head: true })
-    .eq('card_id', cardId);
-
-  const { count: done } = await supabase
-    .from('quests')
-    .select('*', { count: 'exact', head: true })
-    .eq('card_id', cardId)
-    .eq('is_completed', true);
-
-  if (total !== null && done !== null && done >= total && total > 0) {
-    const { error: archiveError } = await supabase
-      .from('cards')
-      .update({ status: 'ARCHIVED', archived_at: new Date().toISOString() })
-      .eq('id', cardId);
-    if (archiveError) {
-      console.error('[maybeArchiveCard]', archiveError);
-      return { error: 'Erreur archivage automatique' };
-    }
-    revalidatePath('/pantheon');
-    revalidatePath('/reserve');
-  }
-  return {};
-}
-
-const NOT_IN_HAND = "Cette carte n'est plus dans l'Exposition.";
-
-// D1 (issue #156) : RG-03 (Réserve gelée) et RG-06 (Panthéon en lecture seule)
-// ne doivent pas reposer sur l'UI seule. La garde relit la quête avec le statut
-// de sa carte AVANT toute écriture, et refuse les ids incohérents (une requête
-// forgée pourrait annoncer une carte HAND pour une quête d'une autre carte).
-async function guardQuest(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  questId: string,
-  cardId: string
-): Promise<{ error?: string }> {
-  const { data, error } = await supabase
-    .from('quests')
-    .select('card_id, cards!inner(status), quest_steps(id)')
-    .eq('id', questId)
-    .single();
-  const row = data as { card_id: string; cards: { status: string }; quest_steps: unknown[] } | null;
-  if (error || !row || row.card_id !== cardId) return { error: 'Quête introuvable' };
-  if (row.cards.status !== 'HAND') return { error: NOT_IN_HAND };
-  // RG-07 : avec sous-étapes, is_completed est dérivé — jamais coché à la main.
-  if (row.quest_steps.length > 0) return { error: 'Cette quête se coche via ses sous-étapes.' };
-  return {};
-}
-
-async function guardQuestStep(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  stepId: string,
-  questId: string,
-  cardId: string
-): Promise<{ error?: string }> {
-  const { data, error } = await supabase
-    .from('quest_steps')
-    .select('quest_id, quests!inner(card_id, cards!inner(status))')
-    .eq('id', stepId)
-    .single();
-  const row = data as { quest_id: string; quests: { card_id: string; cards: { status: string } } } | null;
-  if (error || !row || row.quest_id !== questId || row.quests.card_id !== cardId) {
-    return { error: 'Sous-étape introuvable' };
-  }
-  if (row.quests.cards.status !== 'HAND') return { error: NOT_IN_HAND };
-  return {};
-}
-
 export async function toggleQuest(
   questId: string,
   cardId: string,
@@ -197,28 +125,8 @@ export async function toggleQuestStep(
     return { error: 'Erreur base de données' };
   }
 
-  const { data: steps, error: stepsError } = await supabase
-    .from('quest_steps')
-    .select('is_completed')
-    .eq('quest_id', questId);
-
-  if (stepsError) {
-    console.error('[toggleQuestStep] steps fetch error:', stepsError);
-    return { error: 'Erreur base de données' };
-  }
-
-  if (steps && steps.length > 0) {
-    const allCompleted = (steps as Array<{ is_completed: boolean }>).every(s => s.is_completed);
-    const { error: questError } = await supabase
-      .from('quests')
-      .update({ is_completed: allCompleted })
-      .eq('id', questId);
-
-    if (questError) {
-      console.error('[toggleQuestStep] quest update error:', questError);
-      return { error: 'Erreur base de données' };
-    }
-  }
+  const sync = await syncQuestCompletion(supabase, questId);
+  if (sync.error) return sync;
 
   const archiveResult = await maybeArchiveCard(supabase, cardId);
   if (archiveResult.error) return archiveResult;
@@ -249,35 +157,17 @@ export async function regenerateCardImage(
   const prompt = row[promptColumn];
   if (!prompt) return { error: 'Aucun prompt disponible pour ce stade' };
 
-  // Le design est re-dérivable : le hash est une fonction pure de
-  // (origin_title, type), et une surcharge éventuelle est persistée (#142).
-  // Les cartes créées avant l'issue #133 n'ont pas d'origin_title — on retombe
-  // alors sur le prompt stocké seul, avec un registre neutre plutôt que de
-  // refuser le retry.
-  const design = resolveCreatureDesign({
-    title: row.origin_title ?? '',
-    element: row.type as CardType,
-    familyOverride: (row.origin_creature_family as CreatureFamily | null) ?? null,
-    registerOverride: (row.origin_creature_register as CreatureRegister | null) ?? null,
+  const design = resolveCardDesign({
+    origin_title: row.origin_title,
+    type: row.type as CardType,
+    origin_creature_family: row.origin_creature_family as CreatureFamily | null,
+    origin_creature_register: row.origin_creature_register as CreatureRegister | null,
   });
 
-  const result = await generateCardImage(
-    prompt,
-    { stage, family: design.family, register: design.register },
-    { startedAt }
-  );
-  if (!result.ok) return { error: 'Génération image échouée — réessaie plus tard' };
-
-  const url = await uploadCardImage(supabase, cardId, stage, result.buffer, result.contentType);
-  if (!url) return { error: "Échec de sauvegarde de l'image" };
-
-  const { error: updateError } = await supabase
-    .from('cards')
-    .update({ [`image_url_${stage}`]: url })
-    .eq('id', cardId);
-
-  if (updateError) {
-    console.error('[regenerateCardImage]', updateError);
+  const rendered = await renderAndStoreStageImage(supabase, cardId, stage, prompt, design, startedAt);
+  if (!rendered.ok) {
+    if (rendered.reason === 'generation') return { error: 'Génération image échouée — réessaie plus tard' };
+    if (rendered.reason === 'upload') return { error: "Échec de sauvegarde de l'image" };
     return { error: 'Erreur base de données' };
   }
 
