@@ -804,7 +804,11 @@ describe('édition des quêtes (RG-19, issue #158)', () => {
     expect(screen.getByRole('button', { name: 'Modifier les quêtes' })).toHaveFocus();
   });
 
-  it('ajouter une quête appelle addQuest(cardId, titre) et l’affiche aussitôt', async () => {
+  it('ajouter une quête appelle addQuest(cardId, titre), l’affiche aussitôt et la retire si le serveur refuse', async () => {
+    let resolveAdd!: (r: { error?: string }) => void;
+    (addQuest as unknown as Mock).mockImplementation(
+      () => new Promise(resolve => { resolveAdd = resolve; })
+    );
     renderWithToast(<CardInspector card={CARD} quests={two()} materials={[]} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Modifier les quêtes' }));
     fireEvent.click(screen.getByRole('button', { name: '+ Ajouter une quête' }));
@@ -814,6 +818,124 @@ describe('édition des quêtes (RG-19, issue #158)', () => {
       fireEvent.keyDown(draft, { key: 'Enter' });
     });
     expect(addQuest).toHaveBeenCalledWith('card-1', 'Peindre');
+    // Affichage optimiste avant la réponse serveur.
+    expect(screen.getByDisplayValue('Peindre')).toBeInTheDocument();
+
+    await act(async () => {
+      resolveAdd({ error: 'Erreur base de données' });
+    });
+    // Fin de transition : retour à l'état serveur (rollback) + toast.
+    expect(screen.queryByDisplayValue('Peindre')).toBeNull();
+    expect(screen.getByText('Modification non enregistrée — réessaie.')).toBeInTheDocument();
+  });
+
+  it('Server Action qui rejette (réseau coupé) → toast générique, aucune exception', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    (addQuest as unknown as Mock).mockRejectedValue(new Error('Failed to fetch'));
+    renderWithToast(<CardInspector card={CARD} quests={two()} materials={[]} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier les quêtes' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Ajouter une quête' }));
+    const draft = screen.getByRole('textbox', { name: 'Nouvelle quête' });
+    fireEvent.change(draft, { target: { value: 'Peindre' } });
+    await act(async () => {
+      fireEvent.keyDown(draft, { key: 'Enter' });
+    });
+    expect(screen.getByText('Modification non enregistrée — réessaie.')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('Peindre')).toBeNull();
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it('focus : supprimer une sous-étape place le focus sur « + Sous-étape » de sa quête', async () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Première' }),
+      quest({
+        id: 'q2', sequence_order: 2, title: 'Avec étapes',
+        steps: [step({ id: 's1', quest_id: 'q2', sequence_order: 1, label: 'Un' }), step({ id: 's2', quest_id: 'q2', sequence_order: 2, label: 'Deux' })],
+      }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier les quêtes' }));
+    // Promesse différée : sous act, une Server Action déjà résolue termine la
+    // transition avant le commit de l'état optimiste — on observe donc l'état
+    // intermédiaire (sous-étape retirée) comme dans le navigateur.
+    let resolveDelete!: (r: { error?: string }) => void;
+    (deleteQuestStep as unknown as Mock).mockImplementation(
+      () => new Promise(resolve => { resolveDelete = resolve; })
+    );
+    const trash = screen.getByRole('button', { name: 'Supprimer la sous-étape « Un »' });
+    trash.focus();
+    await act(async () => {
+      fireEvent.click(trash);
+    });
+    expect(screen.queryByRole('button', { name: 'Supprimer la sous-étape « Un »' })).toBeNull();
+    const trigger = screen.getByRole('button', { name: 'Ajouter une sous-étape à la quête 2' });
+    expect(trigger).toHaveFocus();
+    await act(async () => {
+      resolveDelete({});
+    });
+    expect(trigger).toHaveFocus();
+  });
+
+  it('focus : suppression de quête confirmée → focus sur « + Ajouter une quête »', async () => {
+    renderWithToast(<CardInspector card={CARD} quests={two()} materials={[]} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier les quêtes' }));
+    let resolveDelete!: (r: { error?: string }) => void;
+    (deleteQuest as unknown as Mock).mockImplementation(
+      () => new Promise(resolve => { resolveDelete = resolve; })
+    );
+    const trash = screen.getByRole('button', { name: 'Supprimer la quête « Quête B »' });
+    trash.focus();
+    fireEvent.click(trash);
+    expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    });
+    expect(screen.queryByRole('button', { name: 'Supprimer la quête « Quête B »' })).toBeNull();
+    const trigger = screen.getByRole('button', { name: '+ Ajouter une quête' });
+    expect(trigger).toHaveFocus();
+    await act(async () => {
+      resolveDelete({});
+    });
+    expect(trigger).toHaveFocus();
+  });
+
+  it('focus : confirmation annulée → focus rendu au bouton 🗑', () => {
+    renderWithToast(<CardInspector card={CARD} quests={two()} materials={[]} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier les quêtes' }));
+    const trash = screen.getByRole('button', { name: 'Supprimer la quête « Quête B »' });
+    trash.focus();
+    fireEvent.click(trash);
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(trash).toHaveFocus();
+  });
+
+  it('suppression finale refusée : célébration annulée, une montée ultérieure est de nouveau célébrée', async () => {
+    vi.useFakeTimers();
+    (deleteQuest as unknown as Mock).mockResolvedValue({ error: 'Erreur base de données' });
+    const make = (done: number, total: number) =>
+      Array.from({ length: total }, (_, i) =>
+        quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i < done })
+      );
+    const ui = (done: number, total: number) => (
+      <ToastProvider>
+        <CardInspector card={CARD} quests={make(done, total)} materials={[]} onClose={vi.fn()} />
+      </ToastProvider>
+    );
+    const { container, rerender } = render(ui(4, 5));
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier les quêtes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer la quête « Q5 »' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Terminer le projet ?');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Supprimer et terminer' }));
+    });
+    expect(screen.getByText('Modification non enregistrée — réessaie.')).toBeInTheDocument();
+    expect(container.querySelector('[class*="celebrateComplete"]')).toBeNull();
+
+    rerender(ui(3, 6));
+    rerender(ui(4, 6));
+    expect(container.querySelector('[class*="celebrateStage"]')).not.toBeNull();
+    vi.useRealTimers();
   });
 
   it('supprimer une quête demande confirmation (texte de la fiche) puis appelle deleteQuest', async () => {
@@ -929,5 +1051,18 @@ describe('RG-20 — bouton « Générer le stade »', () => {
     });
     expect(screen.getByRole('alert')).toHaveTextContent('Génération du stade indisponible — réessaie plus tard.');
     expect(screen.getByRole('button', { name: 'Générer le stade (Nv. 1)' })).toBeInTheDocument();
+  });
+
+  it('Server Action qui rejette (timeout, réseau) → message role=alert, aucune exception', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    (generateMissingStage as unknown as Mock).mockRejectedValue(new Error('FUNCTION_INVOCATION_TIMEOUT'));
+    renderWithToast(<CardInspector card={{ ...CARD, name_nv1: null }} quests={four()} materials={[]} onClose={vi.fn()} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Générer le stade (Nv. 1)' }));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Génération du stade indisponible — réessaie plus tard.');
+    expect(screen.getByRole('button', { name: 'Générer le stade (Nv. 1)' })).not.toBeDisabled();
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });

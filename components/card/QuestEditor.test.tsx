@@ -189,4 +189,19 @@ describe('QuestEditor', () => {
     fireEvent.blur(input);
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
+
+  it('opération en cours (disabled) : boutons « + » focalisables mais inactifs (aria-disabled)', () => {
+    render(<QuestEditor quests={[q('q1', 1)]} disabled onEdit={vi.fn()} onDone={vi.fn()} />);
+    const addQuestBtn = screen.getByRole('button', { name: '+ Ajouter une quête' });
+    const addStepBtn = screen.getByRole('button', { name: 'Ajouter une sous-étape à la quête 1' });
+    for (const btn of [addQuestBtn, addStepBtn]) {
+      expect(btn).not.toHaveAttribute('disabled');
+      expect(btn).toHaveAttribute('aria-disabled', 'true');
+      btn.focus();
+      expect(btn).toHaveFocus();
+      fireEvent.click(btn);
+    }
+    expect(screen.queryByRole('textbox', { name: 'Nouvelle quête' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Nouvelle sous-étape' })).toBeNull();
+  });
 });

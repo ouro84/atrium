@@ -40,8 +40,13 @@ const TEXTAREA_CLASS =
   'mt-1 w-full rounded-md border border-surface-raised bg-void p-2 text-xs text-ink focus:border-primary focus:outline-none read-only:opacity-60';
 const ICON_BUTTON_CLASS =
   'flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted transition-colors hover:text-danger disabled:cursor-not-allowed disabled:opacity-40';
+// Les deux boutons « + » reçoivent le focus juste après une opération,
+// pendant que la transition est en cours (`disabled` vrai) : un vrai
+// attribut `disabled` rendrait `focus()` sans effet (focus perdu sur
+// <body>). L'indisponibilité transitoire passe donc par `aria-disabled` +
+// garde au clic ; `disabled` reste réservé aux cas durables (temp, 15 max).
 const LINK_BUTTON_CLASS =
-  'flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-primary transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-40';
+  'flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-primary transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40';
 
 // Champ de saisie partagé (input ou textarea) : câblage aria, message
 // d'erreur `role="alert"`, clavier Entrée (valider) / Échap (annuler), blur
@@ -232,11 +237,35 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
   const [draftStepFor, setDraftStepFor] = useState<string | null>(null);
   // Bouton « + » à re-focaliser après la fermeture clavier d'un brouillon.
   const focusKeyRef = useRef<string | null>(null);
+  // Suppression demandée (peut-être en attente de confirmation) : quand
+  // l'élément disparaît de `quests` (suppression appliquée, optimiste), le
+  // focus — sinon perdu sur <body> avec le 🗑 démonté — va au bouton « + »
+  // voisin. Tant que l'élément est là (dialogue ouvert, annulé), rien ne bouge.
+  const pendingDeleteRef = useRef<{ focusKey: string; questId: string; stepId?: string } | null>(null);
   const focusTrigger = (key: string) => (el: HTMLButtonElement | null) => {
-    if (el && focusKeyRef.current === key) {
+    if (!el) return;
+    if (focusKeyRef.current === key) {
       focusKeyRef.current = null;
       el.focus();
+      return;
     }
+    const pending = pendingDeleteRef.current;
+    if (!pending || pending.focusKey !== key) return;
+    const quest = quests.find(q => q.id === pending.questId);
+    const stillThere = quest !== undefined
+      && (pending.stepId === undefined || (quest.steps ?? []).some(s => s.id === pending.stepId));
+    if (!stillThere) {
+      pendingDeleteRef.current = null;
+      el.focus();
+    }
+  };
+  // Toute opération émise remplace une suppression en attente (annulée).
+  const emit = (op: QuestEditOp) => {
+    pendingDeleteRef.current =
+      op.type === 'deleteQuest' ? { focusKey: 'quest', questId: op.questId }
+      : op.type === 'deleteStep' ? { focusKey: `step:${op.questId}`, questId: op.questId, stepId: op.stepId }
+      : null;
+    onEdit(op);
   };
   const minHelpId = useId();
   const maxHelpId = useId();
@@ -260,14 +289,14 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
                   readOnly={temp}
                   autoFocus={autoFocusFirst && index === 0}
                   validate={validateQuestTitle}
-                  onCommit={title => onEdit({ type: 'updateQuest', questId: quest.id, title, details: quest.instruction_details })}
+                  onCommit={title => emit({ type: 'updateQuest', questId: quest.id, title, details: quest.instruction_details })}
                 />
                 <button
                   type="button"
                   aria-label={`Supprimer la quête « ${quest.title} »`}
                   aria-describedby={atMin ? minHelpId : undefined}
                   disabled={disabled || temp || atMin}
-                  onClick={() => onEdit({ type: 'deleteQuest', questId: quest.id })}
+                  onClick={() => emit({ type: 'deleteQuest', questId: quest.id })}
                   className={ICON_BUTTON_CLASS}
                 >
                   <TrashIcon />
@@ -282,7 +311,7 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
                   readOnly={temp}
                   multiline
                   validate={validateQuestDetails}
-                  onCommit={details => onEdit({ type: 'updateQuest', questId: quest.id, title: quest.title, details })}
+                  onCommit={details => emit({ type: 'updateQuest', questId: quest.id, title: quest.title, details })}
                 />
               </details>
 
@@ -297,13 +326,13 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
                           initial={step.label}
                           readOnly={stepTemp}
                           validate={validateStepLabel}
-                          onCommit={label => onEdit({ type: 'updateStep', questId: quest.id, stepId: step.id, label })}
+                          onCommit={label => emit({ type: 'updateStep', questId: quest.id, stepId: step.id, label })}
                         />
                         <button
                           type="button"
                           aria-label={`Supprimer la sous-étape « ${step.label} »`}
                           disabled={disabled || stepTemp}
-                          onClick={() => onEdit({ type: 'deleteStep', questId: quest.id, stepId: step.id })}
+                          onClick={() => emit({ type: 'deleteStep', questId: quest.id, stepId: step.id })}
                           className={ICON_BUTTON_CLASS}
                         >
                           <TrashIcon />
@@ -319,7 +348,7 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
                   <DraftInput
                     label="Nouvelle sous-étape"
                     validate={validateStepLabel}
-                    onSubmit={label => onEdit({ type: 'addStep', questId: quest.id, tempId: nextTempId(), label })}
+                    onSubmit={label => emit({ type: 'addStep', questId: quest.id, tempId: nextTempId(), label })}
                     onClose={restore => {
                       if (restore) focusKeyRef.current = `step:${quest.id}`;
                       setDraftStepFor(null);
@@ -330,8 +359,11 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
                     type="button"
                     ref={focusTrigger(`step:${quest.id}`)}
                     aria-label={`Ajouter une sous-étape à la quête ${n}`}
-                    disabled={disabled || temp}
-                    onClick={() => setDraftStepFor(quest.id)}
+                    disabled={temp}
+                    aria-disabled={disabled || undefined}
+                    onClick={() => {
+                      if (!disabled) setDraftStepFor(quest.id);
+                    }}
                     className={LINK_BUTTON_CLASS}
                   >
                     + Sous-étape
@@ -347,7 +379,7 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
         <DraftInput
           label="Nouvelle quête"
           validate={validateQuestTitle}
-          onSubmit={title => onEdit({ type: 'addQuest', tempId: nextTempId(), title })}
+          onSubmit={title => emit({ type: 'addQuest', tempId: nextTempId(), title })}
           onClose={restore => {
             if (restore) focusKeyRef.current = 'quest';
             setDraftQuest(false);
@@ -357,9 +389,12 @@ export function QuestEditor({ quests, disabled, onEdit, onDone, autoFocusFirst =
         <button
           type="button"
           ref={focusTrigger('quest')}
-          disabled={disabled || atMax}
+          disabled={atMax}
+          aria-disabled={disabled || undefined}
           aria-describedby={atMax ? maxHelpId : undefined}
-          onClick={() => setDraftQuest(true)}
+          onClick={() => {
+            if (!disabled) setDraftQuest(true);
+          }}
           className={LINK_BUTTON_CLASS}
         >
           + Ajouter une quête

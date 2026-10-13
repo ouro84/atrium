@@ -76,6 +76,11 @@ function callEditAction(cardId: string, op: QuestEditOp): Promise<EditResult> {
 // toute autre erreur serveur prend le message générique de la fiche.
 const SHOWN_AS_IS = new Set<string>([EDIT_MESSAGES.notInHand, EDIT_MESSAGES.maxQuests, EDIT_MESSAGES.minQuests]);
 
+// Même texte que STAGE_GENERATION_FAILED (lib/stage-backfill.ts, module
+// serveur non importable ici) : Server Action RG-20 qui rejette (réseau,
+// timeout Vercel pendant la génération).
+const STAGE_GENERATION_FAILED = 'Génération du stade indisponible — réessaie plus tard.';
+
 export function CardInspector({ card, quests, materials, onClose, onCompleted, archivedNotice }: CardInspectorProps) {
   const [isPending, startTransition] = useTransition();
   const [flipped, setFlipped] = useState(false);
@@ -187,16 +192,28 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
     wasEditingRef.current = isEditing;
   }, [isEditing]);
 
+  // Complétion finale (→ Panthéon) : célébration 'complete' immédiate, la
+  // mutation part en parallèle (issues #97/#98) ; le flag empêche l'effet de
+  // stade de l'écraser si un seuil est franchi au même moment.
+  function startCompleteCelebration() {
+    suppressStagePulseRef.current = true;
+    setCelebration('complete');
+    setTimeout(() => setCelebration(null), COMPLETE_CELEBRATION_MS);
+  }
+
+  // La complétion annoncée n'a pas eu lieu (refus serveur) : on retire la
+  // célébration et on rend la main à l'effet de stade.
+  function cancelCompleteCelebration() {
+    suppressStagePulseRef.current = false;
+    setCelebration(c => (c === 'complete' ? null : c));
+  }
+
   function handleToggleQuest(questId: string, currentState: boolean) {
     const willComplete = !currentState;
     const isFinal = willComplete && questsTotal > 0 && questsCompleted + 1 === questsTotal;
     setToggleError(null);
 
-    if (isFinal) {
-      suppressStagePulseRef.current = true;
-      setCelebration('complete');
-      setTimeout(() => setCelebration(null), COMPLETE_CELEBRATION_MS);
-    }
+    if (isFinal) startCompleteCelebration();
 
     const action: QuestOptimisticAction = { type: 'toggleQuest', questId, completed: willComplete };
     startTransition(async () => {
@@ -219,11 +236,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
       const willCompleteQuest = otherStepsCompleted && quest?.is_completed !== true;
       isFinal = willCompleteQuest && questsTotal > 0 && questsCompleted + 1 === questsTotal;
 
-      if (isFinal) {
-        suppressStagePulseRef.current = true;
-        setCelebration('complete');
-        setTimeout(() => setCelebration(null), COMPLETE_CELEBRATION_MS);
-      }
+      if (isFinal) startCompleteCelebration();
     }
 
     const action: QuestOptimisticAction = { type: 'toggleStep', stepId, questId, completed: willComplete };
@@ -238,16 +251,25 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   function runEdit(op: QuestEditOp) {
     const after = applyQuestEdit(optimisticQuests, op);
     const { completes } = editImpact(optimisticQuests, after);
-    if (completes) {
-      suppressStagePulseRef.current = true;
-      setCelebration('complete');
-      setTimeout(() => setCelebration(null), COMPLETE_CELEBRATION_MS);
-    }
+    if (completes) startCompleteCelebration();
     startTransition(async () => {
       applyOptimisticToggle({ type: 'edit', op });
-      const result = await callEditAction(card.id, op);
-      if (result.error) showToast(SHOWN_AS_IS.has(result.error) ? result.error : EDIT_MESSAGES.saveFailed);
-      else if (result.archived) onCompleted?.(after);
+      let result: EditResult;
+      try {
+        result = await callEditAction(card.id, op);
+      } catch (error) {
+        // Server Action qui rejette (réseau coupé, réponse inattendue) : sans
+        // ce catch, React 19 remonte l'erreur à l'error boundary. Le rollback
+        // optimiste se fait de lui-même à la fin de la transition.
+        console.error('[CardInspector] quest edit action failed', error);
+        result = { error: EDIT_MESSAGES.saveFailed };
+      }
+      if (result.error) {
+        if (completes) cancelCompleteCelebration();
+        showToast(SHOWN_AS_IS.has(result.error) ? result.error : EDIT_MESSAGES.saveFailed);
+      } else if (result.archived) {
+        onCompleted?.(after);
+      }
     });
   }
 
@@ -261,7 +283,15 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
     setGeneratingStage(s);
     setStageError(null);
     startStageTransition(async () => {
-      const result = await generateMissingStage(card.id, s);
+      let result: EditResult;
+      try {
+        result = await generateMissingStage(card.id, s);
+      } catch (error) {
+        // Rejet (réseau, timeout Vercel pendant la génération) : message
+        // affiché, bouton toujours disponible (RG-20, best-effort).
+        console.error('[CardInspector] generateMissingStage failed', error);
+        result = { error: STAGE_GENERATION_FAILED };
+      }
       if (result.error) setStageError(result.error);
       else showToast('Stade généré');
       setGeneratingStage(null);
