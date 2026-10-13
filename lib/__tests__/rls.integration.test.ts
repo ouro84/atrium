@@ -135,3 +135,110 @@ describe.skipIf(!RUN)('RLS categories (per-user, issue #88)', () => {
     expect(data).toEqual([]);
   });
 });
+
+describe.skipIf(!RUN)('RLS card_photos + bucket card-journal (RG-23, issue #161)', () => {
+  let userA: { id: string; client: SupabaseClient };
+  let userB: { id: string; client: SupabaseClient };
+  let cardId: string;
+  let path: string;
+
+  beforeAll(async () => {
+    userA = await makeUser(`photo-a-${Date.now()}@test.local`);
+    userB = await makeUser(`photo-b-${Date.now()}@test.local`);
+    const { data: card, error: cardError } = await userA.client
+      .from('cards')
+      .insert({
+        user_id: userA.id,
+        status: 'HAND',
+        type: 'METAL',
+        rarity: 'SR',
+        hp: 10,
+        image_prompt_base: 'a metal creature',
+        name_base: 'Carte photo de A',
+        lore_base: 'lore',
+        attack_1_name: 'Coup',
+        attack_1_dmg: 10,
+      })
+      .select()
+      .single();
+    if (cardError || !card) throw new Error(cardError?.message ?? 'card insert failed');
+    cardId = card.id;
+    path = `${userA.id}/${cardId}/photo-1.webp`;
+
+    const { error: uploadError } = await userA.client.storage
+      .from('card-journal')
+      .upload(path, new Blob([new Uint8Array([1, 2, 3])], { type: 'image/webp' }), { contentType: 'image/webp' });
+    if (uploadError) throw new Error(uploadError.message);
+
+    const { error: rowError } = await userA.client
+      .from('card_photos')
+      .insert({ card_id: cardId, user_id: userA.id, storage_path: path, width: 10, height: 10 });
+    if (rowError) throw new Error(rowError.message);
+  });
+
+  afterAll(async () => {
+    const a = admin();
+    const { data: objects } = await a.storage.from('card-journal').list(`${userA.id}/${cardId}`);
+    const paths = (objects ?? []).map(o => `${userA.id}/${cardId}/${o.name}`);
+    if (paths.length > 0) await a.storage.from('card-journal').remove(paths);
+    await a.from('cards').delete().eq('user_id', userA.id);
+    await a.auth.admin.deleteUser(userA.id);
+    await a.auth.admin.deleteUser(userB.id);
+  });
+
+  it('A lit sa photo via une URL signée', async () => {
+    const { data, error } = await userA.client.storage.from('card-journal').createSignedUrl(path, 60);
+    expect(error).toBeNull();
+    const res = await fetch(data!.signedUrl);
+    expect(res.status).toBe(200);
+  });
+
+  it("l'URL publique non signée ne sert pas la photo (bucket privé)", async () => {
+    const res = await fetch(`${URL}/storage/v1/object/public/card-journal/${path}`);
+    expect(res.ok).toBe(false);
+  });
+
+  it('B ne peut ni télécharger ni signer la photo de A', async () => {
+    const download = await userB.client.storage.from('card-journal').download(path);
+    expect(download.error).not.toBeNull();
+    const signed = await userB.client.storage.from('card-journal').createSignedUrl(path, 60);
+    expect(signed.data?.signedUrl).toBeUndefined();
+  });
+
+  it('B ne peut pas écrire dans le dossier de A', async () => {
+    const { error } = await userB.client.storage
+      .from('card-journal')
+      .upload(`${userA.id}/${cardId}/intrus.webp`, new Blob([new Uint8Array([9])], { type: 'image/webp' }), {
+        contentType: 'image/webp',
+      });
+    expect(error).not.toBeNull();
+  });
+
+  it('B ne lit pas les lignes card_photos de A', async () => {
+    const { data } = await userB.client.from('card_photos').select('*').eq('card_id', cardId);
+    expect(data).toEqual([]);
+  });
+
+  it('B ne peut pas rattacher une photo à la carte de A, même avec son propre user_id', async () => {
+    const { error } = await userB.client
+      .from('card_photos')
+      .insert({ card_id: cardId, user_id: userB.id, storage_path: `${userB.id}/${cardId}/x.webp` });
+    expect(error).not.toBeNull();
+  });
+
+  it('le trigger refuse la 13e photo (quota RG-23)', async () => {
+    // 1 ligne posée en beforeAll : on en ajoute 11 pour atteindre 12.
+    const rows = Array.from({ length: 11 }, (_, i) => ({
+      card_id: cardId,
+      user_id: userA.id,
+      storage_path: `${userA.id}/${cardId}/quota-${i}.webp`,
+    }));
+    const { error: fillError } = await userA.client.from('card_photos').insert(rows);
+    expect(fillError).toBeNull();
+
+    const { error } = await userA.client
+      .from('card_photos')
+      .insert({ card_id: cardId, user_id: userA.id, storage_path: `${userA.id}/${cardId}/quota-13.webp` });
+    expect(error?.message).toContain('card_photos_quota_exceeded');
+  });
+});
