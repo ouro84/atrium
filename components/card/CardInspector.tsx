@@ -11,6 +11,7 @@ import {
   type EditConfirmation, type EditResult, type MissingStage, type QuestEditOp,
 } from '@/lib/quest-edit';
 import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
+import { applyQuestToggle, type QuestToggle } from '@/lib/next-quests';
 import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard } from '@/lib/actions';
 import {
   addQuest, updateQuest, deleteQuest, addQuestStep, updateQuestStep, deleteQuestStep, generateMissingStage,
@@ -41,23 +42,11 @@ interface FlipStyle extends CSSProperties {
 const STAGE_CELEBRATION_MS = 1400;
 const COMPLETE_CELEBRATION_MS = 1600;
 
-type QuestOptimisticAction =
-  | { type: 'toggleQuest'; questId: string; completed: boolean }
-  | { type: 'toggleStep'; stepId: string; questId: string; completed: boolean }
-  | { type: 'edit'; op: QuestEditOp };
+type QuestOptimisticAction = QuestToggle | { type: 'edit'; op: QuestEditOp };
 
 function applyQuestOptimisticAction(state: Quest[], action: QuestOptimisticAction): Quest[] {
   if (action.type === 'edit') return applyQuestEdit(state, action.op);
-  if (action.type === 'toggleQuest') {
-    return state.map(q => (q.id === action.questId ? { ...q, is_completed: action.completed } : q));
-  }
-  return state.map(q => {
-    if (q.id !== action.questId) return q;
-    const steps = (q.steps ?? []).map(s =>
-      s.id === action.stepId ? { ...s, is_completed: action.completed } : s
-    );
-    return { ...q, steps, is_completed: steps.length > 0 ? steps.every(s => s.is_completed) : q.is_completed };
-  });
+  return applyQuestToggle(state, action);
 }
 
 // Aiguillage d'une opération d'édition (RG-19) vers sa Server Action.
