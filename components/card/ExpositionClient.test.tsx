@@ -8,15 +8,13 @@ import { render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/lib/exposition-actions', () => ({ remiserCardAction: vi.fn() }));
-vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn() }));
+vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn(), pauseCard: vi.fn() }));
 vi.mock('./useCardImagePoll', () => ({
   useCardImagePoll: () => ({ ready: true, card: null, skip: vi.fn() }),
 }));
 
 import { ExpositionClient } from './ExpositionClient';
-import { remiserCardAction } from '@/lib/exposition-actions';
-import { toggleQuest } from '@/lib/actions';
+import { toggleQuest, pauseCard } from '@/lib/actions';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material } from '@/types';
 
@@ -98,14 +96,25 @@ describe('ExpositionClient', () => {
     ).toBeInTheDocument();
   });
 
-  it('issue #102 : cliquer Remiser appelle remiserCardAction et affiche un toast de confirmation', async () => {
-    (remiserCardAction as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+  it('issue #102 : cliquer Remiser appelle pauseCard et affiche un toast de confirmation', async () => {
+    (pauseCard as ReturnType<typeof vi.fn>).mockResolvedValue({});
     renderWithToast(<ExpositionClient initialCards={[makeCard('c1', 'Alpha')]} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Remiser Alpha' }));
 
-    expect(remiserCardAction).toHaveBeenCalledWith('c1');
+    expect(pauseCard).toHaveBeenCalledWith('c1');
     expect(await screen.findByRole('status')).toHaveTextContent('Carte remisée en Réserve');
+  });
+
+  it('D2 (#156) : Remiser en échec → toast d’erreur, jamais le toast de succès', async () => {
+    (pauseCard as ReturnType<typeof vi.fn>).mockResolvedValue({ error: 'Carte introuvable ou déjà remisée.' });
+    renderWithToast(<ExpositionClient initialCards={[makeCard('c1', 'Alpha')]} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remiser Alpha' }));
+
+    const toast = await screen.findByRole('status');
+    expect(toast).toHaveTextContent('Carte introuvable ou déjà remisée.');
+    expect(toast).not.toHaveTextContent('Carte remisée en Réserve');
   });
 
   it('issue #110 : cocher une quête ne revient pas en arrière une fois la Server Action résolue', async () => {

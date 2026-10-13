@@ -31,8 +31,11 @@ export async function uploadCardImage(
     return null;
   }
 
+  // Chemin fixe par (carte, stade) + upsert : depuis que la régénération garde
+  // l'id de la carte (D5, issue #156), une nouvelle image écrase l'ancienne au
+  // même chemin. Sans version, navigateur et CDN resserviraient l'ancienne.
   const { data } = supabase.storage.from('card-art').getPublicUrl(path);
-  return data.publicUrl;
+  return `${data.publicUrl}?v=${Date.now()}`;
 }
 
 type ImageUrlUpdates = Partial<{

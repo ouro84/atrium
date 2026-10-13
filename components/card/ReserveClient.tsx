@@ -5,8 +5,8 @@ import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { PendingCardArt } from '@/components/card/PendingCardArt';
 import { getStage } from '@/lib/card-evolution';
-import { exposeCardAction } from '@/lib/reserve-actions';
-import { deleteCardAction } from '@/lib/card-actions';
+import { pickCard, deleteCard } from '@/lib/actions';
+import { MAX_HAND } from '@/lib/hand';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { VALID_RARITIES } from '@/lib/gemini';
@@ -82,8 +82,8 @@ export function ReserveClient({
 
   function handleExpose(cardId: string) {
     startTransition(async () => {
-      await exposeCardAction(cardId);
-      showToast('Carte exposée en Exposition');
+      const result = await pickCard(cardId);
+      showToast(result.error ?? 'Carte exposée en Exposition');
     });
   }
 
@@ -92,7 +92,7 @@ export function ReserveClient({
     const card = confirmingCard;
     setConfirmingCard(null);
     startTransition(async () => {
-      const result = await deleteCardAction(card.id);
+      const result = await deleteCard(card.id);
       if (result.error) showToast(result.error);
     });
   }
@@ -157,7 +157,7 @@ export function ReserveClient({
         <h1 className="font-display text-xl font-semibold text-ink">Réserve</h1>
         {expositionFull && (
           <p role="status" className="rounded-md bg-surface px-3 py-1.5 text-xs text-muted">
-            Exposition pleine (5/5) — libère un emplacement pour exposer
+            Exposition pleine ({MAX_HAND}/{MAX_HAND}) — libère un emplacement pour exposer
           </p>
         )}
       </div>

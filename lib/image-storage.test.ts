@@ -17,8 +17,11 @@ function makeSupabaseStorage(uploadError: unknown = null) {
   return { storage: { from } } as unknown as Parameters<typeof uploadCardImage>[0];
 }
 
+const NOW = 1700000000000;
+
 beforeEach(() => {
   generateCardImage.mockReset();
+  vi.spyOn(Date, 'now').mockReturnValue(NOW);
 });
 
 describe('generateAndStoreCardImages', () => {
@@ -35,9 +38,9 @@ describe('generateAndStoreCardImages', () => {
 
     expect(generateCardImage).toHaveBeenCalledTimes(3);
     expect(result).toEqual({
-      image_url_base: 'https://cdn.test/card-1/base.png',
-      image_url_nv1: 'https://cdn.test/card-1/nv1.png',
-      image_url_nv2: 'https://cdn.test/card-1/nv2.png',
+      image_url_base: `https://cdn.test/card-1/base.png?v=${NOW}`,
+      image_url_nv1: `https://cdn.test/card-1/nv1.png?v=${NOW}`,
+      image_url_nv2: `https://cdn.test/card-1/nv2.png?v=${NOW}`,
     });
   });
 
@@ -54,7 +57,7 @@ describe('generateAndStoreCardImages', () => {
 
     expect(generateCardImage).toHaveBeenCalledTimes(1);
     expect(generateCardImage).toHaveBeenCalledWith('prompt base', expect.objectContaining({ stage: 'base' }));
-    expect(result).toEqual({ image_url_base: 'https://cdn.test/card-1/base.png' });
+    expect(result).toEqual({ image_url_base: `https://cdn.test/card-1/base.png?v=${NOW}` });
   });
 
   it('échec upload sur un stade → les autres restent dans le retour', async () => {
@@ -76,8 +79,8 @@ describe('generateAndStoreCardImages', () => {
     );
 
     expect(result.image_url_base).toBeUndefined();
-    expect(result.image_url_nv1).toBe('https://cdn.test/card-1/nv1.png');
-    expect(result.image_url_nv2).toBe('https://cdn.test/card-1/nv2.png');
+    expect(result.image_url_nv1).toBe(`https://cdn.test/card-1/nv1.png?v=${NOW}`);
+    expect(result.image_url_nv2).toBe(`https://cdn.test/card-1/nv2.png?v=${NOW}`);
   });
 
   it('échec total (génération) → objet vide, pas d\'exception', async () => {
@@ -92,5 +95,13 @@ describe('generateAndStoreCardImages', () => {
     );
 
     expect(result).toEqual({});
+  });
+});
+
+describe('uploadCardImage — URL versionnée (D5, issue #156)', () => {
+  it('ajoute ?v=<horodatage> : une régénération qui garde le même chemin ne sert pas l’image en cache', async () => {
+    const url = await uploadCardImage(makeSupabaseStorage(), 'card-1', 'base', Buffer.from('x'), 'image/png');
+
+    expect(url).toBe(`https://cdn.test/card-1/base.png?v=${NOW}`);
   });
 });

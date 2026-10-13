@@ -8,6 +8,7 @@
 import mockCards from '@/scripts/dev-mock/mock-cards.json';
 import type { createClient } from '@/lib/supabase/server';
 import type { CardType, CardRarity } from '@/types';
+import { MAX_HAND } from '@/lib/hand';
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -33,7 +34,7 @@ export async function createMockCardRecord(
     .from('cards')
     .select('*', { count: 'exact', head: true })
     .eq('status', 'HAND');
-  const status: 'HAND' | 'DECK' = (handCount ?? 0) < 5 ? 'HAND' : 'DECK';
+  const status: 'HAND' | 'DECK' = (handCount ?? 0) < MAX_HAND ? 'HAND' : 'DECK';
 
   const { data: card, error: cardError } = await supabase
     .from('cards')

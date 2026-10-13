@@ -14,12 +14,11 @@ vi.mock('@/lib/actions', () => ({
   toggleQuestStep: vi.fn(),
   regenerateCardImage: vi.fn(),
   regenerateCard: vi.fn(),
+  deleteCard: vi.fn(),
 }));
-vi.mock('@/lib/card-actions', () => ({ deleteCardAction: vi.fn() }));
 
 import { CardInspector } from './CardInspector';
-import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard } from '@/lib/actions';
-import { deleteCardAction } from '@/lib/card-actions';
+import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard } from '@/lib/actions';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material, QuestStep } from '@/types';
 
@@ -54,7 +53,7 @@ beforeEach(() => {
   (toggleQuestStep as unknown as Mock).mockResolvedValue({});
   (regenerateCardImage as unknown as Mock).mockResolvedValue({});
   (regenerateCard as unknown as Mock).mockResolvedValue({});
-  (deleteCardAction as unknown as Mock).mockResolvedValue({});
+  (deleteCard as unknown as Mock).mockResolvedValue({});
 });
 afterEach(() => cleanup());
 
@@ -577,7 +576,36 @@ describe('CardInspector — bouton "Régénérer toute la carte" (issue #107)', 
     expect(screen.queryByRole('button', { name: 'Régénérer toute la carte' })).not.toBeInTheDocument();
   });
 
-  it('clic → appelle regenerateCard, toast succès puis onClose', async () => {
+  it('D6 (#156) : clic → confirmation explicite, rien n’est régénéré avant validation', async () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
+    renderWithToast(
+      <CardInspector card={{ ...CARD, origin_title: 'Etagère' }} quests={quests} materials={[]} onClose={vi.fn()} />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Régénérer toute la carte' }));
+
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Régénérer toute la carte ?');
+    expect(dialog).toHaveTextContent(
+      'Nom, lore, quêtes, matériel et illustrations seront remplacés. Tes modifications de quêtes seront perdues. Le journal photo est conservé.'
+    );
+    expect(regenerateCard).not.toHaveBeenCalled();
+  });
+
+  it('D6 (#156) : annuler la confirmation ne régénère rien', async () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
+    renderWithToast(
+      <CardInspector card={{ ...CARD, origin_title: 'Etagère' }} quests={quests} materials={[]} onClose={vi.fn()} />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Régénérer toute la carte' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(regenerateCard).not.toHaveBeenCalled();
+  });
+
+  it('confirmer → appelle regenerateCard, toast succès puis onClose', async () => {
     (regenerateCard as unknown as Mock).mockResolvedValue({});
     const onClose = vi.fn();
     const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
@@ -586,6 +614,7 @@ describe('CardInspector — bouton "Régénérer toute la carte" (issue #107)', 
     );
 
     await userEvent.click(screen.getByRole('button', { name: 'Régénérer toute la carte' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Régénérer' }));
 
     expect(regenerateCard).toHaveBeenCalledWith('card-1');
     expect(await screen.findByRole('status')).toHaveTextContent('Carte régénérée');
@@ -593,7 +622,7 @@ describe('CardInspector — bouton "Régénérer toute la carte" (issue #107)', 
   });
 
   it('échec → message d’erreur affiché, onClose pas appelé', async () => {
-    (regenerateCard as unknown as Mock).mockResolvedValue({ error: 'Erreur base de données (suppression)' });
+    (regenerateCard as unknown as Mock).mockResolvedValue({ error: 'Erreur base de données (carte)' });
     const onClose = vi.fn();
     const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
     renderWithToast(
@@ -601,8 +630,9 @@ describe('CardInspector — bouton "Régénérer toute la carte" (issue #107)', 
     );
 
     await userEvent.click(screen.getByRole('button', { name: 'Régénérer toute la carte' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Régénérer' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur base de données (suppression)');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur base de données (carte)');
     expect(onClose).not.toHaveBeenCalled();
   });
 });
@@ -624,16 +654,16 @@ describe('CardInspector — suppression (RG-06 assoupli, Panthéon)', () => {
     expect(screen.queryByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument();
   });
 
-  it('carte ARCHIVED → bouton Supprimer ouvre une confirmation, appelle deleteCardAction après confirmation', async () => {
+  it('carte ARCHIVED → bouton Supprimer ouvre une confirmation, appelle deleteCard après confirmation', async () => {
     const archived: Card = { ...CARD, status: 'ARCHIVED' };
     renderWithToast(<CardInspector card={archived} quests={[]} materials={[]} onClose={vi.fn()} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-    expect(deleteCardAction).not.toHaveBeenCalled();
+    expect(deleteCard).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement' }));
-    expect(deleteCardAction).toHaveBeenCalledWith('card-1');
+    expect(deleteCard).toHaveBeenCalledWith('card-1');
   });
 
   it('annuler la confirmation ne supprime rien', async () => {
@@ -644,11 +674,11 @@ describe('CardInspector — suppression (RG-06 assoupli, Panthéon)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(deleteCardAction).not.toHaveBeenCalled();
+    expect(deleteCard).not.toHaveBeenCalled();
   });
 
   it('échec de suppression → message d\'erreur affiché', async () => {
-    (deleteCardAction as unknown as Mock).mockResolvedValue({ error: 'Erreur base de données' });
+    (deleteCard as unknown as Mock).mockResolvedValue({ error: 'Erreur base de données' });
     const archived: Card = { ...CARD, status: 'ARCHIVED' };
     renderWithToast(<CardInspector card={archived} quests={[]} materials={[]} onClose={vi.fn()} />);
 

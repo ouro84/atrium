@@ -6,9 +6,10 @@ import Link from 'next/link';
 import { PendingCardArt } from '@/components/card/PendingCardArt';
 import { CardInspector } from '@/components/card/CardInspector';
 import { getStage } from '@/lib/card-evolution';
-import { remiserCardAction } from '@/lib/exposition-actions';
+import { pauseCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material } from '@/types';
+import { MAX_HAND } from '@/lib/hand';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
 
@@ -36,8 +37,8 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
 
   function handleRemiser(cardId: string) {
     startTransition(async () => {
-      await remiserCardAction(cardId);
-      showToast('Carte remisée en Réserve');
+      const result = await pauseCard(cardId);
+      showToast(result.error ?? 'Carte remisée en Réserve');
     });
   }
 
@@ -60,7 +61,7 @@ export function ExpositionClient({ initialCards }: { initialCards: CardFull[] })
         <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
           <div className="mb-8 flex items-center justify-between">
             <h1 className="font-display text-xl font-semibold text-ink">Exposition</h1>
-            <span className="font-mono text-xs text-muted">{initialCards.length}/5 cartes actives</span>
+            <span className="font-mono text-xs text-muted">{initialCards.length}/{MAX_HAND} cartes actives</span>
           </div>
 
           <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" role="list">

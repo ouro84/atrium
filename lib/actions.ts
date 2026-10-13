@@ -2,23 +2,15 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { getUserOrError } from '@/lib/auth-user';
 import { revalidatePath } from 'next/cache';
 import { generateCardImage } from '@/lib/image-gen';
 import { uploadCardImage, type ImageStage } from '@/lib/image-storage';
-import { createCardRecord } from '@/lib/card-creation';
+import { replaceCardContent } from '@/lib/card-creation';
 import type { GenerateOptions } from '@/lib/gemini';
 import type { CardRarity, CardType } from '@/types';
 import { resolveCreatureDesign, type CreatureFamily, type CreatureRegister } from '@/lib/creature-design';
-
-export async function getUserOrError(
-  supabase: Awaited<ReturnType<typeof createClient>>
-): Promise<{ error?: string }> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: 'Non authentifié' };
-  return {};
-}
+import { MAX_HAND } from '@/lib/hand';
 
 export async function pickCard(cardId: string): Promise<{ error?: string }> {
   const supabase = await createClient();
@@ -31,13 +23,16 @@ export async function pickCard(cardId: string): Promise<{ error?: string }> {
     .select('*', { count: 'exact', head: true })
     .eq('status', 'HAND');
 
-  if ((count ?? 0) >= 5) {
+  if ((count ?? 0) >= MAX_HAND) {
     return { error: "Exposition pleine — libère un emplacement avant d'exposer." };
   }
 
-  const { error } = await supabase
+  // D3 (issue #156) : comme delete, un update qui ne matche aucune ligne
+  // renvoie { error: null } — count exact obligatoire pour ne pas annoncer
+  // un succès sur une carte qui n'était pas en Réserve.
+  const { error, count: updated } = await supabase
     .from('cards')
-    .update({ status: 'HAND' })
+    .update({ status: 'HAND' }, { count: 'exact' })
     .eq('id', cardId)
     .eq('status', 'DECK');
 
@@ -45,6 +40,7 @@ export async function pickCard(cardId: string): Promise<{ error?: string }> {
     console.error('[pickCard]', error);
     return { error: 'Erreur base de données' };
   }
+  if (!updated) return { error: 'Carte introuvable ou déjà exposée.' };
 
   revalidatePath('/reserve');
   revalidatePath('/exposition');
@@ -57,9 +53,9 @@ export async function pauseCard(cardId: string): Promise<{ error?: string }> {
   const auth = await getUserOrError(supabase);
   if (auth.error) return { error: auth.error };
 
-  const { error } = await supabase
+  const { error, count: updated } = await supabase
     .from('cards')
-    .update({ status: 'DECK' })
+    .update({ status: 'DECK' }, { count: 'exact' })
     .eq('id', cardId)
     .eq('status', 'HAND');
 
@@ -67,6 +63,7 @@ export async function pauseCard(cardId: string): Promise<{ error?: string }> {
     console.error('[pauseCard]', error);
     return { error: 'Erreur base de données' };
   }
+  if (!updated) return { error: 'Carte introuvable ou déjà remisée.' };
 
   revalidatePath('/exposition');
   revalidatePath('/reserve');
@@ -103,6 +100,49 @@ async function maybeArchiveCard(
   return {};
 }
 
+const NOT_IN_HAND = "Cette carte n'est plus dans l'Exposition.";
+
+// D1 (issue #156) : RG-03 (Réserve gelée) et RG-06 (Panthéon en lecture seule)
+// ne doivent pas reposer sur l'UI seule. La garde relit la quête avec le statut
+// de sa carte AVANT toute écriture, et refuse les ids incohérents (une requête
+// forgée pourrait annoncer une carte HAND pour une quête d'une autre carte).
+async function guardQuest(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  questId: string,
+  cardId: string
+): Promise<{ error?: string }> {
+  const { data, error } = await supabase
+    .from('quests')
+    .select('card_id, cards!inner(status), quest_steps(id)')
+    .eq('id', questId)
+    .single();
+  const row = data as { card_id: string; cards: { status: string }; quest_steps: unknown[] } | null;
+  if (error || !row || row.card_id !== cardId) return { error: 'Quête introuvable' };
+  if (row.cards.status !== 'HAND') return { error: NOT_IN_HAND };
+  // RG-07 : avec sous-étapes, is_completed est dérivé — jamais coché à la main.
+  if (row.quest_steps.length > 0) return { error: 'Cette quête se coche via ses sous-étapes.' };
+  return {};
+}
+
+async function guardQuestStep(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  stepId: string,
+  questId: string,
+  cardId: string
+): Promise<{ error?: string }> {
+  const { data, error } = await supabase
+    .from('quest_steps')
+    .select('quest_id, quests!inner(card_id, cards!inner(status))')
+    .eq('id', stepId)
+    .single();
+  const row = data as { quest_id: string; quests: { card_id: string; cards: { status: string } } } | null;
+  if (error || !row || row.quest_id !== questId || row.quests.card_id !== cardId) {
+    return { error: 'Sous-étape introuvable' };
+  }
+  if (row.quests.cards.status !== 'HAND') return { error: NOT_IN_HAND };
+  return {};
+}
+
 export async function toggleQuest(
   questId: string,
   cardId: string,
@@ -112,6 +152,9 @@ export async function toggleQuest(
 
   const auth = await getUserOrError(supabase);
   if (auth.error) return { error: auth.error };
+
+  const guard = await guardQuest(supabase, questId, cardId);
+  if (guard.error) return guard;
 
   const { error } = await supabase
     .from('quests')
@@ -140,6 +183,9 @@ export async function toggleQuestStep(
 
   const auth = await getUserOrError(supabase);
   if (auth.error) return { error: auth.error };
+
+  const guard = await guardQuestStep(supabase, stepId, questId, cardId);
+  if (guard.error) return guard;
 
   const { error: stepError } = await supabase
     .from('quest_steps')
@@ -272,7 +318,7 @@ export async function regenerateCard(cardId: string): Promise<{ error?: string }
 
   const { data: cardRow, error: fetchError } = await supabase
     .from('cards')
-    .select('category, origin_title, origin_rarity_override, origin_duration_hours, origin_comment, origin_creature_family, origin_creature_register, user_id')
+    .select('category, origin_title, origin_rarity_override, origin_duration_hours, origin_comment, origin_creature_family, origin_creature_register')
     .eq('id', cardId)
     .single();
 
@@ -286,7 +332,6 @@ export async function regenerateCard(cardId: string): Promise<{ error?: string }
     origin_comment: string | null;
     origin_creature_family: CreatureFamily | null;
     origin_creature_register: CreatureRegister | null;
-    user_id: string;
   };
 
   if (!card.origin_title || !card.category) {
@@ -321,19 +366,6 @@ export async function regenerateCard(cardId: string): Promise<{ error?: string }
   }
   const element = (categoryRow as { element: CardType }).element;
 
-  // Cascade FK existante (quests/quest_steps/materials on delete cascade) :
-  // rien à nettoyer manuellement. Le bucket Storage card-art n'est pas purgé
-  // (même comportement que deleteCard existant, pas une régression).
-  const { error: deleteError, count: deleteCount } = await supabase
-    .from('cards')
-    .delete({ count: 'exact' })
-    .eq('id', cardId);
-
-  if (deleteError || !deleteCount) {
-    console.error('[regenerateCard] delete error:', deleteError);
-    return { error: 'Erreur base de données (suppression)' };
-  }
-
   const opts: GenerateOptions = {
     rarity: card.origin_rarity_override,
     durationHours: card.origin_duration_hours,
@@ -342,7 +374,9 @@ export async function regenerateCard(cardId: string): Promise<{ error?: string }
     creatureRegister: card.origin_creature_register,
   };
 
-  const result = await createCardRecord(supabase, card.user_id, card.origin_title, card.category, element, opts);
+  // D5 (issue #156) : même id, même statut — la carte ne quitte jamais
+  // l'Exposition (RG-06) et garde ce qui est rattaché à son id.
+  const result = await replaceCardContent(supabase, cardId, card.origin_title, card.category, element, opts);
 
   if ('error' in result) return { error: result.error };
 
