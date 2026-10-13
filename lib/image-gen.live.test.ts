@@ -3,10 +3,11 @@
 // aurait attrapé un contrat API erroné (contrat réel des fournisseurs,
 // forme exacte de la réponse Cloudflare) : les autres tests moquent `fetch`.
 //
-// Auto-skip si CLOUDFLARE_API_TOKEN est absent → inerte dans
+// Auto-skip si ni CLOUDFLARE_API_TOKEN ni POLLINATION_API_KEY → inerte dans
 // le job CI `test` (pas de clé) et en dev sans clé. À lancer AVANT un
 // déploiement quand on touche à la cascade d'images :
-//   CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... npm run check:image-gen
+//   npm run check:image-gen   (lit .env.local)
+//   IMAGE_PROVIDER=pollinations-klein npm run check:image-gen
 //
 // Volontairement PAS une gate PR : APIs gratuites externes non maîtrisées,
 // flaky par nature. La détection continue reste le smoke prod (`smoke.yml`) —
@@ -15,13 +16,13 @@
 import { describe, it, expect } from 'vitest';
 import { generateCardImage } from './image-gen';
 
-const RUN = !!process.env.CLOUDFLARE_API_TOKEN;
+const RUN = !!process.env.CLOUDFLARE_API_TOKEN || !!process.env.POLLINATION_API_KEY;
 
 describe.skipIf(!RUN)('generateCardImage — appel réel (check pré-déploiement)', () => {
   it(
     'génère une image via le fournisseur configuré (ou la cascade par défaut)',
     async () => {
-      const provider = process.env.IMAGE_PROVIDER ?? 'cascade par défaut (Cloudflare en tête)';
+      const provider = process.env.IMAGE_PROVIDER ?? 'cascade par défaut (Cloudflare klein en tête)';
       console.log(`[check:image-gen] fournisseur(s) testé(s) : ${provider}`);
 
       const result = await generateCardImage('a small red wooden birdhouse, side view', {
@@ -36,7 +37,7 @@ describe.skipIf(!RUN)('generateCardImage — appel réel (check pré-déploiemen
         expect(result.contentType).toMatch(/^image\//);
       }
     },
-    // Génération réelle : cold start HF possible, plusieurs providers en
+    // Génération réelle : plusieurs providers en
     // cascade. Marge large (prod Vercel = 300s).
     120_000
   );
