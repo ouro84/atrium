@@ -31,7 +31,7 @@ test('E-06 — Exposition pleine (RG-01) : exposer bloqué à 5 cartes', async (
 
   // Bandeau d'avertissement + bouton Exposer désactivé
   await expect(
-    page.getByText('Exposition pleine (5/5) — libère un emplacement pour exposer')
+    page.getByText('Exposition pleine — libère une place.')
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: "Exposition pleine — impossible d'exposer" })
