@@ -51,12 +51,19 @@ test('ajouter, renommer et supprimer une quête et une sous-étape (RG-19)', asy
   await Promise.all([serverAction(page), first.press('Enter')]);
   await expect(first).toHaveValue('Étape renommée');
 
-  // Ajouter puis supprimer une sous-étape
+  // Ajouter, renommer puis supprimer une sous-étape
   await page.getByRole('button', { name: 'Ajouter une sous-étape à la quête 1' }).click();
   const newStep = page.getByRole('textbox', { name: 'Nouvelle sous-étape' });
   await newStep.fill('Sous-étape e2e');
   await Promise.all([serverAction(page), newStep.press('Enter')]);
-  const deleteStep = page.getByRole('button', { name: 'Supprimer la sous-étape « Sous-étape e2e »' });
+  const stepField = page.getByRole('textbox', { name: 'Sous-étape 1 de la quête 1', exact: true });
+  // Sous-étape temporaire remplacée par la vraie : le libellé redevient éditable.
+  await expect(stepField).toHaveValue('Sous-étape e2e');
+  await expect(stepField).toBeEditable();
+  await stepField.fill('Sous-étape renommée');
+  await Promise.all([serverAction(page), stepField.press('Enter')]);
+  await expect(stepField).toHaveValue('Sous-étape renommée');
+  const deleteStep = page.getByRole('button', { name: 'Supprimer la sous-étape « Sous-étape renommée »' });
   await expect(deleteStep).toBeEnabled();
   await Promise.all([serverAction(page), deleteStep.click()]);
   await expect(deleteStep).toHaveCount(0);
@@ -77,6 +84,7 @@ test('ajouter, renommer et supprimer une quête et une sous-étape (RG-19)', asy
   await expect(page.getByRole('checkbox', { name: 'Étape 3', exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Étape 2', exact: true })).toHaveCount(0);
   await expect(page.getByText('Sous-étape e2e')).toHaveCount(0);
+  await expect(page.getByText('Sous-étape renommée')).toHaveCount(0);
 });
 
 test('la dernière quête ne peut pas être supprimée', async ({ page }) => {
