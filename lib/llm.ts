@@ -10,10 +10,10 @@ import {
   type LlmModel, type LlmProvider, type ProviderCall,
 } from '@/lib/llm-providers';
 import {
-  RESPONSE_SCHEMA, applyOverrides, validateGeneratedCard,
-  type GeneratedCard, type GenerateOptions,
+  RESPONSE_SCHEMA, STAGE_RESPONSE_SCHEMA, applyOverrides, validateGeneratedCard, validateGeneratedStage,
+  type GeneratedCard, type GeneratedStage, type GenerateOptions,
 } from '@/lib/llm-card';
-import { buildPrompt } from '@/lib/llm-prompt';
+import { buildPrompt, buildStagePrompt, type StageRequest } from '@/lib/llm-prompt';
 import type { CardRarity, CardType } from '@/types';
 import type { CreatureDesign } from '@/lib/creature-design';
 
@@ -120,6 +120,15 @@ export async function generateCard(
       d.card = applyOverrides(d.card, opts);
     }
     if (!validateGeneratedCard(data)) throw new LlmCallError('Réponse invalide (validation)', false);
+    return data;
+  }, run);
+}
+
+// Génère un seul stade (RG-20, réutilisé par #158). L'image_prompt renvoyé n'est
+// pas fusionné : l'appelant applique fuseCreatureIdentity comme createCardRecord.
+export async function generateStage(req: StageRequest, run?: GenerationRun): Promise<GeneratedStage> {
+  return runCascade(buildStagePrompt(req), STAGE_RESPONSE_SCHEMA, data => {
+    if (!validateGeneratedStage(data)) throw new LlmCallError('Stade invalide (validation)', false);
     return data;
   }, run);
 }

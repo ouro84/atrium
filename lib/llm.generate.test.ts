@@ -11,7 +11,7 @@ vi.mock('./llm-providers', async importOriginal => ({
   callGlm: (...a: unknown[]) => callGlm(...a),
 }));
 
-import { generateCard, resolveCascade, DEFAULT_CASCADE, SMOKE_TEST_MODEL } from './llm';
+import { generateCard, generateStage, resolveCascade, DEFAULT_CASCADE, SMOKE_TEST_MODEL } from './llm';
 import { LlmCallError } from './llm-providers';
 import { resolveCreatureDesign } from '@/lib/creature-design';
 
@@ -178,5 +178,26 @@ describe('generateCard — cascade', () => {
     const [, , schema] = callGemini.mock.calls[0];
     const cardProps = (schema as { properties: { card: { properties: Record<string, unknown> } } }).properties.card.properties;
     expect(cardProps).not.toHaveProperty('type');
+  });
+});
+
+describe('generateStage', () => {
+  const req = {
+    stage: 'nv1' as const, title: 't', category: 'c', element: 'FIRE' as const, design: DESIGN,
+    creatureIdentity: 'ember lizard', previous: { name: 'Braise', lore: 'Petit.' },
+  };
+  it('parcourt la même cascade et renvoie le stade validé', async () => {
+    callGemini.mockRejectedValueOnce(switchErr()).mockResolvedValueOnce(
+      JSON.stringify({ name: 'Brasier', lore: 'Plus grand.', image_prompt: 'bigger flames' })
+    );
+    await expect(generateStage(req)).resolves.toEqual({ name: 'Brasier', lore: 'Plus grand.', image_prompt: 'bigger flames' });
+    expect(modelsCalled()).toEqual(['gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+  });
+  it('stade incomplet → retry puis modèle suivant', async () => {
+    callGemini.mockResolvedValue(JSON.stringify({ name: 'x', lore: '', image_prompt: 'y' }));
+    callGlm.mockResolvedValue(JSON.stringify({ name: 'x', lore: 'ok', image_prompt: 'y' }));
+    const p = generateStage(req);
+    await vi.advanceTimersByTimeAsync(4 * 2_000);
+    await expect(p).resolves.toMatchObject({ lore: 'ok' });
   });
 });

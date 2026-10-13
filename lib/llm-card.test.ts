@@ -1,6 +1,6 @@
 // lib/llm-card.test.ts
 import { describe, it, expect } from 'vitest';
-import { validateGeneratedCard, applyOverrides, RESPONSE_SCHEMA, STAGE_FIELDS } from './llm-card';
+import { validateGeneratedCard, applyOverrides, RESPONSE_SCHEMA, STAGE_FIELDS, validateGeneratedStage, STAGE_RESPONSE_SCHEMA } from './llm-card';
 import type { CardRarity } from '@/types';
 
 type ValidShape = { card: Record<string, unknown>; quests: unknown; materials: unknown };
@@ -231,4 +231,13 @@ describe('3 stades obligatoires (#150)', () => {
     const quests = ((VALID as ValidShape).quests as unknown[]).slice(0, 3);
     expect(validateGeneratedCard({ ...(VALID as object), quests })).toBe(true);
   });
+});
+
+describe('validateGeneratedStage (#150, RG-20)', () => {
+  const ok = { name: 'Titan II', lore: 'Il grandit.', image_prompt: 'larger, glowing tail' };
+  it('accepte un stade complet', () => expect(validateGeneratedStage(ok)).toBe(true));
+  it.each(['name', 'lore', 'image_prompt'])('rejette un stade sans %s', f =>
+    expect(validateGeneratedStage({ ...ok, [f]: '' })).toBe(false));
+  it('le schéma requiert les 3 champs', () =>
+    expect(STAGE_RESPONSE_SCHEMA.required).toEqual(['name', 'lore', 'image_prompt']));
 });

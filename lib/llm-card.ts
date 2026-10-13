@@ -176,3 +176,19 @@ export const RESPONSE_SCHEMA = {
   },
   required: ['card', 'quests', 'materials'],
 };
+
+// Stade isolé (RG-20) : pour les anciennes cartes générées sans nv1/nv2,
+// #158 génère un stade à la demande en réutilisant creature_identity.
+export type GeneratedStage = { name: string; lore: string; image_prompt: string };
+
+export const STAGE_RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: { name: { type: 'string' }, lore: { type: 'string' }, image_prompt: { type: 'string' } },
+  required: ['name', 'lore', 'image_prompt'],
+};
+
+export function validateGeneratedStage(data: unknown): data is GeneratedStage {
+  if (!data || typeof data !== 'object') return false;
+  const d = data as Record<string, unknown>;
+  return isNonEmptyString(d.name) && isNonEmptyString(d.lore) && isNonEmptyString(d.image_prompt);
+}

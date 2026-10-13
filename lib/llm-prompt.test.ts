@@ -1,6 +1,6 @@
 // lib/llm-prompt.test.ts
 import { describe, it, expect } from 'vitest';
-import { buildPrompt } from './llm-prompt';
+import { buildPrompt, buildStagePrompt } from './llm-prompt';
 import { CREATURE_ARCHETYPES, resolveCreatureDesign } from '@/lib/creature-design';
 
 const DESIGN_XY = resolveCreatureDesign({ title: 'X', element: 'FIRE' });
@@ -122,5 +122,25 @@ describe('buildPrompt — 3 stades systématiques (#150)', () => {
 
   it('ne mentionne plus aucune règle d’omission par palier', () => {
     expect(prompt).not.toMatch(/omets/i);
+  });
+});
+
+describe('buildStagePrompt (#150, RG-20)', () => {
+  const req = {
+    stage: 'nv2' as const, title: 'Étagère', category: 'Bricolage', element: 'EARTH' as const,
+    design: DESIGN, creatureIdentity: 'stocky oak-bark badger with a moss crest',
+    previous: { name: 'Écorchêne', lore: 'Un blaireau d’écorce.' },
+  };
+  const prompt = buildStagePrompt(req);
+  it('cite l’identité de la créature et le stade précédent', () => {
+    expect(prompt).toContain(req.creatureIdentity);
+    expect(prompt).toContain('Écorchêne');
+  });
+  it('vise le bon stade et impose le français hors image_prompt', () => {
+    expect(prompt).toMatch(/Niveau 2/);
+    expect(prompt).toMatch(/FRANÇAIS/);
+  });
+  it('interdit de répéter l’identité dans image_prompt', () => {
+    expect(prompt).toMatch(/Ne répète pas l'identité/);
   });
 });

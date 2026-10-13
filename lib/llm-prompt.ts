@@ -80,3 +80,28 @@ Génère une fiche monstre complète :
   - Les 3 image_prompt_* sont TOUJOURS fournis.
 - au moins 1 matériel nécessaire${hintBlock}`;
 }
+
+export type StageRequest = {
+  stage: 'nv1' | 'nv2';
+  title: string;
+  category: string;
+  element: CardType;
+  design: CreatureDesign;
+  creatureIdentity: string;
+  previous: { name: string; lore: string };
+};
+
+const STAGE_LABELS_FR = { nv1: 'Niveau 1', nv2: 'Niveau 2' } as const;
+
+export function buildStagePrompt(req: StageRequest): string {
+  return `Tu complètes une fiche monstre d'un jeu de cartes à collectionner inspiré de Pokémon TCG Pocket.
+Le projet de l'utilisateur est : "${req.title}" dans la catégorie "${req.category}".
+La créature est de type **${ELEMENT_LABELS_FR[req.element]}**, famille **${FAMILY_LABELS_FR[req.design.family]}**, traitement **${REGISTER_LABELS_FR[req.design.register]}**.
+Son identité invariante (en anglais) : "${req.creatureIdentity}".
+Stade précédent : nom "${req.previous.name}", lore "${req.previous.lore}".
+
+Génère UNIQUEMENT le stade ${STAGE_LABELS_FR[req.stage]} (évolution du stade précédent) :
+- name : nom monstrisé, CRÉATIF et SPÉCIFIQUE au projet, en FRANÇAIS
+- lore : lore narratif en FRANÇAIS qui prolonge celui du stade précédent
+- image_prompt : UNE phrase courte EN ANGLAIS décrivant ce que ce stade AJOUTE à l'identité (taille, posture, ornements, intensité). Ne répète pas l'identité, ni la palette, ni le style de rendu, ni le cadrage : le code s'en charge.`;
+}
