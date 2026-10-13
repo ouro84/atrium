@@ -89,7 +89,6 @@ L'app tourne sur [http://localhost:3000](http://localhost:3000).
 | `npm run check:gemini` | Vérifie qu'un modèle Gemini free tier répond réellement (lit `.env.local`) |
 | `npm run check:glm` | Vérifie que GLM (z.ai) répond réellement (lit `.env.local`) |
 | `npm run check:image-gen` | Vérifie qu'un fournisseur d'images répond réellement (lit `.env.local`) |
-| `npm run check:image-gen` | Vérifie que la cascade de génération d'images répond réellement |
 | `npm run seed:mock-cards` | Seed des cartes fixtures (`GENERATE_MOCK_MODE`) |
 
 ## ✅ Tests & CI
