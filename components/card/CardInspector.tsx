@@ -12,6 +12,7 @@ import {
 } from '@/lib/quest-edit';
 import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
 import { applyQuestToggle, type QuestToggle } from '@/lib/next-quests';
+import { celebrationClass, COMPLETE_CELEBRATION_MS, STAGE_CELEBRATION_MS, type CelebrationKind } from '@/components/card/celebration';
 import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard } from '@/lib/actions';
 import {
   addQuest, updateQuest, deleteQuest, addQuestStep, updateQuestStep, deleteQuestStep, generateMissingStage,
@@ -36,11 +37,6 @@ interface FlipStyle extends CSSProperties {
   '--card-type-color'?: string;
 }
 
-// Durées de célébration (issue #44) — le timer ne fait plus que retirer la
-// classe d'animation CSS (issues #97/#98 : la mutation serveur part
-// immédiatement, elle n'attend plus la fin de la célébration).
-const STAGE_CELEBRATION_MS = 1400;
-const COMPLETE_CELEBRATION_MS = 1600;
 
 type QuestOptimisticAction = QuestToggle | { type: 'edit'; op: QuestEditOp };
 
@@ -74,7 +70,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   const [isPending, startTransition] = useTransition();
   const [flipped, setFlipped] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
-  const [celebration, setCelebration] = useState<'stage' | 'complete' | null>(null);
+  const [celebration, setCelebration] = useState<CelebrationKind | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [optimisticQuests, applyOptimisticToggle] = useOptimistic(quests, applyQuestOptimisticAction);
   const [imagePending, startImageTransition] = useTransition();
@@ -338,8 +334,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
               className={[
                 styles.flipScene,
                 'cursor-pointer',
-                celebration === 'stage' ? styles.celebrateStage : '',
-                celebration === 'complete' ? styles.celebrateComplete : '',
+                celebrationClass(celebration),
               ].filter(Boolean).join(' ')}
               onClick={() => setFullscreen(true)}
               aria-label={`Agrandir ${card.name_base}`}
