@@ -53,13 +53,14 @@ jobs:
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
       E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
       E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
       E2E_USER_B_EMAIL: ${{ secrets.E2E_USER_B_EMAIL }}
       E2E_USER_B_PASSWORD: ${{ secrets.E2E_USER_B_PASSWORD }}
       # Désactive la cascade d'images (issue #25) pendant les tests e2e : évite
       # une dépendance réseau réelle à 3 fournisseurs externes non maîtrisés
-      # (Cloudflare/HF/Pollinations) à chaque run CI. Best-effort côté texte
+      # (Cloudflare/Pollinations) à chaque run CI. Best-effort côté texte
       # inchangé (GEMINI_API_KEY reste réel ci-dessus).
       IMAGE_GEN_DISABLE: 'true'
 

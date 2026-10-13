@@ -1,7 +1,7 @@
 # Contexte projet — Atrium
 
 > Dernière mise à jour : 2026-10-13
-> Stack : Next.js (App Router) + TypeScript Strict + Supabase + Vercel + Tailwind CSS v4 + Gemini Flash
+> Stack : Next.js (App Router) + TypeScript Strict + Supabase + Vercel + Tailwind CSS v4 + Gemini Flash (GLM z.ai en secours)
 
 ---
 
@@ -79,9 +79,10 @@ Format : `type: description courte`
 - `.env.local` dans `.gitignore` — jamais commité
 - `.env.example` commité avec les noms de variables, sans valeurs
 - Variables requises : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GEMINI_API_KEY`
+- Cascade LLM (issue #150) : `GLM_API_KEY` (clé z.ai endpoint général, **jamais une clé de Coding Plan** ; absente → maillons GLM retirés avec un warn). `GEMINI_MODEL`/`GEMINI_MODELS`/`GLM_MODEL` optionnelles (voir `lib/CLAUDE.md`).
 - `SUPABASE_SECRET_KEY` : clé service (bypass RLS). **Serveur / tests e2e uniquement** (`e2e/helpers/admin.ts`) — jamais côté client.
-- Cascade images (issue #25) : `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `HUGGINGFACE_API_TOKEN` (requises pour les 2 premiers providers), `POLLINATION_API_KEY` (optionnelle, `sk_`/`pk_`, évite le throttling par IP mutualisée sur le fallback gratuit). `IMAGE_PROVIDER` force un seul fournisseur (debug), `IMAGE_GEN_DISABLE=true` coupe toute génération (utilisé en CI e2e).
-- Comptes e2e (jamais commités, en CI via GitHub Secrets) : `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, `E2E_USER_B_EMAIL`, `E2E_USER_B_PASSWORD` ; `E2E_BASE_URL` (défaut localhost, prod pour le smoke).
+- Cascade images (issues #25 puis #150) : `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `POLLINATION_API_KEY` (**requises** ; `sk_`/`pk_` — sans clé Pollinations répond 401 et ses maillons sont ignorés). `HUGGINGFACE_API_TOKEN` n'existe plus (Hugging Face retiré). `IMAGE_PROVIDER` force un seul fournisseur (debug) parmi `cloudflare-klein`, `pollinations-klein`, `pollinations-flux`, `cloudflare-schnell` ; `IMAGE_GEN_DISABLE=true` coupe toute génération (utilisé en CI e2e).
+- Comptes e2e (jamais commités, en CI via GitHub Secrets ; le job e2e a aussi `GEMINI_API_KEY` et `GLM_API_KEY`) : `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, `E2E_USER_B_EMAIL`, `E2E_USER_B_PASSWORD` ; `E2E_BASE_URL` (défaut localhost, prod pour le smoke).
 - `SUPABASE_ACCESS_TOKEN` pour le CLI Supabase (usage dev uniquement, jamais en CI)
 
 ---
@@ -114,7 +115,7 @@ Format : `type: description courte`
 
 **Clé service = tests uniquement, jamais côté client** — `SUPABASE_SECRET_KEY` bypasse RLS. Réservée au seed/cleanup e2e (`e2e/helpers/admin.ts`) et à l'admin. Jamais importée dans un composant ou une route exposée.
 
-**e2e : storageState pour l'auth, seed via clé service** — Le projet Playwright `setup` (`e2e/auth.setup.ts`) se connecte une fois et sauvegarde `e2e/.auth/user.json` (gitignoré). Les données de test sont seedées/nettoyées via la clé service, pas via l'UI. Le smoke prod (`@smoke`) est le seul à générer une vraie carte (Gemini réel) et nettoie en fin de run.
+**e2e : storageState pour l'auth, seed via clé service** — Le projet Playwright `setup` (`e2e/auth.setup.ts`) se connecte une fois et sauvegarde `e2e/.auth/user.json` (gitignoré). Les données de test sont seedées/nettoyées via la clé service, pas via l'UI. Le smoke prod (`@smoke`) est le seul à générer une vraie carte (LLM réel) et nettoie en fin de run.
 
 **Reset password = config Supabase obligatoire, sinon cassé silencieusement** — Le flow « mot de passe oublié » appelle `resetPasswordForEmail(email, { redirectTo: '…/auth/confirm?next=/reset-password' })`, et `app/auth/confirm/route.ts` attend les params `token_hash` + `type` pour appeler `verifyOtp`. Le template email **par défaut** de Supabase n'émet PAS `token_hash` (il pointe vers l'endpoint hébergé). Sans personnalisation, le lien de reset atterrit sur `/login` et la feature est cassée. Prérequis de déploiement : (1) personnaliser le template email « Reset Password » sur `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password` ; (2) ajouter `<site>/auth/confirm` à la liste blanche des Redirect URLs Supabase (prod + previews).
 

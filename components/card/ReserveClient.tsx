@@ -9,7 +9,7 @@ import { pickCard, deleteCard } from '@/lib/actions';
 import { MAX_HAND } from '@/lib/hand';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { VALID_RARITIES } from '@/lib/gemini';
+import { VALID_RARITIES } from '@/lib/rarity';
 import type { Card } from '@/types';
 
 type CardWithProgress = Card & { questsTotal: number; questsCompleted: number };

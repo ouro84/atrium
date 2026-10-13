@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { generateCardImage } from '@/lib/image-gen';
 import { uploadCardImage, type ImageStage } from '@/lib/image-storage';
 import { replaceCardContent } from '@/lib/card-creation';
-import type { GenerateOptions } from '@/lib/gemini';
+import type { GenerateOptions } from '@/lib/llm-card';
 import type { CardRarity, CardType } from '@/types';
 import { resolveCreatureDesign, type CreatureFamily, type CreatureRegister } from '@/lib/creature-design';
 import { MAX_HAND } from '@/lib/hand';
@@ -231,6 +231,7 @@ export async function regenerateCardImage(
   cardId: string,
   stage: ImageStage
 ): Promise<{ error?: string }> {
+  const startedAt = Date.now();
   const supabase = await createClient();
 
   const auth = await getUserOrError(supabase);
@@ -260,11 +261,11 @@ export async function regenerateCardImage(
     registerOverride: (row.origin_creature_register as CreatureRegister | null) ?? null,
   });
 
-  const result = await generateCardImage(prompt, {
-    stage,
-    family: design.family,
-    register: design.register,
-  });
+  const result = await generateCardImage(
+    prompt,
+    { stage, family: design.family, register: design.register },
+    { startedAt }
+  );
   if (!result.ok) return { error: 'Génération image échouée — réessaie plus tard' };
 
   const url = await uploadCardImage(supabase, cardId, stage, result.buffer, result.contentType);
@@ -311,6 +312,7 @@ export async function deleteCard(cardId: string): Promise<{ error?: string }> {
 }
 
 export async function regenerateCard(cardId: string): Promise<{ error?: string }> {
+  const startedAt = Date.now();
   const supabase = await createClient();
 
   const auth = await getUserOrError(supabase);
@@ -376,7 +378,7 @@ export async function regenerateCard(cardId: string): Promise<{ error?: string }
 
   // D5 (issue #156) : même id, même statut — la carte ne quitte jamais
   // l'Exposition (RG-06) et garde ce qui est rattaché à son id.
-  const result = await replaceCardContent(supabase, cardId, card.origin_title, card.category, element, opts);
+  const result = await replaceCardContent(supabase, cardId, card.origin_title, card.category, element, opts, { startedAt });
 
   if ('error' in result) return { error: result.error };
 

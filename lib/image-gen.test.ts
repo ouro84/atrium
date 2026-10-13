@@ -44,8 +44,6 @@ const CF_QUOTA_IN_BODY = jsonResponse(
   { success: false, errors: [{ code: 4006, message: 'daily free neuron limit exceeded' }] },
   200
 );
-const HF_OK = binaryResponse(new Uint8Array([1, 2, 3]), 200, 'image/jpeg');
-const HF_LOADING_503 = jsonResponse({ error: 'Model is loading, please retry' }, 503);
 const POLLINATIONS_OK = binaryResponse(new Uint8Array([9, 9, 9]), 200, 'image/jpeg');
 const POLLINATIONS_FAIL = binaryResponse(new Uint8Array([]), 500);
 
@@ -53,7 +51,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   process.env.CLOUDFLARE_ACCOUNT_ID = 'acc';
   process.env.CLOUDFLARE_API_TOKEN = 'cf-token';
-  process.env.HUGGINGFACE_API_TOKEN = 'hf-token';
+  process.env.POLLINATION_API_KEY = 'sk_test';
 });
 
 afterEach(() => {
@@ -62,13 +60,13 @@ afterEach(() => {
   fetchMock.mockReset();
   delete process.env.CLOUDFLARE_ACCOUNT_ID;
   delete process.env.CLOUDFLARE_API_TOKEN;
-  delete process.env.HUGGINGFACE_API_TOKEN;
+  delete process.env.POLLINATION_API_KEY;
   delete process.env.IMAGE_PROVIDER;
   delete process.env.IMAGE_GEN_DISABLE;
 });
 
 describe('generateCardImage — succès direct', () => {
-  it('Cloudflare répond → buffer retourné, HF/Pollinations jamais appelés', async () => {
+  it('Cloudflare répond → buffer retourné, Pollinations jamais appelé', async () => {
     fetchMock.mockResolvedValueOnce(CF_OK);
 
     const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
@@ -105,43 +103,31 @@ describe('generateCardImage — succès direct', () => {
 });
 
 describe('generateCardImage — bascule immédiate (quota/404/503)', () => {
-  it('Cloudflare HTTP 429 → bascule immédiate vers HF (pas de retry sur Cloudflare)', async () => {
-    fetchMock.mockResolvedValueOnce(CF_QUOTA_429).mockResolvedValueOnce(HF_OK);
+  it('Cloudflare HTTP 429 → bascule immédiate vers Pollinations klein (pas de retry sur Cloudflare)', async () => {
+    fetchMock.mockResolvedValueOnce(CF_QUOTA_429).mockResolvedValueOnce(POLLINATIONS_OK);
 
     const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
 
     expect(result.ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[1][0]).toContain('router.huggingface.co');
+    expect(fetchMock.mock.calls[1][0]).toContain('model=klein');
   });
 
   it('Cloudflare quota détecté dans le corps (HTTP 200, errors[]) → bascule quand même', async () => {
-    fetchMock.mockResolvedValueOnce(CF_QUOTA_IN_BODY).mockResolvedValueOnce(HF_OK);
+    fetchMock.mockResolvedValueOnce(CF_QUOTA_IN_BODY).mockResolvedValueOnce(POLLINATIONS_OK);
 
     const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
 
     expect(result.ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('Hugging Face 503 "model loading" → bascule immédiate vers Pollinations', async () => {
-    fetchMock
-      .mockResolvedValueOnce(CF_QUOTA_429) // Cloudflare hors course
-      .mockResolvedValueOnce(HF_LOADING_503)
-      .mockResolvedValueOnce(POLLINATIONS_OK);
-
-    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
-
-    expect(result.ok).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(fetchMock.mock.calls[2][0]).toContain('gen.pollinations.ai');
   });
 
   it('tous les providers épuisés → { ok: false }', async () => {
     fetchMock
       .mockResolvedValueOnce(CF_QUOTA_429)
-      .mockResolvedValueOnce(HF_LOADING_503)
-      .mockResolvedValueOnce(POLLINATIONS_FAIL);
+      .mockResolvedValueOnce(POLLINATIONS_FAIL)
+      .mockResolvedValueOnce(POLLINATIONS_FAIL)
+      .mockResolvedValueOnce(CF_QUOTA_429);
 
     const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
 
@@ -155,42 +141,17 @@ describe('generateCardImage — retry transitoire', () => {
     fetchMock
       .mockRejectedValueOnce(new Error('ECONNRESET'))
       .mockRejectedValueOnce(new Error('ECONNRESET'))
-      .mockResolvedValueOnce(HF_OK);
+      .mockResolvedValueOnce(POLLINATIONS_OK);
 
     const p = generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
     await vi.runAllTimersAsync();
     const result = await p;
 
     expect(result.ok).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(3); // CF x2 (retry) puis HF
+    expect(fetchMock).toHaveBeenCalledTimes(3); // CF x2 (retry) puis Pollinations klein
     expect(fetchMock.mock.calls[0][0]).toContain('api.cloudflare.com');
     expect(fetchMock.mock.calls[1][0]).toContain('api.cloudflare.com');
-    expect(fetchMock.mock.calls[2][0]).toContain('router.huggingface.co');
-  });
-});
-
-describe('generateCardImage — Pollinations, clé optionnelle', () => {
-  afterEach(() => {
-    delete process.env.POLLINATION_API_KEY;
-  });
-
-  it('POLLINATION_API_KEY absente → requête sans header Authorization', async () => {
-    process.env.IMAGE_PROVIDER = 'pollinations';
-    fetchMock.mockResolvedValueOnce(POLLINATIONS_OK);
-
-    await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
-
-    expect(fetchMock.mock.calls[0][1]).toBeUndefined();
-  });
-
-  it('POLLINATION_API_KEY présente → Authorization: Bearer <clé>', async () => {
-    process.env.IMAGE_PROVIDER = 'pollinations';
-    process.env.POLLINATION_API_KEY = 'sk_test123';
-    fetchMock.mockResolvedValueOnce(POLLINATIONS_OK);
-
-    await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
-
-    expect(fetchMock.mock.calls[0][1]).toEqual({ headers: { Authorization: 'Bearer sk_test123' } });
+    expect(fetchMock.mock.calls[2][0]).toContain('model=klein');
   });
 });
 
@@ -215,7 +176,7 @@ describe('generateCardImage — issue #<image-format> : format normalisé au rat
   });
 
   it('image déjà au bon ratio (Pollinations) → dimensions inchangées, pas de recadrage inutile', async () => {
-    process.env.IMAGE_PROVIDER = 'pollinations';
+    process.env.IMAGE_PROVIDER = 'pollinations-klein';
     const alreadyRightRatio = await sharp({
       create: { width: CARD_ART_WIDTH, height: CARD_ART_HEIGHT, channels: 3, background: { r: 1, g: 2, b: 3 } },
     })
@@ -287,14 +248,14 @@ describe('generateCardImage — issue #<image-format> : format normalisé au rat
 
 describe('generateCardImage — config', () => {
   it('IMAGE_PROVIDER force un seul fournisseur', async () => {
-    process.env.IMAGE_PROVIDER = 'huggingface';
-    fetchMock.mockResolvedValueOnce(HF_OK);
+    process.env.IMAGE_PROVIDER = 'pollinations-klein';
+    fetchMock.mockResolvedValueOnce(POLLINATIONS_OK);
 
     const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
 
     expect(result.ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toContain('router.huggingface.co');
+    expect(fetchMock.mock.calls[0][0]).toContain('gen.pollinations.ai');
   });
 
   it('IMAGE_GEN_DISABLE=true → court-circuit immédiat, aucun fetch', async () => {
@@ -304,6 +265,73 @@ describe('generateCardImage — config', () => {
 
     expect(result.ok).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+const urlOf = (i: number) => String(fetchMock.mock.calls[i]?.[0]);
+const CTX: StyleContext = { stage: 'base', register: 'mignon', family: 'animal-reel' };
+const never = () => new Promise<never>(() => {});
+
+describe('generateCardImage — cascade #150', () => {
+  it('ordre : CF klein → Pollinations klein → Pollinations flux → CF schnell', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ success: false, errors: [{ code: 1, message: 'quota exceeded' }] }, 429));
+    await generateCardImage('fox', CTX);
+    expect(fetchMock.mock.calls.map((_, i) => urlOf(i))).toEqual([
+      expect.stringContaining('@cf/black-forest-labs/flux-2-klein-4b'),
+      expect.stringContaining('model=klein'),
+      expect.stringContaining('model=flux'),
+      expect.stringContaining('@cf/black-forest-labs/flux-1-schnell'),
+    ]);
+  });
+
+  it('CF schnell : body JSON avec steps 4 (le modèle ignore width/height)', async () => {
+    process.env.IMAGE_PROVIDER = 'cloudflare-schnell';
+    fetchMock.mockResolvedValue(jsonResponse({ success: true, result: { image: Buffer.from('x').toString('base64') } }));
+    await generateCardImage('fox', CTX);
+    const init = fetchMock.mock.calls[0][1];
+    expect(JSON.parse(init.body)).toMatchObject({ steps: 4 });
+  });
+
+  it('POLLINATION_API_KEY absente → aucun fetch Pollinations, bascule', async () => {
+    delete process.env.POLLINATION_API_KEY;
+    fetchMock.mockResolvedValue(jsonResponse({ success: false, errors: [{ code: 1, message: 'quota' }] }, 429));
+    const res = await generateCardImage('fox', CTX);
+    expect(fetchMock.mock.calls.some((_, i) => urlOf(i).includes('pollinations'))).toBe(false);
+    expect(res).toMatchObject({ ok: false });
+  });
+
+  it('Pollinations envoie toujours le header Authorization Bearer', async () => {
+    process.env.IMAGE_PROVIDER = 'pollinations-flux';
+    fetchMock.mockResolvedValueOnce(POLLINATIONS_OK);
+    await generateCardImage('fox', CTX);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ headers: { Authorization: 'Bearer sk_test' } });
+  });
+
+  it('timeout de 45 s par appel → fournisseur suivant', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementationOnce(never).mockResolvedValueOnce(binaryResponse(new Uint8Array([1, 2, 3])));
+    const p = generateCardImage('fox', CTX);
+    await vi.advanceTimersByTimeAsync(45_000);
+    await expect(p).resolves.toMatchObject({ ok: true });
+    expect(urlOf(1)).toContain('model=klein');
+    vi.useRealTimers();
+  });
+
+  it('échéance de 290 s depuis startedAt : aucun appel si moins de 5 s restantes', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(300_000);
+    // Échéance à 14 000 + 290 000 = 304 000 : il reste 4 s, sous le seuil de 5 s.
+    const res = await generateCardImage('fox', CTX, { startedAt: 14_000 });
+    expect(res).toMatchObject({ ok: false });
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('IMAGE_PROVIDER inconnu (ex. ancien « huggingface ») → cascade par défaut', async () => {
+    process.env.IMAGE_PROVIDER = 'huggingface';
+    fetchMock.mockResolvedValue(jsonResponse({ success: true, result: { image: Buffer.from('x').toString('base64') } }));
+    await generateCardImage('fox', CTX);
+    expect(urlOf(0)).toContain('flux-2-klein-4b');
   });
 });
 

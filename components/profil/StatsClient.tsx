@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import type { CardStats } from '@/lib/stats';
 import { StatsChart } from './StatsChart';
+import { VALID_RARITIES } from '@/lib/rarity';
 
-const RARITY_ORDER = ['SR', 'SSR', 'UR', 'LR'] as const;
 type Tab = 'chiffres' | 'graphique';
 
 export function StatsClient({ stats }: { stats: CardStats }) {
@@ -48,7 +48,7 @@ export function StatsClient({ stats }: { stats: CardStats }) {
           </div>
 
           <ul className="flex flex-col gap-1">
-            {RARITY_ORDER.map(r => (
+            {VALID_RARITIES.map(r => (
               <li key={r} className="flex justify-between text-muted">
                 <span>{r}</span>
                 <span className="font-mono">{stats.byRarity[r]}</span>

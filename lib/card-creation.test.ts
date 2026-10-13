@@ -9,8 +9,8 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { makeSupabase } from './__tests__/supabase-mock';
 
-vi.mock('@/lib/gemini', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/gemini')>();
+vi.mock('@/lib/llm', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/llm')>();
   return { ...actual, generateCard: vi.fn() };
 });
 vi.mock('@/lib/image-storage', () => ({ generateAndStoreCardImages: vi.fn() }));
@@ -20,7 +20,7 @@ vi.mock('next/server', async (importOriginal) => {
 });
 
 import { createCardRecord, fuseCreatureIdentity, replaceCardContent } from './card-creation';
-import { generateCard } from '@/lib/gemini';
+import { generateCard } from '@/lib/llm';
 import { generateAndStoreCardImages } from '@/lib/image-storage';
 import { after } from 'next/server';
 import { resolveCreatureDesign } from '@/lib/creature-design';
@@ -36,10 +36,12 @@ const GENERATED = {
     hp: 40,
     name_base: 'Titan',
     lore_base: 'Lore',
-    name_nv1: null,
-    lore_nv1: null,
-    name_nv2: null,
-    lore_nv2: null,
+    name_nv1: 'Titan II',
+    lore_nv1: 'Lore 2',
+    image_prompt_nv1: 'larger',
+    name_nv2: 'Titan III',
+    lore_nv2: 'Lore 3',
+    image_prompt_nv2: 'huge',
     attack_1_name: 'Frappe',
     attack_1_dmg: 20,
     attack_2_name: null,
@@ -64,7 +66,7 @@ describe('createCardRecord', () => {
 
     const res = await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
 
-    expect(res).toEqual({ error: expect.stringContaining('Génération échouée'), step: 'llm' });
+    expect(res).toEqual({ error: expect.stringContaining('Génération indisponible'), step: 'llm' });
     expect(client.from).not.toHaveBeenCalled();
   });
 
@@ -240,7 +242,8 @@ describe('createCardRecord', () => {
     expect(client._builder.delete).toHaveBeenCalled();
   });
 
-  it('modelsOverride transmis à generateCard', async () => {
+  it('run transmis à generateCard', async () => {
+    const run = { models: [{ provider: 'gemini' as const, id: 'x' }], startedAt: 123 };
     const client = makeSupabase({
       responses: [
         { count: 0 },
@@ -250,10 +253,10 @@ describe('createCardRecord', () => {
       ],
     });
 
-    await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {}, ['gemini-3.1-flash-lite']);
+    await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {}, run);
 
     const design = resolveCreatureDesign({ title: 'Etagère', element: 'FIRE' });
-    expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', 'FIRE', design, {}, ['gemini-3.1-flash-lite']);
+    expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', 'FIRE', design, {}, run);
   });
 
   it('images générées avec succès (différé après la réponse) → update appelé', async () => {
@@ -278,8 +281,9 @@ describe('createCardRecord', () => {
     expect(generateAndStoreCardImages).toHaveBeenCalledWith(
       client,
       'card-1',
-      { base: 'stocky slate-grey creature, img', nv1: null, nv2: null },
-      { family: design.family, register: design.register }
+      { base: 'stocky slate-grey creature, img', nv1: 'stocky slate-grey creature, larger', nv2: 'stocky slate-grey creature, huge' },
+      { family: design.family, register: design.register },
+      { startedAt: undefined }
     );
     expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn/x.png' });
   });
@@ -327,7 +331,7 @@ describe('createCardRecord', () => {
       expect.objectContaining({
         image_prompt_base: 'stocky slate-grey creature, small and round',
         image_prompt_nv1: 'stocky slate-grey creature, towering, cracked plates glowing',
-        image_prompt_nv2: null,
+        image_prompt_nv2: 'stocky slate-grey creature, huge',
       })
     );
   });

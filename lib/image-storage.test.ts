@@ -44,6 +44,21 @@ describe('generateAndStoreCardImages', () => {
     });
   });
 
+  it('transmet { startedAt } en 3e argument à generateCardImage (échéance depuis le début de la requête)', async () => {
+    generateCardImage.mockResolvedValue({ ok: true, buffer: Buffer.from('x'), contentType: 'image/png' });
+    const supabase = makeSupabaseStorage();
+
+    await generateAndStoreCardImages(
+      supabase,
+      'card-1',
+      { base: 'prompt base', nv1: null, nv2: null },
+      { family: 'animal-reel', register: 'mignon' },
+      { startedAt: 42 }
+    );
+
+    expect(generateCardImage).toHaveBeenCalledWith('prompt base', expect.objectContaining({ stage: 'base' }), { startedAt: 42 });
+  });
+
   it('nv1/nv2 absents (carte < 4 quêtes) → seul base est généré', async () => {
     generateCardImage.mockResolvedValue({ ok: true, buffer: Buffer.from('x'), contentType: 'image/png' });
     const supabase = makeSupabaseStorage();
@@ -56,7 +71,7 @@ describe('generateAndStoreCardImages', () => {
     );
 
     expect(generateCardImage).toHaveBeenCalledTimes(1);
-    expect(generateCardImage).toHaveBeenCalledWith('prompt base', expect.objectContaining({ stage: 'base' }));
+    expect(generateCardImage).toHaveBeenCalledWith('prompt base', expect.objectContaining({ stage: 'base' }), {});
     expect(result).toEqual({ image_url_base: `https://cdn.test/card-1/base.png?v=${NOW}` });
   });
 

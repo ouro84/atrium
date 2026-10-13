@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { makeSupabase } from './__tests__/supabase-mock';
 import { createMockCardRecord } from './mock-generate';
 import mockCards from '../scripts/dev-mock/mock-cards.json';
+import { STAGE_FIELDS } from './llm-card';
 
 // Le fixture tiré au hasard (Math.random) détermine si une étape "insert
 // quest_steps" a lieu (certains fixtures ont des steps, d'autres non) — on
@@ -146,5 +147,14 @@ describe('createMockCardRecord', () => {
 
     expect(res).toEqual({ error: 'Mock : insert quêtes échoué' });
     expect(client.from).toHaveBeenCalledWith('cards');
+  });
+});
+
+describe('fixtures mock — 3 stades systématiques (#150)', () => {
+  it.each(mockCards.map(f => [f.card.rarity, f] as const))('la fixture %s porte ses 3 stades', (_r, fixture) => {
+    for (const field of STAGE_FIELDS) {
+      expect(typeof (fixture.card as Record<string, unknown>)[field]).toBe('string');
+      expect(((fixture.card as Record<string, unknown>)[field] as string).length).toBeGreaterThan(0);
+    }
   });
 });

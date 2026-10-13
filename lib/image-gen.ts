@@ -1,12 +1,13 @@
 // lib/image-gen.ts
-// Cascade de providers gratuits d'images (issue #25). Même philosophie que
-// lib/gemini.ts (bascule immédiate sur quota/404/503, 1 retry/2s sur erreur
-// transitoire, sinon bascule) mais appliquée à 3 fournisseurs hétérogènes
-// (JSON+base64 / binaire brut / GET simple) au lieu de N modèles homogènes
-// d'un même SDK — chaque provider connaît son propre format d'erreur et
-// décide lui-même s'il faut basculer immédiatement.
+// Cascade de fournisseurs d'images (issues #25 et #150). Même philosophie que
+// lib/llm.ts (bascule immédiate sur quota/404/503/timeout, 1 retry/2s sur
+// erreur transitoire, sinon bascule) mais appliquée à 4 appels hétérogènes
+// (Cloudflare klein multipart / Pollinations klein GET / Pollinations flux GET /
+// Cloudflare schnell JSON) — chaque fournisseur connaît son propre format
+// d'erreur et décide lui-même s'il faut basculer immédiatement.
 
 import sharp from 'sharp';
+import { createDeadline, sleep, TimeoutError, withTimeout } from '@/lib/deadline';
 import type { CreatureFamily, CreatureRegister } from '@/lib/creature-design';
 
 export type ImageGenResult =
@@ -33,8 +34,8 @@ export type StyleContext = {
 // familles du corpus Pokémon, sans exception.
 //
 // ORDRE DES CLAUSES = importance décroissante, volontairement. FLUX.1-schnell
-// (provider Hugging Face) plafonne T5 à 256 tokens par défaut et tronque la
-// FIN du prompt sans erreur ni avertissement ; Cloudflare applique
+// (Pollinations `flux`, CF `flux-1-schnell`) plafonne T5 à 256 tokens et tronque
+// la FIN du prompt sans erreur ni avertissement ; Cloudflare applique
 // prompt.slice(0, 2048), qui mange également la fin. Ce qui tombe doit donc
 // être le moins critique : silhouette et palette avant rendu et fond.
 //
@@ -107,7 +108,7 @@ export function buildStyleSuffix(ctx: StyleContext): string {
 // Ratio exact de .artZone (CardBase.module.css) : carte en aspect-ratio 5/7,
 // artZone = flex 0 0 50% de la hauteur → 5 / (7 × 0.5) = 10/7 ≈ 1.4286
 // (paysage). Demander ce ratio en sortie évite le bug des bandes verticales :
-// avec l'ancien portrait 768×1024 (3:4) demandé à HF/Pollinations, object-fit:
+// avec l'ancien portrait 768×1024 (3:4) demandé aux fournisseurs, object-fit:
 // cover sur artZone (paysage) ne recadrait JAMAIS horizontalement (désaccord
 // d'orientation) — toute marge de fond laissée par le modèle sur les côtés
 // de son sujet centré restait donc visible telle quelle.
@@ -115,7 +116,7 @@ export function buildStyleSuffix(ctx: StyleContext): string {
 // natif forcé, ~25% de hauteur retirée par normalizeToCardArt — cause
 // principale des têtes coupées, cf. docs/superpowers/specs/2026-07-16-cadrage-illustrations-design.md)
 // jusqu'à son remplacement par `flux-2-klein-4b` (GA janvier 2026), qui
-// honore width/height nativement comme HF/Pollinations.
+// honore width/height nativement comme Pollinations.
 // `normalizeToCardArt` (plus bas) recadre TOUJOURS le résultat final à ce
 // ratio via sharp, quel que soit le provider — source de vérité unique,
 // filet de sécurité si un provider n'honore pas exactement les dimensions
@@ -125,124 +126,141 @@ export const CARD_ART_HEIGHT = 720;
 const WIDTH = CARD_ART_WIDTH;
 const HEIGHT = CARD_ART_HEIGHT;
 
-type ProviderName = 'cloudflare' | 'huggingface' | 'pollinations';
-const DEFAULT_PROVIDERS: ProviderName[] = ['cloudflare', 'huggingface', 'pollinations'];
+export type ImageProviderName = 'cloudflare-klein' | 'pollinations-klein' | 'pollinations-flux' | 'cloudflare-schnell';
+// Mesures réelles 2026-10-13 : CF klein 14 à 26 s (~104 neurons/image, 10k/jour),
+// Pollinations klein 5,5 à 6 s (0,005 pollen), Pollinations flux 5 à 8 s
+// (0,002 pollen), CF schnell 1,3 s (~58 neurons, sortie carrée recadrée par
+// normalizeToCardArt). Hugging Face retiré : FLUX.1-schnell en 410, seul
+// modèle restant (sd3-medium) en 402 faute de crédits gratuits.
+export const DEFAULT_IMAGE_PROVIDERS: readonly ImageProviderName[] = [
+  'cloudflare-klein', 'pollinations-klein', 'pollinations-flux', 'cloudflare-schnell',
+];
+export const IMAGE_CALL_TIMEOUT_MS = 45_000;
+// Les images tournent dans after(), dans le même budget de 300 s que la
+// requête : l'échéance part du début de la requête, pas du début des images.
+export const IMAGE_BUDGET_MS = 290_000;
+const MIN_ATTEMPT_MS = 5_000;
+const RETRY_DELAY_MS = 2_000;
 
-function resolveProviders(): ProviderName[] {
-  const single = process.env.IMAGE_PROVIDER?.trim() as ProviderName | undefined;
-  if (single && (DEFAULT_PROVIDERS as string[]).includes(single)) return [single];
-  return DEFAULT_PROVIDERS;
+function resolveProviders(): readonly ImageProviderName[] {
+  const single = process.env.IMAGE_PROVIDER?.trim();
+  return single && (DEFAULT_IMAGE_PROVIDERS as readonly string[]).includes(single)
+    ? [single as ImageProviderName]
+    : DEFAULT_IMAGE_PROVIDERS;
 }
 
 function isDisabled(): boolean {
   return process.env.IMAGE_GEN_DISABLE === 'true';
 }
 
-// --- Cloudflare Workers AI (@cf/black-forest-labs/flux-1-schnell) ----------
+// --- Cloudflare Workers AI (flux-2-klein-4b et flux-1-schnell) -------------
 type CloudflareResponse = {
   success: boolean;
   result?: { image?: string };
   errors?: Array<{ code: number; message: string }>;
 };
 
-async function callCloudflare(prompt: string): Promise<ProviderOutcome> {
+// Interprétation commune aux deux modèles Cloudflare : JSON { success,
+// result: { image: base64 } }. Le modèle renvoie un JPEG (vérifié sur les
+// octets magiques FF D8 FF), jamais documenté explicitement par le schéma.
+async function parseCloudflare(res: Response): Promise<ProviderOutcome> {
+  const body = (await res.json().catch(() => null)) as CloudflareResponse | null;
+  if (!res.ok || !body?.success || !body.result?.image) {
+    const errMsg = body?.errors?.map(e => `${e.code}:${e.message}`).join('; ') ?? `HTTP ${res.status}`;
+    const switchNow =
+      res.status === 429 ||
+      res.status === 404 ||
+      res.status === 503 ||
+      /quota|limit|exceeded|not.?found|unavailable/i.test(errMsg);
+    return { ok: false, switchNow, message: `Cloudflare: ${errMsg}` };
+  }
+  return { ok: true, buffer: Buffer.from(body.result.image, 'base64'), contentType: 'image/jpeg' };
+}
+
+function cloudflareCredentials(): { accountId: string; token: string } | null {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const token = process.env.CLOUDFLARE_API_TOKEN;
-  if (!accountId || !token) {
-    return { ok: false, switchNow: true, message: 'Cloudflare non configuré (clés absentes)' };
-  }
+  return accountId && token ? { accountId, token } : null;
+}
+
+const CLOUDFLARE_MISSING: ProviderOutcome = {
+  ok: false,
+  switchNow: true,
+  message: 'Cloudflare non configuré (clés absentes)',
+};
+
+async function callCloudflareKlein(prompt: string, signal: AbortSignal): Promise<ProviderOutcome> {
+  const creds = cloudflareCredentials();
+  if (!creds) return CLOUDFLARE_MISSING;
   try {
-    // Depuis son GA (flux-2-klein-4b, janvier 2026), ce modèle expose son
-    // entrée via le binding générique `multipart` de Workers AI — schéma
-    // confirmé via `GET /ai/models/schema?model=@cf/black-forest-labs/flux-2-klein-4b`
-    // (`required: ["multipart"]`) — et n'accepte donc plus un body JSON plat.
-    // `FormData` + `fetch` : ne JAMAIS fixer `Content-Type` à la main, le
-    // boundary du multipart doit être généré par `fetch` lui-même.
+    // Ce modèle expose son entrée via le binding générique `multipart` de
+    // Workers AI (`required: ["multipart"]`) et n'accepte pas un body JSON
+    // plat. `FormData` + `fetch` : ne JAMAIS fixer `Content-Type` à la main,
+    // le boundary du multipart doit être généré par `fetch` lui-même.
     const form = new FormData();
     form.append('prompt', prompt.slice(0, 2048));
     form.append('width', String(WIDTH));
     form.append('height', String(HEIGHT));
     const res = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/black-forest-labs/flux-2-klein-4b`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: form,
-      }
+      `https://api.cloudflare.com/client/v4/accounts/${creds.accountId}/ai/run/@cf/black-forest-labs/flux-2-klein-4b`,
+      { method: 'POST', headers: { Authorization: `Bearer ${creds.token}` }, body: form, signal }
     );
-    const body = (await res.json().catch(() => null)) as CloudflareResponse | null;
-    if (!res.ok || !body?.success || !body.result?.image) {
-      const errMsg = body?.errors?.map(e => `${e.code}:${e.message}`).join('; ') ?? `HTTP ${res.status}`;
-      const switchNow =
-        res.status === 429 ||
-        res.status === 404 ||
-        res.status === 503 ||
-        /quota|limit|exceeded|not.?found|unavailable/i.test(errMsg);
-      return { ok: false, switchNow, message: `Cloudflare: ${errMsg}` };
-    }
-    // Le modèle renvoie un JPEG (vérifié sur les octets magiques FF D8 FF),
-    // pas le PNG supposé par l'ancien code — jamais documenté explicitement
-    // par le schéma Workers AI (`{ image: string }` sans préciser le format).
-    return { ok: true, buffer: Buffer.from(body.result.image, 'base64'), contentType: 'image/jpeg' };
+    return await parseCloudflare(res);
   } catch (err) {
     return { ok: false, switchNow: false, message: `Cloudflare: ${(err as Error).message}` };
   }
 }
 
-// --- Hugging Face Inference Providers (FLUX.1-schnell, hf-inference) -------
-async function callHuggingFace(prompt: string): Promise<ProviderOutcome> {
-  const token = process.env.HUGGINGFACE_API_TOKEN;
-  if (!token) return { ok: false, switchNow: true, message: 'Hugging Face non configuré (clé absente)' };
+// flux-1-schnell : body JSON, sortie carrée native (width/height ignorés,
+// le recadrage final est assuré par normalizeToCardArt).
+async function callCloudflareSchnell(prompt: string, signal: AbortSignal): Promise<ProviderOutcome> {
+  const creds = cloudflareCredentials();
+  if (!creds) return CLOUDFLARE_MISSING;
   try {
-    const res = await fetch('https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        inputs: prompt,
-        parameters: { width: WIDTH, height: HEIGHT, num_inference_steps: 4 },
-      }),
-    });
-    const contentType = res.headers.get('content-type') ?? '';
-    if (!res.ok || contentType.includes('application/json')) {
-      const text = await res.text().catch(() => '');
-      const switchNow =
-        res.status === 429 || res.status === 404 || res.status === 503 || /loading|quota|rate.?limit/i.test(text);
-      return { ok: false, switchNow, message: `Hugging Face: HTTP ${res.status} ${text.slice(0, 200)}` };
-    }
-    const arrayBuffer = await res.arrayBuffer();
-    return { ok: true, buffer: Buffer.from(arrayBuffer), contentType: contentType || 'image/jpeg' };
+    const res = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${creds.accountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${creds.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: prompt.slice(0, 2048), steps: 4 }),
+        signal,
+      }
+    );
+    return await parseCloudflare(res);
   } catch (err) {
-    return { ok: false, switchNow: false, message: `Hugging Face: ${(err as Error).message}` };
+    return { ok: false, switchNow: false, message: `Cloudflare: ${(err as Error).message}` };
   }
 }
 
-// --- Pollinations.ai (filet de sécurité, sans clé, GET) --------------------
-async function callPollinations(prompt: string): Promise<ProviderOutcome> {
-  try {
-    const url =
-      `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}` +
-      `?width=${WIDTH}&height=${HEIGHT}&model=flux`;
-    // Clé optionnelle (sk_/pk_, cf. enter.pollinations.ai) : sans elle, le
-    // modèle flux reste gratuit et sans limite documentée ; avec elle, on
-    // évite tout throttling par IP mutualisée (header préféré côté serveur,
-    // cf. APIDOCS.md — ?key= n'est qu'un fallback pour les flux navigateur).
+// --- Pollinations.ai (GET, clé obligatoire depuis 2026-10 : 401 sans) -------
+function callPollinations(model: 'klein' | 'flux') {
+  return async (prompt: string, signal: AbortSignal): Promise<ProviderOutcome> => {
     const key = process.env.POLLINATION_API_KEY;
-    const res = await fetch(url, key ? { headers: { Authorization: `Bearer ${key}` } } : undefined);
-    if (!res.ok) {
-      return { ok: false, switchNow: true, message: `Pollinations: HTTP ${res.status}` };
+    if (!key) {
+      return { ok: false, switchNow: true, message: 'Pollinations non configuré (POLLINATION_API_KEY absente)' };
     }
-    const arrayBuffer = await res.arrayBuffer();
-    const contentType = res.headers.get('content-type') ?? 'image/jpeg';
-    return { ok: true, buffer: Buffer.from(arrayBuffer), contentType };
-  } catch (err) {
-    return { ok: false, switchNow: false, message: `Pollinations: ${(err as Error).message}` };
-  }
+    try {
+      const url =
+        `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}` +
+        `?width=${WIDTH}&height=${HEIGHT}&model=${model}`;
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${key}` }, signal });
+      if (!res.ok) {
+        return { ok: false, switchNow: true, message: `Pollinations: HTTP ${res.status}` };
+      }
+      const arrayBuffer = await res.arrayBuffer();
+      const contentType = res.headers.get('content-type') ?? 'image/jpeg';
+      return { ok: true, buffer: Buffer.from(arrayBuffer), contentType };
+    } catch (err) {
+      return { ok: false, switchNow: false, message: `Pollinations: ${(err as Error).message}` };
+    }
+  };
 }
 
-const PROVIDER_FN: Record<ProviderName, (prompt: string) => Promise<ProviderOutcome>> = {
-  cloudflare: callCloudflare,
-  huggingface: callHuggingFace,
-  pollinations: callPollinations,
+const PROVIDER_FN: Record<ImageProviderName, (prompt: string, signal: AbortSignal) => Promise<ProviderOutcome>> = {
+  'cloudflare-klein': callCloudflareKlein,
+  'pollinations-klein': callPollinations('klein'),
+  'pollinations-flux': callPollinations('flux'),
+  'cloudflare-schnell': callCloudflareSchnell,
 };
 
 // Recadre le résultat au ratio exact de artZone (CARD_ART_WIDTH/HEIGHT),
@@ -278,29 +296,42 @@ async function normalizeToCardArt(result: {
   }
 }
 
-export async function generateCardImage(prompt: string, ctx: StyleContext): Promise<ImageGenResult> {
+export async function generateCardImage(
+  prompt: string,
+  ctx: StyleContext,
+  run: { startedAt?: number } = {}
+): Promise<ImageGenResult> {
   if (isDisabled()) return { ok: false, error: "Génération d'images désactivée (IMAGE_GEN_DISABLE)" };
 
   const styledPrompt = `${prompt}${buildStyleSuffix(ctx)}`;
+  const deadline = createDeadline(run.startedAt ?? Date.now(), IMAGE_BUDGET_MS);
   let lastMessage = 'Aucun fournisseur disponible';
 
+  const attempt = async (name: ImageProviderName): Promise<ProviderOutcome> => {
+    const timeoutMs = Math.min(IMAGE_CALL_TIMEOUT_MS, deadline.remainingMs());
+    try {
+      return await withTimeout(signal => PROVIDER_FN[name](styledPrompt, signal), timeoutMs);
+    } catch (err) {
+      if (err instanceof TimeoutError) return { ok: false, switchNow: true, message: `${name}: ${err.message}` };
+      return { ok: false, switchNow: false, message: `${name}: ${(err as Error).message}` };
+    }
+  };
+
   for (const name of resolveProviders()) {
-    const fn = PROVIDER_FN[name];
-    const first = await fn(styledPrompt);
+    if (deadline.remainingMs() < MIN_ATTEMPT_MS) break;
+    const first = await attempt(name);
     if (first.ok) return normalizeToCardArt(first);
     lastMessage = first.message;
-
     if (first.switchNow) {
-      console.warn(`[image-gen] ${name} indisponible (${first.message}) — bascule sur le fournisseur suivant`);
+      console.warn(`[image-gen] ${name} indisponible (${first.message}) — fournisseur suivant`);
       continue;
     }
-
-    await new Promise(r => setTimeout(r, 2000));
-    const second = await fn(styledPrompt);
+    if (deadline.remainingMs() < RETRY_DELAY_MS + MIN_ATTEMPT_MS) break;
+    await sleep(RETRY_DELAY_MS);
+    const second = await attempt(name);
     if (second.ok) return normalizeToCardArt(second);
     lastMessage = second.message;
-    console.warn(`[image-gen] ${name} indisponible après retry (${second.message}) — bascule sur le fournisseur suivant`);
+    console.warn(`[image-gen] ${name} indisponible après retry (${second.message}) — fournisseur suivant`);
   }
-
   return { ok: false, error: lastMessage };
 }

@@ -1,12 +1,8 @@
 // app/api/generate/route.ts
 import { NextRequest, NextResponse } from 'next/server';
-import {
-  isValidRarity,
-  isValidDurationHours,
-  COMMENT_MAX_LENGTH,
-  SMOKE_TEST_MODEL,
-  type GenerateOptions,
-} from '@/lib/gemini';
+import { isValidDurationHours, COMMENT_MAX_LENGTH, type GenerateOptions } from '@/lib/llm-card';
+import { isValidRarity } from '@/lib/rarity';
+import { SMOKE_TEST_MODEL } from '@/lib/llm';
 import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/scope';
 import { createCardRecord } from '@/lib/card-creation';
@@ -14,7 +10,11 @@ import { createMockCardRecord } from '@/lib/mock-generate';
 import { isValidCreatureFamily, isValidCreatureRegister } from '@/lib/creature-design';
 import type { CardType } from '@/types';
 
+// Les échéances de 270 s (LLM) et 290 s (images) supposent ce plafond de 300 s (issue #150).
+export const maxDuration = 300;
+
 export async function POST(req: NextRequest) {
+  const startedAt = Date.now();
   const body = await req.json() as {
     title?: string;
     category?: string;
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
   const element = (categoryRow as { element: CardType }).element;
 
   // Mode mock dev (jamais actif en build de prod, cf. NODE_ENV) : ignore
-  // entièrement Gemini/image-gen et duplique un fixture (scripts/dev-mock)
+  // entièrement LLM/image-gen et duplique un fixture (scripts/dev-mock)
   // pour rejouer le reveal gratuitement quand le quota LLM/image est épuisé.
   // Respecte le type (catégorie choisie) et la rareté forcée si fournis.
   if (process.env.GENERATE_MOCK_MODE === 'true' && process.env.NODE_ENV !== 'production') {
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
     category.trim(),
     element,
     opts,
-    isSmokeTest ? [SMOKE_TEST_MODEL] : undefined
+    isSmokeTest ? { models: [SMOKE_TEST_MODEL], startedAt } : { startedAt }
   );
 
   if ('error' in result) {

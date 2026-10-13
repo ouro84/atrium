@@ -7,7 +7,8 @@
 // statut (D5, issue #156).
 
 import { after } from 'next/server';
-import { generateCard, type GenerateOptions } from '@/lib/gemini';
+import { generateCard, type GenerationRun } from '@/lib/llm';
+import type { GenerateOptions } from '@/lib/llm-card';
 import { generateAndStoreCardImages } from '@/lib/image-storage';
 import { resolveCreatureDesign, type CreatureDesign } from '@/lib/creature-design';
 import type { createClient } from '@/lib/supabase/server';
@@ -58,7 +59,7 @@ async function prepareGeneration(
   category: string,
   element: CardType,
   opts: GenerateOptions,
-  modelsOverride?: string[]
+  run?: GenerationRun
 ): Promise<Prepared | Failure> {
   // Issue #142 : les deux axes de design sont tirés en code (jamais par le
   // LLM, cf. lib/creature-design.ts) ou forcés par l'utilisateur à l'Atelier.
@@ -76,10 +77,10 @@ async function prepareGeneration(
 
   let generated: Generated;
   try {
-    generated = await generateCard(title, category, element, design, opts, modelsOverride);
+    generated = await generateCard(title, category, element, design, opts, run);
   } catch (err) {
     console.error('[card-creation] LLM error:', err);
-    return { error: 'Génération échouée après 2 tentatives. Réessaie dans quelques secondes.', step: 'llm' };
+    return { error: 'Génération indisponible pour le moment (tous les modèles sont saturés). Réessaie dans quelques minutes.', step: 'llm' };
   }
 
   // `creature_identity` ne va JAMAIS en base : elle est fusionnée dans les 3
@@ -144,7 +145,8 @@ function scheduleCardImages(
   supabase: SupabaseClient,
   cardId: string,
   fusedPrompts: FusedPrompts,
-  design: CreatureDesign
+  design: CreatureDesign,
+  startedAt?: number
 ): void {
   after(async () => {
     try {
@@ -156,7 +158,8 @@ function scheduleCardImages(
           nv1: fusedPrompts.image_prompt_nv1,
           nv2: fusedPrompts.image_prompt_nv2,
         },
-        { family: design.family, register: design.register }
+        { family: design.family, register: design.register },
+        { startedAt }
       );
       if (Object.keys(imageUpdates).length > 0) {
         const { error: imageUpdateError } = await supabase.from('cards').update(imageUpdates).eq('id', cardId);
@@ -183,9 +186,9 @@ export async function createCardRecord(
   category: string,
   element: CardType,
   opts: GenerateOptions,
-  modelsOverride?: string[]
+  run?: GenerationRun
 ): Promise<CreateCardResult> {
-  const prepared = await prepareGeneration(title, category, element, opts, modelsOverride);
+  const prepared = await prepareGeneration(title, category, element, opts, run);
   if ('error' in prepared) return prepared;
   const { generated, design, cardColumns, fusedPrompts } = prepared;
 
@@ -237,7 +240,7 @@ export async function createCardRecord(
     return { error: 'Erreur base de données (matériaux)', step: 'materials' };
   }
 
-  scheduleCardImages(supabase, card.id, fusedPrompts, design);
+  scheduleCardImages(supabase, card.id, fusedPrompts, design, run?.startedAt);
   return { cardId: card.id, status };
 }
 
@@ -254,9 +257,9 @@ export async function replaceCardContent(
   category: string,
   element: CardType,
   opts: GenerateOptions,
-  modelsOverride?: string[]
+  run?: GenerationRun
 ): Promise<ReplaceCardResult> {
-  const prepared = await prepareGeneration(title, category, element, opts, modelsOverride);
+  const prepared = await prepareGeneration(title, category, element, opts, run);
   if ('error' in prepared) return prepared;
   const { generated, design, cardColumns, fusedPrompts } = prepared;
 
@@ -288,16 +291,13 @@ export async function replaceCardContent(
   const newMaterialIds = newMaterials.map(m => m.id as string);
 
   // Les colonnes optionnelles sont remises à null explicitement : un update
-  // ne touche que les clés présentes, et une ancienne valeur nv1/nv2 ou
-  // attaque 2 survivrait sinon à une génération qui ne la produit plus.
+  // ne touche que les clés présentes, et une ancienne attaque 2 survivrait
+  // sinon à une génération qui ne la produit plus (nv1/nv2 : toujours fournis
+  // depuis #150, donc écrasés par cardColumns).
   const { error: cardError, count: updated } = await supabase
     .from('cards')
     .update(
       {
-        name_nv1: null,
-        lore_nv1: null,
-        name_nv2: null,
-        lore_nv2: null,
         attack_2_name: null,
         attack_2_dmg: null,
         ...cardColumns,
@@ -327,7 +327,7 @@ export async function replaceCardContent(
     ? await supabase.from('materials').delete().in('id', oldMaterialIds)
     : { error: null };
 
-  scheduleCardImages(supabase, cardId, fusedPrompts, design);
+  scheduleCardImages(supabase, cardId, fusedPrompts, design, run?.startedAt);
 
   if (questsCleanupError || materialsCleanupError) {
     console.error('[card-creation] replace cleanup error:', questsCleanupError ?? materialsCleanupError);

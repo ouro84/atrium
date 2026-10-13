@@ -528,7 +528,8 @@ describe('regenerateCardImage — retry manuel par stade (issue #25)', () => {
     expect(res).toEqual({});
     expect(generateCardImage).toHaveBeenCalledWith(
       'a red birdhouse',
-      expect.objectContaining({ stage: 'base' })
+      expect.objectContaining({ stage: 'base' }),
+      { startedAt: expect.any(Number) }
     );
     expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn.test/card-1/base.png' });
     expect(revalidatePath).toHaveBeenCalledWith('/exposition');
@@ -622,7 +623,7 @@ describe('regenerateCard (issue #107 — régénération complète, 0 quête coc
       rarity: null,
       durationHours: null,
       comment: null,
-    });
+    }, { startedAt: expect.any(Number) });
     expect(revalidatePath).toHaveBeenCalledWith('/exposition');
     expect(revalidatePath).toHaveBeenCalledWith('/reserve');
   });
@@ -681,13 +682,13 @@ describe('regenerateCard (issue #107 — régénération complète, 0 quête coc
     });
     useSupabase(client);
     replaceCardContent.mockResolvedValue({
-      error: 'Génération échouée après 2 tentatives. Réessaie dans quelques secondes.',
+      error: 'Génération indisponible pour le moment (tous les modèles sont saturés). Réessaie dans quelques minutes.',
       step: 'llm',
     });
 
     const res = await regenerateCard('card-1');
 
-    expect(res.error).toBe('Génération échouée après 2 tentatives. Réessaie dans quelques secondes.');
+    expect(res.error).toBe('Génération indisponible pour le moment (tous les modèles sont saturés). Réessaie dans quelques minutes.');
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -736,7 +737,8 @@ describe('regenerateCard (issue #107 — régénération complète, 0 quête coc
       expect.objectContaining({
         creatureFamily: 'objet-mecanique',
         creatureRegister: 'noble',
-      })
+      }),
+      { startedAt: expect.any(Number) }
     );
   });
 });

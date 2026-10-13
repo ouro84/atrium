@@ -52,7 +52,8 @@ export async function generateAndStoreCardImages(
   supabase: SupabaseClient,
   cardId: string,
   prompts: { base: string; nv1?: string | null; nv2?: string | null },
-  design: { family: CreatureFamily; register: CreatureRegister }
+  design: { family: CreatureFamily; register: CreatureRegister },
+  run: { startedAt?: number } = {}
 ): Promise<ImageUrlUpdates> {
   const stages: Array<[ImageStage, string | null | undefined]> = [
     ['base', prompts.base],
@@ -63,11 +64,11 @@ export async function generateAndStoreCardImages(
   const settled = await Promise.allSettled(
     stages.map(async ([stage, prompt]) => {
       if (!prompt) return null;
-      const result = await generateCardImage(prompt, {
-        stage,
-        family: design.family,
-        register: design.register,
-      });
+      const result = await generateCardImage(
+        prompt,
+        { stage, family: design.family, register: design.register },
+        run
+      );
       if (!result.ok) {
         console.warn(`[image-storage] génération ${stage} échouée: ${result.error}`);
         return null;

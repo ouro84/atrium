@@ -28,8 +28,8 @@
 
 ## ADR-04 — LLM de Génération de Cartes
 * **Contexte :** La génération de la fiche carte (nom monstrisé, lore, quêtes, matériel, rareté) est le cœur du produit. Elle nécessite un LLM appelé côté serveur, avec un format de sortie structuré et exploitable directement en base.
-* **Décision :** **Google Gemini Flash** (API gratuite).
-* **Justification :** Free tier suffisant pour un usage solo personnel.
+* **Décision :** **Cascade Gemini (free tier) + GLM gratuit z.ai en dernier secours** (issue #150). Décision initiale (historique) : Google Gemini Flash seul, API gratuite.
+* **Justification :** Free tier suffisant pour un usage solo personnel ; les quotas par modèle s'épuisent et les modèles récents sont souvent surchargés, d'où une cascade de plusieurs modèles et un second fournisseur en secours.
 * **Note (issue #25) :** La génération d'images n'utilise finalement **pas** Imagen/Google — voir ADR-08 (cascade de providers gratuits externes, décision prise faute de free tier Imagen confortable au moment de l'implémentation).
 * **Alternatives écartées :**
   * *Anthropic Claude / OpenAI GPT-4o-mini* : payants au token, inadaptés à un projet perso sans budget.
@@ -37,8 +37,11 @@
   * La clé API (`GEMINI_API_KEY`) est dans `.env.local` — **jamais exposée côté client**.
   * Tous les appels LLM transitent par une **Route Handler Next.js** (`app/api/generate/route.ts`). Aucun appel direct depuis le navigateur.
   * La réponse est demandée en **JSON strict** via `response_mime_type: "application/json"` ET `responseSchema` (schéma JSON Schema typé). Le `responseSchema` est obligatoire pour forcer la structure et éliminer les hallucinations de format — `response_mime_type` seul ne suffit pas. Voir schéma dans `SPECS_FONCTIONNELLES.md`.
-  * **Stratégie d'erreur :** 1 retry automatique en cas de timeout ou rate-limit (délai fixe 2s). Si le second appel échoue, retourner une erreur lisible à l'utilisateur. Aucune carte partielle n'est écrite en base — c'est tout ou rien.
-  * **Modèle — cascade multi-modèles (issue #26 / fix free tier) :** `gemini-2.0-flash` a perdu son quota free tier (Google, 2026 — `limit: 0` → `429 RESOURCE_EXHAUSTED` systématique → 503 « Génération échouée »). `lib/gemini.ts` enchaîne une **cascade** de 5 modèles free tier, du plus récent au plus ancien (défaut `gemini-3.5-flash` → `gemini-3.1-flash-lite` → `gemini-3.1-flash-lite-preview` → `gemini-2.5-flash` → `gemini-2.5-flash-lite`, chacun ≈ 20 req/jour → quotas cumulés ; IDs vérifiés en live, toute la famille 2.0 est à limit:0). Sur `429`/`404`/`503`, bascule immédiate au modèle suivant ; sur erreur transitoire, 1 retry/2s puis bascule. Résolution : `GEMINI_MODEL` (force un modèle unique) > `GEMINI_MODELS` (liste CSV) > défaut. Détection avant déploiement : `npm run check:gemini` (vrai appel) ; détection continue : smoke prod. Diagnostic : logs runtime Vercel (`get_runtime_errors`, route `/api/generate`).
+  * **Stratégie d'erreur et cascade — historique (issue #26, remplacée par la note du 2026-10-13 ci-dessous) :** 1 retry automatique en cas de timeout ou rate-limit (délai fixe 2s) ; cascade de 5 modèles Gemini free tier (`gemini-3.5-flash` → `gemini-3.1-flash-lite` → `gemini-3.1-flash-lite-preview` → `gemini-2.5-flash` → `gemini-2.5-flash-lite`) car `gemini-2.0-flash` avait perdu son quota free tier (`limit: 0`). Aucune carte partielle n'est écrite en base — c'est tout ou rien (toujours vrai).
+  * **Note du 2026-10-13 (issue #150) — cascade bornée Gemini puis GLM :** `lib/llm.ts` (orchestration), `lib/llm-providers.ts` (appels Gemini / GLM), `lib/llm-card.ts` (schéma, validation), `lib/llm-prompt.ts`, `lib/deadline.ts` (timeouts). Ordre par défaut : `gemini-3.6-flash` → `gemini-3.5-flash-lite` → `gemini-2.5-flash` → `gemini-2.5-flash-lite` → `glm-4.7-flash` → `glm-4.5-flash`. Timeouts : **45 s** par appel Gemini, **120 s** par appel GLM, **échéance globale de 270 s** pour la cascade, mesurée depuis le début de la requête (`startedAt` capturé en première ligne de `POST`), sous le timeout de 300 s de la fonction Vercel. Bascule immédiate (sans retry) sur timeout, Gemini 429/404/503 et toute réponse HTTP non-2xx de z.ai ; retry unique après 2 s sur erreur transitoire (réseau, JSON illisible, validation échouée). Sans `GLM_API_KEY`, les maillons GLM sont retirés (un `console.warn`).
+  * **Modèles retirés ou écartés, mesures du 2026-10-13 :** `gemini-3.5-flash` et `gemini-3.1-flash-lite*` retirés de la cascade par défaut ; `gemini-3.6-flash` répond souvent 503 « high demand » mais reste en tête car c'est le meilleur quand il répond ; **`gemini-3.8-flash` exclu** : 114 à plus de 200 s pour un prompt d'une ligne, incompatible avec l'échéance de 270 s. GLM gratuit : 36 à 71 s par carte, `glm-4.7-flash` répond souvent 429 / code 1305 (d'où `glm-4.5-flash` en dernier maillon).
+  * **GLM = endpoint général, jamais le Coding Plan :** `https://api.z.ai/api/paas/v4/chat/completions`, jamais `/api/coding/...` — la politique d'usage du Coding Plan z.ai le restreint aux outils de code officiels, ce qui exclut une utilisation depuis une application. z.ai n'accepte que `response_format: { type: 'json_object' }` (pas de `json_schema`) : le schéma JSON est donc injecté dans le prompt, la réponse est lue par `extractJson` (tolère les balises ```json) puis validée par `validateGeneratedCard` ; `thinking: { type: 'disabled' }`.
+  * **Résolution des modèles :** `GLM_MODEL` (force un seul modèle GLM) > `GEMINI_MODEL` (force un seul modèle Gemini) > `GEMINI_MODELS` (liste CSV Gemini, GLM conservé en secours) > défaut. Détection avant déploiement : `npm run check:gemini` et `npm run check:glm` (vrais appels, lisent `.env.local`) ; détection continue : smoke prod (`SMOKE_TEST_MODEL = gemini-3.5-flash-lite`). Diagnostic : logs runtime Vercel (`get_runtime_errors`, route `/api/generate`).
 
 ## ADR-05 — CI/CD
 * **Contexte :** Garantir qu'aucun code cassé n'atteint `main` sur un projet développé en solo avec un assistant LLM (risque de régression silencieuse).
@@ -49,7 +52,7 @@
 * **Configuration requise :**
   * Secrets GitHub Actions : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (⚠️ pas `ANON_KEY` — Supabase SSR v0.12 a renommé cette variable)
   * Pipeline CI : `npm ci → npm run test:run → npm run lint → npm run build` sur chaque PR et push sur `main`
-  * Secrets additionnels pour le job e2e : `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, `E2E_USER_B_EMAIL`, `E2E_USER_B_PASSWORD`
+  * Secrets additionnels pour le job e2e : `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `GLM_API_KEY`, `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, `E2E_USER_B_EMAIL`, `E2E_USER_B_PASSWORD`
   * Le job `e2e` (Playwright) est séparé du job `test` et exclut le tag `@smoke`. Le smoke prod tourne dans `.github/workflows/smoke.yml` (dispatch + cron + **`deployment_status`**), cible `https://atrium-lime.vercel.app`.
   * **Job `rls-db`** (issue #26) : lance un Supabase local éphémère (`supabase start` applique les migrations, dont RLS), expose les tables aux rôles API (`grant` anon/authenticated — la RLS reste active), puis exécute `lib/__tests__/rls.integration.test.ts` avec les clés issues de `supabase status -o env`. Rend l'isolation RG-08 vérifiée à chaque PR (auparavant skippée faute de stack).
   * **Smoke post-déploiement** : `smoke.yml` se déclenche automatiquement sur `deployment_status` **Production réussi** (en plus du cron et du dispatch manuel). Effectif une fois le workflow présent sur `main` (GitHub lit les workflows d'event depuis la branche par défaut).
@@ -64,7 +67,7 @@
   * *Cypress* : e2e valable mais plus lourd à configurer que Playwright, DX inférieure.
 * **Priorité de couverture :**
   1. `lib/card-evolution.ts` — logique de stade d'évolution (unitaire, Phase 1)
-  2. `lib/gemini.ts` — validation du schéma JSON retourné (unitaire, Phase 1)
+  2. `lib/llm-card.ts` — validation du schéma JSON retourné (unitaire, Phase 1)
   3. Parcours e2e (Playwright) — **livré (issue #19)** : auth (login/logout/protection), parcours complet (pioche→quêtes→Panthéon), isolation RLS, smoke prod.
 * **Suite de régression déploiement (issue #26, PR #28) :** catalogue QA rejoué à chaque déploiement, cas passants ET non-passants, mappé au pipeline (CI bloquant / smoke post-deploy / checklist manuelle). Ajouts :
   * **Intégration Server Actions** (`lib/actions.test.ts`) via mock Supabase chaînable+thenable partagé (`lib/__tests__/supabase-mock.ts`) : RG-01 (Exposition pleine), RG-06 (delete `count:'exact'`), auto-archive, garde de session.
@@ -91,17 +94,18 @@
 
 ## ADR-08 — Génération d'Illustrations de Cartes (issue #25)
 * **Contexte :** `cards.image_prompt` existait depuis la v1 (prévu pour une future génération d'image, jamais consommé). Contrainte forte : aucun abonnement payant (ni Gemini/Imagen, ni ChatGPT/DALL-E).
-* **Décision :** Cascade de 3 providers d'images **gratuits**, sur le même principe de bascule que la cascade texte Gemini (ADR-04) : **Cloudflare Workers AI** (`flux-1-schnell`, 10k neurons/jour) → **Hugging Face Inference Providers** (`FLUX.1-schnell`, free tier) → **Pollinations.ai** (`flux`, gratuit et illimité, sans clé — filet de sécurité final). Stockage dans **Supabase Storage** (bucket `card-art`, public). 3 illustrations par carte (`base`/`nv1`/`nv2`, pas de 4e « shiny » — voir `SPECS_FONCTIONNELLES.md` RG-11), générées **best-effort** (RG-10) au moment de la création.
-* **Justification :** Aucun des 3 providers ne nécessite de carte bancaire. Cloudflare (10k neurons/j) couvre largement un usage solo ; HF et Pollinations absorbent les pics/pannes du premier. Contrats API des 3 providers **validés en réel** (`npm run check:image-gen`) avant mise en service, pas seulement déduits de la documentation (le contrat Hugging Face en particulier n'était pas confirmé à 100% par la doc officielle scrappée).
+* **Décision :** Cascade de **4 maillons** d'images **gratuits** (révisée le 2026-10-13, issue #150), sur le même principe de bascule que la cascade texte (ADR-04) : `cloudflare-klein` (**Cloudflare Workers AI** `@cf/black-forest-labs/flux-2-klein-4b`, multipart) → `pollinations-klein` (**Pollinations.ai**, `model=klein`) → `pollinations-flux` (`model=flux`) → `cloudflare-schnell` (`@cf/black-forest-labs/flux-1-schnell`, JSON, `steps: 4`). Stockage dans **Supabase Storage** (bucket `card-art`, public). 3 illustrations par carte (`base`/`nv1`/`nv2`, pas de 4e « shiny » — voir `SPECS_FONCTIONNELLES.md` RG-11), générées **best-effort** (RG-10) au moment de la création.
+* **Historique :** la décision initiale (issue #25) était Cloudflare `flux-1-schnell` → Hugging Face `FLUX.1-schnell` → Pollinations `flux` sans clé. **Hugging Face a été retiré entièrement** (code, tests, `HUGGINGFACE_API_TOKEN`) : `FLUX.1-schnell` répond 410 (modèle retiré côté `hf-inference`, issue #143), puis `sd3-medium` 402 (plus de crédits gratuits). **Pollinations exige désormais une clé** (401 sans `POLLINATION_API_KEY`) : sans clé, ses maillons sont ignorés (bascule immédiate).
+* **Justification :** Aucun provider ne nécessite de carte bancaire. Mesures du 2026-10-13 : Cloudflare klein 14 à 26 s par image (~104 neurons/image, budget 10k neurons/jour), Pollinations klein 5,5 à 6 s, Pollinations flux 5 à 8 s, Cloudflare schnell 1,3 s mais carré (recadré ensuite) — d'où sa place en dernier : le plus rapide, mais la moins bonne qualité. Contrats API **validés en réel** (`npm run check:image-gen`) avant mise en service.
 * **Alternatives écartées :**
   * *Google Imagen (« Nano Banana »)* — mentionné comme piste V2 dans ADR-04, mais pas de free tier confortable au moment de l'implémentation ; aurait de toute façon nécessité une cascade de secours (pas de garantie de disponibilité gratuite à long terme).
   * *Génération asynchrone (job/queue en arrière-plan)* — pas d'infrastructure de ce type dans ce repo (pas de queue, pas de cron applicatif) ; la génération synchrone en parallèle des 3 stades (`Promise.allSettled`) reste dans le budget de la requête `POST /api/generate` sans complexité d'orchestration supplémentaire.
 * **Contraintes d'implémentation :**
   * `lib/image-gen.ts` (cascade providers, pur, sans dépendance Supabase) est séparé de `lib/image-storage.ts` (upload + orchestration) pour rester mockable indépendamment en tests.
-  * Bascule immédiate sur 429/404/503 (ou équivalent détecté dans le corps de réponse) ; 1 retry/2s sur erreur transitoire, même provider — logique identique à `shouldSwitchModel` de `lib/gemini.ts`, mais évaluée par provider (contrats hétérogènes : JSON+base64 pour Cloudflare, binaire brut pour HF, GET simple pour Pollinations).
+  * Bascule immédiate sur 429/404/503 (ou équivalent détecté dans le corps de réponse) ; 1 retry/2s sur erreur transitoire, même provider — même logique que la cascade texte (`lib/llm.ts`), évaluée par maillon (contrats hétérogènes : multipart puis JSON+base64 pour Cloudflare, GET simple pour Pollinations). **Timeouts : 45 s par appel, échéance de 290 s** depuis le début de la requête (`startedAt` transmis par `POST /api/generate`, `lib/deadline.ts`).
   * Un échec image ne déclenche **jamais** le rollback `delete cards` de `app/api/generate/route.ts` (réservé aux échecs de données texte) — bloc `try/catch` séparé, après l'insert `materials`.
-  * `IMAGE_GEN_DISABLE=true` (job `e2e` de `ci.yml`) coupe la génération en CI — évite une dépendance réseau réelle à 3 fournisseurs externes pendant les tests automatisés.
-  * Détection avant déploiement : `npm run check:image-gen` (vrai appel, auto-skip sans `CLOUDFLARE_API_TOKEN`/`HUGGINGFACE_API_TOKEN`).
+  * `IMAGE_GEN_DISABLE=true` (job `e2e` de `ci.yml`) coupe la génération en CI — évite une dépendance réseau réelle à des fournisseurs externes pendant les tests automatisés.
+  * Détection avant déploiement : `npm run check:image-gen` (vrai appel, lit `.env.local`, auto-skip sans `CLOUDFLARE_API_TOKEN`).
 
 ## ADR-09 — Intégration Dodojo : client MCP OAuth, tokens chiffrés, cron avec clé service (issue #151)
 * **Statut :** Acceptée (#149) — implémentation [#151](https://github.com/ouro84/atrium/issues/151). Spécification : `docs/features/dodojo.md`, RG-25/RG-26.
@@ -155,21 +159,6 @@ Avant d'appliquer la migration `20260702120000_auth_rls.sql` et de déployer l'a
 3. **Comptes créés manuellement** dans Supabase (pas de signup public) : compte perso + comptes e2e `E2E_USER_*` et `E2E_USER_B_*` (confirmés).
 4. **GitHub Secrets** ajoutés pour le job e2e : `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, `E2E_USER_B_EMAIL`, `E2E_USER_B_PASSWORD`.
 5. **`smoke.yml`** : vérifier que `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_SECRET_KEY` pointent sur le MÊME projet Supabase que la prod (le cleanup s'y connecte directement).
-
----
-
-## Prérequis de déploiement — issue #89 (reprise nv1/nv2 inatteignables)
-
-Avant ce fix, `buildPrompt` (`lib/gemini.ts`) ne gênait pas la génération de contenu nv2
-(nom/lore/prompt d'image) pour un projet de 4 à 9 quêtes — un total pourtant insuffisant
-pour jamais débloquer nv2 (10 quêtes complétées requises, cf. CLAUDE.md). Les cartes déjà
-générées en prod ont donc potentiellement du contenu nv1/nv2 mort (jamais affichable) —
-texte en base ET illustration dans le bucket Storage `card-art`.
-
-1. **Backup recommandé** de la table `cards` avant application (purge irréversible de colonnes + suppression d'objets Storage).
-2. Lancer en **dry-run** d'abord pour vérifier le volume concerné : `SUPABASE_SECRET_KEY=... NEXT_PUBLIC_SUPABASE_URL=... node scripts/backfill-purge-unreachable-stages.mjs` (n'écrit rien, log ce qui serait purgé).
-3. Une fois vérifié, relancer avec `--apply` pour purger réellement (Storage puis colonnes DB).
-4. `SUPABASE_SECRET_KEY`/`NEXT_PUBLIC_SUPABASE_URL` doivent pointer sur le projet Supabase de **production** — ce script n'est pas exécuté par la CI ni par un déploiement Vercel, exécution manuelle uniquement.
 
 ---
 
