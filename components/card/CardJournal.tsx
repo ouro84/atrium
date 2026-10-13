@@ -1,0 +1,252 @@
+// components/card/CardJournal.tsx
+// Onglet Journal de l'inspecteur (RG-23, issue #161) : grille chronologique
+// de 3 colonnes, ajout multiple (compression → URL signée → Storage → ligne),
+// une vignette d'étape par envoi, envois séquentiels. Chargé à l'ouverture de
+// l'onglet (URL signées d'une heure, jamais mises en cache par le SW).
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { listCardPhotos, preparePhotoUpload, addPhoto } from '@/lib/journal-actions';
+import { uploadPhoto, type UploadDeps, type UploadStep } from '@/lib/journal-upload';
+import { compressPhoto } from '@/lib/photo-compress';
+import { createClient } from '@/lib/supabase/client';
+import {
+  JOURNAL_BUCKET, JOURNAL_MESSAGES, MAX_PHOTOS, failedUploadsMessage, quotaIgnoredMessage, splitSelection,
+} from '@/lib/journal';
+import { useToast } from '@/components/ui/ToastProvider';
+import type { JournalPhoto } from '@/types';
+
+const UPLOAD_DEPS: UploadDeps = {
+  compress: compressPhoto,
+  prepare: preparePhotoUpload,
+  add: addPhoto,
+  upload: async (path, token, blob) => {
+    const { error } = await createClient()
+      .storage.from(JOURNAL_BUCKET)
+      .uploadToSignedUrl(path, token, blob, { contentType: blob.type });
+    if (error) {
+      console.error('[CardJournal] storage upload', error);
+      return { error: error.message };
+    }
+    return {};
+  },
+};
+
+const STEP_LABELS: Record<UploadStep, string> = {
+  compressing: 'Compression…',
+  uploading: 'Envoi…',
+  saving: 'Enregistrement…',
+};
+
+type PhotosResult = { photos: JournalPhoto[] } | { error: string };
+
+// Ne lève jamais : une Server Action rejetée devient un message réseau, jamais un journal vide.
+async function fetchPhotos(cardId: string): Promise<PhotosResult> {
+  try {
+    return await listCardPhotos(cardId);
+  } catch (error) {
+    console.error('[CardJournal] listCardPhotos failed', error);
+    return { error: JOURNAL_MESSAGES.network };
+  }
+}
+
+type Tile = { key: number; file: File; previewUrl: string; state: UploadStep | 'error' | 'done' };
+
+interface CardJournalProps {
+  cardId: string;
+  /** HAND ou ARCHIVED (RG-23) ; jamais vrai pour une carte en Réserve. */
+  canEdit: boolean;
+  onCountChange?: (count: number) => void;
+}
+
+export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps) {
+  const { showToast } = useToast();
+  const [photos, setPhotos] = useState<JournalPhoto[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [tiles, setTiles] = useState<Tile[]>([]);
+  const [busy, setBusy] = useState(false);
+  const nextKey = useRef(0);
+  const lastItemRef = useRef<HTMLLIElement>(null);
+  const scrolledRef = useRef(false);
+
+  // Applique un résultat de chargement ; false si le journal reste indisponible.
+  const applyResult = useCallback((result: PhotosResult): boolean => {
+    if ('error' in result) {
+      setLoadError(result.error);
+      return false;
+    }
+    setLoadError(null);
+    setPhotos(result.photos);
+    return true;
+  }, []);
+
+  const load = useCallback(async (): Promise<boolean> => applyResult(await fetchPhotos(cardId)), [cardId, applyResult]);
+
+  // Chargement initial : le fetch est découplé du setState (appliqué dans le .then).
+  useEffect(() => {
+    let cancelled = false;
+    void fetchPhotos(cardId).then(result => {
+      if (!cancelled) applyResult(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [cardId, applyResult]);
+
+  useEffect(() => {
+    if (photos) onCountChange?.(photos.length);
+  }, [photos, onCountChange]);
+
+  // À l'ouverture, la grille défile jusqu'à la dernière photo (fiche, parcours 2).
+  useEffect(() => {
+    if (!photos?.length || scrolledRef.current) return;
+    scrolledRef.current = true;
+    lastItemRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [photos]);
+
+  function setTileState(key: number, state: Tile['state']) {
+    setTiles(current => current.map(t => (t.key === key ? { ...t, state } : t)));
+  }
+
+  function dropTiles(predicate: (t: Tile) => boolean) {
+    setTiles(current => {
+      for (const t of current) if (predicate(t)) URL.revokeObjectURL(t.previewUrl);
+      return current.filter(t => !predicate(t));
+    });
+  }
+
+  async function runUploads(batch: Tile[]) {
+    setBusy(true);
+    let failed = 0;
+    let unsupported = 0;
+    for (const tile of batch) {
+      const outcome = await uploadPhoto(cardId, tile.file, UPLOAD_DEPS, step => setTileState(tile.key, step));
+      if (outcome.status === 'done') setTileState(tile.key, 'done');
+      else if (outcome.status === 'unsupported') {
+        unsupported++;
+        dropTiles(t => t.key === tile.key);
+      } else {
+        failed++;
+        setTileState(tile.key, 'error');
+      }
+    }
+    if (unsupported > 0) showToast(JOURNAL_MESSAGES.unsupportedFormat);
+    if (failed > 0) showToast(failedUploadsMessage(failed));
+    if (batch.length - unsupported - failed > 0) {
+      // Les photos envoyées remplacent leur vignette locale une fois signées.
+      if (await load()) dropTiles(t => t.state === 'done');
+    }
+    setBusy(false);
+  }
+
+  function handleFiles(list: FileList | null, input: HTMLInputElement) {
+    const selected = Array.from(list ?? []);
+    input.value = ''; // permet de re-sélectionner le même fichier
+    if (selected.length === 0) return;
+    const { accepted, ignored } = splitSelection(selected.length, (photos?.length ?? 0) + tiles.length);
+    if (ignored > 0) showToast(quotaIgnoredMessage(ignored));
+    const batch: Tile[] = selected.slice(0, accepted).map(file => ({
+      key: nextKey.current++,
+      file,
+      previewUrl: URL.createObjectURL(file),
+      state: 'compressing',
+    }));
+    if (batch.length === 0) return;
+    setTiles(current => [...current, ...batch]);
+    void runUploads(batch);
+  }
+
+  function handleRetry(tile: Tile) {
+    setTileState(tile.key, 'compressing');
+    void runUploads([{ ...tile, state: 'compressing' }]);
+  }
+
+  if (photos === null && loadError === null) {
+    return <p role="status" className="text-sm text-muted">Chargement du journal…</p>;
+  }
+
+  if (photos === null) {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">{loadError}</p>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="flex min-h-11 items-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink"
+        >
+          Réessayer
+        </button>
+      </div>
+    );
+  }
+
+  const full = photos.length + tiles.length >= MAX_PHOTOS;
+  const empty = photos.length === 0 && tiles.length === 0;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {canEdit && (
+        <label
+          className={[
+            'flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white transition-opacity',
+            busy || full ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:opacity-90',
+          ].join(' ')}
+        >
+          Ajouter des photos
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            disabled={busy || full}
+            aria-label="Ajouter des photos"
+            className="sr-only"
+            onChange={e => handleFiles(e.currentTarget.files, e.currentTarget)}
+          />
+        </label>
+      )}
+
+      {empty ? (
+        <p className="text-sm text-muted">{JOURNAL_MESSAGES.empty}</p>
+      ) : (
+        <ul role="list" aria-label="Photos du journal" className="grid grid-cols-3 gap-2">
+          {photos.map((p, i) => (
+            <li key={p.id} ref={i === photos.length - 1 ? lastItemRef : undefined}>
+              <button
+                type="button"
+                aria-label={`Ouvrir la photo ${i + 1}`}
+                className="block w-full overflow-hidden rounded-md"
+              >
+                <img src={p.url} alt={p.caption ?? ''} loading="lazy" className="aspect-square w-full object-cover" />
+              </button>
+            </li>
+          ))}
+          {tiles.map(tile => (
+            <li key={`tile-${tile.key}`} className="relative overflow-hidden rounded-md">
+              <img src={tile.previewUrl} alt="" className="aspect-square w-full object-cover opacity-60" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-ink/40 p-1 text-center text-xs font-medium text-white">
+                {tile.state === 'error' ? (
+                  <>
+                    <span>Échec</span>
+                    <button
+                      type="button"
+                      aria-label="Réessayer l’envoi"
+                      disabled={busy}
+                      onClick={() => handleRetry(tile)}
+                      className="min-h-11 rounded-md bg-white/90 px-2 text-ink disabled:opacity-50"
+                    >
+                      Réessayer
+                    </button>
+                  </>
+                ) : tile.state === 'done' ? (
+                  <span>Envoyée</span>
+                ) : (
+                  <span role="status">{STEP_LABELS[tile.state]}</span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
