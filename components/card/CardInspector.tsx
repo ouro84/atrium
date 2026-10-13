@@ -31,6 +31,10 @@ interface CardInspectorProps {
   onCompleted?: (finalQuests: Quest[]) => void;
   /** Carte archivée depuis l'Exposition pendant que l'inspecteur était ouvert. */
   archivedNotice?: boolean;
+  /** RG-22 : jours d'inactivité si la carte est assoupie (calculés côté serveur). */
+  dormantDays?: number;
+  /** RG-22 : remise en Réserve depuis l'encart « carte assoupie ». */
+  onRemiser?: () => void;
 }
 
 interface FlipStyle extends CSSProperties {
@@ -66,7 +70,7 @@ const SHOWN_AS_IS = new Set<string>([EDIT_MESSAGES.notInHand, EDIT_MESSAGES.maxQ
 // timeout Vercel pendant la génération).
 const STAGE_GENERATION_FAILED = 'Génération du stade indisponible — réessaie plus tard.';
 
-export function CardInspector({ card, quests, materials, onClose, onCompleted, archivedNotice }: CardInspectorProps) {
+export function CardInspector({ card, quests, materials, onClose, onCompleted, archivedNotice, dormantDays, onRemiser }: CardInspectorProps) {
   const [isPending, startTransition] = useTransition();
   const [flipped, setFlipped] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -511,6 +515,21 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
             <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
               {toggleError}
             </p>
+          )}
+
+          {card.status === 'HAND' && dormantDays !== undefined && onRemiser && (
+            <div className="flex flex-col gap-2 rounded-md bg-surface px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-ink">
+                Aucune activité depuis {dormantDays} jours. La remiser libère une place dans l’Exposition.
+              </p>
+              <button
+                type="button"
+                onClick={onRemiser}
+                className="flex min-h-11 flex-shrink-0 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+              >
+                Remiser la carte
+              </button>
+            </div>
           )}
 
           {archivedNotice && (

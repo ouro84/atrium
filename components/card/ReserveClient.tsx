@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { PendingCardArt } from '@/components/card/PendingCardArt';
 import { getStage } from '@/lib/card-evolution';
 import { pickCard, deleteCard } from '@/lib/actions';
-import { MAX_HAND } from '@/lib/hand';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { VALID_RARITIES } from '@/lib/rarity';
@@ -157,7 +156,10 @@ export function ReserveClient({
         <h1 className="font-display text-xl font-semibold text-ink">Réserve</h1>
         {expositionFull && (
           <p role="status" className="rounded-md bg-surface px-3 py-1.5 text-xs text-muted">
-            Exposition pleine ({MAX_HAND}/{MAX_HAND}) — libère un emplacement pour exposer
+            Exposition pleine — libère une place.{' '}
+            <Link href="/exposition" className="font-semibold text-primary underline-offset-2 hover:underline">
+              Voir l’Exposition
+            </Link>
           </p>
         )}
       </div>

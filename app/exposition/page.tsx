@@ -1,6 +1,7 @@
 // app/exposition/page.tsx
 import { createClient } from '@/lib/supabase/server';
 import { ExpositionClient } from '@/components/card/ExpositionClient';
+import { dormantDaysById } from '@/lib/dormancy';
 import type { Card, Quest, QuestStep, Material } from '@/types';
 
 // Les Server Actions invoquées depuis cette page (generateMissingStage,
@@ -14,7 +15,7 @@ type CardFull = Card & {
   materials: Material[];
 };
 
-async function getExpositionData(): Promise<CardFull[]> {
+async function getExpositionData(): Promise<{ cards: CardFull[]; dormantDaysById: Record<string, number> }> {
   const supabase = await createClient();
 
   const { data: cards, error: cardsError } = await supabase
@@ -24,7 +25,7 @@ async function getExpositionData(): Promise<CardFull[]> {
     .order('created_at', { ascending: true });
 
   if (cardsError) throw new Error(cardsError.message);
-  if (!cards?.length) return [];
+  if (!cards?.length) return { cards: [], dormantDaysById: {} };
 
   const cardIds = cards.map(c => c.id);
 
@@ -45,14 +46,16 @@ async function getExpositionData(): Promise<CardFull[]> {
     return { ...(rest as Quest), steps: quest_steps ?? [] };
   });
 
-  return cards.map(c => ({
+  const full = cards.map(c => ({
     ...(c as Card),
     quests: questsWithSteps.filter(q => q.card_id === c.id),
     materials: (materials ?? []).filter(m => m.card_id === c.id) as Material[],
   }));
+  // RG-22 : « maintenant » vient du serveur (pas de Date.now() au rendu client).
+  return { cards: full, dormantDaysById: dormantDaysById(full, Date.now()) };
 }
 
 export default async function ExpositionPage() {
-  const cards = await getExpositionData();
-  return <ExpositionClient initialCards={cards} />;
+  const { cards, dormantDaysById } = await getExpositionData();
+  return <ExpositionClient initialCards={cards} dormantDaysById={dormantDaysById} />;
 }

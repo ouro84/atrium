@@ -46,6 +46,12 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(() => cleanup());
 
 describe('ReserveClient', () => {
+  it('US-03 : Exposition pleine → message et lien vers /exposition', () => {
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={true} />);
+    expect(screen.getByText(/Exposition pleine — libère une place/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voir l’Exposition' })).toHaveAttribute('href', '/exposition');
+  });
+
   it('état empty → message + lien vers /atelier', () => {
     renderWithToast(<ReserveClient initialCards={[]} expositionFull={false} />);
     expect(screen.getByText(/Ta réserve est vide/)).toBeInTheDocument();
@@ -61,7 +67,7 @@ describe('ReserveClient', () => {
   it('Exposition pleine → bouton Exposer désactivé, message affiché', () => {
     renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={true} />);
     expect(screen.getByRole('button', { name: "Exposition pleine — impossible d'exposer" })).toBeDisabled();
-    expect(screen.getByText(/Exposition pleine \(5\/5\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Exposition pleine — libère une place/)).toBeInTheDocument();
   });
 
   it('issue #102 : cliquer Exposer appelle pickCard et affiche un toast', async () => {
