@@ -74,3 +74,15 @@ export interface Category {
   element: CardType;
   is_active: boolean;
 }
+
+/** Photo du journal d'une carte (RG-23), avec son URL signée de lecture. */
+export interface JournalPhoto {
+  id: string;
+  card_id: string;
+  caption: string | null;
+  width: number | null;
+  height: number | null;
+  created_at: string;
+  /** URL signée (SIGNED_URL_TTL_S), générée côté serveur — jamais stockée. */
+  url: string;
+}
