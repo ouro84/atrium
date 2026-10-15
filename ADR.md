@@ -108,7 +108,7 @@
   * Détection avant déploiement : `npm run check:image-gen` (vrai appel, lit `.env.local`, auto-skip sans `CLOUDFLARE_API_TOKEN`).
 
 ## ADR-09 — Intégration Dodojo : client MCP OAuth, tokens chiffrés, cron avec clé service (issue #151)
-* **Statut :** Acceptée (#149) — implémentation [#151](https://github.com/ouro84/atrium/issues/151). Spécification : `docs/features/dodojo.md`, RG-25/RG-26.
+* **Statut :** Acceptée (#149), implémentée (#151). Spécification : `docs/features/dodojo.md`, RG-25/RG-26.
 * **Contexte :** Envoyer des quêtes d'Atrium vers Dodojo (application de tâches voisine, repo `../TODOGaming`, projet Supabase distinct, prod `https://dodojo.vercel.app`) et rapatrier les coches. Contrainte : **aucune modification du repo Dodojo**. Dodojo expose un webhook et un serveur MCP (`POST /api/mcp`, JSON-RPC, OAuth 2.1).
 * **Décision :**
   * Atrium est un **client MCP OAuth 2.1** de Dodojo : enregistrement dynamique du client (RFC 7591) au moment de la connexion, `redirect_uri = <origine courante>/api/dodojo/callback` (prod et previews sans configuration), PKCE (verifier et `state` dans un cookie httpOnly), scopes `tasks:read tasks:write`, révocation par `/oauth/revoke`.
@@ -181,3 +181,4 @@ Deux migrations, **déjà appliquées en prod** (2026-10-13/14) : `2026101318000
 1. **Migration `20261015120000_dodojo.sql`** appliquée en prod **avant** le déploiement et avant la CI e2e de la branche (`/profil` lit `dodojo_connections` ; les e2e tournent sur la base de prod) : `npx supabase db push --linked`. Additive (table + colonnes nullables).
 2. **`DODOJO_TOKEN_ENC_KEY`** (32 octets base64) dans `.env.local` et dans Vercel **Production et Preview, même valeur** : prod et previews partagent la base, une connexion faite en preview doit rester lisible en prod. La changer fait passer toutes les connexions à « à reconnecter ».
 3. **`DODOJO_BASE_URL`** (`https://dodojo.vercel.app`) dans Vercel Production et Preview (optionnelle : c'est aussi la valeur par défaut).
+4. **`CRON_SECRET`** dans Vercel Production (et Preview pour un test manuel) ; sans lui la route cron répond 401 à tous les appels. Le cron (`vercel.json`) ne s'exécute que sur le déploiement de Production.

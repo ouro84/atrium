@@ -1,6 +1,6 @@
 # 📑 Spécifications Fonctionnelles — Atrium
 
-> **Statut :** MVP v1 en production (<https://atrium-lime.vercel.app/>). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19, RG-20 ([#158](https://github.com/ouro84/atrium/issues/158)), RG-21 ([#159](https://github.com/ouro84/atrium/issues/159)), RG-22 ([#160](https://github.com/ouro84/atrium/issues/160)) et RG-23 ([#161](https://github.com/ouro84/atrium/issues/161)) sont **implémentées** ; RG-24 à RG-26 décrivent des features **spécifiées, pas encore implémentées** (voir « Nouvelles features »).
+> **Statut :** MVP v1 en production (<https://atrium-lime.vercel.app/>). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19, RG-20 ([#158](https://github.com/ouro84/atrium/issues/158)), RG-21 ([#159](https://github.com/ouro84/atrium/issues/159)), RG-22 ([#160](https://github.com/ouro84/atrium/issues/160)) et RG-23 ([#161](https://github.com/ouro84/atrium/issues/161)) sont **implémentées** ; RG-25 et RG-26 sont **implémentées** (#151) ; RG-24 reste **spécifiée, pas encore implémentée** (voir « Nouvelles features »).
 
 ---
 
@@ -104,7 +104,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 * **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$), évalués par le LLM — **sauf** si l'utilisateur saisit une durée à l'Atelier (« Options avancées », issue #20) : alors `hp = round(durée_heures × 10)` **forcé** (durée décimale acceptée, ex. 1,5 h → 15 HP), et la durée est injectée comme *hint* dans le prompt. Le LLM ne décide que si le champ est vide.
 
 ### Isolation multi-utilisateur
-* **RG-08 — Isolation par utilisateur :** Toute donnée utilisateur (`cards`, `quests`, `quest_steps`, `materials`, `categories`, `card_photos`, bucket `card-journal`, et à venir `dodojo_connections`) est liée à `user_id = auth.uid()`, directement ou via sa carte. RLS active (policies `for all using/with check`). Aucune requête ne retourne les données d'un autre utilisateur. Insert sans session = refusé. Seule exception à l'usage de la session : la route cron `/api/cron/dodojo-sync` (clé service, ADR-09). Migration d'activation : PURGE complète de la table `cards` (suppression inconditionnelle — cascade sur `quests`/`materials`) avant activation de RLS ; les données v1 (`user_id` NULL) sont jetables.
+* **RG-08 — Isolation par utilisateur :** Toute donnée utilisateur (`cards`, `quests`, `quest_steps`, `materials`, `categories`, `card_photos`, bucket `card-journal`, et `dodojo_connections`) est liée à `user_id = auth.uid()`, directement ou via sa carte. RLS active (policies `for all using/with check`). Aucune requête ne retourne les données d'un autre utilisateur. Insert sans session = refusé. Seule exception à l'usage de la session : la route cron `/api/cron/dodojo-sync` (clé service, ADR-09). Migration d'activation : PURGE complète de la table `cards` (suppression inconditionnelle — cascade sur `quests`/`materials`) avant activation de RLS ; les données v1 (`user_id` NULL) sont jetables.
 
 ### Référentiel des catégories
 * **RG-09 — Référentiel des catégories (per-user, issue #88) :** Les catégories de projet sont gérées dans une table `categories`, scopée par utilisateur (`user_id`, RLS propriétaire — comme `cards`/`quests`/`materials`). Chaque catégorie a un nom unique par utilisateur, un élément associé (fixe) et un statut actif/inactif. Un nouvel utilisateur reçoit automatiquement une copie des 10 catégories par défaut à l'inscription (trigger sur `auth.users`). Seules les catégories actives de l'utilisateur courant apparaissent dans le select de l'Atelier. La carte stocke le **nom** de la catégorie (`cards.category`, sans FK) et l'élément résolu (`cards.type`). Supprimer ou désactiver une catégorie ne change pas les cartes existantes, mais empêche leur régénération complète (qui re-résout la catégorie). Les catégories ne se renomment pas.
@@ -153,11 +153,11 @@ Non retenues : liste d'achats / matériel interactif (le matériel reste informa
 * **RG-23 — Journal photo :** Onglet « Journal » de l'inspecteur (Exposition et Panthéon). Ajout, légende et suppression en `HAND` et en `ARCHIVED`, jamais en `DECK`. **12 photos max** par carte, légende optionnelle (≤ 280 caractères), compression côté client (WebP, 1600 px max). Bucket privé, URL signées, RLS par propriétaire. Supprimer la carte supprime ses photos ; la régénérer les conserve.
 
 ### Assistance IA
-* **RG-24 — Découpage IA :** Sur une quête non cochée et sans sous-étape d'une carte `HAND`, le LLM propose **2 à 5** sous-étapes dans une prévisualisation éditable ; rien n'est enregistré avant validation par l'utilisateur.
+* **RG-24 — Découpage IA** *(spécifié, non implémenté)* **:** Sur une quête non cochée et sans sous-étape d'une carte `HAND`, le LLM propose **2 à 5** sous-étapes dans une prévisualisation éditable ; rien n'est enregistré avant validation par l'utilisateur.
 
 ### Dodojo
-* **RG-25 — Envoi vers Dodojo :** Connexion OAuth 2.1 (client MCP, enregistrement dynamique, PKCE) depuis `/profil` ; tokens chiffrés (AES-GCM) côté serveur. Depuis une carte `HAND`, une quête ou une sous-étape non cochée s'envoie comme tâche Dodojo (une quête avec sous-étapes devient tâche + sous-tâches, sous-étapes cochées exclues). Titre `<tâche> · <titre du projet>`, 140 caractères max. Échec partiel reprenable ; renvoi confirmé (doublons définitifs côté Dodojo).
-* **RG-26 — Synchro retour :** Chaque soir (cron `0 21 * * *` UTC) et à la demande, Atrium coche les éléments cochés dans Dodojo : coche seulement, ids envoyés par Atrium seulement, feuilles seulement, cartes `HAND` seulement ; archivage et montée de stade appliqués. Environ 20 % de cas manqués acceptés.
+* **RG-25 — Envoi vers Dodojo** *(implémentée, #151)* **:** Connexion OAuth 2.1 (client MCP, enregistrement dynamique, PKCE) depuis `/profil` ; tokens chiffrés (AES-GCM) côté serveur. Depuis une carte `HAND`, une quête ou une sous-étape non cochée s'envoie comme tâche Dodojo (une quête avec sous-étapes devient tâche + sous-tâches, sous-étapes cochées exclues). Titre `<tâche> · <titre du projet>`, 140 caractères max. Échec partiel reprenable ; renvoi confirmé (doublons définitifs côté Dodojo).
+* **RG-26 — Synchro retour** *(implémentée, #151)* **:** Chaque soir (cron `0 21 * * *` UTC) et à la demande, Atrium coche les éléments cochés dans Dodojo : coche seulement, ids envoyés par Atrium seulement, feuilles seulement, cartes `HAND` seulement ; archivage et montée de stade appliqués. Environ 20 % de cas manqués acceptés.
 
 ---
 
@@ -165,7 +165,7 @@ Non retenues : liste d'achats / matériel interactif (le matériel reste informa
 
 > **Règle de calcul de la progression :** La progression d'une carte n'est **jamais stockée** en base. Elle est calculée à la volée depuis la table `quests` : `quests_completed / quests_total`. Le stade d'évolution (RG-04) est dérivé du count de `is_completed = true`. Stocker cette valeur créerait deux sources de vérité susceptibles de diverger. De même, l'état « assoupie » (RG-22) est dérivé de `last_activity_at`, jamais stocké.
 
-Légende : les éléments marqués **(à venir — X)** sont spécifiés par une feature du cycle et pas encore migrés.
+Légende : les éléments spécifiés mais pas encore implémentés (RG-24, découpage IA) sont marqués **(spécifié, non implémenté)**.
 
 ### 1. Table `cards`
 * `id` : UUID (Primary Key)
@@ -190,7 +190,7 @@ Légende : les éléments marqués **(à venir — X)** sont spécifiés par une
 * `instruction_details` : TEXT (Le tutoriel / guide textuel détaillé de l'étape)
 * `sequence_order` : INTEGER (Ordre d'exécution)
 * `is_completed` : BOOLEAN (Default: false) — dérivé des sous-étapes si la quête en a (RG-07)
-* `dodojo_task_id` : TEXT, `dodojo_sent_at` : TIMESTAMPTZ, `synced_from_dodojo_at` : TIMESTAMPTZ — **(à venir — Dodojo, RG-25/26)**
+* `dodojo_task_id` : TEXT, `dodojo_sent_at` : TIMESTAMPTZ, `synced_from_dodojo_at` : TIMESTAMPTZ — (RG-25/26, #151)
 
 ### 3. Table `quest_steps` (RG-07)
 * `id` : UUID (Primary Key)
@@ -198,7 +198,7 @@ Légende : les éléments marqués **(à venir — X)** sont spécifiés par une
 * `sequence_order` : INTEGER
 * `label` : TEXT
 * `is_completed` : BOOLEAN (Default: false)
-* `dodojo_task_id` : TEXT, `dodojo_sent_at` : TIMESTAMPTZ, `synced_from_dodojo_at` : TIMESTAMPTZ — **(à venir — Dodojo, RG-25/26)**
+* `dodojo_task_id` : TEXT, `dodojo_sent_at` : TIMESTAMPTZ, `synced_from_dodojo_at` : TIMESTAMPTZ — (RG-25/26, #151)
 
 ### 4. Table `materials`
 * `id` : UUID (Primary Key)
@@ -218,7 +218,7 @@ Légende : les éléments marqués **(à venir — X)** sont spécifiés par une
 ### 6. Table `card_photos` — *(implémentée, #161, RG-23)*
 `id`, `card_id` (FK `cards`, cascade), `user_id`, `storage_path`, `caption` (≤ 280), `width`, `height`, `created_at`. Bucket privé `card-journal`. Détail : [`docs/features/journal-photo.md`](docs/features/journal-photo.md).
 
-### 7. Table `dodojo_connections` — **(à venir — Dodojo, RG-25)**
+### 7. Table `dodojo_connections` — (RG-25, #151)
 Une ligne par utilisateur : `user_id`, `client_id`, `access_token_enc`, `refresh_token_enc`, `expires_at`, `status` (`connected` | `reconnect`), `last_synced_at`, `created_at`, `updated_at`. Détail : [`docs/features/dodojo.md`](docs/features/dodojo.md).
 
 ---

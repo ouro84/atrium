@@ -8,12 +8,14 @@ import { CardInspector } from '@/components/card/CardInspector';
 import { TYPE_COLORS } from '@/components/card/CardBase';
 import { NextQuestsPanel, type NextQuestRow } from '@/components/card/NextQuestsPanel';
 import { useExpositionChecks } from '@/components/card/useExpositionChecks';
+import { useDodojoReturn } from '@/components/card/useDodojoReturn';
 import { celebrationClass } from '@/components/card/celebration';
 import { getStage } from '@/lib/card-evolution';
 import { getNextAction, projectLabel } from '@/lib/next-quests';
 import { dormantLabel } from '@/lib/dormancy';
 import { nextActionInDodojo } from '@/lib/dodojo/send';
 import { DODOJO_MESSAGES, type DodojoStatus } from '@/lib/dodojo/shared';
+import type { SyncEvent } from '@/lib/dodojo/return';
 import { pauseCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material } from '@/types';
@@ -46,6 +48,7 @@ export function ExpositionClient({
   dormantDaysById = {},
   photoCountById = {},
   dodojo,
+  syncEvents = [],
 }: {
   initialCards: CardFull[];
   /** RG-22 : jours d'inactivité des cartes assoupies, calculés côté serveur. */
@@ -54,6 +57,8 @@ export function ExpositionClient({
   photoCountById?: Record<string, number>;
   /** RG-25 : état de la connexion Dodojo et URL de Dodojo, lus côté serveur. */
   dodojo?: { status: DodojoStatus; url: string };
+  /** RG-26 : éléments cochés via Dodojo récemment, lus côté serveur. */
+  syncEvents?: SyncEvent[];
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Snapshot de secours (issue #98) : une fois la carte archivée, elle
@@ -73,6 +78,11 @@ export function ExpositionClient({
   const [, startTransition] = useTransition();
   const { showToast } = useToast();
   const checks = useExpositionChecks(initialCards);
+  // RG-26 : stades courants (pour rejouer une célébration de stade manquée).
+  const stages = Object.fromEntries(
+    initialCards.map(card => [card.id, getStage(card.quests.filter(q => q.is_completed).length, card.quests.length)])
+  );
+  useDodojoReturn({ stages, events: syncEvents, celebrate: id => checks.celebrate(id, 'stage'), showToast });
   // RG-21 : une ligne par carte HAND, dans l'ordre de la grille. Badge
   // « Assoupie » (RG-22) et « Dans Dodojo » (RG-25).
   const rows: NextQuestRow[] = checks.liveCards.flatMap(card => {

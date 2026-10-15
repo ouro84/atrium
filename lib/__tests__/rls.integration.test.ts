@@ -1,5 +1,12 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+// Utilisés seulement par le bloc « synchro Dodojo » ; revalidatePath lève hors Next.
+vi.mock('@/lib/dodojo/mcp', () => ({ callDodojoTool: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+import { callDodojoTool } from '@/lib/dodojo/mcp';
+import { syncUserFromDodojo } from '@/lib/dodojo/sync';
 
 const URL = process.env.SUPABASE_LOCAL_URL ?? 'http://127.0.0.1:54321';
 const ANON = process.env.SUPABASE_LOCAL_ANON_KEY ?? '';
@@ -387,5 +394,95 @@ describe.skipIf(!RUN)('RLS dodojo_connections + colonnes Dodojo (RG-25, issue #1
     await admin().auth.admin.deleteUser(temp.id);
     const { data } = await admin().from('dodojo_connections').select('user_id').eq('user_id', temp.id);
     expect(data).toEqual([]);
+  });
+});
+
+describe.skipIf(!RUN)('Synchro Dodojo avec la clé service : isolation par utilisateur (RG-26)', () => {
+  const T_LEAF = '3f2b9c1e-8a4d-4b6e-9f1a-2c3d4e5f6a7b';
+  const T_STEP = '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f';
+  let userA: { id: string; client: SupabaseClient };
+  let userB: { id: string; client: SupabaseClient };
+  const ids = {} as Record<'A' | 'B', { leaf: string; step: string }>;
+
+  const seed = async (userId: string): Promise<{ leaf: string; step: string }> => {
+    const a = admin();
+    const { data: card, error: cardError } = await a
+      .from('cards')
+      .insert({
+        user_id: userId,
+        status: 'HAND',
+        type: 'METAL',
+        rarity: 'SR',
+        hp: 10,
+        image_prompt_base: 'a metal creature',
+        name_base: 'Carte sync',
+        lore_base: 'lore',
+        attack_1_name: 'Coup',
+        attack_1_dmg: 10,
+      })
+      .select()
+      .single();
+    if (cardError || !card) throw new Error(cardError?.message ?? 'card insert failed');
+    const { data: leaf, error: leafError } = await a
+      .from('quests')
+      .insert({ card_id: card.id, title: 'Feuille', instruction_details: 'x', sequence_order: 1, dodojo_task_id: T_LEAF })
+      .select()
+      .single();
+    if (leafError || !leaf) throw new Error(leafError?.message ?? 'leaf insert failed');
+    const { data: parent, error: parentError } = await a
+      .from('quests')
+      .insert({ card_id: card.id, title: 'Parente', instruction_details: 'x', sequence_order: 2 })
+      .select()
+      .single();
+    if (parentError || !parent) throw new Error(parentError?.message ?? 'parent insert failed');
+    const { data: step, error: stepError } = await a
+      .from('quest_steps')
+      .insert({ quest_id: parent.id, sequence_order: 1, label: 'Sous-étape', dodojo_task_id: T_STEP })
+      .select()
+      .single();
+    if (stepError || !step) throw new Error(stepError?.message ?? 'step insert failed');
+    return { leaf: leaf.id, step: step.id };
+  };
+
+  beforeAll(async () => {
+    userA = await makeUser(`sync-a-${Date.now()}@test.local`);
+    userB = await makeUser(`sync-b-${Date.now()}@test.local`);
+    ids.A = await seed(userA.id);
+    ids.B = await seed(userB.id);
+  });
+
+  afterAll(async () => {
+    const a = admin();
+    await a.from('cards').delete().eq('user_id', userA.id);
+    await a.from('cards').delete().eq('user_id', userB.id);
+    await a.auth.admin.deleteUser(userA.id);
+    await a.auth.admin.deleteUser(userB.id);
+  });
+
+  it("ne coche que les éléments de l'utilisateur synchronisé, même avec des ids Dodojo identiques", async () => {
+    vi.mocked(callDodojoTool).mockResolvedValue({
+      ok: true,
+      text: `Tâches du 2026-10-15 — 0 active(s) sur 2 :\n[x] ${T_LEAF} — a\n  [x] ${T_STEP} — b`,
+    });
+
+    const outcome = await syncUserFromDodojo(admin(), userA.id);
+    expect(outcome).toMatchObject({ ok: true, checked: 2 });
+
+    const a = admin();
+    const read = async (table: 'quests' | 'quest_steps', id: string) => {
+      const { data, error } = await a.from(table).select('is_completed, synced_from_dodojo_at').eq('id', id).single();
+      if (error || !data) throw new Error(error?.message ?? 'read failed');
+      return data as { is_completed: boolean; synced_from_dodojo_at: string | null };
+    };
+
+    const aLeaf = await read('quests', ids.A.leaf);
+    const aStep = await read('quest_steps', ids.A.step);
+    expect(aLeaf.is_completed).toBe(true);
+    expect(aLeaf.synced_from_dodojo_at).not.toBeNull();
+    expect(aStep.is_completed).toBe(true);
+    expect(aStep.synced_from_dodojo_at).not.toBeNull();
+
+    expect(await read('quests', ids.B.leaf)).toEqual({ is_completed: false, synced_from_dodojo_at: null });
+    expect(await read('quest_steps', ids.B.step)).toEqual({ is_completed: false, synced_from_dodojo_at: null });
   });
 });

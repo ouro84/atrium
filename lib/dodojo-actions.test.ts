@@ -11,13 +11,15 @@ vi.mock('next/headers', () => ({
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }));
+vi.mock('@/lib/dodojo/sync', () => ({ syncUserFromDodojo: vi.fn() }));
 vi.mock('@/lib/dodojo/oauth', async importOriginal => ({
   ...(await importOriginal<typeof import('@/lib/dodojo/oauth')>()),
   registerClient: vi.fn(),
   revokeToken: vi.fn(),
 }));
 
-import { connectDodojo, disconnectDodojo } from './dodojo-actions';
+import { connectDodojo, disconnectDodojo, syncDodojoNow } from './dodojo-actions';
+import { syncUserFromDodojo } from '@/lib/dodojo/sync';
 import { createClient } from '@/lib/supabase/server';
 import { openPending, registerClient, revokeToken } from '@/lib/dodojo/oauth';
 import { encryptSecret } from '@/lib/crypto';
@@ -139,5 +141,44 @@ describe('disconnectDodojo', () => {
   it('sans session → Non authentifié', async () => {
     useSupabase(makeSupabase({ user: null }));
     await expect(disconnectDodojo()).resolves.toEqual({ error: 'Non authentifié' });
+  });
+});
+
+describe('syncDodojoNow', () => {
+  it('sous la session : n coché(s), revalidation Exposition et profil', async () => {
+    const client = makeSupabase({ user: USER });
+    useSupabase(client);
+    vi.mocked(syncUserFromDodojo).mockResolvedValue({ ok: true, checked: 3, archivedCardIds: [] });
+    await expect(syncDodojoNow()).resolves.toEqual({ ok: true, message: '3 élément(s) coché(s)' });
+    expect(syncUserFromDodojo).toHaveBeenCalledWith(client, 'user-1');
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
+    expect(revalidatePath).toHaveBeenCalledWith('/profil');
+  });
+
+  it('rien de nouveau', async () => {
+    useSupabase(makeSupabase({ user: USER }));
+    vi.mocked(syncUserFromDodojo).mockResolvedValue({ ok: true, checked: 0, archivedCardIds: [] });
+    await expect(syncDodojoNow()).resolves.toEqual({ ok: true, message: 'Rien de nouveau dans Dodojo.' });
+  });
+
+  it('connexion expirée → message et profil revalidé', async () => {
+    useSupabase(makeSupabase({ user: USER }));
+    vi.mocked(syncUserFromDodojo).mockResolvedValue({ ok: false, reason: 'reconnect' });
+    await expect(syncDodojoNow()).resolves.toEqual({ ok: false, message: 'Connexion Dodojo expirée.' });
+    expect(revalidatePath).toHaveBeenCalledWith('/profil');
+  });
+
+  it('échec passager ou exception → message générique', async () => {
+    useSupabase(makeSupabase({ user: USER }));
+    vi.mocked(syncUserFromDodojo).mockResolvedValueOnce({ ok: false, reason: 'unavailable' });
+    await expect(syncDodojoNow()).resolves.toEqual({ ok: false, message: 'Synchronisation impossible — réessaie plus tard.' });
+    vi.mocked(syncUserFromDodojo).mockRejectedValueOnce(new Error('boom'));
+    await expect(syncDodojoNow()).resolves.toEqual({ ok: false, message: 'Synchronisation impossible — réessaie plus tard.' });
+  });
+
+  it('sans session → Non authentifié, aucune synchro', async () => {
+    useSupabase(makeSupabase({ user: null }));
+    await expect(syncDodojoNow()).resolves.toEqual({ ok: false, message: 'Non authentifié' });
+    expect(syncUserFromDodojo).not.toHaveBeenCalled();
   });
 });

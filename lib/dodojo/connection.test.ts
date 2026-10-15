@@ -196,8 +196,31 @@ describe('getValidAccessToken', () => {
     const { typed } = db([
       { data: row({ expiresAt: '2026-10-15T09:00:00.000Z' }), error: null },
       { count: null, error: { message: 'write failed' } },
+      { count: null, error: { message: 'write failed' } },
     ]);
     await expect(getValidAccessToken(typed, USER, { now: NOW })).resolves.toEqual({ ok: true, accessToken: 'access-2' });
+  });
+
+  it('écriture des tokens en erreur → un second essai, qui réussit', async () => {
+    refreshMock.mockResolvedValue({ kind: 'ok', tokens: NEW_TOKENS });
+    const { typed, client } = db([
+      { data: row({ expiresAt: '2026-10-15T09:00:00.000Z' }), error: null },
+      { count: null, error: { message: 'timeout' } },
+      { count: 1, error: null },
+    ]);
+    await expect(getValidAccessToken(typed, USER, { now: NOW })).resolves.toEqual({ ok: true, accessToken: 'access-2' });
+    expect(client._builder.update).toHaveBeenCalledTimes(2);
+    expect(client.remaining()).toBe(0);
+  });
+
+  it('refus définitif mais ligne supprimée entre-temps (déconnexion) → absent, sans reconnect', async () => {
+    refreshMock.mockResolvedValue({ kind: 'invalid' });
+    const { typed, client } = db([
+      { data: row({ expiresAt: '2026-10-15T09:00:00.000Z' }), error: null },
+      { data: null, error: null },
+    ]);
+    await expect(getValidAccessToken(typed, USER, { now: NOW })).resolves.toEqual({ ok: false, reason: 'absent' });
+    expect(client._builder.update).not.toHaveBeenCalled();
   });
 
   it('ne logge aucun token', async () => {
@@ -225,6 +248,15 @@ describe('getValidAccessToken', () => {
       delete process.env.DODOJO_TOKEN_ENC_KEY; // après row(), qui chiffre avec la clé
       await expect(getValidAccessToken(typed, USER, { now: NOW })).resolves.toEqual({ ok: false, reason: 'unavailable' });
       expect(client._builder.update).not.toHaveBeenCalled();
+    });
+
+    it('clé absente : une seule ligne de log par processus', async () => {
+      const errorSpy = vi.mocked(console.error);
+      errorSpy.mockClear();
+      await getValidAccessToken(db([]).typed, USER, { now: NOW });
+      await getValidAccessToken(db([]).typed, USER, { now: NOW });
+      const keyLogs = errorSpy.mock.calls.filter(c => String(c[0]).includes('DODOJO_TOKEN_ENC_KEY'));
+      expect(keyLogs.length).toBeLessThanOrEqual(1);
     });
 
     it('saveConnection → { error }, aucun upsert', async () => {

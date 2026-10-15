@@ -75,7 +75,8 @@ Dodojo est l'application de tâches du quotidien (« aujourd'hui »). Atrium dé
   - renommage : pas de propagation, la tâche Dodojo garde l'ancien titre ;
   - suppression : la tâche reste orpheline dans Dodojo ; la synchro ignore les ids inconnus ;
   - ajout de sous-étapes ou découpage IA d'une quête envoyée sans sous-étape : la quête n'est plus une feuille, la synchro ne la coche plus via son ancien id. Le badge « Dans Dodojo » reste ; les nouvelles sous-étapes sont envoyables séparément.
-- **Retour visuel :** badge « Coché via Dodojo » ; toast au prochain chargement de `/exposition` (horodatage de dernière visite en `localStorage`) ; célébration rejouée **seulement** sur un changement de stade (stade vu par carte mémorisé en `localStorage`, comparé au chargement). Une carte archivée par la synchro est annoncée dans le toast.
+- **Retour visuel :** badge « Coché via Dodojo » ; toast au prochain chargement de `/exposition` (horodatage de dernière visite en `localStorage`) ; célébration rejouée **seulement** sur un changement de stade (stade vu par carte mémorisé en `localStorage`, comparé au chargement).
+  - Toast : les cartes archivées par la synchro sont annoncées (« « {projet} » a rejoint le Panthéon. », ou « {k} cartes ont rejoint le Panthéon. »). Première visite : aucun toast.
 
 ## Textes
 
@@ -114,18 +115,18 @@ Dodojo est l'application de tâches du quotidien (« aujourd'hui »). Atrium dé
 ## Critères d'acceptation
 
 - [ ] Connexion OAuth complète (enregistrement dynamique, PKCE, callback) en prod et en preview.
-- [ ] Tokens chiffrés en base ; aucun token ni `client_id` dans une réponse au navigateur.
-- [ ] Refresh en échec → état « à reconnecter ».
-- [ ] Envoi d'une quête, d'une quête avec sous-étapes et d'une sous-étape seule ; sous-étapes cochées exclues ; titre au format et tronqué à 140.
-- [ ] Échec partiel : arrêt, ids conservés, relance qui n'envoie que le manquant (test).
-- [ ] Refus serveur hors `HAND` ou sur un élément coché.
-- [ ] **Test de contrat** du parsing de `list_tasks` sur une sortie texte réelle (indentation, `[x]`, `[ ]`, ligne invalide).
-- [ ] Synchro : coche seulement, feuilles seulement, ids connus seulement, cartes `HAND` seulement ; archivage et montée de stade appliqués (tests).
-- [ ] Route cron : 401 sans `CRON_SECRET` valide ; comparaison en temps constant.
-- [ ] Clé service utilisée uniquement dans `/api/cron/dodojo-sync` ; « Synchroniser maintenant » sous la session utilisateur.
-- [ ] Pastille « Dans Dodojo » dans le bandeau « Prochaines quêtes » (`NextQuestRow.badges`, `id: 'dodojo'`, emplacement prévu par #159).
-- [ ] Toast de retour, badges « Dans Dodojo » et « Coché via Dodojo ».
-- [ ] `CLAUDE.md` mis à jour : piège du parsing texte de `list_tasks`, exception de la clé service limitée au cron.
+- [x] Tokens chiffrés en base ; aucun token ni `client_id` dans une réponse au navigateur.
+- [x] Refresh en échec → état « à reconnecter ».
+- [x] Envoi d'une quête, d'une quête avec sous-étapes et d'une sous-étape seule ; sous-étapes cochées exclues ; titre au format et tronqué à 140.
+- [x] Échec partiel : arrêt, ids conservés, relance qui n'envoie que le manquant (test).
+- [x] Refus serveur hors `HAND` ou sur un élément coché.
+- [x] **Test de contrat** du parsing de `list_tasks` sur une sortie texte réelle (indentation, `[x]`, `[ ]`, ligne invalide).
+- [x] Synchro : coche seulement, feuilles seulement, ids connus seulement, cartes `HAND` seulement ; archivage et montée de stade appliqués (tests).
+- [x] Route cron : 401 sans `CRON_SECRET` valide ; comparaison en temps constant.
+- [x] Clé service utilisée uniquement dans `/api/cron/dodojo-sync` ; « Synchroniser maintenant » sous la session utilisateur.
+- [x] Pastille « Dans Dodojo » dans le bandeau « Prochaines quêtes » (`NextQuestRow.badges`, `id: 'dodojo'`, emplacement prévu par #159).
+- [x] Toast de retour, badges « Dans Dodojo » et « Coché via Dodojo ».
+- [x] `CLAUDE.md` mis à jour : piège du parsing texte de `list_tasks`, exception de la clé service limitée au cron.
 
 ## Hors périmètre
 

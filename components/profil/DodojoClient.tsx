@@ -4,7 +4,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { connectDodojo, disconnectDodojo } from '@/lib/dodojo-actions';
+import { connectDodojo, disconnectDodojo, syncDodojoNow } from '@/lib/dodojo-actions';
 import { DODOJO_MESSAGES, type DodojoStatus } from '@/lib/dodojo/shared';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
@@ -29,11 +29,13 @@ export function DodojoClient({
   navigate = url => window.location.assign(url),
 }: DodojoClientProps) {
   const [error, setError] = useState<string | null>(oauthError ? DODOJO_MESSAGES.oauthFailed : null);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   function connect() {
     setError(null);
+    setSyncMessage(null);
     startTransition(async () => {
       const result = await connectDodojo();
       if (result.error || !result.url) {
@@ -44,9 +46,25 @@ export function DodojoClient({
     });
   }
 
+  function syncNow() {
+    setError(null);
+    setSyncMessage(null);
+    startTransition(async () => {
+      try {
+        const result = await syncDodojoNow();
+        if (result.ok) setSyncMessage(result.message);
+        else setError(result.message);
+      } catch (syncError) {
+        console.error('[DodojoClient] synchro', syncError instanceof Error ? syncError.message : syncError);
+        setError(DODOJO_MESSAGES.syncFailed);
+      }
+    });
+  }
+
   function disconnect() {
     setConfirming(false);
     setError(null);
+    setSyncMessage(null);
     startTransition(async () => {
       const result = await disconnectDodojo();
       if (result.error) setError(result.error);
@@ -67,6 +85,9 @@ export function DodojoClient({
       {status === 'connected' && (
         <>
           <p className="text-sm text-ink">Connecté à Dodojo.</p>
+          <button type="button" onClick={syncNow} disabled={isPending} className={PRIMARY_BUTTON}>
+            {DODOJO_MESSAGES.syncNow}
+          </button>
           <button type="button" onClick={() => setConfirming(true)} disabled={isPending} className={SECONDARY_BUTTON}>
             Déconnecter
           </button>
@@ -92,6 +113,8 @@ export function DodojoClient({
           {loginHint}
         </>
       )}
+
+      {syncMessage && <p role="status" className="text-sm text-ink">{syncMessage}</p>}
 
       {error && (
         <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">

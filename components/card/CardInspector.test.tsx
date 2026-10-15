@@ -1269,6 +1269,56 @@ describe('Dodojo — menu « ⋯ » et badge (RG-25, issue #151)', () => {
     expect(screen.queryByRole('button', { name: /^Actions :/ })).not.toBeInTheDocument();
   });
 
+  it('quête cochée synchronisée : badge « Coché via Dodojo » à la place de « Dans Dodojo »', () => {
+    renderWithToast(
+      <CardInspector
+        card={CARD}
+        quests={[quest({ id: 'q1', sequence_order: 1, title: 'Peindre', is_completed: true, dodojo_task_id: 't1', synced_from_dodojo_at: '2026-10-15T21:00:00.000Z' })]}
+        materials={[]}
+        onClose={vi.fn()}
+        dodojo={DODOJO}
+      />
+    );
+    expect(screen.getByText('Coché via Dodojo')).toBeInTheDocument();
+    expect(screen.queryByText('Dans Dodojo')).not.toBeInTheDocument();
+  });
+
+  it('sous-étape cochée synchronisée : badge « Coché via Dodojo »', () => {
+    renderWithToast(
+      <CardInspector
+        card={CARD}
+        quests={[
+          quest({
+            id: 'q1', sequence_order: 1, title: 'Monter', is_completed: false,
+            steps: [
+              step({ id: 's1', quest_id: 'q1', sequence_order: 1, label: 'Visser', is_completed: true, dodojo_task_id: 't-s1', synced_from_dodojo_at: '2026-10-15T21:00:00.000Z' }),
+              step({ id: 's2', quest_id: 'q1', sequence_order: 2, label: 'Déballer', dodojo_task_id: 't-s2' }),
+            ],
+          }),
+        ]}
+        materials={[]}
+        onClose={vi.fn()}
+        dodojo={DODOJO}
+      />
+    );
+    expect(screen.getAllByText('Coché via Dodojo')).toHaveLength(1);
+    expect(screen.getAllByText('Dans Dodojo')).toHaveLength(1);
+  });
+
+  it('quête décochée envoyée (marqueur de synchro périmé) : toujours « Dans Dodojo »', () => {
+    renderWithToast(
+      <CardInspector
+        card={CARD}
+        quests={[quest({ id: 'q1', sequence_order: 1, title: 'Peindre', is_completed: false, dodojo_task_id: 't1', synced_from_dodojo_at: '2026-10-15T21:00:00.000Z' })]}
+        materials={[]}
+        onClose={vi.fn()}
+        dodojo={DODOJO}
+      />
+    );
+    expect(screen.getByText('Dans Dodojo')).toBeInTheDocument();
+    expect(screen.queryByText('Coché via Dodojo')).not.toBeInTheDocument();
+  });
+
   it('à reconnecter → menu visible', () => {
     renderWithToast(
       <CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} dodojo={{ ...DODOJO, status: 'reconnect' }} />

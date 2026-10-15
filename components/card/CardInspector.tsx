@@ -169,11 +169,15 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   // RG-25 : menu « ⋯ » d'envoi sur les éléments non cochés d'une carte HAND,
   // masqué si Dodojo n'est pas connecté du tout.
   const dodojoMenu = canEdit && dodojo && dodojo.status !== 'absent' ? { status: dodojo.status, url: dodojo.url } : null;
-  const dodojoBadge = (
-    <span className="flex-shrink-0 rounded-full bg-surface-raised px-2 py-0.5 text-[0.6875rem] font-medium text-muted no-underline">
-      {DODOJO_MESSAGES.inDodojo}
-    </span>
-  );
+  const badgeClass = 'flex-shrink-0 rounded-full bg-surface-raised px-2 py-0.5 text-[0.6875rem] font-medium text-muted no-underline';
+  // RG-26 : « Coché via Dodojo » remplace « Dans Dodojo » sur une feuille
+  // cochée et synchronisée ; un marqueur périmé sur un élément décoché est ignoré.
+  const dodojoBadgeFor = (leaf: { dodojo_task_id?: string | null; synced_from_dodojo_at?: string | null; is_completed: boolean }) => {
+    if (leaf.is_completed && leaf.synced_from_dodojo_at) {
+      return <span className={badgeClass}>{DODOJO_MESSAGES.syncedViaDodojo}</span>;
+    }
+    return leaf.dodojo_task_id ? <span className={badgeClass}>{DODOJO_MESSAGES.inDodojo}</span> : null;
+  };
   // RG-20 : stade devenu atteignable sur une ancienne carte, jamais généré.
   const missingStages = card.status === 'HAND' ? missingReachableStages(card, questsTotal) : [];
 
@@ -673,7 +677,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                                     <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" strokeWidth="2.4" />
                                   </svg>
                                 )}
-                                {quest.dodojo_task_id && dodojoBadge}
+                                {hasSteps ? (quest.dodojo_task_id ? <span className={badgeClass}>{DODOJO_MESSAGES.inDodojo}</span> : null) : dodojoBadgeFor(quest)}
                               </p>
                               {!questChecked && (
                                 <p className="mt-0.5 text-xs text-muted">{quest.instruction_details}</p>
@@ -712,7 +716,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                                         />
                                         <span className={['flex items-center gap-1.5 text-xs leading-snug', stepChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
                                           {s.label}
-                                          {s.dodojo_task_id && dodojoBadge}
+                                          {dodojoBadgeFor(s)}
                                         </span>
                                       </label>
                                       {dodojoMenu && !stepChecked && !isTempId(s.id) && (

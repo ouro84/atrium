@@ -7,6 +7,9 @@ export const PUBLIC_PATHS = [
   '/manifest.webmanifest',
   '/sw.js',
   '/offline',
+  // Cron Vercel (RG-26, ADR-09) : appelé sans session, protégé par CRON_SECRET
+  // dans la route elle-même (401 sans en-tête valide).
+  '/api/cron/dodojo-sync',
 ] as const;
 
 export function isPublicPath(path: string): boolean {
