@@ -175,3 +175,9 @@ Appliquer la migration `20261013120000_cards_last_activity_at.sql` (colonne `car
 ## Prérequis de déploiement — issue #161 (journal photo)
 
 Deux migrations, **déjà appliquées en prod** (2026-10-13/14) : `20261013180000_card_journal.sql` (table `card_photos`, trigger de quota, bucket privé `card-journal` et ses policies `storage.objects`) et `20261013190000_card_photos_integrity.sql` (trigger `card_photos_immutable_columns` qui interdit de modifier `card_id`/`user_id`/`storage_path`, check `card_photos_storage_path_in_card_folder`). Elles doivent précéder le déploiement du code : sans elles, l'onglet Journal échoue et `deleteCard` ne peut plus lister le dossier Storage, donc **aucune carte ne peut être supprimée**. Additives, sans backfill. Application : `npx supabase db push --linked` (jamais modifier une migration déjà appliquée : tout correctif passe par une nouvelle). Vérifier dans le dashboard Supabase (Storage) que le bucket `card-journal` est **privé**. Les e2e de la branche tournent contre la base de prod : les migrations doivent y être appliquées avant leur CI.
+
+## Prérequis de déploiement — issue #151 (Dodojo)
+
+1. **Migration `20261015120000_dodojo.sql`** appliquée en prod **avant** le déploiement et avant la CI e2e de la branche (`/profil` lit `dodojo_connections` ; les e2e tournent sur la base de prod) : `npx supabase db push --linked`. Additive (table + colonnes nullables).
+2. **`DODOJO_TOKEN_ENC_KEY`** (32 octets base64) dans `.env.local` et dans Vercel **Production et Preview, même valeur** : prod et previews partagent la base, une connexion faite en preview doit rester lisible en prod. La changer fait passer toutes les connexions à « à reconnecter ».
+3. **`DODOJO_BASE_URL`** (`https://dodojo.vercel.app`) dans Vercel Production et Preview (optionnelle : c'est aussi la valeur par défaut).

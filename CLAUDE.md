@@ -84,6 +84,7 @@ Format : `type: description courte`
 - Cascade images (issues #25 puis #150) : `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `POLLINATION_API_KEY` (**requises** ; `sk_`/`pk_` — sans clé Pollinations répond 401 et ses maillons sont ignorés). `HUGGINGFACE_API_TOKEN` n'existe plus (Hugging Face retiré). `IMAGE_PROVIDER` force un seul fournisseur (debug) parmi `cloudflare-klein`, `pollinations-klein`, `pollinations-flux`, `cloudflare-schnell` ; `IMAGE_GEN_DISABLE=true` coupe toute génération (utilisé en CI e2e).
 - Comptes e2e (jamais commités, en CI via GitHub Secrets ; le job e2e a aussi `GEMINI_API_KEY` et `GLM_API_KEY`) : `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, `E2E_USER_B_EMAIL`, `E2E_USER_B_PASSWORD` ; `E2E_BASE_URL` (défaut localhost, prod pour le smoke).
 - `SUPABASE_ACCESS_TOKEN` pour le CLI Supabase (usage dev uniquement, jamais en CI)
+- Dodojo (issue #151, ADR-09) : `DODOJO_TOKEN_ENC_KEY` (32 octets base64, chiffre les tokens OAuth en base ; **même valeur en prod et en preview**, base partagée) et `DODOJO_BASE_URL` (optionnelle, défaut `https://dodojo.vercel.app`).
 
 ---
 
@@ -136,6 +137,8 @@ Format : `type: description courte`
 
 **`/dev/card-lab` — grille de preview type/rareté, sans Supabase (distinct de `GENERATE_MOCK_MODE`)** — `app/dev/card-lab/page.tsx` (Server Component, garde `NODE_ENV === 'production' → notFound()`, même pattern fail-closed que `GENERATE_MOCK_MODE`, voir `app/api/generate/CLAUDE.md`) rend `components/dev/CardLabClient.tsx` : 6 objets `Card` fixtures (Lorem Ipsum) **construits en mémoire, aucun insert Supabase** — un par `CardType`, les 4 `CardRarity` représentées, stades variés (base/nv1/nv2). `/dev/card-lab` sert uniquement à itérer sur le rendu visuel de `CardBase` (palette type, habillage rareté) — les 6 cartes n'ont pas d'id réel, `CardInspector` n'y est pas branché (une Server Action dessus échouerait). Deux contrôles globaux (statut HAND/DECK/ARCHIVED, toggle `richEffects`) permettent de comparer tous les états sans re-seed. Toujours derrière le middleware d'auth (pas ajouté à `PUBLIC_PATHS`) — page de dev, pas une route publique.
 
+**Dodojo : client OAuth sans modifier Dodojo (issue #151, ADR-09)** — Atrium s'inscrit dynamiquement (RFC 7591) à **chaque** connexion, avec `redirect_uri = <origine de la requête>/api/dodojo/callback` (prod et previews sans configuration). Le verifier PKCE, le `state`, le `client_id` et la `redirect_uri` exacte voyagent dans le cookie `dodojo_oauth` **chiffré** (`httpOnly`, `sameSite: 'lax'` — le retour de Dodojo est une navigation GET cross-site, `strict` perdrait le cookie —, `path: /api/dodojo/callback`, 10 min). **Le login Dodojo ignore son paramètre `next`** : un utilisateur non connecté à Dodojo atterrit sur l'accueil de Dodojo et le flux s'arrête en silence ; d'où le texte d'aide « Connecte-toi d'abord à Dodojo… » sur `/profil`, seul contournement possible sans toucher Dodojo. Tous les échecs du callback renvoient sur `/profil?dodojo=error`, jamais une page d'erreur. Détail des modules : `lib/CLAUDE.md`.
+
 ---
 
 ## Règles métier critiques (résumé)
@@ -160,7 +163,8 @@ Détail complet dans `SPECS_FONCTIONNELLES.md`.
 - **RG-21** : implémentée (#159) — bandeau « Prochaines quêtes » sur `/exposition` ; voir `components/card/CLAUDE.md`.
 - **RG-22** : implémentée (#160) — cartes assoupies à 14 j ; voir `lib/CLAUDE.md` et `components/card/CLAUDE.md`. Prérequis de déploiement bloquant : migration `last_activity_at` (`ADR.md`).
 - **RG-23** : implémentée (#161) — journal photo (onglet « Journal (n) » de l'inspecteur, bucket privé `card-journal`) ; voir `lib/CLAUDE.md` et `components/card/CLAUDE.md`. Prérequis de déploiement bloquant : migrations `card_journal` et `card_photos_integrity` (`ADR.md`, déjà appliquées en prod).
-- **RG-24 à RG-26** (spécifiées, pas encore implémentées — fiches `docs/features/`) : découpage IA (RG-24), envoi Dodojo (RG-25), synchro retour Dodojo (RG-26).
+- **RG-25** : en cours (#151) — connexion Dodojo depuis `/profil` livrée (PR a) ; envoi (PR b) et synchro retour RG-26 (PR c) à venir. Prérequis de déploiement : migration `20261015120000_dodojo.sql` et `DODOJO_TOKEN_ENC_KEY` (`ADR.md`).
+- **RG-24, RG-26** (spécifiées, pas encore implémentées — fiches `docs/features/`) : découpage IA (RG-24), synchro retour Dodojo (RG-26).
 
 ---
 
