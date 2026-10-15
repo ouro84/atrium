@@ -1,6 +1,6 @@
 # 📑 Spécifications Fonctionnelles — Atrium
 
-> **Statut :** MVP v1 en production (<https://atrium-lime.vercel.app/>). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19, RG-20 ([#158](https://github.com/ouro84/atrium/issues/158)), RG-21 ([#159](https://github.com/ouro84/atrium/issues/159)), RG-22 ([#160](https://github.com/ouro84/atrium/issues/160)) et RG-23 ([#161](https://github.com/ouro84/atrium/issues/161)) sont **implémentées** ; RG-24 à RG-26 décrivent des features **spécifiées, pas encore implémentées** (voir « Nouvelles features »).
+> **Statut :** MVP v1 en production (<https://atrium-lime.vercel.app/>). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19, RG-20 ([#158](https://github.com/ouro84/atrium/issues/158)), RG-21 ([#159](https://github.com/ouro84/atrium/issues/159)), RG-22 ([#160](https://github.com/ouro84/atrium/issues/160)) et RG-23 ([#161](https://github.com/ouro84/atrium/issues/161)) sont **implémentées** ; RG-25 et RG-26 sont **implémentées** (#151) ; RG-24 reste **spécifiée, pas encore implémentée** (voir « Nouvelles features »).
 
 ---
 
@@ -156,8 +156,8 @@ Non retenues : liste d'achats / matériel interactif (le matériel reste informa
 * **RG-24 — Découpage IA :** Sur une quête non cochée et sans sous-étape d'une carte `HAND`, le LLM propose **2 à 5** sous-étapes dans une prévisualisation éditable ; rien n'est enregistré avant validation par l'utilisateur.
 
 ### Dodojo
-* **RG-25 — Envoi vers Dodojo :** Connexion OAuth 2.1 (client MCP, enregistrement dynamique, PKCE) depuis `/profil` ; tokens chiffrés (AES-GCM) côté serveur. Depuis une carte `HAND`, une quête ou une sous-étape non cochée s'envoie comme tâche Dodojo (une quête avec sous-étapes devient tâche + sous-tâches, sous-étapes cochées exclues). Titre `<tâche> · <titre du projet>`, 140 caractères max. Échec partiel reprenable ; renvoi confirmé (doublons définitifs côté Dodojo).
-* **RG-26 — Synchro retour :** Chaque soir (cron `0 21 * * *` UTC) et à la demande, Atrium coche les éléments cochés dans Dodojo : coche seulement, ids envoyés par Atrium seulement, feuilles seulement, cartes `HAND` seulement ; archivage et montée de stade appliqués. Environ 20 % de cas manqués acceptés.
+* **RG-25 — Envoi vers Dodojo** *(implémentée, #151)* **:** Connexion OAuth 2.1 (client MCP, enregistrement dynamique, PKCE) depuis `/profil` ; tokens chiffrés (AES-GCM) côté serveur. Depuis une carte `HAND`, une quête ou une sous-étape non cochée s'envoie comme tâche Dodojo (une quête avec sous-étapes devient tâche + sous-tâches, sous-étapes cochées exclues). Titre `<tâche> · <titre du projet>`, 140 caractères max. Échec partiel reprenable ; renvoi confirmé (doublons définitifs côté Dodojo).
+* **RG-26 — Synchro retour** *(implémentée, #151)* **:** Chaque soir (cron `0 21 * * *` UTC) et à la demande, Atrium coche les éléments cochés dans Dodojo : coche seulement, ids envoyés par Atrium seulement, feuilles seulement, cartes `HAND` seulement ; archivage et montée de stade appliqués. Environ 20 % de cas manqués acceptés.
 
 ---
 
@@ -190,7 +190,7 @@ Légende : les éléments marqués **(à venir — X)** sont spécifiés par une
 * `instruction_details` : TEXT (Le tutoriel / guide textuel détaillé de l'étape)
 * `sequence_order` : INTEGER (Ordre d'exécution)
 * `is_completed` : BOOLEAN (Default: false) — dérivé des sous-étapes si la quête en a (RG-07)
-* `dodojo_task_id` : TEXT, `dodojo_sent_at` : TIMESTAMPTZ, `synced_from_dodojo_at` : TIMESTAMPTZ — **(à venir — Dodojo, RG-25/26)**
+* `dodojo_task_id` : TEXT, `dodojo_sent_at` : TIMESTAMPTZ, `synced_from_dodojo_at` : TIMESTAMPTZ — (RG-25/26, #151)
 
 ### 3. Table `quest_steps` (RG-07)
 * `id` : UUID (Primary Key)
@@ -198,7 +198,7 @@ Légende : les éléments marqués **(à venir — X)** sont spécifiés par une
 * `sequence_order` : INTEGER
 * `label` : TEXT
 * `is_completed` : BOOLEAN (Default: false)
-* `dodojo_task_id` : TEXT, `dodojo_sent_at` : TIMESTAMPTZ, `synced_from_dodojo_at` : TIMESTAMPTZ — **(à venir — Dodojo, RG-25/26)**
+* `dodojo_task_id` : TEXT, `dodojo_sent_at` : TIMESTAMPTZ, `synced_from_dodojo_at` : TIMESTAMPTZ — (RG-25/26, #151)
 
 ### 4. Table `materials`
 * `id` : UUID (Primary Key)
