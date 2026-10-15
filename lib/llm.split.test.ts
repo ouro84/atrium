@@ -66,6 +66,16 @@ describe('generateQuestSplit', () => {
     expect(callGlm).not.toHaveBeenCalled();
   });
 
+  it('budgetMs: undefined explicite → garde l’échéance de 90 s (pas 270 s)', async () => {
+    callGemini.mockImplementation(never);
+    const p = generateQuestSplit(CTX, { budgetMs: undefined });
+    const assertion = expect(p).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(90_000);
+    await assertion;
+    expect(modelsCalled()).toEqual(['gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+    expect(callGlm).not.toHaveBeenCalled();
+  });
+
   it('run.startedAt est respecté (échéance mesurée depuis le début de la requête)', async () => {
     const p = generateQuestSplit(CTX, { startedAt: -86_000 });
     await expect(p).rejects.toThrow(/échéance/i);

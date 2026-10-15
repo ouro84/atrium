@@ -150,5 +150,5 @@ export async function generateQuestSplit(ctx: SplitContext, run?: GenerationRun)
     const steps = validateSplitResponse(data);
     if (!steps) throw new LlmCallError('Découpage invalide (validation)', false);
     return steps;
-  }, { budgetMs: SPLIT_BUDGET_MS, ...run });
+  }, { ...run, budgetMs: run?.budgetMs ?? SPLIT_BUDGET_MS });
 }
