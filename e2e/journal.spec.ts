@@ -51,7 +51,7 @@ test('Exposition : ajouter, légender, parcourir et supprimer une photo', async 
   const [row] = await getCardPhotos(cardId);
   expect(row.width).toBe(1600);
   expect(row.height).toBe(800);
-  expect(row.storage_path).toMatch(new RegExp(`^${userId}/${cardId}/[0-9a-f-]{36}\.(webp|jpg)$`));
+  expect(row.storage_path).toMatch(new RegExp(`^${userId}/${cardId}/[0-9a-f-]{36}\\.(webp|jpg)$`));
   expect(new Date(await getCardActivity(cardId)).getTime()).toBeGreaterThan(new Date(old).getTime());
 
   // Visionneuse : date d'ajout, légende persistée, Escape.

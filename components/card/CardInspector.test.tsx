@@ -1153,6 +1153,30 @@ describe('Journal photo (RG-23, issue #161)', () => {
     expect(screen.getByLabelText('Ajouter des photos')).toBeInTheDocument();
   });
 
+  it('revenir sur Quêtes garde le journal monté : rouvrir ne recharge pas', async () => {
+    const { listCardPhotos } = await import('@/lib/journal-actions');
+    (listCardPhotos as Mock).mockClear();
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+
+    // Paresseux : pas monté avant la première ouverture.
+    expect(listCardPhotos).not.toHaveBeenCalled();
+    expect(document.getElementById('inspector-panel-journal')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Journal (0)' }));
+    expect(await screen.findByLabelText('Ajouter des photos')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Quêtes' }));
+    expect(screen.getByRole('region', { name: 'Quêtes' })).toBeInTheDocument();
+    const panel = document.getElementById('inspector-panel-journal');
+    expect(panel).not.toBeNull();
+    expect(panel).toHaveAttribute('hidden');
+    expect(panel).toContainElement(screen.getByLabelText('Ajouter des photos', { selector: 'input' }));
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Journal (0)' }));
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(listCardPhotos).toHaveBeenCalledTimes(1);
+  });
+
   it('carte ARCHIVED (Panthéon) : ajout autorisé (exception RG-06)', async () => {
     renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={[]} materials={[]} onClose={vi.fn()} />);
 

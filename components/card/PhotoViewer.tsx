@@ -1,7 +1,7 @@
 // components/card/PhotoViewer.tsx
 // Visionneuse plein écran du journal (RG-23) : swipe (pointer events) et
-// flèches entre les photos, Escape pour fermer, date d'ajout, légende
-// éditable, 🗑 avec confirmation. Pendant la confirmation, le clavier
+// flèches entre les photos, Escape pour fermer (sauf depuis une légende modifiée
+// non enregistrée), date d'ajout, légende éditable, 🗑 avec confirmation. Pendant la confirmation, le clavier
 // appartient à ConfirmDialog (Escape ne ferme que la confirmation).
 'use client';
 
@@ -47,6 +47,7 @@ export function PhotoViewer({
 
   const hasPrev = index > 0;
   const hasNext = index < photos.length - 1;
+  const unchanged = draft.trim() === (photo.caption ?? '');
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -56,6 +57,12 @@ export function PhotoViewer({
     function onKeyDown(e: KeyboardEvent) {
       if (confirming) return;
       if (e.key === 'Escape') {
+        // Légende modifiée et non enregistrée : Escape quitte seulement le champ,
+        // la visionneuse (et le brouillon) reste ouverte.
+        if (e.target instanceof HTMLTextAreaElement && !unchanged) {
+          e.target.blur();
+          return;
+        }
         onClose();
         return;
       }
@@ -69,7 +76,7 @@ export function PhotoViewer({
     // entre les deux écouteurs : React re-rendrait avec confirming=false et Escape fermerait aussi la visionneuse.
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [confirming, hasPrev, hasNext, index, onClose, onIndexChange]);
+  }, [confirming, hasPrev, hasNext, unchanged, index, onClose, onIndexChange]);
 
   function handlePointerUp(clientX: number) {
     const start = pointerStart.current;
@@ -119,7 +126,6 @@ export function PhotoViewer({
     });
   }
 
-  const unchanged = draft.trim() === (photo.caption ?? '');
   const navButton =
     'flex min-h-11 min-w-11 items-center justify-center rounded-full bg-white/10 text-xl text-white motion-safe:transition-colors hover:bg-white/20 disabled:opacity-30';
 

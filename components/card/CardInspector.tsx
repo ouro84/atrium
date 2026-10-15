@@ -98,6 +98,8 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   const [stageError, setStageError] = useState<string | null>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const [contentTab, setContentTab] = useState<'quests' | 'journal'>('quests');
+  const [journalOpened, setJournalOpened] = useState(false);
+  if (contentTab === 'journal' && !journalOpened) setJournalOpened(true);
   const [journalCount, setJournalCount] = useState(photoCount);
   const [trackedPhotoCount, setTrackedPhotoCount] = useState(photoCount);
   if (photoCount !== trackedPhotoCount) {
@@ -717,8 +719,16 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
               )}
             </section>
             </div>
-          ) : (
-            <div id="inspector-panel-journal" role="tabpanel" aria-labelledby="inspector-tab-journal">
+          ) : null}
+          {/* Monté à la première ouverture, puis gardé monté (masqué) : un lot
+              d'envois en cours ne doit pas perdre sa grille ni son état. */}
+          {journalOpened && (
+            <div
+              id="inspector-panel-journal"
+              role="tabpanel"
+              aria-labelledby="inspector-tab-journal"
+              hidden={contentTab !== 'journal'}
+            >
               <CardJournal key={card.id} cardId={card.id} canEdit={journalEditable} onCountChange={setJournalCount} />
             </div>
           )}

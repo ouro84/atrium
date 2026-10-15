@@ -58,6 +58,15 @@ describe('CardJournal — états', () => {
     expect(screen.getByLabelText('Ajouter des photos')).not.toHaveAttribute('capture');
   });
 
+  it('le libellé du champ sr-only porte l’anneau de focus clavier', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [] });
+    renderJournal();
+
+    const label = (await screen.findByLabelText('Ajouter des photos')).closest('label');
+    expect(label).not.toBeNull();
+    expect(label).toHaveClass('has-[:focus-visible]:ring-2', 'has-[:focus-visible]:ring-primary', 'has-[:focus-visible]:ring-offset-2');
+  });
+
   it('erreur → alerte + Réessayer qui recharge', async () => {
     (listCardPhotos as Mock)
       .mockResolvedValueOnce({ error: 'Erreur base de données' })

@@ -72,6 +72,38 @@ describe('PhotoViewer — navigation', () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
+  it('Escape dans la légende modifiée ne ferme pas la visionneuse (brouillon gardé)', () => {
+    const props = renderViewer();
+    const caption = screen.getByLabelText('Légende');
+    fireEvent.change(caption, { target: { value: 'Avant, retouchée' } });
+    caption.focus();
+
+    fireEvent.keyDown(caption, { key: 'Escape' });
+
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(caption).not.toHaveFocus();
+    expect(caption).toHaveValue('Avant, retouchée');
+  });
+
+  it('Escape dans la légende inchangée ferme', () => {
+    const props = renderViewer();
+    const caption = screen.getByLabelText('Légende');
+    caption.focus();
+
+    fireEvent.keyDown(caption, { key: 'Escape' });
+
+    expect(props.onClose).toHaveBeenCalled();
+  });
+
+  it('Escape hors légende ferme même avec un brouillon non enregistré', () => {
+    const props = renderViewer();
+    fireEvent.change(screen.getByLabelText('Légende'), { target: { value: 'Brouillon' } });
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Fermer la visionneuse' }), { key: 'Escape' });
+
+    expect(props.onClose).toHaveBeenCalled();
+  });
+
   it('les flèches tapées dans la légende ne changent pas de photo', () => {
     const props = renderViewer();
     fireEvent.keyDown(screen.getByLabelText('Légende'), { key: 'ArrowRight' });
