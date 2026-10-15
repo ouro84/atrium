@@ -163,7 +163,7 @@ Détail complet dans `SPECS_FONCTIONNELLES.md`.
 - **RG-21** : implémentée (#159) — bandeau « Prochaines quêtes » sur `/exposition` ; voir `components/card/CLAUDE.md`.
 - **RG-22** : implémentée (#160) — cartes assoupies à 14 j ; voir `lib/CLAUDE.md` et `components/card/CLAUDE.md`. Prérequis de déploiement bloquant : migration `last_activity_at` (`ADR.md`).
 - **RG-23** : implémentée (#161) — journal photo (onglet « Journal (n) » de l'inspecteur, bucket privé `card-journal`) ; voir `lib/CLAUDE.md` et `components/card/CLAUDE.md`. Prérequis de déploiement bloquant : migrations `card_journal` et `card_photos_integrity` (`ADR.md`, déjà appliquées en prod).
-- **RG-25** : en cours (#151) — connexion Dodojo depuis `/profil` livrée (PR a) ; envoi (PR b) et synchro retour RG-26 (PR c) à venir. Prérequis de déploiement : migration `20261015120000_dodojo.sql` et `DODOJO_TOKEN_ENC_KEY` (`ADR.md`).
+- **RG-25** : en cours (#151) — connexion Dodojo depuis `/profil` (PR a) et envoi depuis l'inspecteur (PR b, menu « ⋯ ») livrés ; synchro retour RG-26 (PR c) à venir. Prérequis de déploiement : migration `20261015120000_dodojo.sql` et `DODOJO_TOKEN_ENC_KEY` (`ADR.md`).
 - **RG-24, RG-26** (spécifiées, pas encore implémentées — fiches `docs/features/`) : découpage IA (RG-24), synchro retour Dodojo (RG-26).
 
 ---
