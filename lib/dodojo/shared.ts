@@ -28,5 +28,6 @@ export const DODOJO_MESSAGES = {
   resendBody: (date: string) =>
     `Déjà envoyé le ${date}. Un nouvel envoi crée un doublon, que Dodojo ne permet pas de supprimer.`,
   resendConfirm: 'Renvoyer',
+  sendInProgress: 'Un envoi vers Dodojo est déjà en cours pour cette quête.',
   inDodojo: 'Dans Dodojo',
 } as const;

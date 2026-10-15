@@ -156,6 +156,34 @@ describe('sendToDodojo — envoi', () => {
     expect(addTaskMock.mock.calls[1][2]).toEqual({ title: 'Acheter la colle', parentId: NEW_PARENT });
   });
 
+  it('renvoi partiel après recréation de la quête : sous-étapes restantes remises à null', async () => {
+    const NEW_PARENT = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    const steps = [
+      stepRow(STEP_A, 1, 'Acheter la colle', { dodojo_task_id: T_A }),
+      stepRow(STEP_B, 2, 'Coller', { dodojo_task_id: T_B }),
+    ];
+    const client = useSupabase([questRow({ dodojo_task_id: T_QUEST, quest_steps: steps }), WRITE_OK, { error: null }]);
+    addTaskMock.mockResolvedValueOnce({ ok: true, taskId: NEW_PARENT }).mockResolvedValueOnce({ ok: false, reason: 'unavailable' });
+
+    await expect(sendToDodojo(CARD, { kind: 'quest', questId: QUEST }, 'resend')).resolves.toEqual({
+      ok: false, sent: 1, total: 3, error: 'Envoi partiel (1/3) — réessayer',
+    });
+    expect(client._builder.update).toHaveBeenCalledTimes(2);
+    expect(client._builder.update.mock.calls[1][0]).toEqual({ dodojo_task_id: null, dodojo_sent_at: null });
+    expect(client._builder.in).toHaveBeenCalledWith('id', [STEP_A, STEP_B]);
+    expect(client.from).toHaveBeenLastCalledWith('quest_steps');
+  });
+
+  it('renvoi en échec dès la première tâche : aucune réinitialisation', async () => {
+    const steps = [stepRow(STEP_A, 1, 'Acheter la colle', { dodojo_task_id: T_A })];
+    const client = useSupabase([questRow({ dodojo_task_id: T_QUEST, quest_steps: steps })]);
+    addTaskMock.mockResolvedValueOnce({ ok: false, reason: 'unavailable' });
+
+    await expect(sendToDodojo(CARD, { kind: 'quest', questId: QUEST }, 'resend')).resolves.toMatchObject({ ok: false, sent: 0 });
+    expect(client._builder.update).not.toHaveBeenCalled();
+    expect(client._builder.in).not.toHaveBeenCalled();
+  });
+
   it('sous-étape seule : tâche de premier niveau avec le projet', async () => {
     const steps = [stepRow(STEP_A, 1, 'Acheter la colle')];
     useSupabase([questRow({ quest_steps: steps }), WRITE_OK]);

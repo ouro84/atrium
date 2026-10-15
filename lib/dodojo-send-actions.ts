@@ -61,23 +61,37 @@ export async function sendToDodojo(cardId: string, target: SendTarget, mode: Sen
   const total = plan.tasks.length;
   let parentTaskId = mode === 'resend' ? null : quest.dodojo_task_id ?? null;
   let sent = 0;
-  const stop = (message: string): SendResult => {
+  let questRecreated = false;
+  const stop = async (message: string, index: number): Promise<SendResult> => {
+    // Renvoi interrompu après recréation de la quête : les sous-étapes restantes
+    // gardent l'id de l'ancienne tâche parente, donc « Réessayer » (send) les
+    // croirait déjà envoyées. On les remet à null pour les rattacher à la nouvelle.
+    if (mode === 'resend' && questRecreated) {
+      const remainingIds = plan.tasks.slice(index).filter(t => t.table === 'quest_steps').map(t => t.id);
+      if (remainingIds.length > 0) {
+        const { error: resetError } = await supabase
+          .from('quest_steps')
+          .update({ dodojo_task_id: null, dodojo_sent_at: null })
+          .in('id', remainingIds);
+        if (resetError) console.error('[sendToDodojo] réinitialisation des sous-étapes', resetError.message);
+      }
+    }
     if (sent > 0) revalidatePath('/exposition');
     return { ok: false, sent, total, error: message };
   };
 
   // Séquentiel : arrêt au premier échec, les ids déjà créés restent enregistrés
   // et la relance n'enverra que le manquant.
-  for (const task of plan.tasks) {
+  for (const [index, task] of plan.tasks.entries()) {
     if (task.underQuest && !parentTaskId) {
       console.error('[sendToDodojo] tâche parente absente pour une sous-tâche');
-      return stop(failureMessage('tool_error', sent, total));
+      return stop(failureMessage('tool_error', sent, total), index);
     }
     const created = await addTask(supabase, auth.userId, {
       title: task.title,
       parentId: task.underQuest ? parentTaskId ?? undefined : undefined,
     });
-    if (!created.ok) return stop(failureMessage(created.reason, sent, total));
+    if (!created.ok) return stop(failureMessage(created.reason, sent, total), index);
 
     const { error: writeError, count } = await supabase
       .from(task.table)
@@ -86,9 +100,12 @@ export async function sendToDodojo(cardId: string, target: SendTarget, mode: Sen
     if (writeError || count === 0) {
       // La tâche existe dans Dodojo sans id enregistré : une relance la doublera.
       console.error('[sendToDodojo] id de tâche non enregistré', task.table, writeError?.message ?? 'aucune ligne');
-      return stop(failureMessage('tool_error', sent, total));
+      return stop(failureMessage('tool_error', sent, total), index);
     }
-    if (task.table === 'quests') parentTaskId = created.taskId;
+    if (task.table === 'quests') {
+      parentTaskId = created.taskId;
+      questRecreated = true;
+    }
     sent++;
   }
 

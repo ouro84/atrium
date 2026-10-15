@@ -34,7 +34,7 @@ function readToolResult(body: unknown, name: string): ToolCallResult {
     result?: { content?: unknown; isError?: unknown };
   };
   if (error) {
-    console.error('[dodojo/mcp] erreur JSON-RPC', name, error.code, error.message);
+    console.error('[dodojo/mcp] erreur JSON-RPC', name, error.code, String(error.message).slice(0, 200));
     return { ok: false, reason: 'tool_error' };
   }
   const parts = Array.isArray(result?.content) ? result.content : [];

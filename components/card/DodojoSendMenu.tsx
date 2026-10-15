@@ -27,6 +27,11 @@ interface DodojoSendMenuProps {
 
 const PARTIAL_TOAST_MS = 8000;
 
+// Verrou de module, indexé par quête : un envoi de quête crée aussi ses
+// sous-étapes, donc un envoi de sous-étape (ou « Réessayer ») qui se chevauche
+// créerait un doublon définitif (Dodojo ne supprime rien).
+const sendingQuests = new Set<string>();
+
 export function DodojoSendMenu({
   cardId,
   target,
@@ -46,7 +51,6 @@ export function DodojoSendMenu({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const itemRef = useRef<HTMLButtonElement>(null);
-  const inFlight = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -68,8 +72,11 @@ export function DodojoSendMenu({
   }, [open]);
 
   function run(mode: SendMode) {
-    if (inFlight.current) return;
-    inFlight.current = true;
+    if (sendingQuests.has(target.questId)) {
+      showToast(DODOJO_MESSAGES.sendInProgress);
+      return;
+    }
+    sendingQuests.add(target.questId);
     startTransition(async () => {
       try {
         let result: SendResult;
@@ -93,7 +100,7 @@ export function DodojoSendMenu({
             : undefined
         );
       } finally {
-        inFlight.current = false;
+        sendingQuests.delete(target.questId);
       }
     });
   }
@@ -107,8 +114,14 @@ export function DodojoSendMenu({
       });
       return;
     }
-    if (sent) setConfirming(true);
-    else run('send');
+    if (sent) {
+      // L'entrée de menu se démonte : le focus doit revenir au déclencheur,
+      // que ConfirmDialog restaure à sa fermeture.
+      triggerRef.current?.focus();
+      setConfirming(true);
+    } else {
+      run('send');
+    }
   }
 
   return (

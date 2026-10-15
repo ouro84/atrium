@@ -113,9 +113,10 @@ describe('DodojoSendMenu', () => {
   });
 
   it('« Réessayer » ignoré tant qu’un envoi est en cours (pas de doublon)', async () => {
+    let resolve: (value: { ok: true; sent: number }) => void = () => {};
     sendMock
       .mockResolvedValueOnce({ ok: false, sent: 1, total: 3, error: 'Envoi partiel (1/3) — réessayer' })
-      .mockReturnValueOnce(new Promise(() => {}));
+      .mockReturnValueOnce(new Promise(r => { resolve = r; }));
     renderMenu();
     await openMenu();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Envoyer vers Dodojo' }));
@@ -125,6 +126,28 @@ describe('DodojoSendMenu', () => {
     expect(sendMock).toHaveBeenCalledTimes(2);
     await userEvent.click(retry);
     expect(sendMock).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText('Un envoi vers Dodojo est déjà en cours pour cette quête.')).toBeInTheDocument();
+    resolve({ ok: true, sent: 1 });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Actions : Poser le carrelage' })).toBeEnabled());
+  });
+
+  it('envoi de quête en cours → l’envoi de sa sous-étape est refusé (pas de doublon)', async () => {
+    let resolve: (value: { ok: true; sent: number }) => void = () => {};
+    sendMock.mockReturnValue(new Promise(r => { resolve = r; }));
+    render(
+      <ToastProvider>
+        <DodojoSendMenu {...BASE} target={{ kind: 'quest', questId: 'q-cross' }} label="Quête" />
+        <DodojoSendMenu {...BASE} target={{ kind: 'step', questId: 'q-cross', stepId: 's1' }} label="Étape" />
+      </ToastProvider>
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Actions : Quête' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Envoyer vers Dodojo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Actions : Étape' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Envoyer vers Dodojo' }));
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('status')).toHaveTextContent('Un envoi vers Dodojo est déjà en cours pour cette quête.');
+    resolve({ ok: true, sent: 1 });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Actions : Quête' })).toBeEnabled());
   });
 
   it('déjà envoyé → « Renvoyer vers Dodojo » avec confirmation datée', async () => {
@@ -148,6 +171,14 @@ describe('DodojoSendMenu', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Renvoyer vers Dodojo' }));
     await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
     expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it('renvoi annulé → le focus revient au bouton « Actions »', async () => {
+    renderMenu({ sent: true, sentAt: '2026-10-15T08:00:00.000Z' });
+    await openMenu();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Renvoyer vers Dodojo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.getByRole('button', { name: 'Actions : Poser le carrelage' })).toHaveFocus();
   });
 
   it('connexion à reconnecter → toast d’expiration et lien profil, sans appel serveur', async () => {

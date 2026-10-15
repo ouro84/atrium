@@ -96,6 +96,7 @@ Dodojo est l'application de tâches du quotidien (« aujourd'hui »). Atrium dé
 | Envoi partiel | action de toast « Réessayer » (relance de l'envoi du manquant) |
 | Connexion expirée (menu « ⋯ ») | toast + action « Ouvrir le profil » (`/profil`) |
 | Élément coché ou déjà envoyé (refus serveur) | « Cet élément est déjà coché. » / « Déjà envoyé dans Dodojo. » |
+| Envoi déjà en cours sur la quête | « Un envoi vers Dodojo est déjà en cours pour cette quête. » |
 
 ## Impact sur le modèle de données
 
