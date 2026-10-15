@@ -83,6 +83,9 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
   const refreshingRef = useRef(false);
   const thumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const addInputRef = useRef<HTMLInputElement>(null);
+  const gridRef = useRef<HTMLUListElement>(null);
+  // Clés des vignettes candidates au focus après un retrait (suivantes puis précédentes) ; null = rien à faire.
+  const focusAfterRemoveRef = useRef<number[] | null>(null);
   // Dernière photo vue ; -1 = plus de vignette. null = rien à restaurer.
   const lastViewedRef = useRef<number | null>(null);
 
@@ -131,6 +134,22 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
     lastViewedRef.current = null;
     target?.focus();
   }, [viewerIndex, photos]);
+
+  // Après un retrait, le bouton cliqué disparaît : le focus passe au premier contrôle de la vignette voisine
+  // (suivante d'abord), à défaut à « Ajouter des photos » (#177).
+  useEffect(() => {
+    const candidates = focusAfterRemoveRef.current;
+    if (candidates === null) return;
+    focusAfterRemoveRef.current = null;
+    for (const key of candidates) {
+      const control = gridRef.current?.querySelector<HTMLButtonElement>(`li[data-tile-key="${key}"] button`);
+      if (control) {
+        control.focus();
+        return;
+      }
+    }
+    addInputRef.current?.focus();
+  }, [tiles]);
 
   // Libère les aperçus restants au démontage.
   useEffect(() => {
@@ -220,13 +239,16 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
     if (refreshingRef.current || !signedUrlsMayHaveExpired(loadedAtRef.current, Date.now())) return;
     refreshingRef.current = true;
     try {
-      await load();
+      await reloadAndDropDone();
     } finally {
       refreshingRef.current = false;
     }
   }
 
   function handleRemove(tile: Tile) {
+    const index = tilesRef.current.findIndex(t => t.key === tile.key);
+    const others = tilesRef.current.filter(t => t.key !== tile.key).map(t => t.key);
+    focusAfterRemoveRef.current = [...others.slice(index), ...others.slice(0, index).reverse()];
     dropTiles(t => t.key === tile.key);
   }
 
@@ -293,7 +315,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
       {empty ? (
         <p className="text-sm text-muted">{JOURNAL_MESSAGES.empty}</p>
       ) : (
-        <ul role="list" aria-label="Photos du journal" className="grid grid-cols-3 gap-2">
+        <ul ref={gridRef} role="list" aria-label="Photos du journal" className="grid grid-cols-3 gap-2">
           {photos.map((p, i) => (
             <li key={p.id} ref={i === photos.length - 1 ? lastItemRef : undefined}>
               <button
@@ -308,7 +330,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
             </li>
           ))}
           {tiles.map(tile => (
-            <li key={`tile-${tile.key}`} className="relative overflow-hidden rounded-md">
+            <li key={`tile-${tile.key}`} data-tile-key={tile.key} className="relative overflow-hidden rounded-md">
               <img src={tile.previewUrl} alt="" className="aspect-square w-full object-cover opacity-60" />
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-ink/40 p-1 text-center text-xs font-medium text-white">
                 {tile.state === 'error' || tile.state === 'rejected' ? (

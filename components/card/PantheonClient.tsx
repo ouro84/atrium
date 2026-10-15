@@ -176,6 +176,7 @@ export function PantheonClient({
 
       {selected && (
         <CardInspector
+          key={selected.id}
           card={selected}
           quests={selected.quests}
           materials={selected.materials}

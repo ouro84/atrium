@@ -171,6 +171,7 @@ export function ExpositionClient({
 
       {selectedCard && (
         <CardInspector
+          key={selectedCard.id}
           card={selectedCard}
           quests={selectedCard.quests}
           materials={selectedCard.materials}

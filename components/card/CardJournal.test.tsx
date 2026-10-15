@@ -94,7 +94,7 @@ describe('CardJournal — états', () => {
 
     const buttons = await screen.findAllByRole('button', { name: /Ouvrir la photo/ });
     expect(buttons.map(b => b.getAttribute('aria-label'))).toEqual(['Ouvrir la photo 1', 'Ouvrir la photo 2']);
-    expect(onCountChange).toHaveBeenLastCalledWith(2);
+    await waitFor(() => expect(onCountChange).toHaveBeenLastCalledWith(2));
   });
 
   it('lecture seule (canEdit=false) → pas de bouton d’ajout', async () => {
@@ -216,7 +216,7 @@ describe('CardJournal — ajout', () => {
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(onCountChange).toHaveBeenLastCalledWith(0);
+    await waitFor(() => expect(onCountChange).toHaveBeenLastCalledWith(0));
   });
 
   it('refus définitif : vignette « Refusée » sans Réessayer, raison dans le toast, ✕ la retire', async () => {
@@ -290,6 +290,27 @@ describe('CardJournal — ajout', () => {
 });
 
 describe('CardJournal — URL signées périmées', () => {
+  it('rechargement après lot échoué, puis erreur d’image après 55 min → le rechargement réussi retire « Envoyée »', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    (listCardPhotos as Mock)
+      .mockResolvedValueOnce({ photos: [photo(1)] })
+      .mockResolvedValueOnce({ error: 'Erreur base de données' })
+      .mockResolvedValueOnce({ photos: [photo(1), photo(2)] });
+    (uploadPhoto as Mock).mockResolvedValue({ status: 'done' });
+    renderJournal();
+    const img = (await screen.findByRole('button', { name: 'Ouvrir la photo 1' })).querySelector('img')!;
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(1) } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur base de données');
+    expect(screen.getByText('Envoyée')).toBeInTheDocument();
+
+    now.mockReturnValue(1_000_000 + 55 * 60_000);
+    fireEvent.error(img);
+
+    expect(await screen.findByRole('button', { name: 'Ouvrir la photo 2' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Envoyée')).not.toBeInTheDocument());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   afterEach(() => vi.restoreAllMocks());
 
   it('image en erreur après 55 min → un seul rechargement, même pour deux erreurs simultanées', async () => {
@@ -340,6 +361,31 @@ describe('CardJournal — focus (#177)', () => {
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(document.activeElement).toBe(screen.getByLabelText('Ajouter des photos'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Ajouter des photos')));
+  });
+
+  it('#177 : retirer l’unique vignette en échec → le focus va sur « Ajouter des photos »', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [] });
+    (uploadPhoto as Mock).mockResolvedValueOnce({ status: 'failed', error: 'network' });
+    renderJournal();
+    await screen.findByText("Aucune photo. Garde une trace de l'avancement.");
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(1) } });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer la photo' }));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Ajouter des photos')));
+  });
+
+  it('#177 : retirer une vignette en échec → le focus va sur le contrôle de la vignette voisine', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [] });
+    (uploadPhoto as Mock).mockResolvedValue({ status: 'failed', error: 'network' });
+    renderJournal();
+    await screen.findByText("Aucune photo. Garde une trace de l'avancement.");
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(2) } });
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Retirer la photo' })).toHaveLength(2));
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retirer la photo' })[0]);
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Réessayer l’envoi' })));
   });
 });
