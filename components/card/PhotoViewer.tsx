@@ -64,8 +64,11 @@ export function PhotoViewer({
       if (e.key === 'ArrowLeft' && hasPrev) onIndexChange(index - 1);
       if (e.key === 'ArrowRight' && hasNext) onIndexChange(index + 1);
     }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    // Phase de capture : s'exécute avant l'écouteur `document` de ConfirmDialog, tant que
+    // `confirming` est encore vrai. En bubbling, un vrai navigateur peut vider les microtâches
+    // entre les deux écouteurs : React re-rendrait avec confirming=false et Escape fermerait aussi la visionneuse.
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [confirming, hasPrev, hasNext, index, onClose, onIndexChange]);
 
   function handlePointerUp(clientX: number) {
@@ -118,7 +121,7 @@ export function PhotoViewer({
 
   const unchanged = draft.trim() === (photo.caption ?? '');
   const navButton =
-    'flex min-h-11 min-w-11 items-center justify-center rounded-full bg-white/10 text-xl text-white transition-colors hover:bg-white/20 disabled:opacity-30';
+    'flex min-h-11 min-w-11 items-center justify-center rounded-full bg-white/10 text-xl text-white motion-safe:transition-colors hover:bg-white/20 disabled:opacity-30';
 
   return (
     <div
@@ -183,7 +186,7 @@ export function PhotoViewer({
                   aria-label="Supprimer la photo"
                   disabled={pending}
                   onClick={() => setConfirming(true)}
-                  className="flex min-h-11 min-w-11 items-center justify-center rounded-md bg-white/10 transition-colors hover:bg-danger disabled:opacity-50"
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-md bg-white/10 motion-safe:transition-colors hover:bg-danger disabled:opacity-50"
                 >
                   🗑
                 </button>
