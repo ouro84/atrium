@@ -110,9 +110,12 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   // « ⋯ » qui l'a ouverte reçoit le focus à sa fermeture.
   const [splittingQuestId, setSplittingQuestId] = useState<string | null>(null);
   const [splitOpener, setSplitOpener] = useState<HTMLElement | null>(null);
-  // Vrai seulement quand Annuler / Échap / Valider ferme la prévisualisation :
-  // le focus ne revient au « ⋯ » que dans ce cas (pas si l'utilisateur coche la quête).
-  const [restoreSplitFocus, setRestoreSplitFocus] = useState(false);
+  // Où rendre le focus à la fermeture : au « ⋯ » après Annuler / Échap, à la
+  // ligne de la quête après Valider (le « ⋯ » disparaît quand la quête découpée
+  // n'a plus d'entrée de menu) ; nulle part si l'utilisateur a coché la quête.
+  const [splitFocusAfterClose, setSplitFocusAfterClose] = useState<
+    { to: 'opener' } | { to: 'row'; questId: string } | null
+  >(null);
   const [contentTab, setContentTab] = useState<'quests' | 'journal'>('quests');
   const [journalOpened, setJournalOpened] = useState(false);
   if (contentTab === 'journal' && !journalOpened) setJournalOpened(true);
@@ -239,15 +242,20 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
 
   // RG-24 : à la fermeture de la prévisualisation, le focus revient au bouton
   // « ⋯ » qui l'a ouverte (désactivé tant qu'elle est ouverte, d'où l'effet
-  // après rendu). S'il a disparu (quête découpée, plus de menu), rien.
+  // après rendu) ou, après Valider, à la ligne de la quête (tabIndex -1), qui
+  // reste montée quand la revalidation retire le menu.
   const wasSplittingRef = useRef(false);
   useEffect(() => {
-    if (wasSplittingRef.current && splittingQuestId === null) {
-      if (restoreSplitFocus && splitOpener?.isConnected) splitOpener.focus();
-      setRestoreSplitFocus(false);
+    if (wasSplittingRef.current && splittingQuestId === null && splitFocusAfterClose) {
+      if (splitFocusAfterClose.to === 'opener') {
+        if (splitOpener?.isConnected) splitOpener.focus();
+      } else {
+        document.getElementById(`inspector-quest-${splitFocusAfterClose.questId}`)?.focus();
+      }
+      setSplitFocusAfterClose(null);
     }
     wasSplittingRef.current = splittingQuestId !== null;
-  }, [splittingQuestId, splitOpener, restoreSplitFocus]);
+  }, [splittingQuestId, splitOpener, splitFocusAfterClose]);
 
   // Complétion finale (→ Panthéon) : célébration 'complete' immédiate, la
   // mutation part en parallèle (issues #97/#98) ; le flag empêche l'effet de
@@ -348,12 +356,13 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   }
 
   function closeSplit() {
-    setRestoreSplitFocus(true);
+    setSplitFocusAfterClose({ to: 'opener' });
     setSplittingQuestId(null);
   }
 
   function handleSplitSaved() {
-    closeSplit();
+    if (splittingQuestId) setSplitFocusAfterClose({ to: 'row', questId: splittingQuestId });
+    setSplittingQuestId(null);
     showToast(SPLIT_MESSAGES.saved);
   }
 
@@ -643,6 +652,8 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                 aria-selected={contentTab === tab}
                 aria-controls={`inspector-panel-${tab}`}
                 onClick={() => {
+                  // Un clic sur l'onglet déjà actif ne ferme pas une proposition chargée.
+                  if (tab === contentTab) return;
                   setSplittingQuestId(null);
                   setContentTab(tab);
                 }}
@@ -719,7 +730,12 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                       }
 
                       nodes.push(
-                        <li key={quest.id}>
+                        <li
+                          key={quest.id}
+                          id={`inspector-quest-${quest.id}`}
+                          tabIndex={-1}
+                          className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
                           <div className="flex items-start gap-1">
                           <label
                             className={[
