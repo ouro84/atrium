@@ -62,26 +62,35 @@ export function QuestSplitPanel({ cardId, questId, questTitle, inDodojo, onCance
 
   useEffect(() => {
     const controller = new AbortController();
-    requestQuestSplit(questId, cardId, controller.signal).then(
-      result => {
-        if (controller.signal.aborted) return;
-        if ('steps' in result) {
-          setRows(result.steps.map(label => ({ key: nextKeyRef.current++, label })));
-          setProposalArrived(true);
-          setStatus('ready');
-        } else {
-          setMessage(result.error);
+    // Départ différé d'une tâche : en développement, StrictMode monte, démonte
+    // puis remonte l'effet. Sans ce délai, le premier fetch partirait quand
+    // même et le serveur, qui termine l'appel LLM malgré l'interruption,
+    // consommerait deux fois le quota. Le nettoyage annule aussi le départ.
+    const timer = setTimeout(() => {
+      requestQuestSplit(questId, cardId, controller.signal).then(
+        result => {
+          if (controller.signal.aborted) return;
+          if ('steps' in result) {
+            setRows(result.steps.map(label => ({ key: nextKeyRef.current++, label })));
+            setProposalArrived(true);
+            setStatus('ready');
+          } else {
+            setMessage(result.error);
+            setStatus('error');
+          }
+        },
+        (error: unknown) => {
+          if (controller.signal.aborted) return;
+          console.error('[QuestSplitPanel] proposition', error instanceof Error ? error.message : error);
+          setMessage(SPLIT_MESSAGES.failed);
           setStatus('error');
         }
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted) return;
-        console.error('[QuestSplitPanel] proposition', error instanceof Error ? error.message : error);
-        setMessage(SPLIT_MESSAGES.failed);
-        setStatus('error');
-      }
-    );
-    return () => controller.abort();
+      );
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [questId, cardId, attempt]);
 
   // Focus : « Annuler » pendant le chargement, « Relancer » après un échec ;

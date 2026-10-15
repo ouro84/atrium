@@ -5,7 +5,7 @@
 // sous-étapes cochables (issue #23).
 
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { render, screen, cleanup, within, fireEvent, act } from '@testing-library/react';
+import { render, screen, cleanup, within, fireEvent, act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
@@ -1393,7 +1393,7 @@ describe('Découpage IA (RG-24, issue #162)', () => {
     renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} />);
     await openSplit();
     expect(screen.getByRole('region', { name: 'Découpage de « Poser le carrelage »' })).toBeInTheDocument();
-    expect(requestQuestSplit).toHaveBeenCalledWith('q1', 'card-1', expect.any(AbortSignal));
+    await waitFor(() => expect(requestQuestSplit).toHaveBeenCalledWith('q1', 'card-1', expect.any(AbortSignal)));
     expect(trigger('Poser le carrelage')).toBeDisabled();
   });
 
@@ -1413,6 +1413,35 @@ describe('Découpage IA (RG-24, issue #162)', () => {
     expect(splitQuest).toHaveBeenCalledWith('q1', 'card-1', ['Poncer le mur', 'Poser la colle']);
     expect(await screen.findByText(SPLIT_MESSAGES.saved)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: /^Découpage de/ })).not.toBeInTheDocument();
+  });
+
+  it('Valider → focus sur la ligne de la quête, qui survit à la disparition du menu « ⋯ »', async () => {
+    const { rerender } = renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} />);
+    await openSplit();
+    await userEvent.click(await screen.findByRole('button', { name: 'Valider' }));
+    // Revalidation : la quête a désormais des sous-étapes, son menu disparaît (sans Dodojo).
+    const split = quests().map(q =>
+      q.id === 'q1'
+        ? { ...q, steps: [step({ id: 's9', quest_id: 'q1', sequence_order: 1, label: 'Poncer le mur' })] }
+        : q
+    );
+    rerender(
+      <ToastProvider>
+        <CardInspector card={CARD} quests={split} materials={[]} onClose={vi.fn()} />
+      </ToastProvider>
+    );
+    expect(screen.queryByRole('button', { name: 'Actions : Poser le carrelage' })).not.toBeInTheDocument();
+    await waitFor(() => expect(document.getElementById('inspector-quest-q1')).toHaveFocus());
+  });
+
+  it('clic sur l’onglet « Quêtes » déjà actif → prévisualisation conservée, une seule requête', async () => {
+    renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} />);
+    await openSplit();
+    await waitFor(() => expect(requestQuestSplit).toHaveBeenCalledTimes(1));
+    const tabs = within(screen.getByRole('tablist', { name: 'Contenu de la carte' }));
+    await userEvent.click(tabs.getByRole('tab', { name: 'Quêtes' }));
+    expect(screen.getByRole('region', { name: 'Découpage de « Poser le carrelage »' })).toBeInTheDocument();
+    expect(requestQuestSplit).toHaveBeenCalledTimes(1);
   });
 
   it('quête dans Dodojo → avertissement dans la prévisualisation', async () => {
@@ -1446,6 +1475,7 @@ describe('Découpage IA (RG-24, issue #162)', () => {
   it('aller-retour par l’onglet Journal → la prévisualisation ne revient pas, une seule requête', async () => {
     renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} />);
     await openSplit();
+    await waitFor(() => expect(requestQuestSplit).toHaveBeenCalledTimes(1));
     const tabs = within(screen.getByRole('tablist', { name: 'Contenu de la carte' }));
     await userEvent.click(tabs.getByRole('tab', { name: /Journal/ }));
     await userEvent.click(tabs.getByRole('tab', { name: 'Quêtes' }));
@@ -1456,6 +1486,7 @@ describe('Découpage IA (RG-24, issue #162)', () => {
   it('quête cochée puis décochée → la prévisualisation ne revient pas', async () => {
     const { rerender } = renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} />);
     await openSplit();
+    await waitFor(() => expect(requestQuestSplit).toHaveBeenCalledTimes(1));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Poser le carrelage' }));
     expect(screen.queryByRole('region', { name: /^Découpage de/ })).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Poser le carrelage' })).toHaveFocus();

@@ -2,6 +2,7 @@
 // RG-24 (issue #162) : prévisualisation éditable du découpage IA —
 // chargement, erreur, édition (renommer, supprimer, ajouter), Valider,
 // Relancer, Annuler, Échap, interruption au démontage, double clic.
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -60,8 +61,25 @@ describe('QuestSplitPanel', () => {
     expect(screen.getByRole('status')).toHaveTextContent(SPLIT_MESSAGES.loading);
     expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus();
     expect(screen.queryByRole('button', { name: 'Valider' })).not.toBeInTheDocument();
-    expect(request).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
     expect(request).toHaveBeenCalledWith('q1', 'card-1', expect.any(AbortSignal));
+  });
+
+  it('StrictMode (dev) : effet monté, démonté puis remonté → une seule requête', async () => {
+    render(
+      <StrictMode>
+        <QuestSplitPanel cardId="card-1" questId="q1" questTitle="Poser le carrelage" inDodojo={false} onCancel={vi.fn()} onSaved={vi.fn()} />
+      </StrictMode>
+    );
+    await waitFor(() => expect(inputs()).toHaveLength(2));
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('démontage avant le départ de la requête → aucun appel', async () => {
+    const { unmount } = renderPanel();
+    unmount();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('proposition reçue : un champ par sous-étape, focus sur le titre de la prévisualisation', async () => {
@@ -188,6 +206,7 @@ describe('QuestSplitPanel', () => {
     const pending = deferred<{ steps: string[] }>();
     request.mockReturnValue(pending.promise);
     const { unmount } = renderPanel();
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
     const signal = request.mock.calls[0][2] as AbortSignal;
     expect(signal.aborted).toBe(false);
     unmount();
