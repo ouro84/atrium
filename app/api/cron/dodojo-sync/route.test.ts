@@ -60,6 +60,22 @@ describe('GET /api/cron/dodojo-sync', () => {
     expect(vi.mocked(syncUserFromDodojo).mock.calls[0][0]).toBe(client);
   });
 
+  it('budget dépassé après le premier utilisateur : les suivants sont ignorés et un warn est émis', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const client = makeSupabase({ responses: [{ data: [{ user_id: 'u1' }, { user_id: 'u2' }, { user_id: 'u3' }], error: null }] });
+    vi.mocked(createServiceClient).mockReturnValue(client as unknown as ReturnType<typeof createServiceClient>);
+    vi.mocked(syncUserFromDodojo).mockResolvedValue({ ok: true, checked: 1, archivedCardIds: [] });
+    // 1er appel = départ ; 2e = contrôle du 1er utilisateur ; ensuite budget dépassé.
+    const now = vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValue(241_000);
+
+    const res = await GET(request('Bearer cron-secret-value'));
+
+    now.mockRestore();
+    expect(await res.json()).toEqual({ users: 3, synced: 1, checked: 1, failed: 0, skipped: 2 });
+    expect(syncUserFromDodojo).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith('[cron/dodojo-sync] utilisateurs non synchronisés (budget dépassé)', 2);
+  });
+
   it('lecture des connexions en erreur → 500', async () => {
     const client = makeSupabase({ responses: [{ data: null, error: { message: 'down' } }] });
     vi.mocked(createServiceClient).mockReturnValue(client as unknown as ReturnType<typeof createServiceClient>);

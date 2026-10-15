@@ -6,6 +6,8 @@ import { join, relative, sep } from 'node:path';
 const ROOT = join(__dirname, '..', '..');
 const SCANNED = ['app', 'lib', 'components'];
 const ALLOWED = new Set(['app/api/cron/dodojo-sync/route.ts', 'lib/supabase/service.ts']);
+// Import du module service (alias `@/lib/...` ou chemin relatif), son factory, ou la variable d'environnement.
+const SERVICE_USAGE = [/['"][^'"]*supabase\/service['"]/, /createServiceClient/, /SUPABASE_SECRET_KEY/];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap(name => {
@@ -15,12 +17,21 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
+// Fichiers `*.ts` à la racine du dépôt (middleware, next.config, proxy…) ; jamais `e2e/`.
+function rootFiles(): string[] {
+  return readdirSync(ROOT)
+    .filter(name => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
+    .map(name => join(ROOT, name))
+    .filter(path => statSync(path).isFile());
+}
+
 describe('clé service limitée au cron Dodojo (ADR-09)', () => {
   it('seuls la route cron et le module service touchent la clé service', () => {
-    const offenders = SCANNED.flatMap(dir => sourceFiles(join(ROOT, dir)))
+    const files = [...SCANNED.flatMap(dir => sourceFiles(join(ROOT, dir))), ...rootFiles()];
+    const offenders = files
       .filter(path => {
         const source = readFileSync(path, 'utf8');
-        return source.includes('@/lib/supabase/service') || source.includes('SUPABASE_SECRET_KEY');
+        return SERVICE_USAGE.some(pattern => pattern.test(source));
       })
       .map(path => relative(ROOT, path).split(sep).join('/'))
       .filter(path => !ALLOWED.has(path));

@@ -1273,7 +1273,7 @@ describe('Dodojo — menu « ⋯ » et badge (RG-25, issue #151)', () => {
     renderWithToast(
       <CardInspector
         card={CARD}
-        quests={[quest({ id: 'q1', title: 'Peindre', is_completed: true, dodojo_task_id: 't1', synced_from_dodojo_at: '2026-10-15T21:00:00.000Z' })]}
+        quests={[quest({ id: 'q1', sequence_order: 1, title: 'Peindre', is_completed: true, dodojo_task_id: 't1', synced_from_dodojo_at: '2026-10-15T21:00:00.000Z' })]}
         materials={[]}
         onClose={vi.fn()}
         dodojo={DODOJO}
@@ -1289,9 +1289,9 @@ describe('Dodojo — menu « ⋯ » et badge (RG-25, issue #151)', () => {
         card={CARD}
         quests={[
           quest({
-            id: 'q1', title: 'Monter', is_completed: false,
+            id: 'q1', sequence_order: 1, title: 'Monter', is_completed: false,
             steps: [
-              step({ id: 's1', quest_id: 'q1', label: 'Visser', is_completed: true, dodojo_task_id: 't-s1', synced_from_dodojo_at: '2026-10-15T21:00:00.000Z' }),
+              step({ id: 's1', quest_id: 'q1', sequence_order: 1, label: 'Visser', is_completed: true, dodojo_task_id: 't-s1', synced_from_dodojo_at: '2026-10-15T21:00:00.000Z' }),
               step({ id: 's2', quest_id: 'q1', sequence_order: 2, label: 'Déballer', dodojo_task_id: 't-s2' }),
             ],
           }),
@@ -1309,7 +1309,7 @@ describe('Dodojo — menu « ⋯ » et badge (RG-25, issue #151)', () => {
     renderWithToast(
       <CardInspector
         card={CARD}
-        quests={[quest({ id: 'q1', title: 'Peindre', is_completed: false, dodojo_task_id: 't1', synced_from_dodojo_at: '2026-10-15T21:00:00.000Z' })]}
+        quests={[quest({ id: 'q1', sequence_order: 1, title: 'Peindre', is_completed: false, dodojo_task_id: 't1', synced_from_dodojo_at: '2026-10-15T21:00:00.000Z' })]}
         materials={[]}
         onClose={vi.fn()}
         dodojo={DODOJO}

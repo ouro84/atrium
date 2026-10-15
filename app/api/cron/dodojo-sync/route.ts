@@ -50,5 +50,9 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  if (summary.skipped > 0) {
+    console.warn('[cron/dodojo-sync] utilisateurs non synchronisés (budget dépassé)', summary.skipped);
+  }
+
   return NextResponse.json(summary);
 }

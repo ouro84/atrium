@@ -153,7 +153,7 @@ Non retenues : liste d'achats / matériel interactif (le matériel reste informa
 * **RG-23 — Journal photo :** Onglet « Journal » de l'inspecteur (Exposition et Panthéon). Ajout, légende et suppression en `HAND` et en `ARCHIVED`, jamais en `DECK`. **12 photos max** par carte, légende optionnelle (≤ 280 caractères), compression côté client (WebP, 1600 px max). Bucket privé, URL signées, RLS par propriétaire. Supprimer la carte supprime ses photos ; la régénérer les conserve.
 
 ### Assistance IA
-* **RG-24 — Découpage IA :** Sur une quête non cochée et sans sous-étape d'une carte `HAND`, le LLM propose **2 à 5** sous-étapes dans une prévisualisation éditable ; rien n'est enregistré avant validation par l'utilisateur.
+* **RG-24 — Découpage IA** *(spécifié, non implémenté)* **:** Sur une quête non cochée et sans sous-étape d'une carte `HAND`, le LLM propose **2 à 5** sous-étapes dans une prévisualisation éditable ; rien n'est enregistré avant validation par l'utilisateur.
 
 ### Dodojo
 * **RG-25 — Envoi vers Dodojo** *(implémentée, #151)* **:** Connexion OAuth 2.1 (client MCP, enregistrement dynamique, PKCE) depuis `/profil` ; tokens chiffrés (AES-GCM) côté serveur. Depuis une carte `HAND`, une quête ou une sous-étape non cochée s'envoie comme tâche Dodojo (une quête avec sous-étapes devient tâche + sous-tâches, sous-étapes cochées exclues). Titre `<tâche> · <titre du projet>`, 140 caractères max. Échec partiel reprenable ; renvoi confirmé (doublons définitifs côté Dodojo).

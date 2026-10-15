@@ -6,7 +6,7 @@
 // Inspecteur mocké : on pilote `onCompleted` à la main avec une liste de quêtes
 // différente du snapshot, ce que l'inspecteur réel ne peut pas produire seul.
 
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
@@ -70,6 +70,9 @@ function makeCard(): CardFull {
   };
 }
 
+beforeEach(() => {
+  window.localStorage.clear();
+});
 afterEach(() => cleanup());
 
 describe('ExpositionClient — quêtes finales à l’archivage (#158)', () => {

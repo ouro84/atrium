@@ -158,7 +158,10 @@ export async function getValidAccessToken(
           .eq('refresh_token_enc', row.refresh_token_enc);
       // PR c : un échec d'écriture est réessayé une fois (count === 0 n'est pas une erreur).
       let { count, error } = await writeRefreshedTokens();
-      if (error) ({ count, error } = await writeRefreshedTokens());
+      if (error) {
+        console.warn('[dodojo] écriture des tokens rafraîchis, nouvel essai', error.message);
+        ({ count, error } = await writeRefreshedTokens());
+      }
       if (error) {
         // Le token est valide pour cet appel ; l'ancien refresh token stocké
         // est révoqué côté Dodojo : le prochain refresh passera à « reconnect ».

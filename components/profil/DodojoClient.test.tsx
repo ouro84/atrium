@@ -109,6 +109,18 @@ describe('DodojoClient — Synchroniser maintenant', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Synchronisation impossible — réessaie plus tard.');
   });
 
+  it('déconnexion confirmée : efface le message de synchro précédent', async () => {
+    vi.mocked(syncDodojoNow).mockResolvedValue({ ok: true, message: '2 élément(s) coché(s)' });
+    vi.mocked(disconnectDodojo).mockResolvedValue({});
+    render(<DodojoClient status="connected" oauthError={false} dodojoUrl={URL_DODOJO} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Synchroniser maintenant' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('2 élément(s) coché(s)');
+    await userEvent.click(screen.getByRole('button', { name: 'Déconnecter' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Déconnecter' }).at(-1)!);
+    await waitFor(() => expect(disconnectDodojo).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+  });
+
   it('absent ou à reconnecter : pas de bouton', () => {
     render(<DodojoClient status="absent" oauthError={false} dodojoUrl={URL_DODOJO} />);
     expect(screen.queryByRole('button', { name: 'Synchroniser maintenant' })).not.toBeInTheDocument();

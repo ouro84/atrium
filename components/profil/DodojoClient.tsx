@@ -35,6 +35,7 @@ export function DodojoClient({
 
   function connect() {
     setError(null);
+    setSyncMessage(null);
     startTransition(async () => {
       const result = await connectDodojo();
       if (result.error || !result.url) {
@@ -63,6 +64,7 @@ export function DodojoClient({
   function disconnect() {
     setConfirming(false);
     setError(null);
+    setSyncMessage(null);
     startTransition(async () => {
       const result = await disconnectDodojo();
       if (result.error) setError(result.error);
