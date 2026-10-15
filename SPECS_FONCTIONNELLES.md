@@ -1,6 +1,6 @@
 # 📑 Spécifications Fonctionnelles — Atrium
 
-> **Statut :** MVP v1 en production (<https://atrium-lime.vercel.app/>). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19, RG-20 ([#158](https://github.com/ouro84/atrium/issues/158)), RG-21 ([#159](https://github.com/ouro84/atrium/issues/159)) et RG-22 ([#160](https://github.com/ouro84/atrium/issues/160)) sont **implémentées** ; RG-23 à RG-26 décrivent des features **spécifiées, pas encore implémentées** (voir « Nouvelles features »).
+> **Statut :** MVP v1 en production (<https://atrium-lime.vercel.app/>). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19, RG-20 ([#158](https://github.com/ouro84/atrium/issues/158)), RG-21 ([#159](https://github.com/ouro84/atrium/issues/159)) et RG-22 ([#160](https://github.com/ouro84/atrium/issues/160)) et RG-23 ([#161](https://github.com/ouro84/atrium/issues/161)) sont **implémentées** ; RG-24 à RG-26 décrivent des features **spécifiées, pas encore implémentées** (voir « Nouvelles features »).
 
 ---
 
@@ -215,7 +215,7 @@ Légende : les éléments marqués **(à venir — X)** sont spécifiés par une
 * `is_active` : BOOLEAN
 * `created_at` : TIMESTAMPTZ
 
-### 6. Table `card_photos` — **(à venir — D, RG-23)**
+### 6. Table `card_photos` — *(implémentée, #161, RG-23)*
 `id`, `card_id` (FK `cards`, cascade), `user_id`, `storage_path`, `caption` (≤ 280), `width`, `height`, `created_at`. Bucket privé `card-journal`. Détail : [`docs/features/journal-photo.md`](docs/features/journal-photo.md).
 
 ### 7. Table `dodojo_connections` — **(à venir — Dodojo, RG-25)**
