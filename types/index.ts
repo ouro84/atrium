@@ -53,6 +53,8 @@ export interface Quest {
   dodojo_task_id?: string | null;
   /** RG-25 : date du dernier envoi vers Dodojo. */
   dodojo_sent_at?: string | null;
+  /** RG-26 : date à laquelle la synchro Dodojo a coché cet élément (null = jamais, ou décoché depuis). */
+  synced_from_dodojo_at?: string | null;
 }
 
 export interface QuestStep {
@@ -65,6 +67,8 @@ export interface QuestStep {
   dodojo_task_id?: string | null;
   /** RG-25 : date du dernier envoi vers Dodojo. */
   dodojo_sent_at?: string | null;
+  /** RG-26 : date à laquelle la synchro Dodojo a coché cet élément (null = jamais, ou décoché depuis). */
+  synced_from_dodojo_at?: string | null;
 }
 
 export interface Material {
