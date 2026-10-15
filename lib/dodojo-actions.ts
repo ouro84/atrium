@@ -21,6 +21,7 @@ import {
   sealPending,
 } from '@/lib/dodojo/oauth';
 import { DODOJO_MESSAGES } from '@/lib/dodojo/shared';
+import { syncUserFromDodojo } from '@/lib/dodojo/sync';
 
 export async function connectDodojo(): Promise<{ error?: string; url?: string }> {
   const supabase = await createClient();
@@ -86,4 +87,29 @@ export async function disconnectDodojo(): Promise<{ error?: string }> {
   }
   revalidatePath('/profil');
   return {};
+}
+
+// RG-26 : même code que le cron, sous la session (RLS normale, jamais la clé service).
+export async function syncDodojoNow(): Promise<{ ok: boolean; message: string }> {
+  const supabase = await createClient();
+  const auth = await getUserOrError(supabase);
+  if (auth.error !== undefined) return { ok: false, message: auth.error };
+
+  let outcome: Awaited<ReturnType<typeof syncUserFromDodojo>>;
+  try {
+    outcome = await syncUserFromDodojo(supabase, auth.userId);
+  } catch (error) {
+    console.error('[syncDodojoNow]', error instanceof Error ? error.message : error);
+    return { ok: false, message: DODOJO_MESSAGES.syncFailed };
+  }
+  if (!outcome.ok) {
+    if (outcome.reason === 'reconnect' || outcome.reason === 'absent') {
+      revalidatePath('/profil');
+      return { ok: false, message: outcome.reason === 'reconnect' ? DODOJO_MESSAGES.reconnectNeeded : DODOJO_MESSAGES.notConnected };
+    }
+    return { ok: false, message: DODOJO_MESSAGES.syncFailed };
+  }
+  revalidatePath('/exposition');
+  revalidatePath('/profil');
+  return { ok: true, message: outcome.checked > 0 ? DODOJO_MESSAGES.syncChecked(outcome.checked) : DODOJO_MESSAGES.syncNothing };
 }

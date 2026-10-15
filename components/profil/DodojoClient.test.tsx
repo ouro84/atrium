@@ -7,10 +7,11 @@ import '@testing-library/jest-dom/vitest';
 vi.mock('@/lib/dodojo-actions', () => ({
   connectDodojo: vi.fn(),
   disconnectDodojo: vi.fn(),
+  syncDodojoNow: vi.fn(),
 }));
 
 import { DodojoClient } from './DodojoClient';
-import { connectDodojo, disconnectDodojo } from '@/lib/dodojo-actions';
+import { connectDodojo, disconnectDodojo, syncDodojoNow } from '@/lib/dodojo-actions';
 
 const URL_DODOJO = 'https://dodojo.vercel.app';
 
@@ -90,5 +91,26 @@ describe('DodojoClient — état connecté', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Déconnecter' }));
     await userEvent.click(screen.getAllByRole('button', { name: 'Déconnecter' }).at(-1)!);
     expect(await screen.findByRole('alert')).toHaveTextContent('Erreur base de données');
+  });
+});
+
+describe('DodojoClient — Synchroniser maintenant', () => {
+  it('connecté : bouton présent, message de résultat en role=status', async () => {
+    vi.mocked(syncDodojoNow).mockResolvedValue({ ok: true, message: '2 élément(s) coché(s)' });
+    render(<DodojoClient status="connected" oauthError={false} dodojoUrl={URL_DODOJO} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Synchroniser maintenant' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('2 élément(s) coché(s)');
+  });
+
+  it('échec → alerte', async () => {
+    vi.mocked(syncDodojoNow).mockResolvedValue({ ok: false, message: 'Synchronisation impossible — réessaie plus tard.' });
+    render(<DodojoClient status="connected" oauthError={false} dodojoUrl={URL_DODOJO} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Synchroniser maintenant' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Synchronisation impossible — réessaie plus tard.');
+  });
+
+  it('absent ou à reconnecter : pas de bouton', () => {
+    render(<DodojoClient status="absent" oauthError={false} dodojoUrl={URL_DODOJO} />);
+    expect(screen.queryByRole('button', { name: 'Synchroniser maintenant' })).not.toBeInTheDocument();
   });
 });

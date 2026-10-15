@@ -30,4 +30,12 @@ export const DODOJO_MESSAGES = {
   resendConfirm: 'Renvoyer',
   sendInProgress: 'Un envoi vers Dodojo est déjà en cours pour cette quête.',
   inDodojo: 'Dans Dodojo',
+  syncNow: 'Synchroniser maintenant',
+  syncChecked: (count: number) => `${count} élément(s) coché(s)`,
+  syncNothing: 'Rien de nouveau dans Dodojo.',
+  syncFailed: 'Synchronisation impossible — réessaie plus tard.',
+  syncedViaDodojo: 'Coché via Dodojo',
+  returnToast: (count: number) => `${count} élément(s) coché(s) via Dodojo depuis ta dernière visite.`,
+  archivedOne: (label: string) => `« ${label} » a rejoint le Panthéon.`,
+  archivedMany: (count: number) => `${count} cartes ont rejoint le Panthéon.`,
 } as const;
