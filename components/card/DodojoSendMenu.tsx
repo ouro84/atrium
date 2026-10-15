@@ -46,6 +46,7 @@ export function DodojoSendMenu({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const itemRef = useRef<HTMLButtonElement>(null);
+  const inFlight = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -67,27 +68,33 @@ export function DodojoSendMenu({
   }, [open]);
 
   function run(mode: SendMode) {
+    if (inFlight.current) return;
+    inFlight.current = true;
     startTransition(async () => {
-      let result: SendResult;
       try {
-        result = await sendToDodojo(cardId, target, mode);
-      } catch (error) {
-        console.error('[DodojoSendMenu] envoi', error instanceof Error ? error.message : error);
-        showToast(DODOJO_MESSAGES.sendFailed);
-        return;
+        let result: SendResult;
+        try {
+          result = await sendToDodojo(cardId, target, mode);
+        } catch (error) {
+          console.error('[DodojoSendMenu] envoi', error instanceof Error ? error.message : error);
+          showToast(DODOJO_MESSAGES.sendFailed);
+          return;
+        }
+        if (result.ok) {
+          showToast(DODOJO_MESSAGES.sent, {
+            action: { label: DODOJO_MESSAGES.openDodojo, onClick: () => openExternal(dodojoUrl) },
+          });
+          return;
+        }
+        showToast(
+          result.error,
+          result.sent > 0
+            ? { action: { label: DODOJO_MESSAGES.retry, onClick: () => run('send') }, durationMs: PARTIAL_TOAST_MS }
+            : undefined
+        );
+      } finally {
+        inFlight.current = false;
       }
-      if (result.ok) {
-        showToast(DODOJO_MESSAGES.sent, {
-          action: { label: DODOJO_MESSAGES.openDodojo, onClick: () => openExternal(dodojoUrl) },
-        });
-        return;
-      }
-      showToast(
-        result.error,
-        result.sent > 0
-          ? { action: { label: DODOJO_MESSAGES.retry, onClick: () => run('send') }, durationMs: PARTIAL_TOAST_MS }
-          : undefined
-      );
     });
   }
 

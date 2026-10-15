@@ -112,6 +112,21 @@ describe('DodojoSendMenu', () => {
     expect(sendMock).toHaveBeenCalledTimes(1);
   });
 
+  it('« Réessayer » ignoré tant qu’un envoi est en cours (pas de doublon)', async () => {
+    sendMock
+      .mockResolvedValueOnce({ ok: false, sent: 1, total: 3, error: 'Envoi partiel (1/3) — réessayer' })
+      .mockReturnValueOnce(new Promise(() => {}));
+    renderMenu();
+    await openMenu();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Envoyer vers Dodojo' }));
+    const retry = await screen.findByRole('button', { name: 'Réessayer' });
+    await openMenu();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Envoyer vers Dodojo' }));
+    expect(sendMock).toHaveBeenCalledTimes(2);
+    await userEvent.click(retry);
+    expect(sendMock).toHaveBeenCalledTimes(2);
+  });
+
   it('déjà envoyé → « Renvoyer vers Dodojo » avec confirmation datée', async () => {
     sendMock.mockResolvedValue({ ok: true, sent: 1 });
     renderMenu({ sent: true, sentAt: '2026-10-15T08:00:00.000Z' });
