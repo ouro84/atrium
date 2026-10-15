@@ -1,26 +1,25 @@
-// lib/quest-split-actions.ts
-// Proposition de découpage IA d'une quête (RG-24, issue #162). AUCUNE
-// écriture : la proposition n'est jamais persistée, l'enregistrement passe par
-// splitQuest (lib/quest-edit-actions.ts). Pas de relance automatique côté
-// interface : un échec renvoie le message de la fiche, l'utilisateur relance
-// s'il le souhaite (le retry/bascule interne de la cascade reste actif).
-// Appelée depuis /exposition, dont elle hérite maxDuration = 300.
-'use server';
-
-import { createClient } from '@/lib/supabase/server';
-import { getUserOrError } from '@/lib/auth-user';
+// lib/quest-split-proposal.ts
+// Proposition de découpage IA d'une quête (RG-24, issue #162). AUCUNE écriture :
+// la proposition n'est jamais persistée, l'enregistrement passe par splitQuest
+// (lib/quest-edit-actions.ts). Servie par POST /api/quest-split, volontairement
+// PAS une Server Action : Next exécute les Server Actions d'un client une par
+// une, une proposition de 90 s (SPLIT_BUDGET_MS) bloquerait coches, édition,
+// envoi Dodojo et journal, et ne pourrait pas être annulée ; un fetch vers un
+// Route Handler n'est pas mis en file et s'annule (AbortController).
+// Module ordinaire (jamais 'use server'). Pas de relance automatique : un échec
+// renvoie le message de la fiche (le retry/bascule de la cascade reste actif).
 import { generateQuestSplit } from '@/lib/llm';
-import { guardSplittableQuest } from '@/lib/quest-guards';
+import { guardSplittableQuest, type ServerSupabase } from '@/lib/quest-guards';
 import { SPLIT_MESSAGES, splitContextFrom } from '@/lib/quest-split';
 
 export type SplitProposal = { steps: string[] } | { error: string };
 
-export async function proposeQuestSplit(questId: string, cardId: string): Promise<SplitProposal> {
-  const startedAt = Date.now();
-  const supabase = await createClient();
-  const auth = await getUserOrError(supabase);
-  if (auth.error) return { error: auth.error };
-
+export async function proposeQuestSplit(
+  supabase: ServerSupabase,
+  questId: string,
+  cardId: string,
+  startedAt: number = Date.now()
+): Promise<SplitProposal> {
   const guard = await guardSplittableQuest(supabase, questId, cardId);
   if ('error' in guard) return { error: guard.error };
 
