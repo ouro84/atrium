@@ -1443,6 +1443,33 @@ describe('Découpage IA (RG-24, issue #162)', () => {
     expect(screen.getByRole('region', { name: 'Découpage de « Poncer »' })).toBeInTheDocument();
   });
 
+  it('aller-retour par l’onglet Journal → la prévisualisation ne revient pas, une seule requête', async () => {
+    renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} />);
+    await openSplit();
+    const tabs = within(screen.getByRole('tablist', { name: 'Contenu de la carte' }));
+    await userEvent.click(tabs.getByRole('tab', { name: /Journal/ }));
+    await userEvent.click(tabs.getByRole('tab', { name: 'Quêtes' }));
+    expect(screen.queryByRole('region', { name: /^Découpage de/ })).not.toBeInTheDocument();
+    expect(requestQuestSplit).toHaveBeenCalledTimes(1);
+  });
+
+  it('quête cochée puis décochée → la prévisualisation ne revient pas', async () => {
+    const { rerender } = renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} />);
+    await openSplit();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Poser le carrelage' }));
+    expect(screen.queryByRole('region', { name: /^Découpage de/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Poser le carrelage' })).toHaveFocus();
+    const unchecked = quests().map(q => (q.id === 'q1' ? { ...q, is_completed: false } : q));
+    rerender(
+      <ToastProvider>
+        <CardInspector card={CARD} quests={unchecked} materials={[]} onClose={vi.fn()} />
+      </ToastProvider>
+    );
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Poser le carrelage' }));
+    expect(screen.queryByRole('region', { name: /^Découpage de/ })).not.toBeInTheDocument();
+    expect(requestQuestSplit).toHaveBeenCalledTimes(1);
+  });
+
   it('passage en mode édition → prévisualisation fermée', async () => {
     renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} />);
     await openSplit();

@@ -110,6 +110,9 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   // « ⋯ » qui l'a ouverte reçoit le focus à sa fermeture.
   const [splittingQuestId, setSplittingQuestId] = useState<string | null>(null);
   const [splitOpener, setSplitOpener] = useState<HTMLElement | null>(null);
+  // Vrai seulement quand Annuler / Échap / Valider ferme la prévisualisation :
+  // le focus ne revient au « ⋯ » que dans ce cas (pas si l'utilisateur coche la quête).
+  const [restoreSplitFocus, setRestoreSplitFocus] = useState(false);
   const [contentTab, setContentTab] = useState<'quests' | 'journal'>('quests');
   const [journalOpened, setJournalOpened] = useState(false);
   if (contentTab === 'journal' && !journalOpened) setJournalOpened(true);
@@ -174,6 +177,17 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   // optimiste) sort du mode édition d'elle-même.
   const canEdit = card.status === 'HAND' && !readOnly;
   const isEditing = editing && canEdit;
+  // RG-24 : une prévisualisation dont la quête n'est plus éligible (cochée,
+  // découpée, supprimée, carte sortie de HAND) est fermée pour de bon — sinon
+  // elle réapparaîtrait au décochage et relancerait un appel LLM.
+  const splitTarget = splittingQuestId ? optimisticQuests.find(q => q.id === splittingQuestId) : undefined;
+  if (
+    splittingQuestId !== null &&
+    (!canEdit || !splitTarget ||
+      !isSplitEligible({ cardStatus: card.status, isCompleted: splitTarget.is_completed, stepCount: splitTarget.steps?.length ?? 0 }))
+  ) {
+    setSplittingQuestId(null);
+  }
   // RG-25 : menu « ⋯ » d'envoi sur les éléments non cochés d'une carte HAND,
   // masqué si Dodojo n'est pas connecté du tout.
   const dodojoMenu = canEdit && dodojo && dodojo.status !== 'absent' ? { status: dodojo.status, url: dodojo.url } : null;
@@ -228,11 +242,12 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   // après rendu). S'il a disparu (quête découpée, plus de menu), rien.
   const wasSplittingRef = useRef(false);
   useEffect(() => {
-    if (wasSplittingRef.current && splittingQuestId === null && splitOpener?.isConnected) {
-      splitOpener.focus();
+    if (wasSplittingRef.current && splittingQuestId === null) {
+      if (restoreSplitFocus && splitOpener?.isConnected) splitOpener.focus();
+      setRestoreSplitFocus(false);
     }
     wasSplittingRef.current = splittingQuestId !== null;
-  }, [splittingQuestId, splitOpener]);
+  }, [splittingQuestId, splitOpener, restoreSplitFocus]);
 
   // Complétion finale (→ Panthéon) : célébration 'complete' immédiate, la
   // mutation part en parallèle (issues #97/#98) ; le flag empêche l'effet de
@@ -332,8 +347,13 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
     setSplittingQuestId(questId);
   }
 
-  function handleSplitSaved() {
+  function closeSplit() {
+    setRestoreSplitFocus(true);
     setSplittingQuestId(null);
+  }
+
+  function handleSplitSaved() {
+    closeSplit();
     showToast(SPLIT_MESSAGES.saved);
   }
 
@@ -622,7 +642,10 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                 role="tab"
                 aria-selected={contentTab === tab}
                 aria-controls={`inspector-panel-${tab}`}
-                onClick={() => setContentTab(tab)}
+                onClick={() => {
+                  setSplittingQuestId(null);
+                  setContentTab(tab);
+                }}
                 className={[
                   '-mb-px flex min-h-11 items-center border-b-2 px-3 text-sm font-medium transition-colors',
                   contentTab === tab ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink',
@@ -752,7 +775,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                               questId={quest.id}
                               questTitle={quest.title}
                               inDodojo={Boolean(quest.dodojo_task_id)}
-                              onCancel={() => setSplittingQuestId(null)}
+                              onCancel={closeSplit}
                               onSaved={handleSplitSaved}
                             />
                           )}
