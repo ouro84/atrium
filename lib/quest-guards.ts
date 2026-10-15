@@ -5,10 +5,12 @@
 // 'use server' deviendrait une Server Action appelable depuis le navigateur.
 
 import { revalidatePath } from 'next/cache';
-import type { createClient } from '@/lib/supabase/server';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { EDIT_MESSAGES } from '@/lib/quest-edit';
 
-export type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
+// Client de session (@supabase/ssr) ou client service (cron Dodojo, RG-26) :
+// les deux sont des SupabaseClient.
+export type ServerSupabase = SupabaseClient;
 export type HandCard = { name_nv1: string | null; name_nv2: string | null };
 
 // RG-19 : l'édition n'existe qu'en HAND, relu en base avant toute écriture.

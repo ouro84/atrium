@@ -226,7 +226,7 @@ describe('toggleQuest (progression + auto-archive)', () => {
 
     await toggleQuest('quest-3', 'card-1', false);
 
-    expect(client._builder.update).toHaveBeenCalledWith({ is_completed: false });
+    expect(client._builder.update).toHaveBeenCalledWith({ is_completed: false, synced_from_dodojo_at: null });
     expect(client._builder.update).not.toHaveBeenCalledWith({ status: 'ARCHIVED' });
     expect(revalidatePath).not.toHaveBeenCalledWith('/pantheon');
   });
@@ -339,8 +339,27 @@ describe('toggleQuestStep (sous-étapes — RG-07, issue #23)', () => {
     const res = await toggleQuestStep('step-1', 'quest-1', 'card-1', false);
 
     expect(res).toEqual({});
-    expect(client._builder.update).toHaveBeenCalledWith({ is_completed: false });
+    expect(client._builder.update).toHaveBeenCalledWith({ is_completed: false, synced_from_dodojo_at: null });
     expect(client._builder.update).not.toHaveBeenCalledWith({ status: 'ARCHIVED' });
+  });
+
+  it('RG-26 : décocher une sous-étape efface synced_from_dodojo_at, la cocher ne le touche pas', async () => {
+    const guard = { data: { quest_id: 'quest-1', quests: { card_id: 'card-1', cards: { status: 'HAND' } } }, error: null };
+    const uncheck = makeSupabase({
+      user: USER,
+      responses: [guard, { error: null }, { data: [{ is_completed: false }], error: null }, { error: null }, { count: 1 }, { count: 0 }],
+    });
+    useSupabase(uncheck);
+    await toggleQuestStep('step-1', 'quest-1', 'card-1', false);
+    expect(uncheck._builder.update.mock.calls[0][0]).toEqual({ is_completed: false, synced_from_dodojo_at: null });
+
+    const check = makeSupabase({
+      user: USER,
+      responses: [guard, { error: null }, { data: [{ is_completed: true }], error: null }, { error: null }, { count: 2 }, { count: 1 }],
+    });
+    useSupabase(check);
+    await toggleQuestStep('step-1', 'quest-1', 'card-1', true);
+    expect(check._builder.update.mock.calls[0][0]).toEqual({ is_completed: true });
   });
 
   it('I-14d : erreur update quest_steps → « Erreur base de données », rien d’autre appelé', async () => {

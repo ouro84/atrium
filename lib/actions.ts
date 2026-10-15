@@ -90,7 +90,8 @@ export async function toggleQuest(
 
   const { error } = await supabase
     .from('quests')
-    .update({ is_completed: completed })
+    // RG-26 : décocher à la main retire la trace « Coché via Dodojo ».
+    .update(completed ? { is_completed: true } : { is_completed: false, synced_from_dodojo_at: null })
     .eq('id', questId);
 
   if (error) {
@@ -122,7 +123,8 @@ export async function toggleQuestStep(
 
   const { error: stepError } = await supabase
     .from('quest_steps')
-    .update({ is_completed: completed })
+    // RG-26 : décocher à la main retire la trace « Coché via Dodojo ».
+    .update(completed ? { is_completed: true } : { is_completed: false, synced_from_dodojo_at: null })
     .eq('id', stepId);
 
   if (stepError) {
