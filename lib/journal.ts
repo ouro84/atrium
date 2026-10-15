@@ -27,6 +27,18 @@ export const JOURNAL_MESSAGES = {
   network: 'Journal indisponible — réessaie.',
 } as const;
 
+const DEFINITIVE_REFUSALS: ReadonlySet<string> = new Set([
+  JOURNAL_MESSAGES.quota,
+  JOURNAL_MESSAGES.frozen,
+  JOURNAL_MESSAGES.notFound,
+  JOURNAL_MESSAGES.invalid,
+]);
+
+/** Refus serveur qu'un nouvel essai ne peut pas lever (quota, carte gelée…) : on propose de retirer la photo, pas de réessayer. */
+export function isDefinitiveRefusal(message: string): boolean {
+  return DEFINITIVE_REFUSALS.has(message);
+}
+
 /** Levée par la compression quand le navigateur ne sait pas décoder l'image (ex. HEIC sur Chrome desktop). */
 export class UnsupportedImageError extends Error {
   constructor(fileName: string) {

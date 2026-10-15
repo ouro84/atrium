@@ -3,7 +3,7 @@
 // envoi Storage → ligne en base. Dépendances injectées.
 import { describe, it, expect, vi } from 'vitest';
 import { uploadPhoto, type UploadDeps } from './journal-upload';
-import { UnsupportedImageError } from './journal';
+import { UnsupportedImageError, JOURNAL_MESSAGES } from './journal';
 
 const FILE = new File([new Uint8Array([1])], 'photo.jpg', { type: 'image/jpeg' });
 const COMPRESSED = { blob: new Blob([new Uint8Array([2])], { type: 'image/webp' }), format: 'webp' as const, width: 1600, height: 1200 };
@@ -47,10 +47,23 @@ describe('uploadPhoto', () => {
     errorSpy.mockRestore();
   });
 
-  it('refus serveur à la préparation (quota, gelé) → « failed » avec le message', async () => {
-    const d = deps({ prepare: vi.fn(async () => ({ error: '12 photos max atteint.' })) });
+  it('refus définitif à la préparation (quota) → « rejected » avec la raison', async () => {
+    const d = deps({ prepare: vi.fn(async () => ({ error: JOURNAL_MESSAGES.quota })) });
 
-    expect(await uploadPhoto('c', FILE, d)).toEqual({ status: 'failed', error: '12 photos max atteint.' });
+    expect(await uploadPhoto('c', FILE, d)).toEqual({ status: 'rejected', error: JOURNAL_MESSAGES.quota });
+    expect(d.upload).not.toHaveBeenCalled();
+  });
+
+  it('refus définitif à l’ajout (carte passée en Réserve) → « rejected »', async () => {
+    const d = deps({ add: vi.fn(async () => ({ error: JOURNAL_MESSAGES.frozen })) });
+
+    expect(await uploadPhoto('c', FILE, d)).toEqual({ status: 'rejected', error: JOURNAL_MESSAGES.frozen });
+  });
+
+  it('erreur passagère à la préparation (base) → « failed » avec le message', async () => {
+    const d = deps({ prepare: vi.fn(async () => ({ error: JOURNAL_MESSAGES.db })) });
+
+    expect(await uploadPhoto('c', FILE, d)).toEqual({ status: 'failed', error: JOURNAL_MESSAGES.db });
     expect(d.upload).not.toHaveBeenCalled();
   });
 

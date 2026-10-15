@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import {
   MAX_PHOTOS, CAPTION_MAX, JOURNAL_MESSAGES, splitSelection, quotaIgnoredMessage, failedUploadsMessage,
   photoPath, cardFolder, normalizeCaption, fitWithin, countPhotosByCard, deleteCardDescription, formatAddedOn,
+  isDefinitiveRefusal,
 } from './journal';
 
 describe('splitSelection — quota de 12 (RG-23)', () => {
@@ -111,5 +112,18 @@ describe('formatAddedOn — date d’ajout (pas la date de prise de vue)', () =>
   });
   it('date illisible → chaîne vide', () => {
     expect(formatAddedOn('pas une date')).toBe('');
+  });
+});
+
+describe('isDefinitiveRefusal', () => {
+  it('quota, carte gelée, carte introuvable, entrée invalide → définitif', () => {
+    for (const m of [JOURNAL_MESSAGES.quota, JOURNAL_MESSAGES.frozen, JOURNAL_MESSAGES.notFound, JOURNAL_MESSAGES.invalid]) {
+      expect(isDefinitiveRefusal(m)).toBe(true);
+    }
+  });
+  it('base, stockage, réseau ou code interne → passager', () => {
+    for (const m of [JOURNAL_MESSAGES.db, JOURNAL_MESSAGES.storage, 'network', 'compression', 'Non authentifié']) {
+      expect(isDefinitiveRefusal(m)).toBe(false);
+    }
   });
 });
