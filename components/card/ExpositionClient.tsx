@@ -12,6 +12,8 @@ import { celebrationClass } from '@/components/card/celebration';
 import { getStage } from '@/lib/card-evolution';
 import { getNextAction, projectLabel } from '@/lib/next-quests';
 import { dormantLabel } from '@/lib/dormancy';
+import { nextActionInDodojo } from '@/lib/dodojo/send';
+import { DODOJO_MESSAGES, type DodojoStatus } from '@/lib/dodojo/shared';
 import { pauseCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material } from '@/types';
@@ -43,12 +45,15 @@ export function ExpositionClient({
   initialCards,
   dormantDaysById = {},
   photoCountById = {},
+  dodojo,
 }: {
   initialCards: CardFull[];
   /** RG-22 : jours d'inactivité des cartes assoupies, calculés côté serveur. */
   dormantDaysById?: Record<string, number>;
   /** RG-23 : nombre de photos du journal par carte, calculé côté serveur. */
   photoCountById?: Record<string, number>;
+  /** RG-25 : état de la connexion Dodojo et URL de Dodojo, lus côté serveur. */
+  dodojo?: { status: DodojoStatus; url: string };
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Snapshot de secours (issue #98) : une fois la carte archivée, elle
@@ -69,12 +74,13 @@ export function ExpositionClient({
   const { showToast } = useToast();
   const checks = useExpositionChecks(initialCards);
   // RG-21 : une ligne par carte HAND, dans l'ordre de la grille. Badge
-  // « Assoupie » (RG-22) ; « Dans Dodojo » (#151) reste à brancher.
+  // « Assoupie » (RG-22) et « Dans Dodojo » (RG-25).
   const rows: NextQuestRow[] = checks.liveCards.flatMap(card => {
     const action = getNextAction(card.quests);
     if (!action) return [];
     const days = dormantDaysById[card.id];
     const badges: NextQuestRow['badges'] = days !== undefined ? [{ id: 'dormant', label: dormantLabel(days) }] : [];
+    if (nextActionInDodojo(card.quests, action)) badges.push({ id: 'dodojo', label: DODOJO_MESSAGES.inDodojo });
     return [{ cardId: card.id, projectLabel: projectLabel(card), action, badges }];
   });
 
@@ -180,6 +186,7 @@ export function ExpositionClient({
           archivedNotice={archivedSnapshot !== null}
           dormantDays={dormantDaysById[selectedCard.id]}
           photoCount={photoCountById[selectedCard.id]}
+          dodojo={dodojo}
           onRemiser={() => {
             handleRemiser(selectedCard.id);
             setSelectedId(null);

@@ -26,6 +26,7 @@ vi.mock('@/lib/actions', () => ({
   deleteCard: vi.fn(),
 }));
 
+vi.mock('@/lib/dodojo-send-actions', () => ({ sendToDodojo: vi.fn() }));
 vi.mock('@/lib/quest-edit-actions', () => ({
   addQuest: vi.fn(),
   updateQuest: vi.fn(),
@@ -1220,5 +1221,58 @@ describe('Journal photo (RG-23, issue #161)', () => {
       </ToastProvider>
     );
     expect(screen.getByRole('tab', { name: 'Journal (4)' })).toBeInTheDocument();
+  });
+});
+
+describe('Dodojo — menu « ⋯ » et badge (RG-25, issue #151)', () => {
+  const DODOJO = { status: 'connected' as const, url: 'https://dodojo.vercel.app' };
+  const quests = () => [
+    quest({ id: 'q1', sequence_order: 1, title: 'Poser le carrelage' }),
+    quest({ id: 'q2', sequence_order: 2, title: 'Peindre', is_completed: true }),
+    quest({
+      id: 'q3', sequence_order: 3, title: 'Monter le meuble', dodojo_task_id: 't3', dodojo_sent_at: '2026-10-15T08:00:00.000Z',
+      steps: [
+        step({ id: 's1', quest_id: 'q3', sequence_order: 1, label: 'Déballer', dodojo_task_id: 't-s1' }),
+        step({ id: 's2', quest_id: 'q3', sequence_order: 2, label: 'Visser', is_completed: true }),
+      ],
+    }),
+  ];
+
+  it('connecté : un menu par élément non coché, aucun sur un élément coché', () => {
+    renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} dodojo={DODOJO} />);
+    expect(screen.getByRole('button', { name: 'Actions : Poser le carrelage' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Actions : Monter le meuble' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Actions : Déballer' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Actions : Peindre' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Actions : Visser' })).not.toBeInTheDocument();
+  });
+
+  it('élément envoyé : badge « Dans Dodojo » et entrée « Renvoyer »', async () => {
+    renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} dodojo={DODOJO} />);
+    expect(screen.getAllByText('Dans Dodojo')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions : Monter le meuble' }));
+    expect(screen.getByRole('menuitem', { name: 'Renvoyer vers Dodojo' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['sans prop dodojo', undefined],
+    ['connexion absente', { status: 'absent' as const, url: 'https://dodojo.vercel.app' }],
+  ])('%s → aucun menu', (_label, dodojo) => {
+    renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} dodojo={dodojo} />);
+    expect(screen.queryByRole('button', { name: /^Actions :/ })).not.toBeInTheDocument();
+  });
+
+  it('carte hors HAND → aucun menu', () => {
+    renderWithToast(
+      <CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests()} materials={[]} onClose={vi.fn()} dodojo={DODOJO} />
+    );
+    expect(screen.queryByRole('button', { name: /^Actions :/ })).not.toBeInTheDocument();
+  });
+
+  it('à reconnecter → menu visible', () => {
+    renderWithToast(
+      <CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} dodojo={{ ...DODOJO, status: 'reconnect' }} />
+    );
+    expect(screen.getByRole('button', { name: 'Actions : Poser le carrelage' })).toBeInTheDocument();
   });
 });

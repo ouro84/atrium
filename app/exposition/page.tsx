@@ -3,6 +3,9 @@ import { createClient } from '@/lib/supabase/server';
 import { ExpositionClient } from '@/components/card/ExpositionClient';
 import { dormantDaysById } from '@/lib/dormancy';
 import { countPhotosByCard } from '@/lib/journal';
+import { getDodojoStatus } from '@/lib/dodojo/connection';
+import { dodojoBaseUrl } from '@/lib/dodojo/oauth';
+import type { DodojoStatus } from '@/lib/dodojo/shared';
 import type { Card, Quest, QuestStep, Material } from '@/types';
 
 // Les Server Actions invoquées depuis cette page (generateMissingStage,
@@ -71,7 +74,26 @@ async function getExpositionData(): Promise<{
   };
 }
 
+// RG-25 : Dodojo est accessoire ici — une erreur de lecture masque le menu
+// d'envoi (état « absent ») au lieu de faire échouer toute l'Exposition.
+async function getDodojoView(): Promise<{ status: DodojoStatus; url: string }> {
+  const url = dodojoBaseUrl();
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { status: 'absent', url };
+  try {
+    return { status: await getDodojoStatus(supabase, user.id), url };
+  } catch (error) {
+    console.error('[exposition] statut Dodojo illisible', error instanceof Error ? error.message : error);
+    return { status: 'absent', url };
+  }
+}
+
 export default async function ExpositionPage() {
-  const { cards, dormantDaysById, photoCountById } = await getExpositionData();
-  return <ExpositionClient initialCards={cards} dormantDaysById={dormantDaysById} photoCountById={photoCountById} />;
+  const [{ cards, dormantDaysById, photoCountById }, dodojo] = await Promise.all([getExpositionData(), getDodojoView()]);
+  return (
+    <ExpositionClient initialCards={cards} dormantDaysById={dormantDaysById} photoCountById={photoCountById} dodojo={dodojo} />
+  );
 }
