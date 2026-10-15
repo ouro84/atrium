@@ -17,6 +17,13 @@ export const SPLIT_MESSAGES = {
   ineligible: 'Cette quête ne peut plus être découpée.',
   minSteps: 'Garde au moins une sous-étape.',
   maxSteps: '15 sous-étapes maximum',
+  // Interface (PR b) : absents de la fiche, choisis à l'implémentation.
+  menuEntry: "Découper avec l'IA",
+  loading: 'Découpage en cours…',
+  dodojoBusy: 'Un envoi vers Dodojo est en cours pour cette quête — réessaie dans un instant.',
+  dodojoWarning:
+    'Cette quête est dans Dodojo : une fois découpée, la synchro ne la cochera plus. Envoie ses sous-étapes vers Dodojo séparément.',
+  saved: 'Quête découpée',
 } as const;
 
 export type SplitEligibilityInput = { cardStatus: string; isCompleted: boolean; stepCount: number };

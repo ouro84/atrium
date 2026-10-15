@@ -160,9 +160,16 @@ describe('validateSplitSteps — liste relue avant enregistrement', () => {
   });
 });
 
-describe('SPLIT_MESSAGES — textes de la fiche', () => {
+describe('SPLIT_MESSAGES — textes de la fiche et de l’interface', () => {
   it('textes exacts', () => {
     expect(SPLIT_MESSAGES.failed).toBe('Découpage impossible pour le moment — réessaie.');
     expect(SPLIT_MESSAGES.ineligible).toBe('Cette quête ne peut plus être découpée.');
+    expect(SPLIT_MESSAGES.menuEntry).toBe("Découper avec l'IA");
+    expect(SPLIT_MESSAGES.loading).toBe('Découpage en cours…');
+    expect(SPLIT_MESSAGES.dodojoBusy).toBe('Un envoi vers Dodojo est en cours pour cette quête — réessaie dans un instant.');
+    expect(SPLIT_MESSAGES.dodojoWarning).toBe(
+      'Cette quête est dans Dodojo : une fois découpée, la synchro ne la cochera plus. Envoie ses sous-étapes vers Dodojo séparément.'
+    );
+    expect(SPLIT_MESSAGES.saved).toBe('Quête découpée');
   });
 });
