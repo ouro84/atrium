@@ -42,10 +42,13 @@ function markArchived(card: CardFull, finalQuests: Quest[]): CardFull {
 export function ExpositionClient({
   initialCards,
   dormantDaysById = {},
+  photoCountById = {},
 }: {
   initialCards: CardFull[];
   /** RG-22 : jours d'inactivité des cartes assoupies, calculés côté serveur. */
   dormantDaysById?: Record<string, number>;
+  /** RG-23 : nombre de photos du journal par carte, calculé côté serveur. */
+  photoCountById?: Record<string, number>;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Snapshot de secours (issue #98) : une fois la carte archivée, elle
@@ -175,6 +178,7 @@ export function ExpositionClient({
           onCompleted={finalQuests => setCompleted({ id: selectedCard.id, quests: finalQuests })}
           archivedNotice={archivedSnapshot !== null}
           dormantDays={dormantDaysById[selectedCard.id]}
+          photoCount={photoCountById[selectedCard.id] ?? 0}
           onRemiser={() => {
             handleRemiser(selectedCard.id);
             setSelectedId(null);

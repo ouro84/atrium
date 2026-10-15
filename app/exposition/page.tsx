@@ -2,6 +2,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { ExpositionClient } from '@/components/card/ExpositionClient';
 import { dormantDaysById } from '@/lib/dormancy';
+import { countPhotosByCard } from '@/lib/journal';
 import type { Card, Quest, QuestStep, Material } from '@/types';
 
 // Les Server Actions invoquées depuis cette page (generateMissingStage,
@@ -15,7 +16,11 @@ type CardFull = Card & {
   materials: Material[];
 };
 
-async function getExpositionData(): Promise<{ cards: CardFull[]; dormantDaysById: Record<string, number> }> {
+async function getExpositionData(): Promise<{
+  cards: CardFull[];
+  dormantDaysById: Record<string, number>;
+  photoCountById: Record<string, number>;
+}> {
   const supabase = await createClient();
 
   const { data: cards, error: cardsError } = await supabase
@@ -25,11 +30,15 @@ async function getExpositionData(): Promise<{ cards: CardFull[]; dormantDaysById
     .order('created_at', { ascending: true });
 
   if (cardsError) throw new Error(cardsError.message);
-  if (!cards?.length) return { cards: [], dormantDaysById: {} };
+  if (!cards?.length) return { cards: [], dormantDaysById: {}, photoCountById: {} };
 
   const cardIds = cards.map(c => c.id);
 
-  const [{ data: quests, error: questsError }, { data: materials, error: materialsError }] = await Promise.all([
+  const [
+    { data: quests, error: questsError },
+    { data: materials, error: materialsError },
+    { data: photos, error: photosError },
+  ] = await Promise.all([
     supabase
       .from('quests')
       .select('*, quest_steps(*)')
@@ -37,9 +46,12 @@ async function getExpositionData(): Promise<{ cards: CardFull[]; dormantDaysById
       .order('sequence_order')
       .order('sequence_order', { foreignTable: 'quest_steps' }),
     supabase.from('materials').select('*').in('card_id', cardIds),
+    // RG-23 : compte affiché dans l'onglet « Journal (n) ».
+    supabase.from('card_photos').select('card_id').in('card_id', cardIds),
   ]);
   if (questsError) throw new Error(questsError.message);
   if (materialsError) throw new Error(materialsError.message);
+  if (photosError) throw new Error(photosError.message);
 
   const questsWithSteps = (quests ?? []).map(q => {
     const { quest_steps, ...rest } = q as Quest & { quest_steps?: QuestStep[] };
@@ -52,10 +64,14 @@ async function getExpositionData(): Promise<{ cards: CardFull[]; dormantDaysById
     materials: (materials ?? []).filter(m => m.card_id === c.id) as Material[],
   }));
   // RG-22 : « maintenant » vient du serveur (pas de Date.now() au rendu client).
-  return { cards: full, dormantDaysById: dormantDaysById(full, Date.now()) };
+  return {
+    cards: full,
+    dormantDaysById: dormantDaysById(full, Date.now()),
+    photoCountById: countPhotosByCard(photos ?? []),
+  };
 }
 
 export default async function ExpositionPage() {
-  const { cards, dormantDaysById } = await getExpositionData();
-  return <ExpositionClient initialCards={cards} dormantDaysById={dormantDaysById} />;
+  const { cards, dormantDaysById, photoCountById } = await getExpositionData();
+  return <ExpositionClient initialCards={cards} dormantDaysById={dormantDaysById} photoCountById={photoCountById} />;
 }
