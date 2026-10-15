@@ -34,6 +34,15 @@ describe('taskTitle', () => {
     expect(title.length).toBeLessThanOrEqual(DODOJO_TITLE_MAX);
     expect(title.replace('… · Projet', '').replaceAll('👨‍👩‍👧', '')).toBe('');
   });
+  it('projet de 40 graphèmes à 8 unités : total ≤ 140, libellé intact, aucun graphème coupé', () => {
+    const family = '👨‍👩‍👧';
+    const title = taskTitle('Poser le carrelage', family.repeat(40));
+    expect(title.length).toBeLessThanOrEqual(DODOJO_TITLE_MAX);
+    expect(title.startsWith('Poser le carrelage · ')).toBe(true);
+    const projectPart = title.slice('Poser le carrelage · '.length);
+    expect(projectPart.endsWith('…')).toBe(true);
+    expect(projectPart.slice(0, -1).replaceAll(family, '')).toBe('');
+  });
 });
 
 describe('truncateToLength', () => {
@@ -42,6 +51,9 @@ describe('truncateToLength', () => {
   });
   it('coupe avec « … » sans dépasser', () => {
     expect(truncateToLength('abcdefghij', 5)).toBe('abcd…');
+  });
+  it('max < 1 → chaîne vide, jamais « … » seul', () => {
+    expect(truncateToLength('abc', 0)).toBe('');
   });
 });
 

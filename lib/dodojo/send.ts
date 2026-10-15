@@ -29,6 +29,7 @@ function byOrder(a: QuestStep, b: QuestStep): number {
 // Coupe par graphème (jamais au milieu d'un emoji composé) jusqu'à tenir en
 // `max` unités UTF-16, « … » compris.
 export function truncateToLength(text: string, max: number): string {
+  if (max < 1) return '';
   if (text.length <= max) return text;
   let out = '';
   for (const { segment } of graphemes.segment(text)) {
@@ -40,10 +41,14 @@ export function truncateToLength(text: string, max: number): string {
 
 // Premier niveau : « <libellé> · <projet> ». Sous-tâche (project = null) :
 // libellé seul, sa tâche parente porte déjà le projet.
+// Le projet est borné en unités UTF-16 (et non seulement en graphèmes, cf.
+// projectLabel) : suffixe ` · <projet>` ≤ 64 unités, la tâche garde ≥ 76 unités.
+const PROJECT_MAX_UNITS = 61;
+
 export function taskTitle(label: string, project: string | null): string {
   const task = label.trim();
   if (project === null) return truncateToLength(task, DODOJO_TITLE_MAX);
-  const suffix = `${SEPARATOR}${project}`;
+  const suffix = `${SEPARATOR}${truncateToLength(project, PROJECT_MAX_UNITS)}`;
   return `${truncateToLength(task, DODOJO_TITLE_MAX - suffix.length)}${suffix}`;
 }
 
