@@ -136,4 +136,19 @@ describe('syncUserFromDodojo', () => {
     await expect(promise).resolves.toEqual({ ok: false, reason: 'unavailable' });
     expect(client._builder.update).not.toHaveBeenCalled();
   });
+
+  it('lecture des sous-étapes en erreur après coche de quêtes → termine archivage/activité/horodatage, puis unavailable', async () => {
+    listMock.mockResolvedValue(listing([`[x] ${T_QUEST} — Peindre`, `  [x] ${T_STEP} — Colle`]));
+    const { client, promise } = run([
+      { data: [{ id: 'q-leaf', card_id: 'card-1', quest_steps: [] }], error: null },
+      OK_WRITE,
+      { data: null, error: { message: 'down' } },
+      OK_WRITE, // last_synced_at
+    ]);
+    await expect(promise).resolves.toEqual({ ok: false, reason: 'unavailable' });
+    expect(maybeArchiveCard).toHaveBeenCalledWith(client, 'card-1');
+    expect(touchCardActivity).toHaveBeenCalledWith(client, 'card-1');
+    const updates = client._builder.update.mock.calls.map(c => c[0]);
+    expect(updates).toContainEqual({ last_synced_at: NOW.toISOString() });
+  });
 });

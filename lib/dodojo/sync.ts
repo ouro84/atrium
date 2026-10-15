@@ -29,6 +29,7 @@ export async function syncUserFromDodojo(db: DodojoDb, userId: string, now: Date
   const touchedCards = new Set<string>();
   const parentQuests = new Set<string>();
   let checked = 0;
+  let stepsFailed = false;
 
   if (doneIds.length > 0) {
     const { data: quests, error: questsError } = await db
@@ -68,10 +69,11 @@ export async function syncUserFromDodojo(db: DodojoDb, userId: string, now: Date
       .eq('quests.cards.user_id', userId)
       .eq('quests.cards.status', 'HAND');
     if (stepsError) {
+      // Des quêtes ont pu être cochées : on termine leur archivage/activité avant de rendre l'échec.
       console.error('[dodojo/sync] lecture des sous-étapes', stepsError.message);
-      return { ok: false, reason: 'unavailable' };
+      stepsFailed = true;
     }
-    for (const step of (steps ?? []) as unknown as StepCandidate[]) {
+    for (const step of stepsFailed ? [] : ((steps ?? []) as unknown as StepCandidate[])) {
       const { count, error } = await db
         .from('quest_steps')
         .update({ is_completed: true, synced_from_dodojo_at: stamp }, { count: 'exact' })
@@ -108,5 +110,6 @@ export async function syncUserFromDodojo(db: DodojoDb, userId: string, now: Date
     .eq('user_id', userId);
   if (stampError) console.error('[dodojo/sync] last_synced_at', stampError.message);
 
+  if (stepsFailed) return { ok: false, reason: 'unavailable' };
   return { ok: true, checked, archivedCardIds };
 }
