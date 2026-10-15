@@ -126,7 +126,7 @@
 * **Contraintes d'implémentation :**
   * `list_tasks` renvoie du **texte** (`[x] <uuid> — titre`, sous-tâches indentées), pas du JSON : parsing par regex stricte, test de contrat sur une sortie réelle enregistrée. À documenter dans `CLAUDE.md` avec l'implémentation.
   * La route cron s'exécute sans session : elle doit être exemptée de la garde de session (`lib/auth-guard.ts`) et refuser toute requête sans `CRON_SECRET` valide (401).
-  * Un échec de refresh fait passer la connexion à l'état `reconnect` ; aucun token en clair dans les logs.
+  * Seul un refus définitif du refresh (400 `invalid_grant`/`invalid_request`, ou tokens indéchiffrables avec une clé valide) fait passer la connexion à l'état `reconnect` ; une panne passagère (5xx, 429, réseau) ou une clé `DODOJO_TOKEN_ENC_KEY` absente laisse l'état inchangé. Aucun token en clair dans les logs.
   * Nouvelles variables : `DODOJO_TOKEN_ENC_KEY`, `CRON_SECRET`, `DODOJO_BASE_URL` (Vercel prod + preview, `.env.example`).
 
 ## ADR-10 — Journal photo : bucket Supabase privé et URL signées (feature D)

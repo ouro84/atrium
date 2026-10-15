@@ -115,6 +115,14 @@ describe('GET /api/dodojo/callback', () => {
     expect(target(res)).toBe('/profil?dodojo=error');
   });
 
+  it('Supabase en panne (createClient rejette) → erreur, cookie effacé, sans échange', async () => {
+    (createClient as unknown as Mock).mockRejectedValue(new Error('supabase down'));
+    const res = await GET(request('code=c&state=state-1'));
+    expect(exchangeCode).not.toHaveBeenCalled();
+    expect(target(res)).toBe('/profil?dodojo=error');
+    expect(clearsCookie(res)).toBe(true);
+  });
+
   it('session Atrium perdue pendant l’aller-retour → erreur, sans échange', async () => {
     useSupabase(makeSupabase({ user: null }));
     const res = await GET(request('code=c&state=state-1'));

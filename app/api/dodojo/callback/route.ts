@@ -32,16 +32,16 @@ export async function GET(request: NextRequest) {
     return backToProfile(request, true);
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    console.warn('[dodojo/callback] session Atrium absente');
-    return backToProfile(request, true);
-  }
-
   try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      console.warn('[dodojo/callback] session Atrium absente');
+      return backToProfile(request, true);
+    }
+
     const tokens = await exchangeCode({
       clientId: pending.clientId,
       redirectUri: pending.redirectUri,
