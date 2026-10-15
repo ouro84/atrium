@@ -17,6 +17,7 @@ vi.mock('@/lib/journal-actions', () => ({
 }));
 vi.mock('@/lib/photo-compress', () => ({ compressPhoto: vi.fn() }));
 vi.mock('@/lib/supabase/client', () => ({ createClient: vi.fn() }));
+vi.mock('@/lib/dodojo-send-actions', () => ({ sendToDodojo: vi.fn() }));
 vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn(), toggleQuestStep: vi.fn(), pauseCard: vi.fn() }));
 vi.mock('./useCardImagePoll', () => ({
   useCardImagePoll: () => ({ ready: true, card: null, skip: vi.fn() }),
@@ -197,5 +198,13 @@ describe('ExpositionClient — Prochaines quêtes (RG-21)', () => {
     renderExpo([makeCard('a', 'Alpha', [makeQuest('a', 1)], 'Refaire le garage')]);
     fireEvent.click(within(panel()).getByRole('button', { name: /^Refaire le garage/ }));
     expect(screen.getByRole('complementary')).toBeInTheDocument();
+  });
+
+  it('badge « Dans Dodojo » sur la ligne dont la prochaine quête est envoyée, pas sur les autres', () => {
+    const sent = { ...makeQuest('a', 1), dodojo_task_id: 't1' };
+    renderExpo([makeCard('a', 'Alpha', [sent]), makeCard('b', 'Beta', [makeQuest('b', 1)])]);
+    const items = within(panel()).getAllByRole('listitem');
+    expect(within(items[0]).getByText('Dans Dodojo')).toBeInTheDocument();
+    expect(within(items[1]).queryByText('Dans Dodojo')).not.toBeInTheDocument();
   });
 });

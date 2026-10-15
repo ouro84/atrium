@@ -7,9 +7,12 @@ import { CardBase, TYPE_COLORS, STAGE_LABELS } from '@/components/card/CardBase'
 import { CardFullscreen } from '@/components/card/CardFullscreen';
 import { QuestEditor } from '@/components/card/QuestEditor';
 import { CardJournal } from '@/components/card/CardJournal';
+import { DodojoSendMenu } from '@/components/card/DodojoSendMenu';
+import { isSent } from '@/lib/dodojo/send';
+import { DODOJO_MESSAGES, type DodojoStatus } from '@/lib/dodojo/shared';
 import { deleteCardDescription } from '@/lib/journal';
 import {
-  applyQuestEdit, editConfirmation, editImpact, isStageRise, missingReachableStages, EDIT_MESSAGES,
+  applyQuestEdit, editConfirmation, editImpact, isStageRise, isTempId, missingReachableStages, EDIT_MESSAGES,
   type EditConfirmation, type EditResult, type MissingStage, type QuestEditOp,
 } from '@/lib/quest-edit';
 import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
@@ -39,6 +42,8 @@ interface CardInspectorProps {
   onRemiser?: () => void;
   /** RG-23 : nombre de photos du journal (calculé côté serveur) ; undefined = inconnu, le dernier nombre est conservé. */
   photoCount?: number;
+  /** RG-25 : état de la connexion Dodojo et URL de Dodojo (Exposition seulement). */
+  dodojo?: { status: DodojoStatus; url: string };
 }
 
 interface FlipStyle extends CSSProperties {
@@ -74,7 +79,7 @@ const SHOWN_AS_IS = new Set<string>([EDIT_MESSAGES.notInHand, EDIT_MESSAGES.maxQ
 // timeout Vercel pendant la génération).
 const STAGE_GENERATION_FAILED = 'Génération du stade indisponible — réessaie plus tard.';
 
-export function CardInspector({ card, quests, materials, onClose, onCompleted, archivedNotice, dormantDays, onRemiser, photoCount }: CardInspectorProps) {
+export function CardInspector({ card, quests, materials, onClose, onCompleted, archivedNotice, dormantDays, onRemiser, photoCount, dodojo }: CardInspectorProps) {
   const [isPending, startTransition] = useTransition();
   const [flipped, setFlipped] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -161,6 +166,14 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   // optimiste) sort du mode édition d'elle-même.
   const canEdit = card.status === 'HAND' && !readOnly;
   const isEditing = editing && canEdit;
+  // RG-25 : menu « ⋯ » d'envoi sur les éléments non cochés d'une carte HAND,
+  // masqué si Dodojo n'est pas connecté du tout.
+  const dodojoMenu = canEdit && dodojo && dodojo.status !== 'absent' ? { status: dodojo.status, url: dodojo.url } : null;
+  const dodojoBadge = (
+    <span className="flex-shrink-0 rounded-full bg-surface-raised px-2 py-0.5 text-[0.6875rem] font-medium text-muted no-underline">
+      {DODOJO_MESSAGES.inDodojo}
+    </span>
+  );
   // RG-20 : stade devenu atteignable sur une ancienne carte, jamais généré.
   const missingStages = card.status === 'HAND' ? missingReachableStages(card, questsTotal) : [];
 
@@ -634,9 +647,10 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
 
                       nodes.push(
                         <li key={quest.id}>
+                          <div className="flex items-start gap-1">
                           <label
                             className={[
-                              'flex items-start gap-3 rounded-md p-2 transition-colors',
+                              'flex min-w-0 flex-1 items-start gap-3 rounded-md p-2 transition-colors',
                               hasSteps ? '' : 'cursor-pointer hover:bg-surface',
                             ].join(' ')}
                           >
@@ -659,12 +673,25 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                                     <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" strokeWidth="2.4" />
                                   </svg>
                                 )}
+                                {quest.dodojo_task_id && dodojoBadge}
                               </p>
                               {!questChecked && (
                                 <p className="mt-0.5 text-xs text-muted">{quest.instruction_details}</p>
                               )}
                             </div>
                           </label>
+                          {dodojoMenu && !questChecked && !isTempId(quest.id) && (
+                            <DodojoSendMenu
+                              cardId={card.id}
+                              target={{ kind: 'quest', questId: quest.id }}
+                              label={quest.title}
+                              status={dodojoMenu.status}
+                              sent={isSent(quest, { kind: 'quest', questId: quest.id })}
+                              sentAt={quest.dodojo_sent_at ?? null}
+                              dodojoUrl={dodojoMenu.url}
+                            />
+                          )}
+                          </div>
                           {hasSteps && (
                             <ul className="mt-1 flex flex-col gap-1.5 pl-8" role="list">
                               {[...steps]
@@ -673,7 +700,8 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                                   const stepChecked = s.is_completed;
                                   return (
                                     <li key={s.id}>
-                                      <label className="flex cursor-pointer items-start gap-2 rounded-md p-1 transition-colors hover:bg-surface">
+                                      <div className="flex items-start gap-1">
+                                      <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-md p-1 transition-colors hover:bg-surface">
                                         <input
                                           type="checkbox"
                                           checked={stepChecked}
@@ -682,10 +710,23 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                                           className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 rounded border-surface-raised accent-primary"
                                           aria-label={s.label}
                                         />
-                                        <span className={['text-xs leading-snug', stepChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
+                                        <span className={['flex items-center gap-1.5 text-xs leading-snug', stepChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
                                           {s.label}
+                                          {s.dodojo_task_id && dodojoBadge}
                                         </span>
                                       </label>
+                                      {dodojoMenu && !stepChecked && !isTempId(s.id) && (
+                                        <DodojoSendMenu
+                                          cardId={card.id}
+                                          target={{ kind: 'step', questId: quest.id, stepId: s.id }}
+                                          label={s.label}
+                                          status={dodojoMenu.status}
+                                          sent={isSent(quest, { kind: 'step', questId: quest.id, stepId: s.id })}
+                                          sentAt={s.dodojo_sent_at ?? null}
+                                          dodojoUrl={dodojoMenu.url}
+                                        />
+                                      )}
+                                      </div>
                                     </li>
                                   );
                                 })}

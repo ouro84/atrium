@@ -53,8 +53,9 @@ Dodojo est l'application de tâches du quotidien (« aujourd'hui »). Atrium dé
   - quête avec sous-étapes → une tâche + une sous-tâche (`add_task` avec `parent_id`) par sous-étape **non cochée** ; les sous-étapes cochées ne sont jamais envoyées ;
   - sous-étape seule → une tâche.
 - **Titre :** `<tâche> · <titre du projet>` (titre du projet = `origin_title`, repli `name_base`, tronqué à 40 caractères), **140 caractères max** : au-delà, la partie `<tâche>` est tronquée avec « … ». **Jour :** aujourd'hui (défaut Dodojo).
+- Une **sous-tâche** (sous-étape envoyée avec sa quête) porte son libellé seul : sa tâche parente porte déjà le projet.
 - **Traçage :** `dodojo_task_id` et `dodojo_sent_at` enregistrés sur la quête ou la sous-étape à chaque tâche créée.
-- **Échec partiel :** arrêt au premier échec ; les ids déjà créés sont conservés ; message « Envoi partiel ({n}/{m}) — réessayer ». La relance n'envoie que ce qui manque (éléments sans `dodojo_task_id`).
+- **Échec partiel :** arrêt au premier échec ; les ids déjà créés sont conservés ; message « Envoi partiel ({n}/{m}) — réessayer ». La relance n'envoie que ce qui manque (éléments sans `dodojo_task_id`). L'entrée reste « Envoyer vers Dodojo » tant qu'un élément non coché de la quête n'a pas d'id ; elle devient « Renvoyer vers Dodojo » quand tout est envoyé.
 - **Renvoi :** possible après confirmation. Il crée de nouvelles tâches et remplace les ids enregistrés.
 
 ### RG-26 — Synchro retour depuis Dodojo
@@ -91,6 +92,11 @@ Dodojo est l'application de tâches du quotidien (« aujourd'hui »). Atrium dé
 | Profil, état absent ou à reconnecter | « Connecte-toi d'abord à Dodojo dans ce navigateur, puis reviens ici. » + lien « Ouvrir Dodojo » |
 | Profil, état à reconnecter | « Connexion Dodojo expirée. » + « Reconnecter » |
 | Profil, état connecté | « Connecté à Dodojo. » + « Déconnecter » |
+| Envoi impossible (aucune tâche créée) | « Envoi vers Dodojo impossible — réessaie plus tard. » |
+| Envoi partiel | action de toast « Réessayer » (relance de l'envoi du manquant) |
+| Connexion expirée (menu « ⋯ ») | toast + action « Ouvrir le profil » (`/profil`) |
+| Élément coché ou déjà envoyé (refus serveur) | « Cet élément est déjà coché. » / « Déjà envoyé dans Dodojo. » |
+| Envoi déjà en cours sur la quête | « Un envoi vers Dodojo est déjà en cours pour cette quête. » |
 
 ## Impact sur le modèle de données
 
