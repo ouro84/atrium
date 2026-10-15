@@ -6,7 +6,7 @@
 // Module ORDINAIRE, serveur uniquement : jamais 'use server'.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { decryptSecret, encryptSecret } from '@/lib/crypto';
+import { decryptSecret, encryptSecret, loadEncryptionKey } from '@/lib/crypto';
 import { refreshTokens, type TokenSet } from '@/lib/dodojo/oauth';
 import { DODOJO_MESSAGES, type DodojoStatus } from '@/lib/dodojo/shared';
 
@@ -36,10 +36,21 @@ export async function getDodojoStatus(db: DodojoDb, userId: string): Promise<Dod
   return row.status === 'connected' ? 'connected' : 'reconnect';
 }
 
-function encryptTokenSet(tokens: TokenSet) {
+// Clé absente ou invalide = erreur de configuration, jamais une donnée corrompue :
+// l'appelant ne doit pas toucher à la ligne. Message fixe, sans secret.
+function tryLoadKey(): Buffer | null {
+  try {
+    return loadEncryptionKey();
+  } catch {
+    console.error('[dodojo] DODOJO_TOKEN_ENC_KEY absente ou invalide');
+    return null;
+  }
+}
+
+function encryptTokenSet(tokens: TokenSet, key: Buffer) {
   return {
-    access_token_enc: encryptSecret(tokens.accessToken),
-    refresh_token_enc: encryptSecret(tokens.refreshToken),
+    access_token_enc: encryptSecret(tokens.accessToken, key),
+    refresh_token_enc: encryptSecret(tokens.refreshToken, key),
     expires_at: tokens.expiresAt.toISOString(),
   };
 }
@@ -50,11 +61,13 @@ export async function saveConnection(
   clientId: string,
   tokens: TokenSet
 ): Promise<{ error?: string }> {
+  const key = tryLoadKey();
+  if (!key) return { error: DODOJO_MESSAGES.dbError };
   const { error } = await db.from(TABLE).upsert(
     {
       user_id: userId,
       client_id: clientId,
-      ...encryptTokenSet(tokens),
+      ...encryptTokenSet(tokens, key),
       status: 'connected',
       updated_at: new Date().toISOString(),
     },
@@ -96,6 +109,8 @@ export async function getValidAccessToken(
   userId: string,
   opts: { forceRefresh?: boolean; now?: Date } = {}
 ): Promise<AccessTokenResult> {
+  const key = tryLoadKey();
+  if (!key) return { ok: false, reason: 'unavailable' };
   const now = opts.now ?? new Date();
   let force = opts.forceRefresh ?? false;
 
@@ -109,9 +124,9 @@ export async function getValidAccessToken(
     let refreshToken: string;
     try {
       if (!force && new Date(row.expires_at).getTime() - EXPIRY_MARGIN_MS > now.getTime()) {
-        return { ok: true, accessToken: decryptSecret(row.access_token_enc) };
+        return { ok: true, accessToken: decryptSecret(row.access_token_enc, key) };
       }
-      refreshToken = decryptSecret(row.refresh_token_enc);
+      refreshToken = decryptSecret(row.refresh_token_enc, key);
     } catch (error) {
       // Clé DODOJO_TOKEN_ENC_KEY changée ou chiffré corrompu : irrécupérable.
       console.error('[dodojo] tokens indéchiffrables', error instanceof Error ? error.message : error);
@@ -125,7 +140,11 @@ export async function getValidAccessToken(
     if (outcome.kind === 'ok') {
       const { count, error } = await db
         .from(TABLE)
-        .update({ ...encryptTokenSet(outcome.tokens), updated_at: now.toISOString() }, { count: 'exact' })
+        .update(
+          // status 'connected' : un refresh concurrent en `invalid` a pu écrire 'reconnect' entre-temps.
+          { ...encryptTokenSet(outcome.tokens, key), status: 'connected', updated_at: now.toISOString() },
+          { count: 'exact' }
+        )
         .eq('user_id', userId)
         .eq('refresh_token_enc', row.refresh_token_enc);
       if (error) {

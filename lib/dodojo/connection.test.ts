@@ -116,6 +116,7 @@ describe('getValidAccessToken', () => {
     await expect(getValidAccessToken(typed, USER, { now: NOW })).resolves.toEqual({ ok: true, accessToken: 'access-2' });
     expect(refreshMock).toHaveBeenCalledWith('client-1', 'refresh-1', NOW);
     expect(client._builder.update.mock.calls[0][1]).toEqual({ count: 'exact' });
+    expect(client._builder.update.mock.calls[0][0]).toMatchObject({ status: 'connected' });
     expect(client._builder.eq).toHaveBeenCalledWith('refresh_token_enc', current.refresh_token_enc);
   });
 
@@ -207,5 +208,30 @@ describe('getValidAccessToken', () => {
     const logged = JSON.stringify([...vi.mocked(console.error).mock.calls, ...vi.mocked(console.warn).mock.calls]);
     expect(logged).not.toContain('refresh-1');
     expect(logged).not.toContain(stale.refresh_token_enc);
+  });
+
+  describe('clé de chiffrement absente (erreur de configuration)', () => {
+    let saved: string | undefined;
+    beforeEach(() => {
+      saved = process.env.DODOJO_TOKEN_ENC_KEY;
+    });
+    afterEach(() => {
+      if (saved === undefined) delete process.env.DODOJO_TOKEN_ENC_KEY;
+      else process.env.DODOJO_TOKEN_ENC_KEY = saved;
+    });
+
+    it('getValidAccessToken → unavailable, aucune écriture', async () => {
+      const { typed, client } = db([{ data: row({ expiresAt: '2026-10-15T09:00:00.000Z' }), error: null }]);
+      delete process.env.DODOJO_TOKEN_ENC_KEY; // après row(), qui chiffre avec la clé
+      await expect(getValidAccessToken(typed, USER, { now: NOW })).resolves.toEqual({ ok: false, reason: 'unavailable' });
+      expect(client._builder.update).not.toHaveBeenCalled();
+    });
+
+    it('saveConnection → { error }, aucun upsert', async () => {
+      const { typed, client } = db([{ error: null }]);
+      delete process.env.DODOJO_TOKEN_ENC_KEY;
+      await expect(saveConnection(typed, USER, 'c', NEW_TOKENS)).resolves.toEqual({ error: 'Erreur base de données' });
+      expect(client._builder.upsert).not.toHaveBeenCalled();
+    });
   });
 });
