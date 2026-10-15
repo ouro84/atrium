@@ -85,7 +85,9 @@ export function makeSupabase(opts: MockSupabaseOptions = {}) {
     return Promise.resolve(next).then(onFulfilled, onRejected);
   };
 
-  const from = vi.fn(() => builder);
+  // Typé avec le nom de table : les tests appellent `client.from('cards')`
+  // pour récupérer le builder partagé et asserter ses appels.
+  const from = vi.fn<(table: string) => typeof builder>(() => builder);
 
   const auth = {
     getUser: vi.fn(async () => ({ data: { user: opts.user ?? null } })),
