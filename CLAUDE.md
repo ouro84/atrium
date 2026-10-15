@@ -166,7 +166,7 @@ Détail complet dans `SPECS_FONCTIONNELLES.md`.
 - **RG-22** : implémentée (#160) — cartes assoupies à 14 j ; voir `lib/CLAUDE.md` et `components/card/CLAUDE.md`. Prérequis de déploiement bloquant : migration `last_activity_at` (`ADR.md`).
 - **RG-23** : implémentée (#161) — journal photo (onglet « Journal (n) » de l'inspecteur, bucket privé `card-journal`) ; voir `lib/CLAUDE.md` et `components/card/CLAUDE.md`. Prérequis de déploiement bloquant : migrations `card_journal` et `card_photos_integrity` (`ADR.md`, déjà appliquées en prod).
 - **RG-25/RG-26** : implémentées (#151) — connexion Dodojo (`/profil`), envoi depuis l'inspecteur (menu « ⋯ »), synchro retour (cron `0 21 * * *` + « Synchroniser maintenant »). Voir `lib/CLAUDE.md` et `components/card/CLAUDE.md`. Prérequis de déploiement : migration `20261015120000_dodojo.sql`, `DODOJO_TOKEN_ENC_KEY`, `CRON_SECRET` (`ADR.md`).
-- **RG-24** (en cours, #162) : découpage IA — côté serveur livré en PR a (`lib/quest-split.ts`, `POST /api/quest-split`, `splitQuest`, menu « ⋯ » partagé) ; entrée de menu et prévisualisation en PR b. Voir `lib/CLAUDE.md`.
+- **RG-24** : implémentée (#162) — découpage IA d'une quête depuis le menu « ⋯ » de l'inspecteur, prévisualisation éditable, enregistrement par `splitQuest` ; proposition servie par `POST /api/quest-split` (pas une Server Action). Voir `lib/CLAUDE.md` et `components/card/CLAUDE.md`.
 
 ---
 

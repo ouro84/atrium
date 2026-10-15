@@ -25,6 +25,7 @@ vi.mock('@/lib/quest-edit-actions', () => ({
   updateQuestStep: vi.fn(),
   deleteQuestStep: vi.fn(),
   generateMissingStage: vi.fn(),
+  splitQuest: vi.fn(),
 }));
 
 import { CardBase } from './CardBase';

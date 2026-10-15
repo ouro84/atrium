@@ -1,6 +1,6 @@
 # 📑 Spécifications Fonctionnelles — Atrium
 
-> **Statut :** MVP v1 en production (<https://atrium-lime.vercel.app/>). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19, RG-20 ([#158](https://github.com/ouro84/atrium/issues/158)), RG-21 ([#159](https://github.com/ouro84/atrium/issues/159)), RG-22 ([#160](https://github.com/ouro84/atrium/issues/160)) et RG-23 ([#161](https://github.com/ouro84/atrium/issues/161)) sont **implémentées** ; RG-25 et RG-26 sont **implémentées** (#151) ; RG-24 reste **spécifiée, pas encore implémentée** (voir « Nouvelles features »).
+> **Statut :** MVP v1 en production (<https://atrium-lime.vercel.app/>). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19, RG-20 ([#158](https://github.com/ouro84/atrium/issues/158)), RG-21 ([#159](https://github.com/ouro84/atrium/issues/159)), RG-22 ([#160](https://github.com/ouro84/atrium/issues/160)) et RG-23 ([#161](https://github.com/ouro84/atrium/issues/161)) sont **implémentées** ; RG-25 et RG-26 sont **implémentées** (#151) ; RG-24 est **implémentée** ([#162](https://github.com/ouro84/atrium/issues/162)).
 
 ---
 
@@ -153,7 +153,7 @@ Non retenues : liste d'achats / matériel interactif (le matériel reste informa
 * **RG-23 — Journal photo :** Onglet « Journal » de l'inspecteur (Exposition et Panthéon). Ajout, légende et suppression en `HAND` et en `ARCHIVED`, jamais en `DECK`. **12 photos max** par carte, légende optionnelle (≤ 280 caractères), compression côté client (WebP, 1600 px max). Bucket privé, URL signées, RLS par propriétaire. Supprimer la carte supprime ses photos ; la régénérer les conserve.
 
 ### Assistance IA
-* **RG-24 — Découpage IA** *(spécifié, non implémenté)* **:** Sur une quête non cochée et sans sous-étape d'une carte `HAND`, le LLM propose **2 à 5** sous-étapes dans une prévisualisation éditable ; rien n'est enregistré avant validation par l'utilisateur.
+* **RG-24 — Découpage IA** *(implémentée, #162)* **:** Sur une quête non cochée et sans sous-étape d'une carte `HAND`, le LLM propose **2 à 5** sous-étapes dans une prévisualisation éditable ; rien n'est enregistré avant validation par l'utilisateur.
 
 ### Dodojo
 * **RG-25 — Envoi vers Dodojo** *(implémentée, #151)* **:** Connexion OAuth 2.1 (client MCP, enregistrement dynamique, PKCE) depuis `/profil` ; tokens chiffrés (AES-GCM) côté serveur. Depuis une carte `HAND`, une quête ou une sous-étape non cochée s'envoie comme tâche Dodojo (une quête avec sous-étapes devient tâche + sous-tâches, sous-étapes cochées exclues). Titre `<tâche> · <titre du projet>`, 140 caractères max. Échec partiel reprenable ; renvoi confirmé (doublons définitifs côté Dodojo).
@@ -165,7 +165,6 @@ Non retenues : liste d'achats / matériel interactif (le matériel reste informa
 
 > **Règle de calcul de la progression :** La progression d'une carte n'est **jamais stockée** en base. Elle est calculée à la volée depuis la table `quests` : `quests_completed / quests_total`. Le stade d'évolution (RG-04) est dérivé du count de `is_completed = true`. Stocker cette valeur créerait deux sources de vérité susceptibles de diverger. De même, l'état « assoupie » (RG-22) est dérivé de `last_activity_at`, jamais stocké.
 
-Légende : les éléments spécifiés mais pas encore implémentés (RG-24, découpage IA) sont marqués **(spécifié, non implémenté)**.
 
 ### 1. Table `cards`
 * `id` : UUID (Primary Key)
