@@ -51,7 +51,14 @@ async function fetchPhotos(cardId: string): Promise<PhotosResult> {
   }
 }
 
-type Tile = { key: number; file: File; previewUrl: string; state: UploadStep | 'error' | 'done' };
+type Tile = {
+  key: number;
+  file: File;
+  previewUrl: string;
+  state: UploadStep | 'error' | 'rejected' | 'done';
+  /** Raison d'un refus définitif (affichée en title et dans le toast du lot). */
+  reason?: string;
+};
 
 interface CardJournalProps {
   cardId: string;
@@ -120,8 +127,8 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
     setTiles(next);
   }
 
-  function setTileState(key: number, state: Tile['state']) {
-    commitTiles(tilesRef.current.map(t => (t.key === key ? { ...t, state } : t)));
+  function setTileState(key: number, state: Tile['state'], reason?: string) {
+    commitTiles(tilesRef.current.map(t => (t.key === key ? { ...t, state, reason } : t)));
   }
 
   function dropTiles(predicate: (t: Tile) => boolean) {
@@ -140,23 +147,31 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
     setBusy(true);
     let failed = 0;
     let unsupported = 0;
+    let rejected = 0;
+    // Raisons distinctes, pour le toast ; `rejected` compte les vignettes.
+    const refusals: string[] = [];
     for (const tile of batch) {
       const outcome = await uploadPhoto(cardId, tile.file, UPLOAD_DEPS, step => setTileState(tile.key, step));
       if (outcome.status === 'done') setTileState(tile.key, 'done');
       else if (outcome.status === 'unsupported') {
         unsupported++;
         dropTiles(t => t.key === tile.key);
+      } else if (outcome.status === 'rejected') {
+        rejected++;
+        if (!refusals.includes(outcome.error)) refusals.push(outcome.error);
+        setTileState(tile.key, 'rejected', outcome.error);
       } else {
         failed++;
         setTileState(tile.key, 'error');
       }
     }
-    // Un seul toast à la fois (ToastProvider) : les deux messages sont réunis.
+    // Un seul toast à la fois (ToastProvider) : format, refus définitifs, puis échecs passagers.
     const messages: string[] = [];
     if (unsupported > 0) messages.push(JOURNAL_MESSAGES.unsupportedFormat);
+    messages.push(...refusals);
     if (failed > 0) messages.push(failedUploadsMessage(failed));
     if (messages.length > 0) showToast(messages.join(' '));
-    if (batch.length - unsupported - failed > 0) await reloadAndDropDone();
+    if (batch.length - unsupported - rejected - failed > 0) await reloadAndDropDone();
     setBusy(false);
   }
 
@@ -180,6 +195,10 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
   function handleRetry(tile: Tile) {
     setTileState(tile.key, 'compressing');
     void runUploads([{ ...tile, state: 'compressing' }]);
+  }
+
+  function handleRemove(tile: Tile) {
+    dropTiles(t => t.key === tile.key);
   }
 
   if (photos === null && loadError === null) {
@@ -261,18 +280,30 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
             <li key={`tile-${tile.key}`} className="relative overflow-hidden rounded-md">
               <img src={tile.previewUrl} alt="" className="aspect-square w-full object-cover opacity-60" />
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-ink/40 p-1 text-center text-xs font-medium text-white">
-                {tile.state === 'error' ? (
+                {tile.state === 'error' || tile.state === 'rejected' ? (
                   <>
-                    <span>Échec</span>
-                    <button
-                      type="button"
-                      aria-label="Réessayer l’envoi"
-                      disabled={busy}
-                      onClick={() => handleRetry(tile)}
-                      className="min-h-11 rounded-md bg-white/90 px-2 text-ink disabled:opacity-50"
-                    >
-                      Réessayer
-                    </button>
+                    <span title={tile.reason}>{tile.state === 'rejected' ? 'Refusée' : 'Échec'}</span>
+                    <div className="flex gap-1">
+                      {tile.state === 'error' && (
+                        <button
+                          type="button"
+                          aria-label="Réessayer l’envoi"
+                          disabled={busy}
+                          onClick={() => handleRetry(tile)}
+                          className="flex min-h-11 min-w-11 items-center justify-center rounded-md bg-white/90 text-ink disabled:opacity-50"
+                        >
+                          ↻
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        aria-label="Retirer la photo"
+                        onClick={() => handleRemove(tile)}
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-md bg-white/90 text-ink"
+                      >
+                        ✕
+                      </button>
+                    </div>
                   </>
                 ) : tile.state === 'done' ? (
                   <span>Envoyée</span>

@@ -218,4 +218,73 @@ describe('CardJournal — ajout', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(onCountChange).toHaveBeenLastCalledWith(0);
   });
+
+  it('refus définitif : vignette « Refusée » sans Réessayer, raison dans le toast, ✕ la retire', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [] });
+    (uploadPhoto as Mock).mockResolvedValueOnce({ status: 'rejected', error: '12 photos max atteint.' });
+    renderJournal();
+    await screen.findByText("Aucune photo. Garde une trace de l'avancement.");
+
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(1) } });
+
+    expect(await screen.findByText('12 photos max atteint.')).toBeInTheDocument();
+    expect(screen.getByText('Refusée')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Réessayer l’envoi' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer la photo' }));
+    expect(screen.queryByText('Refusée')).not.toBeInTheDocument();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview');
+  });
+
+  it('échec passager : Réessayer et Retirer ; retirer libère la place du quota', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: Array.from({ length: 11 }, (_, i) => photo(i + 1)) });
+    (uploadPhoto as Mock).mockResolvedValueOnce({ status: 'failed', error: 'network' });
+    renderJournal();
+    await screen.findByRole('button', { name: 'Ouvrir la photo 11' });
+
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(1) } });
+    await screen.findByText('1 photo(s) non envoyée(s).');
+    expect(screen.getByLabelText('Ajouter des photos')).toBeDisabled(); // 11 + 1 vignette = 12
+
+    expect(screen.getByRole('button', { name: 'Réessayer l’envoi' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer la photo' }));
+
+    expect(screen.queryByText('Échec')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Ajouter des photos')).toBeEnabled();
+  });
+
+  it('retirer une vignette en échec pendant que le lot continue : la suivante s’envoie quand même', async () => {
+    (listCardPhotos as Mock).mockResolvedValueOnce({ photos: [] }).mockResolvedValue({ photos: [photo(1)] });
+    let finishSecond: (v: { status: 'done' }) => void = () => {};
+    (uploadPhoto as Mock)
+      .mockResolvedValueOnce({ status: 'failed', error: 'network' })
+      .mockImplementationOnce(() => new Promise(resolve => { finishSecond = resolve; }));
+    renderJournal();
+    await screen.findByText("Aucune photo. Garde une trace de l'avancement.");
+
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(2) } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer la photo' }));
+    finishSecond({ status: 'done' });
+
+    expect(await screen.findByRole('button', { name: 'Ouvrir la photo 1' })).toBeInTheDocument();
+    expect(screen.queryByText('Échec')).not.toBeInTheDocument();
+  });
+
+  it('toast de fin de lot : format, raisons de refus distinctes puis échecs, dans cet ordre', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [] });
+    (uploadPhoto as Mock)
+      .mockResolvedValueOnce({ status: 'unsupported' })
+      .mockResolvedValueOnce({ status: 'rejected', error: 'Cette carte est en Réserve : son journal est gelé.' })
+      .mockResolvedValueOnce({ status: 'rejected', error: 'Cette carte est en Réserve : son journal est gelé.' })
+      .mockResolvedValueOnce({ status: 'failed', error: 'network' });
+    renderJournal();
+    await screen.findByText("Aucune photo. Garde une trace de l'avancement.");
+
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(4) } });
+
+    expect(
+      await screen.findByText(
+        'Format non pris en charge — utilise JPEG, PNG ou WebP. Cette carte est en Réserve : son journal est gelé. 1 photo(s) non envoyée(s).'
+      )
+    ).toBeInTheDocument();
+  });
 });
