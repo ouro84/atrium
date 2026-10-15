@@ -49,6 +49,10 @@ export interface Quest {
   sequence_order: number;
   is_completed: boolean;
   steps?: QuestStep[];
+  /** RG-25 : id de la tâche Dodojo créée par le dernier envoi (null = jamais envoyé). */
+  dodojo_task_id?: string | null;
+  /** RG-25 : date du dernier envoi vers Dodojo. */
+  dodojo_sent_at?: string | null;
 }
 
 export interface QuestStep {
@@ -57,6 +61,10 @@ export interface QuestStep {
   sequence_order: number;
   label: string;
   is_completed: boolean;
+  /** RG-25 : id de la tâche Dodojo créée par le dernier envoi (null = jamais envoyé). */
+  dodojo_task_id?: string | null;
+  /** RG-25 : date du dernier envoi vers Dodojo. */
+  dodojo_sent_at?: string | null;
 }
 
 export interface Material {
