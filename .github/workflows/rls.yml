@@ -8,6 +8,7 @@ on:
       - 'supabase/**'
       - 'lib/__tests__/rls.integration.test.ts'
       - 'lib/scope.ts'
+      - 'lib/dodojo/sync.ts'
       - '.github/workflows/rls.yml'
   workflow_dispatch:
 

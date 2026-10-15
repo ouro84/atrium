@@ -1,0 +1,3 @@
+{
+  "crons": [{ "path": "/api/cron/dodojo-sync", "schedule": "0 21 * * *" }]
+}

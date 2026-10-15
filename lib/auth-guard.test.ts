@@ -34,6 +34,12 @@ describe('guardDecision', () => {
   it('non connecté sur /api → unauthorized (401, pas de redirect)', () => {
     expect(guardDecision('/api/generate', false)).toBe('unauthorized');
   });
+  it('cron Dodojo non connecté → allow (protégé par CRON_SECRET dans la route)', () => {
+    expect(guardDecision('/api/cron/dodojo-sync', false)).toBe('allow');
+  });
+  it('autre route cron non connecté → unauthorized', () => {
+    expect(guardDecision('/api/cron/autre', false)).toBe('unauthorized');
+  });
   it('non connecté sur route protégée → redirect-login', () => {
     expect(guardDecision('/exposition', false)).toBe('redirect-login');
     expect(guardDecision('/reserve', false)).toBe('redirect-login');
