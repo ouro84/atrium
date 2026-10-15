@@ -7,6 +7,7 @@
 import { revalidatePath } from 'next/cache';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { EDIT_MESSAGES } from '@/lib/quest-edit';
+import { SPLIT_MESSAGES, isSplitEligible } from '@/lib/quest-split';
 
 // Client de session (@supabase/ssr) ou client service (cron Dodojo, RG-26) :
 // les deux sont des SupabaseClient.
@@ -80,6 +81,49 @@ export async function guardQuestStep(
   }
   if (row.quests.cards.status !== 'HAND') return { error: EDIT_MESSAGES.notInHand };
   return {};
+}
+
+export type SplittableQuest = {
+  title: string;
+  instruction_details: string;
+  card: { origin_title: string | null; name_base: string; category: string | null };
+};
+
+// RG-24 : éligibilité au découpage IA relue en base, à la proposition comme à
+// l'enregistrement — carte HAND, quête non cochée et sans sous-étape. Renvoie
+// aussi de quoi construire le contexte du prompt, en une seule requête.
+export async function guardSplittableQuest(
+  supabase: ServerSupabase,
+  questId: string,
+  cardId: string
+): Promise<{ error: string } | { quest: SplittableQuest }> {
+  const { data, error } = await supabase
+    .from('quests')
+    .select('card_id, title, instruction_details, is_completed, cards!inner(status, origin_title, name_base, category), quest_steps(id)')
+    .eq('id', questId)
+    .single();
+  const row = data as {
+    card_id: string;
+    title: string;
+    instruction_details: string | null;
+    is_completed: boolean;
+    cards: { status: string; origin_title: string | null; name_base: string; category: string | null };
+    quest_steps: unknown[];
+  } | null;
+  if (error || !row || row.card_id !== cardId) return { error: 'Quête introuvable' };
+  const eligible = isSplitEligible({
+    cardStatus: row.cards.status,
+    isCompleted: row.is_completed,
+    stepCount: row.quest_steps.length,
+  });
+  if (!eligible) return { error: SPLIT_MESSAGES.ineligible };
+  return {
+    quest: {
+      title: row.title,
+      instruction_details: row.instruction_details ?? '',
+      card: { origin_title: row.cards.origin_title, name_base: row.cards.name_base, category: row.cards.category },
+    },
+  };
 }
 
 export async function maybeArchiveCard(

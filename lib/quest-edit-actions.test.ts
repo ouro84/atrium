@@ -22,8 +22,10 @@ import {
   updateQuestStep,
   deleteQuestStep,
   generateMissingStage,
+  splitQuest,
 } from '@/lib/quest-edit-actions';
 import { EDIT_MESSAGES } from '@/lib/quest-edit';
+import { SPLIT_MESSAGES } from '@/lib/quest-split';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
@@ -251,5 +253,74 @@ describe('generateMissingStage (RG-20, bouton « Générer le stade »)', () => 
     (generateAndStoreStage as Mock).mockResolvedValue({ error: 'Génération du stade indisponible — réessaie plus tard.' });
     use([{ data: { status: 'HAND', name_nv1: null, name_nv2: null } }, { count: 4 }]);
     expect(await generateMissingStage('c1', 'nv1')).toEqual({ error: 'Génération du stade indisponible — réessaie plus tard.' });
+  });
+});
+
+describe('splitQuest (RG-24)', () => {
+  const SPLIT_OK = {
+    data: {
+      card_id: 'c1', title: 'Poser le carrelage', instruction_details: '', is_completed: false,
+      cards: { status: 'HAND', origin_title: 'Salle de bain', name_base: 'Titan', category: 'Bricolage' },
+      quest_steps: [],
+    },
+  };
+  const ineligible = (over: Record<string, unknown>) => ({ data: { ...SPLIT_OK.data, ...over } });
+
+  it('insère toutes les sous-étapes en une requête (ordre 1..n), recalcule, touche l’activité, revalide', async () => {
+    const client = use([SPLIT_OK, { error: null }, { data: [{ is_completed: false }, { is_completed: false }] }, { error: null }, { error: null }]);
+    expect(await splitQuest('q1', 'c1', [' Poncer le mur ', 'Poser la colle'])).toEqual({});
+    expect(client._builder.insert).toHaveBeenCalledTimes(1);
+    expect(client._builder.insert).toHaveBeenCalledWith([
+      { quest_id: 'q1', label: 'Poncer le mur', sequence_order: 1, is_completed: false },
+      { quest_id: 'q1', label: 'Poser la colle', sequence_order: 2, is_completed: false },
+    ]);
+    expect(client._builder.update).toHaveBeenCalledWith({ is_completed: false });
+    expect(client._builder.update).toHaveBeenCalledWith({ last_activity_at: expect.any(String) });
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
+  });
+
+  it.each([
+    ['carte remisée (DECK)', { cards: { ...SPLIT_OK.data.cards, status: 'DECK' } }],
+    ['carte archivée', { cards: { ...SPLIT_OK.data.cards, status: 'ARCHIVED' } }],
+    ['quête cochée entre-temps', { is_completed: true }],
+    ['quête déjà découpée entre-temps', { quest_steps: [{ id: 's1' }] }],
+  ])('%s → « Cette quête ne peut plus être découpée. », aucun insert', async (_label, over) => {
+    const client = use([ineligible(over)]);
+    expect(await splitQuest('q1', 'c1', ['Poncer'])).toEqual({ error: SPLIT_MESSAGES.ineligible });
+    expect(client._builder.insert).not.toHaveBeenCalled();
+    expect(client._builder.update).not.toHaveBeenCalled();
+  });
+
+  it('quête d’une autre carte → « Quête introuvable », aucun insert', async () => {
+    const client = use([ineligible({ card_id: 'autre' })]);
+    expect(await splitQuest('q1', 'c1', ['Poncer'])).toEqual({ error: 'Quête introuvable' });
+    expect(client._builder.insert).not.toHaveBeenCalled();
+  });
+
+  it('liste invalide → refus avant toute requête', async () => {
+    const client = use([]);
+    expect(await splitQuest('q1', 'c1', [])).toEqual({ error: SPLIT_MESSAGES.minSteps });
+    expect(await splitQuest('q1', 'c1', Array.from({ length: 16 }, (_, i) => `É${i}`))).toEqual({ error: SPLIT_MESSAGES.maxSteps });
+    expect(await splitQuest('q1', 'c1', ['Poncer', 'a'.repeat(121)])).toEqual({ error: EDIT_MESSAGES.labelTooLong });
+    expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it('échec de l’insert → « Erreur base de données », pas d’activité', async () => {
+    const client = use([SPLIT_OK, { error: { message: 'boom' } }]);
+    expect(await splitQuest('q1', 'c1', ['Poncer'])).toEqual({ error: 'Erreur base de données' });
+    expect(client._builder.update).not.toHaveBeenCalled();
+  });
+
+  it('insert réussi puis recalcul en échec → erreur ET revalidation (failAfterWrite)', async () => {
+    use([SPLIT_OK, { error: null }, { data: null, error: { message: 'boom' } }]);
+    expect(await splitQuest('q1', 'c1', ['Poncer'])).toEqual({ error: 'Erreur base de données' });
+    expect(revalidatePath).toHaveBeenCalledWith('/exposition');
+  });
+
+  it('sans session → erreur, aucune requête', async () => {
+    const client = makeSupabase({ user: null });
+    (createClient as unknown as Mock).mockResolvedValue(client);
+    expect((await splitQuest('q1', 'c1', ['Poncer'])).error).toBeTruthy();
+    expect(client.from).not.toHaveBeenCalled();
   });
 });
