@@ -135,3 +135,44 @@ export async function cleanupUserCards(userId: string): Promise<void> {
   const { error } = await admin().from('cards').delete().eq('user_id', userId);
   if (error) throw new Error(error.message);
 }
+
+export async function getCardPhotos(
+  cardId: string
+): Promise<{ width: number; height: number; storage_path: string; caption: string | null }[]> {
+  const { data, error } = await admin()
+    .from('card_photos')
+    .select('width, height, storage_path, caption')
+    .eq('card_id', cardId)
+    .order('created_at');
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function getCardActivity(cardId: string): Promise<string> {
+  const { data, error } = await admin().from('cards').select('last_activity_at').eq('id', cardId).single();
+  if (error || !data) throw new Error(error?.message ?? 'card not found');
+  return data.last_activity_at as string;
+}
+
+export async function listJournalObjects(userId: string, cardId: string): Promise<string[]> {
+  const { data, error } = await admin().storage.from('card-journal').list(`${userId}/${cardId}`);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(o => o.name);
+}
+
+// cleanupUserCards supprime les lignes via la clé service : la cascade SQL ne
+// touche pas Storage. À appeler AVANT cleanupUserCards dans les specs du journal.
+export async function cleanupUserPhotos(userId: string): Promise<void> {
+  const bucket = admin().storage.from('card-journal');
+  const { data: folders, error } = await bucket.list(userId);
+  if (error) throw new Error(error.message);
+  for (const folder of folders ?? []) {
+    const { data: objects, error: listError } = await bucket.list(`${userId}/${folder.name}`);
+    if (listError) throw new Error(listError.message);
+    const paths = (objects ?? []).map(o => `${userId}/${folder.name}/${o.name}`);
+    if (paths.length > 0) {
+      const { error: removeError } = await bucket.remove(paths);
+      if (removeError) throw new Error(removeError.message);
+    }
+  }
+}
