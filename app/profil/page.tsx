@@ -2,10 +2,18 @@ import { createClient } from '@/lib/supabase/server';
 import { IdentiteClient } from '@/components/profil/IdentiteClient';
 import { ReferentielsClient } from '@/components/profil/ReferentielsClient';
 import { StatsClient } from '@/components/profil/StatsClient';
+import { DodojoClient } from '@/components/profil/DodojoClient';
+import { getDodojoStatus } from '@/lib/dodojo/connection';
+import { dodojoBaseUrl } from '@/lib/dodojo/oauth';
 import { computeCardStats } from '@/lib/stats';
 import type { Category } from '@/types';
 
-export default async function ProfilPage() {
+export default async function ProfilPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ dodojo?: string | string[] }>;
+}) {
+  const { dodojo } = await searchParams;
   const supabase = await createClient();
 
   const {
@@ -16,11 +24,13 @@ export default async function ProfilPage() {
     throw new Error('Non authentifié');
   }
 
-  const [{ data: categories, error: categoriesError }, archivedResult, activeResult, statsCardsResult] = await Promise.all([
+  const [{ data: categories, error: categoriesError }, archivedResult, activeResult, statsCardsResult, dodojoStatus] =
+    await Promise.all([
     supabase.from('categories').select('*').order('name'),
     supabase.from('cards').select('*', { count: 'exact', head: true }).eq('status', 'ARCHIVED'),
     supabase.from('categories').select('*', { count: 'exact', head: true }).eq('is_active', true),
     supabase.from('cards').select('status, rarity, hp, category'),
+    getDodojoStatus(supabase, user.id),
   ]);
 
   if (categoriesError) {
@@ -55,6 +65,11 @@ export default async function ProfilPage() {
       <div>
         <h2 className="font-display mb-6 text-lg font-semibold text-ink">Catégories</h2>
         <ReferentielsClient initialCategories={(categories ?? []) as Category[]} />
+      </div>
+
+      <div role="region" aria-label="Dodojo">
+        <h2 className="font-display mb-6 text-lg font-semibold text-ink">Dodojo</h2>
+        <DodojoClient status={dodojoStatus} oauthError={dodojo === 'error'} dodojoUrl={dodojoBaseUrl()} />
       </div>
     </div>
   );
