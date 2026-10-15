@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+// components/card/PhotoViewer.test.tsx
+// Visionneuse du journal (RG-23) : flèches, clavier, swipe, Escape, légende
+// éditable, suppression confirmée.
+// Les événements clavier partent de `document` : ConfirmDialog y écoute, puis
+// l'événement remonte à `window` où la visionneuse l'ignore pendant la confirmation.
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+
+vi.mock('@/lib/journal-actions', () => ({ updatePhotoCaption: vi.fn(), deletePhoto: vi.fn() }));
+
+import { PhotoViewer } from './PhotoViewer';
+import { updatePhotoCaption, deletePhoto } from '@/lib/journal-actions';
+import { ToastProvider } from '@/components/ui/ToastProvider';
+import type { JournalPhoto } from '@/types';
+
+const PHOTOS: JournalPhoto[] = [
+  { id: 'p1', card_id: 'c1', caption: 'Avant', width: 10, height: 10, created_at: '2026-10-01T10:00:00Z', url: 'https://s/p1' },
+  { id: 'p2', card_id: 'c1', caption: null, width: 10, height: 10, created_at: '2026-10-13T10:00:00Z', url: 'https://s/p2' },
+];
+
+function renderViewer(over: Partial<React.ComponentProps<typeof PhotoViewer>> = {}) {
+  const props = {
+    cardId: 'c1',
+    photos: PHOTOS,
+    index: 0,
+    canEdit: true,
+    onIndexChange: vi.fn(),
+    onClose: vi.fn(),
+    onPhotoUpdated: vi.fn(),
+    onPhotoDeleted: vi.fn(),
+    ...over,
+  };
+  render(<ToastProvider><PhotoViewer {...props} /></ToastProvider>);
+  return props;
+}
+
+beforeEach(() => vi.clearAllMocks());
+afterEach(cleanup);
+
+describe('PhotoViewer — navigation', () => {
+  it('dialogue plein écran, compteur, date d’ajout', () => {
+    renderViewer();
+    expect(screen.getByRole('dialog', { name: 'Photo 1 sur 2' })).toBeInTheDocument();
+    expect(screen.getByText('Ajoutée le 1 octobre 2026')).toBeInTheDocument();
+  });
+
+  it('flèches et boutons, bornés aux extrémités', () => {
+    const props = renderViewer();
+    expect(screen.getByRole('button', { name: 'Photo précédente' })).toBeDisabled();
+    fireEvent.keyDown(document, { key: 'ArrowRight' });
+    expect(props.onIndexChange).toHaveBeenCalledWith(1);
+    fireEvent.keyDown(document, { key: 'ArrowLeft' });
+    expect(props.onIndexChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('swipe gauche → photo suivante ; petit glissement ignoré', () => {
+    const props = renderViewer();
+    const stage = screen.getByTestId('photo-viewer-stage');
+    fireEvent.pointerDown(stage, { clientX: 300 });
+    fireEvent.pointerUp(stage, { clientX: 290 });
+    expect(props.onIndexChange).not.toHaveBeenCalled();
+    fireEvent.pointerDown(stage, { clientX: 300 });
+    fireEvent.pointerUp(stage, { clientX: 200 });
+    expect(props.onIndexChange).toHaveBeenCalledWith(1);
+  });
+
+  it('Escape ferme', () => {
+    const props = renderViewer();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(props.onClose).toHaveBeenCalled();
+  });
+
+  it('les flèches tapées dans la légende ne changent pas de photo', () => {
+    const props = renderViewer();
+    fireEvent.keyDown(screen.getByLabelText('Légende'), { key: 'ArrowRight' });
+    expect(props.onIndexChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('PhotoViewer — légende', () => {
+  it('enregistre la légende et remonte la photo mise à jour', async () => {
+    (updatePhotoCaption as Mock).mockResolvedValue({});
+    const props = renderViewer();
+
+    fireEvent.change(screen.getByLabelText('Légende'), { target: { value: ' Après ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await waitFor(() => expect(props.onPhotoUpdated).toHaveBeenCalledWith({ ...PHOTOS[0], caption: 'Après' }));
+    expect(updatePhotoCaption).toHaveBeenCalledWith('p1', 'c1', ' Après ');
+  });
+
+  it('erreur serveur affichée, photo inchangée', async () => {
+    (updatePhotoCaption as Mock).mockResolvedValue({ error: 'Cette carte est en Réserve : son journal est gelé.' });
+    const props = renderViewer();
+
+    fireEvent.change(screen.getByLabelText('Légende'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('journal est gelé');
+    expect(props.onPhotoUpdated).not.toHaveBeenCalled();
+  });
+
+  it('champ limité à 280 caractères', () => {
+    renderViewer();
+    expect(screen.getByLabelText('Légende')).toHaveAttribute('maxLength', '280');
+  });
+
+  it('lecture seule → légende affichée sans champ ni 🗑', () => {
+    renderViewer({ canEdit: false });
+    expect(screen.getByText('Avant')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Légende')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Supprimer la photo' })).not.toBeInTheDocument();
+  });
+});
+
+describe('PhotoViewer — suppression', () => {
+  it('confirmation avec les textes de la fiche, puis suppression', async () => {
+    (deletePhoto as Mock).mockResolvedValue({});
+    const props = renderViewer();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer la photo' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Supprimer la photo ?');
+    expect(dialog).toHaveTextContent('Elle sera définitivement effacée.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
+
+    await waitFor(() => expect(props.onPhotoDeleted).toHaveBeenCalledWith('p1'));
+    expect(deletePhoto).toHaveBeenCalledWith('p1', 'c1');
+  });
+
+  it('Escape pendant la confirmation ferme la confirmation, pas la visionneuse', () => {
+    const props = renderViewer();
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer la photo' }));
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+});

@@ -14,6 +14,7 @@ import {
   JOURNAL_BUCKET, JOURNAL_MESSAGES, MAX_PHOTOS, failedUploadsMessage, quotaIgnoredMessage, splitSelection,
 } from '@/lib/journal';
 import { useToast } from '@/components/ui/ToastProvider';
+import { PhotoViewer } from './PhotoViewer';
 import type { JournalPhoto } from '@/types';
 
 const UPLOAD_DEPS: UploadDeps = {
@@ -65,6 +66,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [busy, setBusy] = useState(false);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   // Miroir synchrone de « tiles » : les mises à jour passent par commitTiles, jamais par un updater (qui doit rester pur).
   const tilesRef = useRef<Tile[]>([]);
   const nextKey = useRef(0);
@@ -246,6 +248,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
               <button
                 type="button"
                 aria-label={`Ouvrir la photo ${i + 1}`}
+                onClick={() => setViewerIndex(i)}
                 className="block w-full overflow-hidden rounded-md"
               >
                 <img src={p.url} alt={p.caption ?? ''} loading="lazy" className="aspect-square w-full object-cover" />
@@ -278,6 +281,23 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
             </li>
           ))}
         </ul>
+      )}
+
+      {viewerIndex !== null && photos[viewerIndex] && (
+        <PhotoViewer
+          cardId={cardId}
+          photos={photos}
+          index={viewerIndex}
+          canEdit={canEdit}
+          onIndexChange={setViewerIndex}
+          onClose={() => setViewerIndex(null)}
+          onPhotoUpdated={updated => setPhotos(current => current?.map(p => (p.id === updated.id ? updated : p)) ?? current)}
+          onPhotoDeleted={photoId => {
+            const remaining = photos.filter(p => p.id !== photoId);
+            setPhotos(remaining);
+            setViewerIndex(remaining.length === 0 ? null : Math.min(viewerIndex, remaining.length - 1));
+          }}
+        />
       )}
     </div>
   );

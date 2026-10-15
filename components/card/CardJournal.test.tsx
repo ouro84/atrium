@@ -3,7 +3,7 @@
 // Onglet Journal (RG-23, issue #161) : trois états, ajout multiple, quota,
 // format illisible, échec + Réessayer.
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 vi.mock('@/lib/journal-actions', () => ({
@@ -18,7 +18,7 @@ vi.mock('@/lib/photo-compress', () => ({ compressPhoto: vi.fn() }));
 vi.mock('@/lib/supabase/client', () => ({ createClient: vi.fn() }));
 
 import { CardJournal } from './CardJournal';
-import { listCardPhotos } from '@/lib/journal-actions';
+import { listCardPhotos, deletePhoto } from '@/lib/journal-actions';
 import { uploadPhoto } from '@/lib/journal-upload';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { JournalPhoto } from '@/types';
@@ -193,5 +193,20 @@ describe('CardJournal — ajout', () => {
     expect(await screen.findByText('Envoi…')).toBeInTheDocument();
     expect(screen.getByLabelText('Ajouter des photos')).toBeDisabled();
     finish({ status: 'done' });
+  });
+
+  it('un clic sur une vignette ouvre la visionneuse ; supprimer la dernière photo la ferme', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [photo(1)] });
+    (deletePhoto as Mock).mockResolvedValue({});
+    const onCountChange = vi.fn();
+    renderJournal({ onCountChange });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir la photo 1' }));
+    expect(screen.getByRole('dialog', { name: 'Photo 1 sur 1' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer la photo' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onCountChange).toHaveBeenLastCalledWith(0);
   });
 });

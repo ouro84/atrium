@@ -45,6 +45,7 @@
   --z-sticky: 20;
   --z-modal-backdrop: 30;
   --z-modal: 40;
+  --z-viewer: 45; /* visionneuse du journal : au-dessus de l'inspecteur, sous les toasts et ConfirmDialog */
   --z-toast: 50;
   --z-tooltip: 60;
   /* ConfirmDialog doit passer au-dessus de CardInspector (z-modal=40, drawer
