@@ -4,7 +4,7 @@ import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
-const addEventListener = vi.fn();
+const addEventListener = vi.fn<(event: string, handler: () => void) => void>();
 const register = vi.fn().mockResolvedValue(undefined);
 const messageSkipWaiting = vi.fn();
 
@@ -36,8 +36,9 @@ describe('UpdateToast', () => {
       expect(addEventListener).toHaveBeenCalledWith('waiting', expect.any(Function))
     );
 
-    const waitingHandler = addEventListener.mock.calls.find(([event]) => event === 'waiting')[1];
-    waitingHandler();
+    const waitingCall = addEventListener.mock.calls.find(([event]) => event === 'waiting');
+    if (!waitingCall) throw new Error('listener "waiting" non enregistré');
+    waitingCall[1]();
 
     expect(await screen.findByRole('status')).toHaveTextContent('Nouvelle version disponible');
 
