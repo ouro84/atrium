@@ -9,6 +9,14 @@ export const CAPTION_MAX = 280;
 export const MAX_PHOTO_EDGE = 1600;
 export const SIGNED_URL_TTL_S = 3600;
 
+/** Marge avant l'expiration des URL signées à partir de laquelle une image en erreur justifie un rechargement. */
+export const URL_EXPIRY_MARGIN_MS = 5 * 60 * 1000;
+
+/** Vrai si les URL signées chargées à `loadedAt` ont pu expirer à `now` (ms). */
+export function signedUrlsMayHaveExpired(loadedAt: number, now: number): boolean {
+  return now - loadedAt >= SIGNED_URL_TTL_S * 1000 - URL_EXPIRY_MARGIN_MS;
+}
+
 export type PhotoFormat = 'webp' | 'jpeg';
 export const PHOTO_FORMATS: readonly PhotoFormat[] = ['webp', 'jpeg'];
 

@@ -23,10 +23,11 @@ interface PhotoViewerProps {
   onClose: () => void;
   onPhotoUpdated: (photo: JournalPhoto) => void;
   onPhotoDeleted: (photoId: string) => void;
+  onImageError?: () => void;
 }
 
 export function PhotoViewer({
-  cardId, photos, index, canEdit, onIndexChange, onClose, onPhotoUpdated, onPhotoDeleted,
+  cardId, photos, index, canEdit, onIndexChange, onClose, onPhotoUpdated, onPhotoDeleted, onImageError,
 }: PhotoViewerProps) {
   const photo = photos[index];
   const { showToast } = useToast();
@@ -150,7 +151,7 @@ export function PhotoViewer({
         onPointerUp={e => handlePointerUp(e.clientX)}
         onPointerCancel={() => { pointerStart.current = null; }}
       >
-        <img src={photo.url} alt={photo.caption ?? ''} draggable={false} className="max-h-full max-w-full object-contain" />
+        <img src={photo.url} alt={photo.caption ?? ''} draggable={false} onError={onImageError} className="max-h-full max-w-full object-contain" />
         <button
           type="button"
           aria-label="Photo précédente"

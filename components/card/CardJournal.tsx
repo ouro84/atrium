@@ -11,7 +11,7 @@ import { uploadPhoto, type UploadDeps, type UploadStep } from '@/lib/journal-upl
 import { compressPhoto } from '@/lib/photo-compress';
 import { createClient } from '@/lib/supabase/client';
 import {
-  JOURNAL_BUCKET, JOURNAL_MESSAGES, MAX_PHOTOS, failedUploadsMessage, quotaIgnoredMessage, splitSelection,
+  JOURNAL_BUCKET, JOURNAL_MESSAGES, MAX_PHOTOS, failedUploadsMessage, quotaIgnoredMessage, signedUrlsMayHaveExpired, splitSelection,
 } from '@/lib/journal';
 import { useToast } from '@/components/ui/ToastProvider';
 import { PhotoViewer } from './PhotoViewer';
@@ -79,6 +79,8 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
   const nextKey = useRef(0);
   const lastItemRef = useRef<HTMLLIElement>(null);
   const scrolledRef = useRef(false);
+  const loadedAtRef = useRef(0);
+  const refreshingRef = useRef(false);
 
   // Applique un résultat de chargement ; false si le journal reste indisponible.
   const applyResult = useCallback((result: PhotosResult): boolean => {
@@ -87,6 +89,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
       return false;
     }
     setLoadError(null);
+    loadedAtRef.current = Date.now();
     setPhotos(result.photos);
     return true;
   }, []);
@@ -197,6 +200,18 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
     void runUploads([{ ...tile, state: 'compressing' }]);
   }
 
+  // URL signées d'une heure : une image en erreur recharge la liste, mais seulement si les URL ont pu expirer.
+  // Une image réellement cassée avec une URL fraîche ne relance rien : pas de boucle.
+  async function handleImageError() {
+    if (refreshingRef.current || !signedUrlsMayHaveExpired(loadedAtRef.current, Date.now())) return;
+    refreshingRef.current = true;
+    try {
+      await load();
+    } finally {
+      refreshingRef.current = false;
+    }
+  }
+
   function handleRemove(tile: Tile) {
     dropTiles(t => t.key === tile.key);
   }
@@ -272,7 +287,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
                 onClick={() => setViewerIndex(i)}
                 className="block w-full overflow-hidden rounded-md"
               >
-                <img src={p.url} alt={p.caption ?? ''} loading="lazy" className="aspect-square w-full object-cover" />
+                <img src={p.url} alt={p.caption ?? ''} loading="lazy" onError={() => void handleImageError()} className="aspect-square w-full object-cover" />
               </button>
             </li>
           ))}
@@ -324,6 +339,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
           canEdit={canEdit}
           onIndexChange={setViewerIndex}
           onClose={() => setViewerIndex(null)}
+          onImageError={() => void handleImageError()}
           onPhotoUpdated={updated => setPhotos(current => current?.map(p => (p.id === updated.id ? updated : p)) ?? current)}
           onPhotoDeleted={photoId => {
             const remaining = photos.filter(p => p.id !== photoId);

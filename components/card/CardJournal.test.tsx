@@ -288,3 +288,34 @@ describe('CardJournal — ajout', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('CardJournal — URL signées périmées', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('image en erreur après 55 min → un seul rechargement, même pour deux erreurs simultanées', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [photo(1), photo(2)] });
+    renderJournal();
+    const [img1, img2] = (await screen.findAllByRole('button', { name: /Ouvrir la photo/ })).map(b => b.querySelector('img')!);
+
+    now.mockReturnValue(1_000_000 + 55 * 60_000);
+    fireEvent.error(img1);
+    fireEvent.error(img2);
+
+    await waitFor(() => expect(listCardPhotos).toHaveBeenCalledTimes(2));
+    await new Promise(r => setTimeout(r, 0));
+    expect(listCardPhotos).toHaveBeenCalledTimes(2);
+  });
+
+  it('image en erreur avec des URL fraîches → aucun rechargement (pas de boucle)', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [photo(1)] });
+    renderJournal();
+    const img = (await screen.findByRole('button', { name: 'Ouvrir la photo 1' })).querySelector('img')!;
+
+    fireEvent.error(img);
+
+    await new Promise(r => setTimeout(r, 0));
+    expect(listCardPhotos).toHaveBeenCalledTimes(1);
+  });
+});

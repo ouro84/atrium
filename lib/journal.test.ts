@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import {
   MAX_PHOTOS, CAPTION_MAX, JOURNAL_MESSAGES, splitSelection, quotaIgnoredMessage, failedUploadsMessage,
   photoPath, cardFolder, normalizeCaption, fitWithin, countPhotosByCard, deleteCardDescription, formatAddedOn,
-  isDefinitiveRefusal,
+  isDefinitiveRefusal, signedUrlsMayHaveExpired, SIGNED_URL_TTL_S, URL_EXPIRY_MARGIN_MS,
 } from './journal';
 
 describe('splitSelection — quota de 12 (RG-23)', () => {
@@ -125,5 +125,18 @@ describe('isDefinitiveRefusal', () => {
     for (const m of [JOURNAL_MESSAGES.db, JOURNAL_MESSAGES.storage, 'network', 'compression', 'Non authentifié']) {
       expect(isDefinitiveRefusal(m)).toBe(false);
     }
+  });
+});
+
+describe('signedUrlsMayHaveExpired', () => {
+  const t0 = 1_000_000;
+  it('chargées il y a 10 min → non', () => {
+    expect(signedUrlsMayHaveExpired(t0, t0 + 10 * 60_000)).toBe(false);
+  });
+  it('exactement TTL − marge → oui', () => {
+    expect(signedUrlsMayHaveExpired(t0, t0 + SIGNED_URL_TTL_S * 1000 - URL_EXPIRY_MARGIN_MS)).toBe(true);
+  });
+  it('une minute avant ce seuil → non', () => {
+    expect(signedUrlsMayHaveExpired(t0, t0 + SIGNED_URL_TTL_S * 1000 - URL_EXPIRY_MARGIN_MS - 60_000)).toBe(false);
   });
 });

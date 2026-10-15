@@ -40,6 +40,13 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe('PhotoViewer — navigation', () => {
+  it('erreur de chargement de l’image → onImageError', () => {
+    const onImageError = vi.fn();
+    renderViewer({ onImageError });
+    fireEvent.error(screen.getByTestId('photo-viewer-stage').querySelector('img')!);
+    expect(onImageError).toHaveBeenCalledTimes(1);
+  });
+
   it('dialogue plein écran, compteur, date d’ajout', () => {
     renderViewer();
     expect(screen.getByRole('dialog', { name: 'Photo 1 sur 2' })).toBeInTheDocument();
