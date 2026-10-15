@@ -9,6 +9,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 import {
   guardCardInHand,
+  guardSplittableQuest,
   loadQuestGuard,
   maybeArchiveCard,
   syncQuestCompletion,
@@ -16,6 +17,7 @@ import {
   type ServerSupabase,
 } from '@/lib/quest-guards';
 import { EDIT_MESSAGES } from '@/lib/quest-edit';
+import { SPLIT_MESSAGES } from '@/lib/quest-split';
 
 function client(responses: NonNullable<Parameters<typeof makeSupabase>[0]>['responses']) {
   const c = makeSupabase({ user: { id: 'u1' }, responses });
@@ -102,5 +104,53 @@ describe('touchCardActivity (RG-22)', () => {
     await expect(touchCardActivity(sb, 'c1')).resolves.toBeUndefined();
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe('guardSplittableQuest (RG-24)', () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    data: {
+      card_id: 'c1', title: 'Poser le carrelage', instruction_details: 'Mural', is_completed: false,
+      cards: { status: 'HAND', origin_title: 'Salle de bain', name_base: 'Titan', category: 'Bricolage' },
+      quest_steps: [],
+      ...over,
+    },
+  });
+
+  it('éligible → titre, détail et source de contexte de la carte', async () => {
+    const { c, sb } = client([row()]);
+    expect(await guardSplittableQuest(sb, 'q1', 'c1')).toEqual({
+      quest: {
+        title: 'Poser le carrelage', instruction_details: 'Mural',
+        card: { origin_title: 'Salle de bain', name_base: 'Titan', category: 'Bricolage' },
+      },
+    });
+    expect(c._builder.select).toHaveBeenCalledWith(
+      'card_id, title, instruction_details, is_completed, cards!inner(status, origin_title, name_base, category), quest_steps(id)'
+    );
+  });
+  it('détail, origin_title et catégorie null → détail vide, null conservés', async () => {
+    const { sb } = client([row({
+      instruction_details: null,
+      cards: { status: 'HAND', origin_title: null, name_base: 'Titan', category: null },
+    })]);
+    expect(await guardSplittableQuest(sb, 'q1', 'c1')).toEqual({
+      quest: { title: 'Poser le carrelage', instruction_details: '', card: { origin_title: null, name_base: 'Titan', category: null } },
+    });
+  });
+  it.each([
+    ['carte DECK', { cards: { status: 'DECK', origin_title: null, name_base: 'T', category: null } }],
+    ['carte ARCHIVED', { cards: { status: 'ARCHIVED', origin_title: null, name_base: 'T', category: null } }],
+    ['quête cochée', { is_completed: true }],
+    ['quête déjà découpée', { quest_steps: [{ id: 's1' }] }],
+  ])('%s → « Cette quête ne peut plus être découpée. »', async (_label, over) => {
+    const { sb } = client([row(over)]);
+    expect(await guardSplittableQuest(sb, 'q1', 'c1')).toEqual({ error: SPLIT_MESSAGES.ineligible });
+  });
+  it('quête d’une autre carte ou absente → « Quête introuvable »', async () => {
+    let { sb } = client([row({ card_id: 'autre' })]);
+    expect(await guardSplittableQuest(sb, 'q1', 'c1')).toEqual({ error: 'Quête introuvable' });
+    ({ sb } = client([{ data: null, error: { message: 'not found' } }]));
+    expect(await guardSplittableQuest(sb, 'q1', 'c1')).toEqual({ error: 'Quête introuvable' });
   });
 });

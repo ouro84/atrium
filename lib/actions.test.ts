@@ -801,7 +801,7 @@ describe('surface Server Actions (refactor #156)', () => {
 
     expect(Object.keys(actions)).not.toContain('getUserOrError');
   });
-  it("lib/quest-edit-actions n'exporte que les 7 Server Actions d'édition (aucun helper)", async () => {
+  it("lib/quest-edit-actions n'exporte que les 8 Server Actions d'édition (aucun helper)", async () => {
     const mod = await import('@/lib/quest-edit-actions');
     expect(Object.keys(mod).sort()).toEqual([
       'addQuest',
@@ -809,6 +809,7 @@ describe('surface Server Actions (refactor #156)', () => {
       'deleteQuest',
       'deleteQuestStep',
       'generateMissingStage',
+      'splitQuest',
       'updateQuest',
       'updateQuestStep',
     ]);

@@ -1,6 +1,6 @@
 // lib/quest-edit-actions.ts
-// Server Actions d'édition des quêtes (RG-19) et de génération d'un stade
-// manquant (RG-20), issue #158. Chaque action relit le statut HAND en base
+// Server Actions d'édition des quêtes (RG-19), de découpage IA validé (RG-24, #162)
+// et de génération d'un stade manquant (RG-20), issue #158. Chaque action relit le statut HAND en base
 // (jamais déduit de l'UI), recalcule l'état dérivé (RG-07), archive si tout
 // est coché et met à jour last_activity_at (RG-22).
 'use server';
@@ -24,11 +24,13 @@ import {
 import {
   guardCardInHand,
   guardQuestStep,
+  guardSplittableQuest,
   loadQuestGuard,
   maybeArchiveCard,
   syncQuestCompletion,
   touchCardActivity,
 } from '@/lib/quest-guards';
+import { validateSplitSteps } from '@/lib/quest-split';
 import { generateAndStoreStage, scheduleMissingStages } from '@/lib/stage-backfill';
 
 const DB_ERROR = 'Erreur base de données';
@@ -235,6 +237,39 @@ export async function deleteQuestStep(stepId: string, questId: string, cardId: s
   await touchCardActivity(supabase, cardId);
   revalidatePath('/exposition');
   return archive.archived ? { archived: true } : {};
+}
+
+// RG-24 (issue #162) : enregistre en une seule requête la liste relue par
+// l'utilisateur. Jamais N appels à addQuestStep : la condition « sans
+// sous-étape » tomberait dès le premier insert, et un échec au milieu
+// laisserait un découpage partiel. L'éligibilité est relue en base : la quête
+// a pu être cochée, découpée ou sa carte remisée depuis la proposition.
+export async function splitQuest(questId: string, cardId: string, labels: string[]): Promise<EditResult> {
+  const v = validateSplitSteps(labels);
+  if ('error' in v) return { error: v.error };
+
+  const supabase = await createClient();
+  const auth = await getUserOrError(supabase);
+  if (auth.error) return { error: auth.error };
+
+  const guard = await guardSplittableQuest(supabase, questId, cardId);
+  if ('error' in guard) return { error: guard.error };
+
+  const { error } = await supabase.from('quest_steps').insert(
+    v.steps.map((label, index) => ({ quest_id: questId, label, sequence_order: index + 1, is_completed: false }))
+  );
+  if (error) {
+    console.error('[splitQuest]', error);
+    return { error: DB_ERROR };
+  }
+
+  // RG-07 : la quête passe sous sous-étapes (toutes non cochées).
+  const sync = await syncQuestCompletion(supabase, questId);
+  if (sync.error) return failAfterWrite(sync.error);
+
+  await touchCardActivity(supabase, cardId);
+  revalidatePath('/exposition');
+  return {};
 }
 
 export async function generateMissingStage(cardId: string, stage: MissingStage): Promise<EditResult> {

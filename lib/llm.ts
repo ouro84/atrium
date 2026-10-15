@@ -14,6 +14,7 @@ import {
   type GeneratedCard, type GeneratedStage, type GenerateOptions,
 } from '@/lib/llm-card';
 import { buildPrompt, buildStagePrompt, type StageRequest } from '@/lib/llm-prompt';
+import { SPLIT_RESPONSE_SCHEMA, buildSplitPrompt, validateSplitResponse, type SplitContext } from '@/lib/quest-split';
 import type { CardRarity, CardType } from '@/types';
 import type { CreatureDesign } from '@/lib/creature-design';
 
@@ -50,7 +51,7 @@ const RETRY_DELAY_MS = 2_000;
 
 const CALLS: Record<LlmProvider, ProviderCall> = { gemini: callGemini, glm: callGlm };
 
-export type GenerationRun = { models?: LlmModel[]; startedAt?: number };
+export type GenerationRun = { models?: LlmModel[]; startedAt?: number; budgetMs?: number };
 
 // GLM_MODEL > GEMINI_MODEL > (GEMINI_MODELS ou Gemini par défaut) + GLM par défaut.
 export function resolveCascade(): LlmModel[] {
@@ -78,7 +79,7 @@ export async function runCascade<T>(
   run: GenerationRun = {}
 ): Promise<T> {
   const models = run.models && run.models.length > 0 ? run.models : resolveCascade();
-  const deadline = createDeadline(run.startedAt ?? Date.now(), LLM_BUDGET_MS);
+  const deadline = createDeadline(run.startedAt ?? Date.now(), run.budgetMs ?? LLM_BUDGET_MS);
 
   const attempt = async (model: LlmModel): Promise<T> => {
     const timeoutMs = Math.min(PROVIDER_TIMEOUT_MS[model.provider], deadline.remainingMs());
@@ -137,4 +138,17 @@ export async function generateStage(req: StageRequest, run?: GenerationRun): Pro
     if (!validateGeneratedStage(data)) throw new LlmCallError('Stade invalide (validation)', false);
     return data;
   }, run);
+}
+
+// Découpage IA (RG-24, issue #162) : attente interactive, échéance réduite à
+// 90 s. La cascade reste complète : GLM n'est appelé que s'il reste au moins
+// MIN_ATTEMPT_MS, et son timeout est borné par le temps restant.
+export const SPLIT_BUDGET_MS = 90_000;
+
+export async function generateQuestSplit(ctx: SplitContext, run?: GenerationRun): Promise<string[]> {
+  return runCascade(buildSplitPrompt(ctx), SPLIT_RESPONSE_SCHEMA, data => {
+    const steps = validateSplitResponse(data);
+    if (!steps) throw new LlmCallError('Découpage invalide (validation)', false);
+    return steps;
+  }, { ...run, budgetMs: run?.budgetMs ?? SPLIT_BUDGET_MS });
 }
