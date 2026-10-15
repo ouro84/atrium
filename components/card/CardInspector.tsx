@@ -37,7 +37,7 @@ interface CardInspectorProps {
   dormantDays?: number;
   /** RG-22 : remise en Réserve depuis l'encart « carte assoupie ». */
   onRemiser?: () => void;
-  /** RG-23 : nombre de photos du journal (calculé côté serveur), pour « Journal (n) ». */
+  /** RG-23 : nombre de photos du journal (calculé côté serveur) ; undefined = inconnu, le dernier nombre est conservé. */
   photoCount?: number;
 }
 
@@ -74,7 +74,7 @@ const SHOWN_AS_IS = new Set<string>([EDIT_MESSAGES.notInHand, EDIT_MESSAGES.maxQ
 // timeout Vercel pendant la génération).
 const STAGE_GENERATION_FAILED = 'Génération du stade indisponible — réessaie plus tard.';
 
-export function CardInspector({ card, quests, materials, onClose, onCompleted, archivedNotice, dormantDays, onRemiser, photoCount = 0 }: CardInspectorProps) {
+export function CardInspector({ card, quests, materials, onClose, onCompleted, archivedNotice, dormantDays, onRemiser, photoCount }: CardInspectorProps) {
   const [isPending, startTransition] = useTransition();
   const [flipped, setFlipped] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -100,9 +100,11 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   const [contentTab, setContentTab] = useState<'quests' | 'journal'>('quests');
   const [journalOpened, setJournalOpened] = useState(false);
   if (contentTab === 'journal' && !journalOpened) setJournalOpened(true);
-  const [journalCount, setJournalCount] = useState(photoCount);
+  const [journalCount, setJournalCount] = useState(photoCount ?? 0);
   const [trackedPhotoCount, setTrackedPhotoCount] = useState(photoCount);
-  if (photoCount !== trackedPhotoCount) {
+  // undefined = nombre inconnu (carte sortie de la liste serveur, ex. archivée inspecteur ouvert) :
+  // on garde le dernier nombre connu au lieu de retomber à 0 (#177).
+  if (photoCount !== undefined && photoCount !== trackedPhotoCount) {
     setTrackedPhotoCount(photoCount);
     setJournalCount(photoCount);
   }

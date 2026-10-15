@@ -88,6 +88,22 @@ describe('PantheonClient', () => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   });
 
+  it('#177 : changer de carte sélectionnée ne garde pas le compte du journal de la précédente', async () => {
+    renderWithToast(
+      <PantheonClient
+        initialCards={[makeCard('c1', 'Alpha'), makeCard('c2', 'Beta')]}
+        stats={EMPTY_STATS}
+        photoCountById={{ c1: 3 }}
+      />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /^Alpha — Feu/ }));
+    expect(screen.getByRole('tab', { name: 'Journal (3)' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Beta — Feu/ }));
+    expect(screen.getByRole('tab', { name: 'Journal (0)' })).toBeInTheDocument();
+  });
+
   it('issue #106 puis #113 : trie par rareté → sections groupées LR → UR → SR (prestige décroissant)', async () => {
     renderWithToast(
       <PantheonClient

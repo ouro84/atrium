@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { updatePhotoCaption, deletePhoto } from '@/lib/journal-actions';
 import { CAPTION_MAX, formatAddedOn, normalizeCaption } from '@/lib/journal';
+import { trapTab } from '@/components/ui/focus-trap';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { JournalPhoto } from '@/types';
@@ -23,10 +24,11 @@ interface PhotoViewerProps {
   onClose: () => void;
   onPhotoUpdated: (photo: JournalPhoto) => void;
   onPhotoDeleted: (photoId: string) => void;
+  onImageError?: () => void;
 }
 
 export function PhotoViewer({
-  cardId, photos, index, canEdit, onIndexChange, onClose, onPhotoUpdated, onPhotoDeleted,
+  cardId, photos, index, canEdit, onIndexChange, onClose, onPhotoUpdated, onPhotoDeleted, onImageError,
 }: PhotoViewerProps) {
   const photo = photos[index];
   const { showToast } = useToast();
@@ -37,6 +39,7 @@ export function PhotoViewer({
   const [pending, startTransition] = useTransition();
   const pointerStart = useRef<number | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   // Changement de photo : la légende en cours d'édition repart de la nouvelle.
   if (photo.id !== trackedId) {
@@ -53,9 +56,22 @@ export function PhotoViewer({
     closeRef.current?.focus();
   }, []);
 
+  // aria-modal : la page derrière ne défile pas tant que la visionneuse est ouverte.
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (confirming) return;
+      if (e.key === 'Tab') {
+        if (dialogRef.current) trapTab(e, dialogRef.current);
+        return;
+      }
       if (e.key === 'Escape') {
         // Légende modifiée et non enregistrée : Escape quitte seulement le champ,
         // la visionneuse (et le brouillon) reste ouverte.
@@ -131,6 +147,7 @@ export function PhotoViewer({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={`Photo ${index + 1} sur ${photos.length}`}
@@ -150,7 +167,7 @@ export function PhotoViewer({
         onPointerUp={e => handlePointerUp(e.clientX)}
         onPointerCancel={() => { pointerStart.current = null; }}
       >
-        <img src={photo.url} alt={photo.caption ?? ''} draggable={false} className="max-h-full max-w-full object-contain" />
+        <img src={photo.url} alt={photo.caption ?? ''} draggable={false} onError={onImageError} className="max-h-full max-w-full object-contain" />
         <button
           type="button"
           aria-label="Photo précédente"

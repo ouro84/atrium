@@ -11,7 +11,7 @@ import { uploadPhoto, type UploadDeps, type UploadStep } from '@/lib/journal-upl
 import { compressPhoto } from '@/lib/photo-compress';
 import { createClient } from '@/lib/supabase/client';
 import {
-  JOURNAL_BUCKET, JOURNAL_MESSAGES, MAX_PHOTOS, failedUploadsMessage, quotaIgnoredMessage, splitSelection,
+  JOURNAL_BUCKET, JOURNAL_MESSAGES, MAX_PHOTOS, failedUploadsMessage, quotaIgnoredMessage, signedUrlsMayHaveExpired, splitSelection,
 } from '@/lib/journal';
 import { useToast } from '@/components/ui/ToastProvider';
 import { PhotoViewer } from './PhotoViewer';
@@ -51,7 +51,14 @@ async function fetchPhotos(cardId: string): Promise<PhotosResult> {
   }
 }
 
-type Tile = { key: number; file: File; previewUrl: string; state: UploadStep | 'error' | 'done' };
+type Tile = {
+  key: number;
+  file: File;
+  previewUrl: string;
+  state: UploadStep | 'error' | 'rejected' | 'done';
+  /** Raison d'un refus définitif (affichée en title et dans le toast du lot). */
+  reason?: string;
+};
 
 interface CardJournalProps {
   cardId: string;
@@ -72,6 +79,15 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
   const nextKey = useRef(0);
   const lastItemRef = useRef<HTMLLIElement>(null);
   const scrolledRef = useRef(false);
+  const loadedAtRef = useRef(0);
+  const refreshingRef = useRef(false);
+  const thumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const addInputRef = useRef<HTMLInputElement>(null);
+  const gridRef = useRef<HTMLUListElement>(null);
+  // Clés des vignettes candidates au focus après un retrait (suivantes puis précédentes) ; null = rien à faire.
+  const focusAfterRemoveRef = useRef<number[] | null>(null);
+  // Dernière photo vue ; -1 = plus de vignette. null = rien à restaurer.
+  const lastViewedRef = useRef<number | null>(null);
 
   // Applique un résultat de chargement ; false si le journal reste indisponible.
   const applyResult = useCallback((result: PhotosResult): boolean => {
@@ -80,6 +96,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
       return false;
     }
     setLoadError(null);
+    loadedAtRef.current = Date.now();
     setPhotos(result.photos);
     return true;
   }, []);
@@ -108,6 +125,32 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
     lastItemRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [photos]);
 
+  // À la fermeture de la visionneuse, le focus revient sur la vignette de la dernière photo vue,
+  // à défaut sur la dernière vignette, à défaut sur « Ajouter des photos » (#177).
+  useEffect(() => {
+    if (viewerIndex !== null || lastViewedRef.current === null || !photos) return;
+    const target =
+      thumbRefs.current[Math.min(lastViewedRef.current, photos.length - 1)] ?? addInputRef.current;
+    lastViewedRef.current = null;
+    target?.focus();
+  }, [viewerIndex, photos]);
+
+  // Après un retrait, le bouton cliqué disparaît : le focus passe au premier contrôle de la vignette voisine
+  // (suivante d'abord), à défaut à « Ajouter des photos » (#177).
+  useEffect(() => {
+    const candidates = focusAfterRemoveRef.current;
+    if (candidates === null) return;
+    focusAfterRemoveRef.current = null;
+    for (const key of candidates) {
+      const control = gridRef.current?.querySelector<HTMLButtonElement>(`li[data-tile-key="${key}"] button`);
+      if (control) {
+        control.focus();
+        return;
+      }
+    }
+    addInputRef.current?.focus();
+  }, [tiles]);
+
   // Libère les aperçus restants au démontage.
   useEffect(() => {
     return () => {
@@ -120,8 +163,8 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
     setTiles(next);
   }
 
-  function setTileState(key: number, state: Tile['state']) {
-    commitTiles(tilesRef.current.map(t => (t.key === key ? { ...t, state } : t)));
+  function setTileState(key: number, state: Tile['state'], reason?: string) {
+    commitTiles(tilesRef.current.map(t => (t.key === key ? { ...t, state, reason } : t)));
   }
 
   function dropTiles(predicate: (t: Tile) => boolean) {
@@ -140,23 +183,31 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
     setBusy(true);
     let failed = 0;
     let unsupported = 0;
+    let rejected = 0;
+    // Raisons distinctes, pour le toast ; `rejected` compte les vignettes.
+    const refusals: string[] = [];
     for (const tile of batch) {
       const outcome = await uploadPhoto(cardId, tile.file, UPLOAD_DEPS, step => setTileState(tile.key, step));
       if (outcome.status === 'done') setTileState(tile.key, 'done');
       else if (outcome.status === 'unsupported') {
         unsupported++;
         dropTiles(t => t.key === tile.key);
+      } else if (outcome.status === 'rejected') {
+        rejected++;
+        if (!refusals.includes(outcome.error)) refusals.push(outcome.error);
+        setTileState(tile.key, 'rejected', outcome.error);
       } else {
         failed++;
         setTileState(tile.key, 'error');
       }
     }
-    // Un seul toast à la fois (ToastProvider) : les deux messages sont réunis.
+    // Un seul toast à la fois (ToastProvider) : format, refus définitifs, puis échecs passagers.
     const messages: string[] = [];
     if (unsupported > 0) messages.push(JOURNAL_MESSAGES.unsupportedFormat);
+    messages.push(...refusals);
     if (failed > 0) messages.push(failedUploadsMessage(failed));
     if (messages.length > 0) showToast(messages.join(' '));
-    if (batch.length - unsupported - failed > 0) await reloadAndDropDone();
+    if (batch.length - unsupported - rejected - failed > 0) await reloadAndDropDone();
     setBusy(false);
   }
 
@@ -180,6 +231,25 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
   function handleRetry(tile: Tile) {
     setTileState(tile.key, 'compressing');
     void runUploads([{ ...tile, state: 'compressing' }]);
+  }
+
+  // URL signées d'une heure : une image en erreur recharge la liste, mais seulement si les URL ont pu expirer.
+  // Une image réellement cassée avec une URL fraîche ne relance rien : pas de boucle.
+  async function handleImageError() {
+    if (refreshingRef.current || !signedUrlsMayHaveExpired(loadedAtRef.current, Date.now())) return;
+    refreshingRef.current = true;
+    try {
+      await reloadAndDropDone();
+    } finally {
+      refreshingRef.current = false;
+    }
+  }
+
+  function handleRemove(tile: Tile) {
+    const index = tilesRef.current.findIndex(t => t.key === tile.key);
+    const others = tilesRef.current.filter(t => t.key !== tile.key).map(t => t.key);
+    focusAfterRemoveRef.current = [...others.slice(index), ...others.slice(0, index).reverse()];
+    dropTiles(t => t.key === tile.key);
   }
 
   if (photos === null && loadError === null) {
@@ -222,6 +292,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
             multiple
             disabled={busy || full}
             aria-label="Ajouter des photos"
+            ref={addInputRef}
             className="sr-only"
             onChange={e => handleFiles(e.currentTarget.files, e.currentTarget)}
           />
@@ -244,35 +315,48 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
       {empty ? (
         <p className="text-sm text-muted">{JOURNAL_MESSAGES.empty}</p>
       ) : (
-        <ul role="list" aria-label="Photos du journal" className="grid grid-cols-3 gap-2">
+        <ul ref={gridRef} role="list" aria-label="Photos du journal" className="grid grid-cols-3 gap-2">
           {photos.map((p, i) => (
             <li key={p.id} ref={i === photos.length - 1 ? lastItemRef : undefined}>
               <button
                 type="button"
+                ref={el => { thumbRefs.current[i] = el; }}
                 aria-label={`Ouvrir la photo ${i + 1}`}
-                onClick={() => setViewerIndex(i)}
+                onClick={() => { lastViewedRef.current = i; setViewerIndex(i); }}
                 className="block w-full overflow-hidden rounded-md"
               >
-                <img src={p.url} alt={p.caption ?? ''} loading="lazy" className="aspect-square w-full object-cover" />
+                <img src={p.url} alt={p.caption ?? ''} loading="lazy" onError={() => void handleImageError()} className="aspect-square w-full object-cover" />
               </button>
             </li>
           ))}
           {tiles.map(tile => (
-            <li key={`tile-${tile.key}`} className="relative overflow-hidden rounded-md">
+            <li key={`tile-${tile.key}`} data-tile-key={tile.key} className="relative overflow-hidden rounded-md">
               <img src={tile.previewUrl} alt="" className="aspect-square w-full object-cover opacity-60" />
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-ink/40 p-1 text-center text-xs font-medium text-white">
-                {tile.state === 'error' ? (
+                {tile.state === 'error' || tile.state === 'rejected' ? (
                   <>
-                    <span>Échec</span>
-                    <button
-                      type="button"
-                      aria-label="Réessayer l’envoi"
-                      disabled={busy}
-                      onClick={() => handleRetry(tile)}
-                      className="min-h-11 rounded-md bg-white/90 px-2 text-ink disabled:opacity-50"
-                    >
-                      Réessayer
-                    </button>
+                    <span title={tile.reason}>{tile.state === 'rejected' ? 'Refusée' : 'Échec'}</span>
+                    <div className="flex gap-1">
+                      {tile.state === 'error' && (
+                        <button
+                          type="button"
+                          aria-label="Réessayer l’envoi"
+                          disabled={busy}
+                          onClick={() => handleRetry(tile)}
+                          className="flex min-h-11 min-w-11 items-center justify-center rounded-md bg-white/90 text-ink disabled:opacity-50"
+                        >
+                          ↻
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        aria-label="Retirer la photo"
+                        onClick={() => handleRemove(tile)}
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-md bg-white/90 text-ink"
+                      >
+                        ✕
+                      </button>
+                    </div>
                   </>
                 ) : tile.state === 'done' ? (
                   <span>Envoyée</span>
@@ -291,11 +375,13 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
           photos={photos}
           index={viewerIndex}
           canEdit={canEdit}
-          onIndexChange={setViewerIndex}
+          onIndexChange={i => { lastViewedRef.current = i; setViewerIndex(i); }}
           onClose={() => setViewerIndex(null)}
+          onImageError={() => void handleImageError()}
           onPhotoUpdated={updated => setPhotos(current => current?.map(p => (p.id === updated.id ? updated : p)) ?? current)}
           onPhotoDeleted={photoId => {
             const remaining = photos.filter(p => p.id !== photoId);
+            lastViewedRef.current = remaining.length === 0 ? -1 : Math.min(viewerIndex, remaining.length - 1);
             setPhotos(remaining);
             setViewerIndex(remaining.length === 0 ? null : Math.min(viewerIndex, remaining.length - 1));
           }}

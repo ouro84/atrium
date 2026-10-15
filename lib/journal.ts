@@ -9,6 +9,14 @@ export const CAPTION_MAX = 280;
 export const MAX_PHOTO_EDGE = 1600;
 export const SIGNED_URL_TTL_S = 3600;
 
+/** Marge avant l'expiration des URL signées à partir de laquelle une image en erreur justifie un rechargement. */
+export const URL_EXPIRY_MARGIN_MS = 5 * 60 * 1000;
+
+/** Vrai si les URL signées chargées à `loadedAt` ont pu expirer à `now` (ms). */
+export function signedUrlsMayHaveExpired(loadedAt: number, now: number): boolean {
+  return now - loadedAt >= SIGNED_URL_TTL_S * 1000 - URL_EXPIRY_MARGIN_MS;
+}
+
 export type PhotoFormat = 'webp' | 'jpeg';
 export const PHOTO_FORMATS: readonly PhotoFormat[] = ['webp', 'jpeg'];
 
@@ -26,6 +34,18 @@ export const JOURNAL_MESSAGES = {
   purge: 'Impossible de supprimer les photos du journal — réessaie.',
   network: 'Journal indisponible — réessaie.',
 } as const;
+
+const DEFINITIVE_REFUSALS: ReadonlySet<string> = new Set([
+  JOURNAL_MESSAGES.quota,
+  JOURNAL_MESSAGES.frozen,
+  JOURNAL_MESSAGES.notFound,
+  JOURNAL_MESSAGES.invalid,
+]);
+
+/** Refus serveur qu'un nouvel essai ne peut pas lever (quota, carte gelée…) : on propose de retirer la photo, pas de réessayer. */
+export function isDefinitiveRefusal(message: string): boolean {
+  return DEFINITIVE_REFUSALS.has(message);
+}
 
 /** Levée par la compression quand le navigateur ne sait pas décoder l'image (ex. HEIC sur Chrome desktop). */
 export class UnsupportedImageError extends Error {

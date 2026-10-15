@@ -94,7 +94,7 @@ describe('CardJournal — états', () => {
 
     const buttons = await screen.findAllByRole('button', { name: /Ouvrir la photo/ });
     expect(buttons.map(b => b.getAttribute('aria-label'))).toEqual(['Ouvrir la photo 1', 'Ouvrir la photo 2']);
-    expect(onCountChange).toHaveBeenLastCalledWith(2);
+    await waitFor(() => expect(onCountChange).toHaveBeenLastCalledWith(2));
   });
 
   it('lecture seule (canEdit=false) → pas de bouton d’ajout', async () => {
@@ -216,6 +216,176 @@ describe('CardJournal — ajout', () => {
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(onCountChange).toHaveBeenLastCalledWith(0);
+    await waitFor(() => expect(onCountChange).toHaveBeenLastCalledWith(0));
+  });
+
+  it('refus définitif : vignette « Refusée » sans Réessayer, raison dans le toast, ✕ la retire', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [] });
+    (uploadPhoto as Mock).mockResolvedValueOnce({ status: 'rejected', error: '12 photos max atteint.' });
+    renderJournal();
+    await screen.findByText("Aucune photo. Garde une trace de l'avancement.");
+
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(1) } });
+
+    expect(await screen.findByText('12 photos max atteint.')).toBeInTheDocument();
+    expect(screen.getByText('Refusée')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Réessayer l’envoi' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer la photo' }));
+    expect(screen.queryByText('Refusée')).not.toBeInTheDocument();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview');
+  });
+
+  it('échec passager : Réessayer et Retirer ; retirer libère la place du quota', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: Array.from({ length: 11 }, (_, i) => photo(i + 1)) });
+    (uploadPhoto as Mock).mockResolvedValueOnce({ status: 'failed', error: 'network' });
+    renderJournal();
+    await screen.findByRole('button', { name: 'Ouvrir la photo 11' });
+
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(1) } });
+    await screen.findByText('1 photo(s) non envoyée(s).');
+    expect(screen.getByLabelText('Ajouter des photos')).toBeDisabled(); // 11 + 1 vignette = 12
+
+    expect(screen.getByRole('button', { name: 'Réessayer l’envoi' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer la photo' }));
+
+    expect(screen.queryByText('Échec')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Ajouter des photos')).toBeEnabled();
+  });
+
+  it('retirer une vignette en échec pendant que le lot continue : la suivante s’envoie quand même', async () => {
+    (listCardPhotos as Mock).mockResolvedValueOnce({ photos: [] }).mockResolvedValue({ photos: [photo(1)] });
+    let finishSecond: (v: { status: 'done' }) => void = () => {};
+    (uploadPhoto as Mock)
+      .mockResolvedValueOnce({ status: 'failed', error: 'network' })
+      .mockImplementationOnce(() => new Promise(resolve => { finishSecond = resolve; }));
+    renderJournal();
+    await screen.findByText("Aucune photo. Garde une trace de l'avancement.");
+
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(2) } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer la photo' }));
+    finishSecond({ status: 'done' });
+
+    expect(await screen.findByRole('button', { name: 'Ouvrir la photo 1' })).toBeInTheDocument();
+    expect(screen.queryByText('Échec')).not.toBeInTheDocument();
+  });
+
+  it('toast de fin de lot : format, raisons de refus distinctes puis échecs, dans cet ordre', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [] });
+    (uploadPhoto as Mock)
+      .mockResolvedValueOnce({ status: 'unsupported' })
+      .mockResolvedValueOnce({ status: 'rejected', error: 'Cette carte est en Réserve : son journal est gelé.' })
+      .mockResolvedValueOnce({ status: 'rejected', error: 'Cette carte est en Réserve : son journal est gelé.' })
+      .mockResolvedValueOnce({ status: 'failed', error: 'network' });
+    renderJournal();
+    await screen.findByText("Aucune photo. Garde une trace de l'avancement.");
+
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(4) } });
+
+    expect(
+      await screen.findByText(
+        'Format non pris en charge — utilise JPEG, PNG ou WebP. Cette carte est en Réserve : son journal est gelé. 1 photo(s) non envoyée(s).'
+      )
+    ).toBeInTheDocument();
+  });
+});
+
+describe('CardJournal — URL signées périmées', () => {
+  it('rechargement après lot échoué, puis erreur d’image après 55 min → le rechargement réussi retire « Envoyée »', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    (listCardPhotos as Mock)
+      .mockResolvedValueOnce({ photos: [photo(1)] })
+      .mockResolvedValueOnce({ error: 'Erreur base de données' })
+      .mockResolvedValueOnce({ photos: [photo(1), photo(2)] });
+    (uploadPhoto as Mock).mockResolvedValue({ status: 'done' });
+    renderJournal();
+    const img = (await screen.findByRole('button', { name: 'Ouvrir la photo 1' })).querySelector('img')!;
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(1) } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur base de données');
+    expect(screen.getByText('Envoyée')).toBeInTheDocument();
+
+    now.mockReturnValue(1_000_000 + 55 * 60_000);
+    fireEvent.error(img);
+
+    expect(await screen.findByRole('button', { name: 'Ouvrir la photo 2' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Envoyée')).not.toBeInTheDocument());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('image en erreur après 55 min → un seul rechargement, même pour deux erreurs simultanées', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [photo(1), photo(2)] });
+    renderJournal();
+    const [img1, img2] = (await screen.findAllByRole('button', { name: /Ouvrir la photo/ })).map(b => b.querySelector('img')!);
+
+    now.mockReturnValue(1_000_000 + 55 * 60_000);
+    fireEvent.error(img1);
+    fireEvent.error(img2);
+
+    await waitFor(() => expect(listCardPhotos).toHaveBeenCalledTimes(2));
+    await new Promise(r => setTimeout(r, 0));
+    expect(listCardPhotos).toHaveBeenCalledTimes(2);
+  });
+
+  it('image en erreur avec des URL fraîches → aucun rechargement (pas de boucle)', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [photo(1)] });
+    renderJournal();
+    const img = (await screen.findByRole('button', { name: 'Ouvrir la photo 1' })).querySelector('img')!;
+
+    fireEvent.error(img);
+
+    await new Promise(r => setTimeout(r, 0));
+    expect(listCardPhotos).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CardJournal — focus (#177)', () => {
+  it('#177 : fermer la visionneuse rend le focus à la vignette ouverte', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [photo(1), photo(2)] });
+    renderJournal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir la photo 2' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer la visionneuse' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ouvrir la photo 2' }));
+  });
+
+  it('#177 : seule photo supprimée → le focus va sur « Ajouter des photos »', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [photo(1)] });
+    (deletePhoto as Mock).mockResolvedValue({});
+    renderJournal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir la photo 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer la photo' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Ajouter des photos')));
+  });
+
+  it('#177 : retirer l’unique vignette en échec → le focus va sur « Ajouter des photos »', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [] });
+    (uploadPhoto as Mock).mockResolvedValueOnce({ status: 'failed', error: 'network' });
+    renderJournal();
+    await screen.findByText("Aucune photo. Garde une trace de l'avancement.");
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(1) } });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer la photo' }));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Ajouter des photos')));
+  });
+
+  it('#177 : retirer une vignette en échec → le focus va sur le contrôle de la vignette voisine', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [] });
+    (uploadPhoto as Mock).mockResolvedValue({ status: 'failed', error: 'network' });
+    renderJournal();
+    await screen.findByText("Aucune photo. Garde une trace de l'avancement.");
+    fireEvent.change(screen.getByLabelText('Ajouter des photos'), { target: { files: files(2) } });
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Retirer la photo' })).toHaveLength(2));
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retirer la photo' })[0]);
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Réessayer l’envoi' })));
   });
 });
