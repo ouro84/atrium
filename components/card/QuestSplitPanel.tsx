@@ -48,11 +48,17 @@ export function QuestSplitPanel({ cardId, questId, questTitle, inDodojo, onCance
   const [saving, startSaving] = useTransition();
   const headingId = useId();
   const nextKeyRef = useRef(0);
-  // Index du champ à focaliser au prochain rendu (proposition reçue, ajout,
-  // suppression) ; lu par les refs de rappel des champs, jamais au rendu.
+  // Index du champ à focaliser au prochain rendu (ajout, suppression) ; lu par
+  // les refs de rappel des champs, jamais au rendu.
   const focusIndexRef = useRef<number | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
+  const validateRef = useRef<HTMLButtonElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // Arrivée de la proposition : le focus va au titre, pas au premier champ —
+  // après 10–90 s d'attente, un champ focalisé ouvrirait le clavier virtuel
+  // mobile par-dessus « Valider ».
+  const [proposalArrived, setProposalArrived] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -61,7 +67,7 @@ export function QuestSplitPanel({ cardId, questId, questTitle, inDodojo, onCance
         if (controller.signal.aborted) return;
         if ('steps' in result) {
           setRows(result.steps.map(label => ({ key: nextKeyRef.current++, label })));
-          focusIndexRef.current = 0;
+          setProposalArrived(true);
           setStatus('ready');
         } else {
           setMessage(result.error);
@@ -85,11 +91,22 @@ export function QuestSplitPanel({ cardId, questId, questTitle, inDodojo, onCance
     else if (status === 'error') retryRef.current?.focus();
   }, [status, attempt]);
 
+  useEffect(() => {
+    if (proposalArrived && status === 'ready') headingRef.current?.focus();
+  }, [proposalArrived, status]);
+
+  // « Valider » est désactivé pendant l'enregistrement (le focus tombe sur
+  // <body>) : après un refus, on le lui rend.
+  useEffect(() => {
+    if (!saving && saveError !== null) validateRef.current?.focus();
+  }, [saving, saveError]);
+
   function retry() {
     setRows([]);
     setMessage(null);
     setSaveError(null);
     setStatus('loading');
+    setProposalArrived(false);
     setAttempt(value => value + 1);
   }
 
@@ -146,13 +163,13 @@ export function QuestSplitPanel({ cardId, questId, questTitle, inDodojo, onCance
       onKeyDown={onKeyDown}
       className="mt-1 ml-8 rounded-md border border-surface-raised bg-surface p-3"
     >
-      <h3 id={headingId} className="text-xs font-medium text-muted">
+      <h3 ref={headingRef} id={headingId} tabIndex={-1} className="text-xs font-medium text-muted outline-none">
         {`Découpage de « ${questTitle} »`}
       </h3>
       {inDodojo && <p className="mt-2 text-xs text-muted">{SPLIT_MESSAGES.dodojoWarning}</p>}
 
       {status === 'loading' && (
-        <p role="status" className="mt-2 text-sm text-muted">
+        <p role="status" className="mt-2 text-sm text-muted motion-safe:animate-pulse">
           {SPLIT_MESSAGES.loading}
         </p>
       )}
@@ -219,7 +236,7 @@ export function QuestSplitPanel({ cardId, questId, questTitle, inDodojo, onCance
           Annuler
         </button>
         {status === 'ready' && (
-          <button type="button" onClick={save} disabled={saving} className={PRIMARY_BUTTON_CLASS}>
+          <button ref={validateRef} type="button" onClick={save} disabled={saving} className={PRIMARY_BUTTON_CLASS}>
             {saving ? 'Enregistrement…' : 'Valider'}
           </button>
         )}

@@ -64,11 +64,11 @@ describe('QuestSplitPanel', () => {
     expect(request).toHaveBeenCalledWith('q1', 'card-1', expect.any(AbortSignal));
   });
 
-  it('proposition reçue : un champ par sous-étape, focus sur le premier', async () => {
+  it('proposition reçue : un champ par sous-étape, focus sur le titre de la prévisualisation', async () => {
     renderPanel();
     await waitFor(() => expect(inputs()).toHaveLength(2));
     expect(inputs().map(i => i.value)).toEqual(['Poncer le mur', 'Poser la colle']);
-    expect(screen.getByRole('textbox', { name: 'Sous-étape 1' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Découpage de « Poser le carrelage »' })).toHaveFocus();
   });
 
   it('renommer, supprimer, ajouter puis Valider → splitQuest avec la liste éditée, puis onSaved', async () => {
@@ -136,6 +136,7 @@ describe('QuestSplitPanel', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(SPLIT_MESSAGES.ineligible);
     expect(onSaved).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Valider' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Valider' })).toHaveFocus();
   });
 
   it('Server Action qui rejette → « Modification non enregistrée — réessaie. », loggé', async () => {
