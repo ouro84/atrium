@@ -1194,4 +1194,31 @@ describe('Journal photo (RG-23, issue #161)', () => {
 
     expect(screen.getByRole('alertdialog')).toHaveTextContent('ainsi que ses 2 photos du journal.');
   });
+
+  it('#177 : la carte quitte la liste (archivée) → « Journal (n) » garde le dernier nombre connu', () => {
+    const { rerender } = renderWithToast(
+      <CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} photoCount={3} />
+    );
+    expect(screen.getByRole('tab', { name: 'Journal (3)' })).toBeInTheDocument();
+
+    rerender(
+      <ToastProvider>
+        <CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={[]} materials={[]} onClose={vi.fn()} photoCount={undefined} />
+      </ToastProvider>
+    );
+
+    expect(screen.getByRole('tab', { name: 'Journal (3)' })).toBeInTheDocument();
+  });
+
+  it('#177 : un nouveau nombre connu remplace l’ancien', () => {
+    const { rerender } = renderWithToast(
+      <CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} photoCount={3} />
+    );
+    rerender(
+      <ToastProvider>
+        <CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} photoCount={4} />
+      </ToastProvider>
+    );
+    expect(screen.getByRole('tab', { name: 'Journal (4)' })).toBeInTheDocument();
+  });
 });

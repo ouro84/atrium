@@ -179,7 +179,7 @@ export function PantheonClient({
           card={selected}
           quests={selected.quests}
           materials={selected.materials}
-          photoCount={photoCountById[selected.id] ?? 0}
+          photoCount={photoCountById[selected.id]}
           onClose={() => setSelectedId(null)}
         />
       )}

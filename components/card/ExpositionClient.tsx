@@ -178,7 +178,7 @@ export function ExpositionClient({
           onCompleted={finalQuests => setCompleted({ id: selectedCard.id, quests: finalQuests })}
           archivedNotice={archivedSnapshot !== null}
           dormantDays={dormantDaysById[selectedCard.id]}
-          photoCount={photoCountById[selectedCard.id] ?? 0}
+          photoCount={photoCountById[selectedCard.id]}
           onRemiser={() => {
             handleRemiser(selectedCard.id);
             setSelectedId(null);
