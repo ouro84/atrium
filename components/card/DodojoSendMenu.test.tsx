@@ -7,6 +7,7 @@ import '@testing-library/jest-dom/vitest';
 vi.mock('@/lib/dodojo-send-actions', () => ({ sendToDodojo: vi.fn() }));
 
 import { DodojoSendMenu } from './DodojoSendMenu';
+import { isQuestSendingToDodojo } from './useDodojoSend';
 import { sendToDodojo } from '@/lib/dodojo-send-actions';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 
@@ -189,5 +190,16 @@ describe('DodojoSendMenu', () => {
     expect(sendMock).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Ouvrir le profil' }));
     expect(navigate).toHaveBeenCalledWith('/profil');
+  });
+  it('isQuestSendingToDodojo : vrai pendant l’envoi de la quête, faux ensuite (verrou partagé #162)', async () => {
+    let resolve: (value: { ok: true; sent: number }) => void = () => {};
+    sendMock.mockReturnValue(new Promise(r => { resolve = r; }));
+    renderMenu({ target: { kind: 'quest', questId: 'q-lock' } });
+    expect(isQuestSendingToDodojo('q-lock')).toBe(false);
+    await openMenu();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Envoyer vers Dodojo' }));
+    expect(isQuestSendingToDodojo('q-lock')).toBe(true);
+    resolve({ ok: true, sent: 1 });
+    await waitFor(() => expect(isQuestSendingToDodojo('q-lock')).toBe(false));
   });
 });
