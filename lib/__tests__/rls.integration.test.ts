@@ -299,3 +299,93 @@ describe.skipIf(!RUN)('RLS card_photos + bucket card-journal (RG-23, issue #161)
     expect(error?.message).toContain('card_photos_quota_exceeded');
   });
 });
+
+describe.skipIf(!RUN)('RLS dodojo_connections + colonnes Dodojo (RG-25, issue #151)', () => {
+  let userA: { id: string; client: SupabaseClient };
+  let userB: { id: string; client: SupabaseClient };
+
+  const connection = (userId: string) => ({
+    user_id: userId,
+    client_id: 'client-test',
+    access_token_enc: 'v1.iv.ct.tag',
+    refresh_token_enc: 'v1.iv2.ct2.tag2',
+    expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+    status: 'connected',
+  });
+
+  beforeAll(async () => {
+    userA = await makeUser(`dodojo-a-${Date.now()}@test.local`);
+    userB = await makeUser(`dodojo-b-${Date.now()}@test.local`);
+    // user_id omis : la valeur par défaut auth.uid() s'applique.
+    const { error } = await userA.client.from('dodojo_connections').insert({
+      client_id: 'client-test',
+      access_token_enc: 'v1.iv.ct.tag',
+      refresh_token_enc: 'v1.iv2.ct2.tag2',
+      expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+      status: 'connected',
+    });
+    if (error) throw new Error(error.message);
+  });
+
+  afterAll(async () => {
+    const a = admin();
+    await a.auth.admin.deleteUser(userA.id);
+    await a.auth.admin.deleteUser(userB.id);
+  });
+
+  it('A lit sa propre connexion', async () => {
+    const { data, error } = await userA.client.from('dodojo_connections').select('user_id, status');
+    expect(error).toBeNull();
+    expect(data).toEqual([{ user_id: userA.id, status: 'connected' }]);
+  });
+
+  it('B ne lit pas la connexion de A', async () => {
+    const { data, error } = await userB.client.from('dodojo_connections').select('*').eq('user_id', userA.id);
+    expect(error).toBeNull();
+    expect(data).toEqual([]);
+  });
+
+  it('B ne peut pas créer une connexion au nom de A', async () => {
+    const { error } = await userB.client.from('dodojo_connections').insert(connection(userA.id));
+    expect(error).not.toBeNull();
+  });
+
+  it('B ne peut ni modifier ni supprimer la connexion de A', async () => {
+    const upd = await userB.client
+      .from('dodojo_connections')
+      .update({ status: 'reconnect' }, { count: 'exact' })
+      .eq('user_id', userA.id);
+    expect(upd.count ?? 0).toBe(0);
+    const del = await userB.client.from('dodojo_connections').delete({ count: 'exact' }).eq('user_id', userA.id);
+    expect(del.count ?? 0).toBe(0);
+    const { data } = await admin().from('dodojo_connections').select('status').eq('user_id', userA.id).single();
+    expect(data).toEqual({ status: 'connected' });
+  });
+
+  it('refuse un statut hors domaine', async () => {
+    const { error } = await userA.client
+      .from('dodojo_connections')
+      .update({ status: 'expired' })
+      .eq('user_id', userA.id);
+    expect(error).not.toBeNull();
+  });
+
+  it('quests et quest_steps portent les colonnes Dodojo', async () => {
+    for (const table of ['quests', 'quest_steps']) {
+      const { error } = await admin()
+        .from(table)
+        .select('dodojo_task_id, dodojo_sent_at, synced_from_dodojo_at')
+        .limit(1);
+      expect(error, table).toBeNull();
+    }
+  });
+
+  it('supprimer le compte supprime la connexion (cascade)', async () => {
+    const temp = await makeUser(`dodojo-c-${Date.now()}@test.local`);
+    const { error } = await temp.client.from('dodojo_connections').insert(connection(temp.id));
+    expect(error).toBeNull();
+    await admin().auth.admin.deleteUser(temp.id);
+    const { data } = await admin().from('dodojo_connections').select('user_id').eq('user_id', temp.id);
+    expect(data).toEqual([]);
+  });
+});

@@ -176,3 +176,9 @@ export async function cleanupUserPhotos(userId: string): Promise<void> {
     }
   }
 }
+
+// RG-25 (issue #151) : garantit l'état « absent » de la section Dodojo.
+export async function cleanupDodojoConnection(userId: string): Promise<void> {
+  const { error } = await admin().from('dodojo_connections').delete().eq('user_id', userId);
+  if (error) throw new Error(error.message);
+}

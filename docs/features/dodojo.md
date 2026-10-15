@@ -12,7 +12,11 @@ Dodojo est l'application de tâches du quotidien (« aujourd'hui »). Atrium dé
 - Serveur **MCP** : `POST /api/mcp`, JSON-RPC, authentification **OAuth 2.1** (PKCE, enregistrement dynamique RFC 7591, révocation `/oauth/revoke`).
 - Outils : `add_task` (dont `parent_id` pour une sous-tâche) et `list_tasks`.
 - Le webhook de Dodojo ne suffit pas : il n'accepte que `{title}`, sans sous-tâches.
-- **Piège :** `list_tasks` renvoie du **texte**, pas du JSON : une ligne par tâche, `[x] <uuid> — titre` (ou `[ ]`), sous-tâches indentées. Parsing par regex stricte, couvert par un test de contrat sur une sortie réelle enregistrée.
+- **Piège :** `list_tasks` renvoie du **texte**, pas du JSON. Une ligne d'en-tête `Tâches du <AAAA-MM-JJ> — N active(s) sur M :`, puis une ligne par tâche `[x] <uuid> — titre` (ou `[ ]`), tiret U+2014 ; sous-tâches indentées de **2 espaces** ; suffixe optionnel ` · deadline HH:MM · EN RETARD` (séparateur U+00B7). Jour vide : `Aucune tâche pour le <date>.` Les tâches abandonnées n'apparaissent pas. Parsing par regex stricte sur le début de ligne (case + uuid), couvert par un test de contrat sur une sortie réelle enregistrée.
+- `add_task` renvoie aussi du texte : `Tache ajoutee (id <uuid>) pour le <date>. …` (tâche) ou `Sous-tâche ajoutée (id <uuid>).` (sous-tâche). Titre ≤ 140 caractères comptés en `.length` JS. `parent_id` : tâche de premier niveau seulement (pas de sous-sous-tâche).
+- « Aujourd'hui » = jour local de l'utilisateur dans Dodojo (`profiles.timezone`), pas le jour UTC.
+- Transport MCP : JSON-RPC sans état, réponse JSON (ni SSE ni session). Token invalide ou expiré → 401 au corps vide.
+- OAuth : client public (aucun secret), access token 1 h, refresh token **à rotation** (l'ancien renvoie `invalid_grant`). Le login Dodojo **ignore `next`** : l'utilisateur doit déjà être connecté à Dodojo dans son navigateur, d'où le texte d'aide de `/profil`.
 - Pas de `DELETE` : un doublon créé dans Dodojo y est définitif. Pas d'URL par tâche : on lie l'accueil de Dodojo.
 
 ## Parcours utilisateur
@@ -41,7 +45,7 @@ Dodojo est l'application de tâches du quotidien (« aujourd'hui »). Atrium dé
 ### RG-25 — Connexion et envoi vers Dodojo
 
 - **Connexion :** client MCP OAuth 2.1. `client_id` enregistré dynamiquement et stocké par utilisateur ; verifier PKCE et `state` dans un cookie httpOnly à durée courte. « Déconnecter » appelle `/oauth/revoke`, puis supprime la connexion.
-- **Stockage des tokens :** access et refresh tokens **chiffrés en AES-GCM** côté applicatif (`lib/crypto.ts`, clé `DODOJO_TOKEN_ENC_KEY`), jamais renvoyés au navigateur. L'UI ne voit qu'un état : connecté / à reconnecter / absent. Un échec de refresh fait passer l'état à **à reconnecter**.
+- **Stockage des tokens :** access et refresh tokens **chiffrés en AES-GCM** côté applicatif (`lib/crypto.ts`, clé `DODOJO_TOKEN_ENC_KEY`), jamais renvoyés au navigateur. L'UI ne voit qu'un état : connecté / à reconnecter / absent. Seul un **refus définitif** du refresh (400 `invalid_grant` / `invalid_request`, ou tokens indéchiffrables) fait passer l'état à **à reconnecter** ; une panne passagère (5xx, 429, réseau) laisse l'état inchangé. Un refresh concurrent (cron + action utilisateur) ne doit jamais faire passer une connexion saine à « à reconnecter » : écriture conditionnelle sur l'ancien refresh token, relecture avant de conclure au refus.
 - **Visibilité de l'entrée « Envoyer vers Dodojo » :** masquée si absent ; si à reconnecter, visible et mène à « Connexion Dodojo expirée — reconnecte-la dans ton profil » + lien `/profil` ; active si connecté.
 - **Conditions d'envoi** (vérifiées côté serveur) : carte `HAND`, élément **non coché**.
 - **Conversion :**
@@ -84,6 +88,9 @@ Dodojo est l'application de tâches du quotidien (« aujourd'hui »). Atrium dé
 | Toast de retour | « {n} élément(s) coché(s) via Dodojo depuis ta dernière visite. » |
 | Synchroniser maintenant | « {n} élément(s) coché(s) » / « Rien de nouveau dans Dodojo. » / « Synchronisation impossible — réessaie plus tard. » |
 | OAuth refusé ou en erreur | Retour sur `/profil` : « Connexion à Dodojo annulée ou impossible. » |
+| Profil, état absent ou à reconnecter | « Connecte-toi d'abord à Dodojo dans ce navigateur, puis reviens ici. » + lien « Ouvrir Dodojo » |
+| Profil, état à reconnecter | « Connexion Dodojo expirée. » + « Reconnecter » |
+| Profil, état connecté | « Connecté à Dodojo. » + « Déconnecter » |
 
 ## Impact sur le modèle de données
 
