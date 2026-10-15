@@ -38,11 +38,17 @@ export async function getDodojoStatus(db: DodojoDb, userId: string): Promise<Dod
 
 // Clé absente ou invalide = erreur de configuration, jamais une donnée corrompue :
 // l'appelant ne doit pas toucher à la ligne. Message fixe, sans secret.
+// PR c : une seule ligne de log par processus (le cron appelle par utilisateur).
+let missingKeyLogged = false;
+
 function tryLoadKey(): Buffer | null {
   try {
     return loadEncryptionKey();
   } catch {
-    console.error('[dodojo] DODOJO_TOKEN_ENC_KEY absente ou invalide');
+    if (!missingKeyLogged) {
+      missingKeyLogged = true;
+      console.error('[dodojo] DODOJO_TOKEN_ENC_KEY absente ou invalide');
+    }
     return null;
   }
 }
@@ -138,15 +144,21 @@ export async function getValidAccessToken(
     if (outcome.kind === 'transient') return { ok: false, reason: 'unavailable' };
 
     if (outcome.kind === 'ok') {
-      const { count, error } = await db
-        .from(TABLE)
-        .update(
-          // status 'connected' : un refresh concurrent en `invalid` a pu écrire 'reconnect' entre-temps.
-          { ...encryptTokenSet(outcome.tokens, key), status: 'connected', updated_at: now.toISOString() },
-          { count: 'exact' }
-        )
-        .eq('user_id', userId)
-        .eq('refresh_token_enc', row.refresh_token_enc);
+      const payload = {
+        ...encryptTokenSet(outcome.tokens, key),
+        // status 'connected' : un refresh concurrent en `invalid` a pu écrire 'reconnect' entre-temps.
+        status: 'connected',
+        updated_at: now.toISOString(),
+      };
+      const writeRefreshedTokens = () =>
+        db
+          .from(TABLE)
+          .update(payload, { count: 'exact' })
+          .eq('user_id', userId)
+          .eq('refresh_token_enc', row.refresh_token_enc);
+      // PR c : un échec d'écriture est réessayé une fois (count === 0 n'est pas une erreur).
+      let { count, error } = await writeRefreshedTokens();
+      if (error) ({ count, error } = await writeRefreshedTokens());
       if (error) {
         // Le token est valide pour cet appel ; l'ancien refresh token stocké
         // est révoqué côté Dodojo : le prochain refresh passera à « reconnect ».
@@ -164,7 +176,9 @@ export async function getValidAccessToken(
     // invalid : refus définitif, sauf si un refresh concurrent a déjà tourné.
     const latest = await loadRow(db, userId);
     if ('failed' in latest) return { ok: false, reason: 'unavailable' };
-    if (latest.row && latest.row.refresh_token_enc !== row.refresh_token_enc) {
+    // PR c : ligne supprimée pendant le refresh (déconnexion) : rien à reconnecter.
+    if (!latest.row) return { ok: false, reason: 'absent' };
+    if (latest.row.refresh_token_enc !== row.refresh_token_enc) {
       force = false;
       continue;
     }
