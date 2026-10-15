@@ -35,11 +35,20 @@ vi.mock('@/lib/quest-edit-actions', () => ({
   updateQuestStep: vi.fn(),
   deleteQuestStep: vi.fn(),
   generateMissingStage: vi.fn(),
+  splitQuest: vi.fn(),
+}));
+vi.mock('@/lib/quest-split-client', () => ({ requestQuestSplit: vi.fn() }));
+vi.mock('@/components/card/useDodojoSend', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/components/card/useDodojoSend')>()),
+  isQuestSendingToDodojo: vi.fn(() => false),
 }));
 
 import { CardInspector } from './CardInspector';
 import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard } from '@/lib/actions';
-import { addQuest, updateQuest, deleteQuest, deleteQuestStep, generateMissingStage } from '@/lib/quest-edit-actions';
+import { addQuest, updateQuest, deleteQuest, deleteQuestStep, generateMissingStage, splitQuest } from '@/lib/quest-edit-actions';
+import { requestQuestSplit } from '@/lib/quest-split-client';
+import { isQuestSendingToDodojo } from '@/components/card/useDodojoSend';
+import { SPLIT_MESSAGES } from '@/lib/quest-split';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material, QuestStep } from '@/types';
 
@@ -84,6 +93,9 @@ beforeEach(() => {
   (deleteQuest as unknown as Mock).mockResolvedValue({});
   (deleteQuestStep as unknown as Mock).mockResolvedValue({});
   (generateMissingStage as unknown as Mock).mockResolvedValue({});
+  (splitQuest as unknown as Mock).mockResolvedValue({});
+  (requestQuestSplit as unknown as Mock).mockResolvedValue({ steps: ['Poncer le mur', 'Poser la colle'] });
+  (isQuestSendingToDodojo as unknown as Mock).mockReturnValue(false);
 });
 afterEach(() => cleanup());
 
@@ -1257,9 +1269,12 @@ describe('Dodojo — menu « ⋯ » et badge (RG-25, issue #151)', () => {
   it.each([
     ['sans prop dodojo', undefined],
     ['connexion absente', { status: 'absent' as const, url: 'https://dodojo.vercel.app' }],
-  ])('%s → aucun menu', (_label, dodojo) => {
+  ])('%s → aucun menu Dodojo, entrée découpage seule sur la quête éligible', async (_label, dodojo) => {
     renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} dodojo={dodojo} />);
-    expect(screen.queryByRole('button', { name: /^Actions :/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Actions : Monter le meuble' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Actions : Déballer' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Actions : Poser le carrelage' }));
+    expect(screen.getAllByRole('menuitem').map(el => el.textContent)).toEqual([SPLIT_MESSAGES.menuEntry]);
   });
 
   it('carte hors HAND → aucun menu', () => {
@@ -1324,5 +1339,115 @@ describe('Dodojo — menu « ⋯ » et badge (RG-25, issue #151)', () => {
       <CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} dodojo={{ ...DODOJO, status: 'reconnect' }} />
     );
     expect(screen.getByRole('button', { name: 'Actions : Poser le carrelage' })).toBeInTheDocument();
+  });
+});
+
+describe('Découpage IA (RG-24, issue #162)', () => {
+  const DODOJO = { status: 'connected' as const, url: 'https://dodojo.vercel.app' };
+  const quests = () => [
+    quest({ id: 'q1', sequence_order: 1, title: 'Poser le carrelage' }),
+    quest({ id: 'q2', sequence_order: 2, title: 'Peindre', is_completed: true }),
+    quest({
+      id: 'q3', sequence_order: 3, title: 'Monter le meuble',
+      steps: [step({ id: 's1', quest_id: 'q3', sequence_order: 1, label: 'Déballer' })],
+    }),
+    quest({ id: 'q4', sequence_order: 4, title: 'Joints', dodojo_task_id: 't4', dodojo_sent_at: '2026-10-15T08:00:00.000Z' }),
+  ];
+  const trigger = (title: string) => screen.getByRole('button', { name: `Actions : ${title}` });
+
+  async function openSplit(title = 'Poser le carrelage') {
+    await userEvent.click(trigger(title));
+    await userEvent.click(screen.getByRole('menuitem', { name: SPLIT_MESSAGES.menuEntry }));
+  }
+
+  it('entrée visible seulement sur une quête éligible (non cochée, sans sous-étape)', async () => {
+    renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Actions : Peindre' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Actions : Monter le meuble' })).not.toBeInTheDocument();
+    await userEvent.click(trigger('Poser le carrelage'));
+    expect(screen.getByRole('menuitem', { name: SPLIT_MESSAGES.menuEntry })).toBeInTheDocument();
+  });
+
+  it('Dodojo connecté : « Découper avec l’IA » puis l’entrée Dodojo dans le même menu ; quête à sous-étapes : Dodojo seul', async () => {
+    renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} dodojo={DODOJO} />);
+    await userEvent.click(trigger('Poser le carrelage'));
+    expect(screen.getAllByRole('menuitem').map(el => el.textContent)).toEqual([SPLIT_MESSAGES.menuEntry, 'Envoyer vers Dodojo']);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(trigger('Monter le meuble'));
+    expect(screen.getAllByRole('menuitem').map(el => el.textContent)).toEqual(['Envoyer vers Dodojo']);
+  });
+
+  it.each(['DECK', 'ARCHIVED'] as const)('carte %s → aucune entrée', status => {
+    renderWithToast(<CardInspector card={{ ...CARD, status }} quests={quests()} materials={[]} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /^Actions :/ })).not.toBeInTheDocument();
+  });
+
+  it('id temporaire (tmp-) → aucune entrée', () => {
+    renderWithToast(
+      <CardInspector card={CARD} quests={[quest({ id: 'tmp-1', sequence_order: 1, title: 'Nouvelle' })]} materials={[]} onClose={vi.fn()} />
+    );
+    expect(screen.queryByRole('button', { name: 'Actions : Nouvelle' })).not.toBeInTheDocument();
+  });
+
+  it('choisir l’entrée → prévisualisation sous la quête, requête lancée, « ⋯ » désactivé', async () => {
+    renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} />);
+    await openSplit();
+    expect(screen.getByRole('region', { name: 'Découpage de « Poser le carrelage »' })).toBeInTheDocument();
+    expect(requestQuestSplit).toHaveBeenCalledWith('q1', 'card-1', expect.any(AbortSignal));
+    expect(trigger('Poser le carrelage')).toBeDisabled();
+  });
+
+  it('Annuler → prévisualisation fermée, focus rendu au bouton « ⋯ », rien n’est écrit', async () => {
+    renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} />);
+    await openSplit();
+    await userEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('region', { name: /^Découpage de/ })).not.toBeInTheDocument();
+    expect(trigger('Poser le carrelage')).toHaveFocus();
+    expect(splitQuest).not.toHaveBeenCalled();
+  });
+
+  it('Valider → splitQuest, prévisualisation fermée, toast « Quête découpée »', async () => {
+    renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} />);
+    await openSplit();
+    await userEvent.click(await screen.findByRole('button', { name: 'Valider' }));
+    expect(splitQuest).toHaveBeenCalledWith('q1', 'card-1', ['Poncer le mur', 'Poser la colle']);
+    expect(await screen.findByText(SPLIT_MESSAGES.saved)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /^Découpage de/ })).not.toBeInTheDocument();
+  });
+
+  it('quête dans Dodojo → avertissement dans la prévisualisation', async () => {
+    renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} dodojo={DODOJO} />);
+    await openSplit('Joints');
+    expect(screen.getByText(SPLIT_MESSAGES.dodojoWarning)).toBeInTheDocument();
+  });
+
+  it('envoi Dodojo en cours sur la quête → toast, aucune prévisualisation ni requête', async () => {
+    (isQuestSendingToDodojo as unknown as Mock).mockReturnValue(true);
+    renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} dodojo={DODOJO} />);
+    await openSplit();
+    expect(await screen.findByText(SPLIT_MESSAGES.dodojoBusy)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /^Découpage de/ })).not.toBeInTheDocument();
+    expect(requestQuestSplit).not.toHaveBeenCalled();
+  });
+
+  it('une seule prévisualisation à la fois : en ouvrir une autre ferme la première', async () => {
+    const twoEligible = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Poser le carrelage' }),
+      quest({ id: 'q5', sequence_order: 2, title: 'Poncer' }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={twoEligible} materials={[]} onClose={vi.fn()} />);
+    await openSplit('Poser le carrelage');
+    await userEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
+    await openSplit('Poncer');
+    expect(screen.getAllByRole('region', { name: /^Découpage de/ })).toHaveLength(1);
+    expect(screen.getByRole('region', { name: 'Découpage de « Poncer »' })).toBeInTheDocument();
+  });
+
+  it('passage en mode édition → prévisualisation fermée', async () => {
+    renderWithToast(<CardInspector card={CARD} quests={quests()} materials={[]} onClose={vi.fn()} />);
+    await openSplit();
+    await userEvent.click(screen.getByRole('button', { name: 'Modifier les quêtes' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Terminé' }));
+    expect(screen.queryByRole('region', { name: /^Découpage de/ })).not.toBeInTheDocument();
   });
 });

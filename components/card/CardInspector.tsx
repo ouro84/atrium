@@ -8,6 +8,10 @@ import { CardFullscreen } from '@/components/card/CardFullscreen';
 import { QuestEditor } from '@/components/card/QuestEditor';
 import { CardJournal } from '@/components/card/CardJournal';
 import { DodojoSendMenu } from '@/components/card/DodojoSendMenu';
+import { QuestActionsMenu, type QuestMenuItem } from '@/components/card/QuestActionsMenu';
+import { QuestSplitPanel } from '@/components/card/QuestSplitPanel';
+import { isQuestSendingToDodojo } from '@/components/card/useDodojoSend';
+import { isSplitEligible, SPLIT_MESSAGES } from '@/lib/quest-split';
 import { isSent } from '@/lib/dodojo/send';
 import { DODOJO_MESSAGES, type DodojoStatus } from '@/lib/dodojo/shared';
 import { deleteCardDescription } from '@/lib/journal';
@@ -102,6 +106,10 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   const [generatingStage, setGeneratingStage] = useState<MissingStage | null>(null);
   const [stageError, setStageError] = useState<string | null>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
+  // RG-24 : une seule prévisualisation de découpage à la fois ; le bouton
+  // « ⋯ » qui l'a ouverte reçoit le focus à sa fermeture.
+  const [splittingQuestId, setSplittingQuestId] = useState<string | null>(null);
+  const [splitOpener, setSplitOpener] = useState<HTMLElement | null>(null);
   const [contentTab, setContentTab] = useState<'quests' | 'journal'>('quests');
   const [journalOpened, setJournalOpened] = useState(false);
   if (contentTab === 'journal' && !journalOpened) setJournalOpened(true);
@@ -215,6 +223,17 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
     wasEditingRef.current = isEditing;
   }, [isEditing]);
 
+  // RG-24 : à la fermeture de la prévisualisation, le focus revient au bouton
+  // « ⋯ » qui l'a ouverte (désactivé tant qu'elle est ouverte, d'où l'effet
+  // après rendu). S'il a disparu (quête découpée, plus de menu), rien.
+  const wasSplittingRef = useRef(false);
+  useEffect(() => {
+    if (wasSplittingRef.current && splittingQuestId === null && splitOpener?.isConnected) {
+      splitOpener.focus();
+    }
+    wasSplittingRef.current = splittingQuestId !== null;
+  }, [splittingQuestId, splitOpener]);
+
   // Complétion finale (→ Panthéon) : célébration 'complete' immédiate, la
   // mutation part en parallèle (issues #97/#98) ; le flag empêche l'effet de
   // stade de l'écraser si un seuil est franchi au même moment.
@@ -300,6 +319,22 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
     const confirmation = editConfirmation(optimisticQuests, op);
     if (confirmation) setPendingEdit({ op, confirmation });
     else runEdit(op);
+  }
+
+  // RG-24 : QuestActionsMenu a rendu le focus au bouton « ⋯ » avant d'appeler
+  // onSelect : c'est lui qu'on mémorise pour la fermeture.
+  function startSplit(questId: string) {
+    if (isQuestSendingToDodojo(questId)) {
+      showToast(SPLIT_MESSAGES.dodojoBusy);
+      return;
+    }
+    setSplitOpener(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setSplittingQuestId(questId);
+  }
+
+  function handleSplitSaved() {
+    setSplittingQuestId(null);
+    showToast(SPLIT_MESSAGES.saved);
   }
 
   function handleGenerateStage(s: MissingStage) {
@@ -611,7 +646,10 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                     ref={editButtonRef}
                     type="button"
                     aria-label="Modifier les quêtes"
-                    onClick={() => setEditing(true)}
+                    onClick={() => {
+                      setSplittingQuestId(null);
+                      setEditing(true);
+                    }}
                     className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted transition-colors hover:text-ink"
                   >
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -637,6 +675,14 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                       const hasSteps = steps.length > 0;
                       const questChecked = quest.is_completed;
                       const nodes = [];
+                      // RG-24 : entrée « Découper avec l'IA » sur une quête
+                      // éligible, avec ou sans Dodojo ; jamais sur un id tmp-.
+                      const splitItems: QuestMenuItem[] =
+                        canEdit && !isTempId(quest.id) &&
+                        isSplitEligible({ cardStatus: card.status, isCompleted: questChecked, stepCount: steps.length })
+                          ? [{ id: 'split', label: SPLIT_MESSAGES.menuEntry, onSelect: () => startSplit(quest.id) }]
+                          : [];
+                      const splitting = splittingQuestId === quest.id;
 
                       // Regroupement visuel des listes longues (issue #42, RG-04b
                       // autorise jusqu'à 15 quêtes) — simple espaceur toutes les 5
@@ -684,7 +730,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                               )}
                             </div>
                           </label>
-                          {dodojoMenu && !questChecked && !isTempId(quest.id) && (
+                          {dodojoMenu && !questChecked && !isTempId(quest.id) ? (
                             <DodojoSendMenu
                               cardId={card.id}
                               target={{ kind: 'quest', questId: quest.id }}
@@ -693,9 +739,23 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                               sent={isSent(quest, { kind: 'quest', questId: quest.id })}
                               sentAt={quest.dodojo_sent_at ?? null}
                               dodojoUrl={dodojoMenu.url}
+                              extraItems={splitItems}
+                              disabled={splitting}
+                            />
+                          ) : splitItems.length > 0 ? (
+                            <QuestActionsMenu label={quest.title} items={splitItems} disabled={splitting} />
+                          ) : null}
+                          </div>
+                          {splitting && splitItems.length > 0 && (
+                            <QuestSplitPanel
+                              cardId={card.id}
+                              questId={quest.id}
+                              questTitle={quest.title}
+                              inDodojo={Boolean(quest.dodojo_task_id)}
+                              onCancel={() => setSplittingQuestId(null)}
+                              onSaved={handleSplitSaved}
                             />
                           )}
-                          </div>
                           {hasSteps && (
                             <ul className="mt-1 flex flex-col gap-1.5 pl-8" role="list">
                               {[...steps]

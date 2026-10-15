@@ -35,11 +35,13 @@ Aucun. Utilise `quest_steps` existante.
 
 ## Critères d'acceptation
 
-- [ ] Entrée « Découper avec l'IA » visible seulement sur une quête éligible.
-- [ ] Prompt construit avec le contexte listé (test unitaire du builder) ; validation stricte de la sortie 2–5 (tests de bornes).
-- [ ] Prévisualisation éditable ; rien n'est écrit avant « Valider ».
-- [ ] Éligibilité revérifiée à l'enregistrement (test).
-- [ ] Mock du client LLM en CI (pas d'appel réel), comme `/api/generate`.
+Livré par #182 (logique, route, menu partagé) et la PR b de #162 (entrée de menu, prévisualisation). Mock du LLM : les tests moquent les adaptateurs (`lib/llm.split.test.ts`) et la route (`lib/quest-split-client.test.ts`, `QuestSplitPanel.test.tsx`) ; aucun e2e n'appelle le LLM.
+
+- [x] Entrée « Découper avec l'IA » visible seulement sur une quête éligible.
+- [x] Prompt construit avec le contexte listé (test unitaire du builder) ; validation stricte de la sortie 2–5 (tests de bornes).
+- [x] Prévisualisation éditable ; rien n'est écrit avant « Valider ».
+- [x] Éligibilité revérifiée à l'enregistrement (test).
+- [x] Mock du client LLM en CI (pas d'appel réel), comme `/api/generate`.
 
 ## Hors périmètre
 

@@ -202,4 +202,19 @@ describe('DodojoSendMenu', () => {
     resolve({ ok: true, sent: 1 });
     await waitFor(() => expect(isQuestSendingToDodojo('q-lock')).toBe(false));
   });
+
+  it('extraItems : entrées placées avant celle de Dodojo, sélection transmise', async () => {
+    const onSelect = vi.fn();
+    renderMenu({ extraItems: [{ id: 'split', label: "Découper avec l'IA", onSelect }] });
+    await openMenu();
+    expect(screen.getAllByRole('menuitem').map(el => el.textContent)).toEqual(["Découper avec l'IA", 'Envoyer vers Dodojo']);
+    await userEvent.click(screen.getByRole('menuitem', { name: "Découper avec l'IA" }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it('disabled → bouton « ⋯ » désactivé même sans envoi en cours', () => {
+    renderMenu({ disabled: true });
+    expect(screen.getByRole('button', { name: 'Actions : Poser le carrelage' })).toBeDisabled();
+  });
 });
