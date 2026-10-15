@@ -84,8 +84,10 @@ export const SPLIT_RESPONSE_SCHEMA = {
   required: ['steps'],
 };
 
-// Numérotation (« 1. », « 2) ») ou puce (« - », « • », « * ») en tête.
-const LEADING_MARKER = /^(?:\d+[.)]|[-•*])\s*/;
+// Numérotation (« 1. », « 2) ») ou puce (« - », « • », « * ») en tête, retirée
+// seulement si elle est suivie d'un espace ou de la fin : « 2.5 mm », « -5 °C »
+// et « **Poncer** » restent intacts.
+const LEADING_MARKER = /^(?:\d+[.)]|[-•*])(?:\s+|$)/;
 
 function normalizeForDuplicates(label: string): string {
   return label.toLocaleLowerCase('fr').replace(/\s+/g, ' ');

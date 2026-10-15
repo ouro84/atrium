@@ -127,6 +127,10 @@ describe('validateSplitResponse — bornes et format stricts', () => {
   it('libellé réduit à une numérotation → rejet', () => {
     expect(validateSplitResponse({ steps: ['Poncer', '3.'] })).toBeNull();
   });
+  it('un nombre décimal ou signé en tête n’est pas une numérotation : libellés intacts', () => {
+    expect(validateSplitResponse({ steps: ['2.5 mm de jeu à laisser', '-5 °C minimum pour coller'] }))
+      .toEqual(['2.5 mm de jeu à laisser', '-5 °C minimum pour coller']);
+  });
   it('doublons (casse et espaces ignorés) → rejet', () => {
     expect(validateSplitResponse({ steps: ['Poncer le mur', 'poncer  le MUR'] })).toBeNull();
   });
