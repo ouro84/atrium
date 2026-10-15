@@ -9,10 +9,10 @@ import { getUserOrError } from './auth-user';
 type Client = Parameters<typeof getUserOrError>[0];
 
 describe('getUserOrError', () => {
-  it('session présente → {}', async () => {
+  it('session présente → id de l’utilisateur', async () => {
     const client = makeSupabase({ user: { id: 'user-1' } });
 
-    expect(await getUserOrError(client as unknown as Client)).toEqual({});
+    expect(await getUserOrError(client as unknown as Client)).toEqual({ userId: 'user-1' });
   });
 
   it('sans session → « Non authentifié »', async () => {

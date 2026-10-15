@@ -6,6 +6,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, within, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
+vi.mock('@/lib/journal-actions', () => ({
+  listCardPhotos: vi.fn(async () => ({ photos: [] })),
+  preparePhotoUpload: vi.fn(),
+  addPhoto: vi.fn(),
+  updatePhotoCaption: vi.fn(),
+  deletePhoto: vi.fn(),
+}));
+vi.mock('@/lib/photo-compress', () => ({ compressPhoto: vi.fn() }));
+vi.mock('@/lib/supabase/client', () => ({ createClient: vi.fn() }));
 vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn(), toggleQuestStep: vi.fn(), pauseCard: vi.fn() }));
 vi.mock('./useCardImagePoll', () => ({
   useCardImagePoll: () => ({ ready: true, card: null, skip: vi.fn() }),

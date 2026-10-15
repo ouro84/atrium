@@ -453,56 +453,81 @@ describe('D1 — garde serveur RG-03 / RG-06 / RG-07 (issue #156)', () => {
   });
 });
 
-describe('deleteCard — RG-06 (suppression depuis Réserve ou Panthéon)', () => {
-  it('I-11 : carte DECK supprimée (count>0) → succès, revalide /reserve et /pantheon', async () => {
+describe('deleteCard — RG-06 (suppression depuis Réserve ou Panthéon) + purge du journal (RG-23)', () => {
+  it('I-11 : carte DECK → purge du dossier journal, puis suppression, revalide /reserve et /pantheon', async () => {
     const client = makeSupabase({
       user: USER,
-      responses: [{ error: null, count: 1 }],
+      responses: [{ data: { status: 'DECK' }, error: null }, { error: null, count: 1 }],
+      storage: { list: [{ data: [{ name: 'p1.webp' }, { name: 'p2.jpg' }], error: null }] },
     });
     useSupabase(client);
 
     const res = await deleteCard('card-1');
 
     expect(res).toEqual({});
+    expect(client._bucket.list).toHaveBeenCalledWith('user-1/card-1', { limit: 1000 });
+    expect(client._bucket.remove).toHaveBeenCalledWith(['user-1/card-1/p1.webp', 'user-1/card-1/p2.jpg']);
     expect(client._builder.delete).toHaveBeenCalledWith({ count: 'exact' });
     expect(client._builder.in).toHaveBeenCalledWith('status', ['DECK', 'ARCHIVED']);
     expect(revalidatePath).toHaveBeenCalledWith('/reserve');
     expect(revalidatePath).toHaveBeenCalledWith('/pantheon');
   });
 
-  it('I-11b : carte ARCHIVED supprimée (count>0) → succès (nouveau, Panthéon)', async () => {
+  it('I-11b : carte ARCHIVED sans photo → aucun remove, suppression', async () => {
     const client = makeSupabase({
       user: USER,
-      responses: [{ error: null, count: 1 }],
+      responses: [{ data: { status: 'ARCHIVED' }, error: null }, { error: null, count: 1 }],
     });
     useSupabase(client);
 
-    const res = await deleteCard('card-2');
-
-    expect(res).toEqual({});
-    expect(client._builder.in).toHaveBeenCalledWith('status', ['DECK', 'ARCHIVED']);
+    expect(await deleteCard('card-2')).toEqual({});
+    expect(client._bucket.remove).not.toHaveBeenCalled();
+    expect(client._builder.delete).toHaveBeenCalledWith({ count: 'exact' });
   });
 
-  it('I-12a : carte HAND / inexistante (count=0) → message non supprimable', async () => {
-    const client = makeSupabase({ user: USER, responses: [{ error: null, count: 0 }] });
+  it('I-12a : carte HAND → refus AVANT toute purge (le journal reste intact)', async () => {
+    const client = makeSupabase({ user: USER, responses: [{ data: { status: 'HAND' }, error: null }] });
     useSupabase(client);
 
-    const res = await deleteCard('card-1');
-
-    expect(res.error).toBe('Carte introuvable ou non supprimable.');
+    expect((await deleteCard('card-1')).error).toBe('Carte introuvable ou non supprimable.');
+    expect(client._bucket.list).not.toHaveBeenCalled();
+    expect(client._builder.delete).not.toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it('I-12b : count null → message non supprimable', async () => {
-    const client = makeSupabase({ user: USER, responses: [{ error: null, count: null }] });
-    useSupabase(client);
+  it('I-12a bis : carte inexistante → message non supprimable', async () => {
+    useSupabase(makeSupabase({ user: USER, responses: [{ data: null, error: null }] }));
     expect((await deleteCard('card-1')).error).toBe('Carte introuvable ou non supprimable.');
   });
 
-  it('I-12c : erreur DB → « Erreur base de données »', async () => {
-    const client = makeSupabase({ user: USER, responses: [{ error: { message: 'x' }, count: null }] });
-    useSupabase(client);
+  it('I-12b : delete count 0 (statut changé entre-temps) → message non supprimable', async () => {
+    useSupabase(makeSupabase({
+      user: USER,
+      responses: [{ data: { status: 'DECK' }, error: null }, { error: null, count: 0 }],
+    }));
+    expect((await deleteCard('card-1')).error).toBe('Carte introuvable ou non supprimable.');
+  });
+
+  it('I-12c : erreur DB à la lecture → « Erreur base de données »', async () => {
+    useSupabase(makeSupabase({ user: USER, responses: [{ data: null, error: { message: 'x' } }] }));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     expect((await deleteCard('card-1')).error).toBe('Erreur base de données');
+  });
+
+  it('I-12d : échec de purge → suppression annulée avec erreur (ADR-10, aucun orphelin)', async () => {
+    const client = makeSupabase({
+      user: USER,
+      responses: [{ data: { status: 'ARCHIVED' }, error: null }],
+      storage: {
+        list: [{ data: [{ name: 'p1.webp' }], error: null }],
+        remove: [{ data: null, error: { message: 'storage down' } }],
+      },
+    });
+    useSupabase(client);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await deleteCard('card-1')).toEqual({ error: 'Impossible de supprimer les photos du journal — réessaie.' });
+    expect(client._builder.delete).not.toHaveBeenCalled();
   });
 
   it('I-13d : sans session → « Non authentifié »', async () => {

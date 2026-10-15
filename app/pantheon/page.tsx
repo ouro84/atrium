@@ -2,11 +2,12 @@
 import { createClient } from '@/lib/supabase/server';
 import { PantheonClient } from '@/components/card/PantheonClient';
 import { computeCardStats } from '@/lib/stats';
+import { countPhotosByCard } from '@/lib/journal';
 import type { Card, Quest, QuestStep, Material } from '@/types';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
 
-async function getPantheonData(): Promise<{ cards: CardFull[]; error: boolean }> {
+async function getPantheonData(): Promise<{ cards: CardFull[]; error: boolean; photoCountById: Record<string, number> }> {
   const supabase = await createClient();
 
   const { data: cards, error: cardsError } = await supabase
@@ -15,12 +16,16 @@ async function getPantheonData(): Promise<{ cards: CardFull[]; error: boolean }>
     .eq('status', 'ARCHIVED')
     .order('created_at', { ascending: false });
 
-  if (cardsError) return { cards: [], error: true };
-  if (!cards?.length) return { cards: [], error: false };
+  if (cardsError) return { cards: [], error: true, photoCountById: {} };
+  if (!cards?.length) return { cards: [], error: false, photoCountById: {} };
 
   const cardIds = cards.map(c => c.id);
 
-  const [{ data: quests, error: questsError }, { data: materials, error: materialsError }] = await Promise.all([
+  const [
+    { data: quests, error: questsError },
+    { data: materials, error: materialsError },
+    { data: photos, error: photosError },
+  ] = await Promise.all([
     supabase
       .from('quests')
       .select('*, quest_steps(*)')
@@ -28,8 +33,10 @@ async function getPantheonData(): Promise<{ cards: CardFull[]; error: boolean }>
       .order('sequence_order')
       .order('sequence_order', { foreignTable: 'quest_steps' }),
     supabase.from('materials').select('*').in('card_id', cardIds),
+    // RG-23 : compte affiché dans l'onglet « Journal (n) ».
+    supabase.from('card_photos').select('card_id').in('card_id', cardIds),
   ]);
-  if (questsError || materialsError) return { cards: [], error: true };
+  if (questsError || materialsError || photosError) return { cards: [], error: true, photoCountById: {} };
 
   const questsWithSteps = (quests ?? []).map(q => {
     const { quest_steps, ...rest } = q as Quest & { quest_steps?: QuestStep[] };
@@ -38,6 +45,7 @@ async function getPantheonData(): Promise<{ cards: CardFull[]; error: boolean }>
 
   return {
     error: false,
+    photoCountById: countPhotosByCard(photos ?? []),
     cards: cards.map(c => ({
       ...(c as Card),
       quests: questsWithSteps.filter(q => q.card_id === c.id),
@@ -47,7 +55,7 @@ async function getPantheonData(): Promise<{ cards: CardFull[]; error: boolean }>
 }
 
 export default async function PantheonPage() {
-  const { cards, error } = await getPantheonData();
+  const { cards, error, photoCountById } = await getPantheonData();
 
   if (error) {
     return (
@@ -70,5 +78,5 @@ export default async function PantheonPage() {
     );
   }
 
-  return <PantheonClient initialCards={cards} stats={computeCardStats(cards)} />;
+  return <PantheonClient initialCards={cards} stats={computeCardStats(cards)} photoCountById={photoCountById} />;
 }

@@ -1,6 +1,6 @@
 # Contexte projet — Atrium
 
-> Dernière mise à jour : 2026-10-13
+> Dernière mise à jour : 2026-10-15
 > Stack : Next.js (App Router) + TypeScript Strict + Supabase + Vercel + Tailwind CSS v4 + Gemini Flash (GLM z.ai en secours)
 
 ---
@@ -159,7 +159,8 @@ Détail complet dans `SPECS_FONCTIONNELLES.md`.
 - **RG-19/RG-20** : implémentées (#158) — édition des quêtes 1–15 en `HAND`, stades à la demande ; voir `lib/CLAUDE.md` et `components/card/CLAUDE.md`. Prérequis de déploiement : migration `last_activity_at` (`ADR.md`).
 - **RG-21** : implémentée (#159) — bandeau « Prochaines quêtes » sur `/exposition` ; voir `components/card/CLAUDE.md`.
 - **RG-22** : implémentée (#160) — cartes assoupies à 14 j ; voir `lib/CLAUDE.md` et `components/card/CLAUDE.md`. Prérequis de déploiement bloquant : migration `last_activity_at` (`ADR.md`).
-- **RG-23 à RG-26** (spécifiées, pas encore implémentées — fiches `docs/features/`) : journal photo (RG-23), découpage IA (RG-24), envoi Dodojo (RG-25), synchro retour Dodojo (RG-26).
+- **RG-23** : implémentée (#161) — journal photo (onglet « Journal (n) » de l'inspecteur, bucket privé `card-journal`) ; voir `lib/CLAUDE.md` et `components/card/CLAUDE.md`. Prérequis de déploiement bloquant : migrations `card_journal` et `card_photos_integrity` (`ADR.md`, déjà appliquées en prod).
+- **RG-24 à RG-26** (spécifiées, pas encore implémentées — fiches `docs/features/`) : découpage IA (RG-24), envoi Dodojo (RG-25), synchro retour Dodojo (RG-26).
 
 ---
 

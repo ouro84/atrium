@@ -7,6 +7,15 @@ import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
+vi.mock('@/lib/journal-actions', () => ({
+  listCardPhotos: vi.fn(async () => ({ photos: [] })),
+  preparePhotoUpload: vi.fn(),
+  addPhoto: vi.fn(),
+  updatePhotoCaption: vi.fn(),
+  deletePhoto: vi.fn(),
+}));
+vi.mock('@/lib/photo-compress', () => ({ compressPhoto: vi.fn() }));
+vi.mock('@/lib/supabase/client', () => ({ createClient: vi.fn() }));
 vi.mock('@/lib/actions', () => ({
   toggleQuest: vi.fn(),
   toggleQuestStep: vi.fn(),

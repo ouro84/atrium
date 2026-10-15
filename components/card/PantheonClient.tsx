@@ -53,7 +53,15 @@ function sortCards(cards: CardFull[], sortKey: SortKey): CardFull[] {
 }
 
 
-export function PantheonClient({ initialCards, stats }: { initialCards: CardFull[]; stats: CardStats }) {
+export function PantheonClient({
+  initialCards,
+  stats,
+  photoCountById = {},
+}: {
+  initialCards: CardFull[];
+  stats: CardStats;
+  photoCountById?: Record<string, number>;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>('archived_desc');
   const [filterCategory, setFilterCategory] = useState(ALL_CATEGORIES);
@@ -171,6 +179,7 @@ export function PantheonClient({ initialCards, stats }: { initialCards: CardFull
           card={selected}
           quests={selected.quests}
           materials={selected.materials}
+          photoCount={photoCountById[selected.id] ?? 0}
           onClose={() => setSelectedId(null)}
         />
       )}

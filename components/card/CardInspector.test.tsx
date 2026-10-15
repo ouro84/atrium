@@ -9,6 +9,15 @@ import { render, screen, cleanup, within, fireEvent, act } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
+vi.mock('@/lib/journal-actions', () => ({
+  listCardPhotos: vi.fn(async () => ({ photos: [] })),
+  preparePhotoUpload: vi.fn(),
+  addPhoto: vi.fn(),
+  updatePhotoCaption: vi.fn(),
+  deletePhoto: vi.fn(),
+}));
+vi.mock('@/lib/photo-compress', () => ({ compressPhoto: vi.fn() }));
+vi.mock('@/lib/supabase/client', () => ({ createClient: vi.fn() }));
 vi.mock('@/lib/actions', () => ({
   toggleQuest: vi.fn(),
   toggleQuestStep: vi.fn(),
@@ -436,7 +445,7 @@ describe('CardInspector — stage switcher (issue #84)', () => {
     ];
     renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
 
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Stade affiché' })).not.toBeInTheDocument();
   });
 
   it('carte HAND avec 1/5 quêtes → tab Nv. 1 visible mais désactivé (verrouillé)', () => {
@@ -468,7 +477,7 @@ describe('CardInspector — stage switcher (issue #84)', () => {
     );
     renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
 
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Stade affiché' })).not.toBeInTheDocument();
   });
 });
 
@@ -1118,5 +1127,71 @@ describe('RG-22 — carte assoupie (issue #160)', () => {
       <CardInspector card={{ ...CARD, status: 'DECK' }} quests={quests} materials={[]} onClose={() => {}} dormantDays={21} onRemiser={() => {}} />
     );
     expect(screen.queryByRole('button', { name: 'Remiser la carte' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Journal photo (RG-23, issue #161)', () => {
+  it('onglets « Quêtes » (ouvert par défaut) et « Journal (n) »', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} photoCount={3} />);
+
+    const tabs = within(screen.getByRole('tablist', { name: 'Contenu de la carte' })).getAllByRole('tab');
+    expect(tabs.map(t => t.textContent)).toEqual(['Quêtes', 'Journal (3)']);
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('region', { name: 'Quêtes' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Matériaux' })).toBeInTheDocument();
+  });
+
+  it('ouvrir Journal masque quêtes et matériel et charge le journal', async () => {
+    const { listCardPhotos } = await import('@/lib/journal-actions');
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Journal (0)' }));
+
+    expect(screen.queryByRole('region', { name: 'Quêtes' })).not.toBeInTheDocument();
+    expect(await screen.findByText("Aucune photo. Garde une trace de l'avancement.")).toBeInTheDocument();
+    expect(listCardPhotos).toHaveBeenCalledWith('card-1');
+    expect(screen.getByLabelText('Ajouter des photos')).toBeInTheDocument();
+  });
+
+  it('revenir sur Quêtes garde le journal monté : rouvrir ne recharge pas', async () => {
+    const { listCardPhotos } = await import('@/lib/journal-actions');
+    (listCardPhotos as Mock).mockClear();
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+
+    // Paresseux : pas monté avant la première ouverture.
+    expect(listCardPhotos).not.toHaveBeenCalled();
+    expect(document.getElementById('inspector-panel-journal')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Journal (0)' }));
+    expect(await screen.findByLabelText('Ajouter des photos')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Quêtes' }));
+    expect(screen.getByRole('region', { name: 'Quêtes' })).toBeInTheDocument();
+    const panel = document.getElementById('inspector-panel-journal');
+    expect(panel).not.toBeNull();
+    expect(panel).toHaveAttribute('hidden');
+    expect(panel).toContainElement(screen.getByLabelText('Ajouter des photos', { selector: 'input' }));
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Journal (0)' }));
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(listCardPhotos).toHaveBeenCalledTimes(1);
+  });
+
+  it('carte ARCHIVED (Panthéon) : ajout autorisé (exception RG-06)', async () => {
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={[]} materials={[]} onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Journal (0)' }));
+
+    expect(await screen.findByLabelText('Ajouter des photos')).toBeInTheDocument();
+  });
+
+  it('suppression d’une carte ARCHIVED : la confirmation annonce les photos', () => {
+    renderWithToast(
+      <CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={[]} materials={[]} onClose={vi.fn()} photoCount={2} />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('ainsi que ses 2 photos du journal.');
   });
 });

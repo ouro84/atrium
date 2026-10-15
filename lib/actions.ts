@@ -8,7 +8,8 @@ import type { ImageStage } from '@/lib/image-storage';
 import { renderAndStoreStageImage } from '@/lib/stage-image';
 import { replaceCardContent } from '@/lib/card-creation';
 import type { GenerateOptions } from '@/lib/llm-card';
-import type { CardRarity, CardType } from '@/types';
+import { purgeCardPhotos } from '@/lib/journal-storage';
+import type { CardRarity, CardStatus, CardType } from '@/types';
 import { resolveCardDesign, type CreatureFamily, type CreatureRegister } from '@/lib/creature-design';
 import { MAX_HAND } from '@/lib/hand';
 import { guardQuest, guardQuestStep, maybeArchiveCard, syncQuestCompletion, touchCardActivity } from '@/lib/quest-guards';
@@ -185,7 +186,27 @@ export async function deleteCard(cardId: string): Promise<{ error?: string }> {
   const supabase = await createClient();
 
   const auth = await getUserOrError(supabase);
-  if (auth.error) return { error: auth.error };
+  if (auth.error !== undefined) return { error: auth.error };
+
+  // RG-23 / ADR-10 : les photos du journal partent AVANT la ligne (une cascade
+  // SQL ne supprime pas les objets Storage). Statut vérifié avant la purge :
+  // un appel sur une carte en Exposition ne doit jamais vider son journal.
+  const { data: cardRow, error: readError } = await supabase
+    .from('cards')
+    .select('status')
+    .eq('id', cardId)
+    .maybeSingle();
+  if (readError) {
+    console.error('[deleteCard] read', readError);
+    return { error: 'Erreur base de données' };
+  }
+  const status = (cardRow as { status: CardStatus } | null)?.status;
+  if (status !== 'DECK' && status !== 'ARCHIVED') {
+    return { error: 'Carte introuvable ou non supprimable.' };
+  }
+
+  const purge = await purgeCardPhotos(supabase, auth.userId, cardId);
+  if (purge.error) return { error: purge.error };
 
   const { error, count } = await supabase
     .from('cards')

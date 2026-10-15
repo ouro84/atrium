@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { CardBase, TYPE_COLORS, STAGE_LABELS } from '@/components/card/CardBase';
 import { CardFullscreen } from '@/components/card/CardFullscreen';
 import { QuestEditor } from '@/components/card/QuestEditor';
+import { CardJournal } from '@/components/card/CardJournal';
+import { deleteCardDescription } from '@/lib/journal';
 import {
   applyQuestEdit, editConfirmation, editImpact, isStageRise, missingReachableStages, EDIT_MESSAGES,
   type EditConfirmation, type EditResult, type MissingStage, type QuestEditOp,
@@ -35,6 +37,8 @@ interface CardInspectorProps {
   dormantDays?: number;
   /** RG-22 : remise en Réserve depuis l'encart « carte assoupie ». */
   onRemiser?: () => void;
+  /** RG-23 : nombre de photos du journal (calculé côté serveur), pour « Journal (n) ». */
+  photoCount?: number;
 }
 
 interface FlipStyle extends CSSProperties {
@@ -70,7 +74,7 @@ const SHOWN_AS_IS = new Set<string>([EDIT_MESSAGES.notInHand, EDIT_MESSAGES.maxQ
 // timeout Vercel pendant la génération).
 const STAGE_GENERATION_FAILED = 'Génération du stade indisponible — réessaie plus tard.';
 
-export function CardInspector({ card, quests, materials, onClose, onCompleted, archivedNotice, dormantDays, onRemiser }: CardInspectorProps) {
+export function CardInspector({ card, quests, materials, onClose, onCompleted, archivedNotice, dormantDays, onRemiser, photoCount = 0 }: CardInspectorProps) {
   const [isPending, startTransition] = useTransition();
   const [flipped, setFlipped] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -93,6 +97,17 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   const [generatingStage, setGeneratingStage] = useState<MissingStage | null>(null);
   const [stageError, setStageError] = useState<string | null>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
+  const [contentTab, setContentTab] = useState<'quests' | 'journal'>('quests');
+  const [journalOpened, setJournalOpened] = useState(false);
+  if (contentTab === 'journal' && !journalOpened) setJournalOpened(true);
+  const [journalCount, setJournalCount] = useState(photoCount);
+  const [trackedPhotoCount, setTrackedPhotoCount] = useState(photoCount);
+  if (photoCount !== trackedPhotoCount) {
+    setTrackedPhotoCount(photoCount);
+    setJournalCount(photoCount);
+  }
+  // RG-23 : écriture en HAND et ARCHIVED, jamais en DECK (vérifié aussi côté serveur).
+  const journalEditable = card.status === 'HAND' || card.status === 'ARCHIVED';
 
   function handleDelete() {
     setDeleteError(null);
@@ -541,143 +556,182 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
             </p>
           )}
 
-          {/* Quests */}
-          <section aria-label="Quêtes">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display text-xs font-medium uppercase tracking-widest text-muted">
-                Quêtes
-              </h2>
-              {canEdit && !isEditing && (
-                <button
-                  ref={editButtonRef}
-                  type="button"
-                  aria-label="Modifier les quêtes"
-                  onClick={() => setEditing(true)}
-                  className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted transition-colors hover:text-ink"
-                >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  Modifier
-                </button>
-              )}
-            </div>
-            {isEditing ? (
-              <QuestEditor
-                quests={optimisticQuests}
-                onEdit={handleEdit}
-                onDone={() => setEditing(false)}
-                autoFocusFirst
-              />
-            ) : (
-              <ul className="flex flex-col gap-2" role="list">
-                {[...optimisticQuests]
-                  .sort((a, b) => a.sequence_order - b.sequence_order)
-                  .flatMap((quest, index) => {
-                    const steps = quest.steps ?? [];
-                    const hasSteps = steps.length > 0;
-                    const questChecked = quest.is_completed;
-                    const nodes = [];
+          <div role="tablist" aria-label="Contenu de la carte" className="flex gap-1 border-b border-surface-raised">
+            {([
+              ['quests', 'Quêtes'],
+              ['journal', `Journal (${journalCount})`],
+            ] as const).map(([tab, label]) => (
+              <button
+                key={tab}
+                id={`inspector-tab-${tab}`}
+                type="button"
+                role="tab"
+                aria-selected={contentTab === tab}
+                aria-controls={`inspector-panel-${tab}`}
+                onClick={() => setContentTab(tab)}
+                className={[
+                  '-mb-px flex min-h-11 items-center border-b-2 px-3 text-sm font-medium transition-colors',
+                  contentTab === tab ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink',
+                ].join(' ')}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
 
-                    // Regroupement visuel des listes longues (issue #42, RG-04b
-                    // autorise jusqu'à 15 quêtes) — simple espaceur toutes les 5
-                    // quêtes, indépendant des seuils de stade réels.
-                    if (index > 0 && index % 5 === 0) {
+          {contentTab === 'quests' ? (
+            <div id="inspector-panel-quests" role="tabpanel" aria-labelledby="inspector-tab-quests" className="flex flex-col gap-6">
+            {/* Quests */}
+            <section aria-label="Quêtes">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+                  Quêtes
+                </h2>
+                {canEdit && !isEditing && (
+                  <button
+                    ref={editButtonRef}
+                    type="button"
+                    aria-label="Modifier les quêtes"
+                    onClick={() => setEditing(true)}
+                    className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted transition-colors hover:text-ink"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    Modifier
+                  </button>
+                )}
+              </div>
+              {isEditing ? (
+                <QuestEditor
+                  quests={optimisticQuests}
+                  onEdit={handleEdit}
+                  onDone={() => setEditing(false)}
+                  autoFocusFirst
+                />
+              ) : (
+                <ul className="flex flex-col gap-2" role="list">
+                  {[...optimisticQuests]
+                    .sort((a, b) => a.sequence_order - b.sequence_order)
+                    .flatMap((quest, index) => {
+                      const steps = quest.steps ?? [];
+                      const hasSteps = steps.length > 0;
+                      const questChecked = quest.is_completed;
+                      const nodes = [];
+
+                      // Regroupement visuel des listes longues (issue #42, RG-04b
+                      // autorise jusqu'à 15 quêtes) — simple espaceur toutes les 5
+                      // quêtes, indépendant des seuils de stade réels.
+                      if (index > 0 && index % 5 === 0) {
+                        nodes.push(
+                          <li key={`divider-${quest.id}`} aria-hidden="true">
+                            <hr className="my-1 border-t border-surface-raised" />
+                          </li>
+                        );
+                      }
+
                       nodes.push(
-                        <li key={`divider-${quest.id}`} aria-hidden="true">
-                          <hr className="my-1 border-t border-surface-raised" />
+                        <li key={quest.id}>
+                          <label
+                            className={[
+                              'flex items-start gap-3 rounded-md p-2 transition-colors',
+                              hasSteps ? '' : 'cursor-pointer hover:bg-surface',
+                            ].join(' ')}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={questChecked}
+                              disabled={hasSteps || isPending || celebration === 'complete' || readOnly}
+                              onChange={() => {
+                                if (!hasSteps) handleToggleQuest(quest.id, quest.is_completed);
+                              }}
+                              className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-surface-raised accent-primary"
+                              aria-label={quest.title}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className={['flex items-center gap-1.5 text-sm leading-snug', questChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
+                                {quest.title}
+                                {hasSteps && (
+                                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="flex-shrink-0 text-muted">
+                                    <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="2.4" />
+                                    <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" strokeWidth="2.4" />
+                                  </svg>
+                                )}
+                              </p>
+                              {!questChecked && (
+                                <p className="mt-0.5 text-xs text-muted">{quest.instruction_details}</p>
+                              )}
+                            </div>
+                          </label>
+                          {hasSteps && (
+                            <ul className="mt-1 flex flex-col gap-1.5 pl-8" role="list">
+                              {[...steps]
+                                .sort((a, b) => a.sequence_order - b.sequence_order)
+                                .map(s => {
+                                  const stepChecked = s.is_completed;
+                                  return (
+                                    <li key={s.id}>
+                                      <label className="flex cursor-pointer items-start gap-2 rounded-md p-1 transition-colors hover:bg-surface">
+                                        <input
+                                          type="checkbox"
+                                          checked={stepChecked}
+                                          disabled={isPending || celebration === 'complete' || readOnly}
+                                          onChange={() => handleToggleStep(s.id, quest.id, s.is_completed)}
+                                          className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 rounded border-surface-raised accent-primary"
+                                          aria-label={s.label}
+                                        />
+                                        <span className={['text-xs leading-snug', stepChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
+                                          {s.label}
+                                        </span>
+                                      </label>
+                                    </li>
+                                  );
+                                })}
+                            </ul>
+                          )}
                         </li>
                       );
-                    }
 
-                    nodes.push(
-                      <li key={quest.id}>
-                        <label
-                          className={[
-                            'flex items-start gap-3 rounded-md p-2 transition-colors',
-                            hasSteps ? '' : 'cursor-pointer hover:bg-surface',
-                          ].join(' ')}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={questChecked}
-                            disabled={hasSteps || isPending || celebration === 'complete' || readOnly}
-                            onChange={() => {
-                              if (!hasSteps) handleToggleQuest(quest.id, quest.is_completed);
-                            }}
-                            className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-surface-raised accent-primary"
-                            aria-label={quest.title}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className={['flex items-center gap-1.5 text-sm leading-snug', questChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
-                              {quest.title}
-                              {hasSteps && (
-                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="flex-shrink-0 text-muted">
-                                  <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="2.4" />
-                                  <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" strokeWidth="2.4" />
-                                </svg>
-                              )}
-                            </p>
-                            {!questChecked && (
-                              <p className="mt-0.5 text-xs text-muted">{quest.instruction_details}</p>
-                            )}
-                          </div>
-                        </label>
-                        {hasSteps && (
-                          <ul className="mt-1 flex flex-col gap-1.5 pl-8" role="list">
-                            {[...steps]
-                              .sort((a, b) => a.sequence_order - b.sequence_order)
-                              .map(s => {
-                                const stepChecked = s.is_completed;
-                                return (
-                                  <li key={s.id}>
-                                    <label className="flex cursor-pointer items-start gap-2 rounded-md p-1 transition-colors hover:bg-surface">
-                                      <input
-                                        type="checkbox"
-                                        checked={stepChecked}
-                                        disabled={isPending || celebration === 'complete' || readOnly}
-                                        onChange={() => handleToggleStep(s.id, quest.id, s.is_completed)}
-                                        className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 rounded border-surface-raised accent-primary"
-                                        aria-label={s.label}
-                                      />
-                                      <span className={['text-xs leading-snug', stepChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
-                                        {s.label}
-                                      </span>
-                                    </label>
-                                  </li>
-                                );
-                              })}
-                          </ul>
-                        )}
-                      </li>
-                    );
+                      return nodes;
+                    })}
+                </ul>
+              )}
+            </section>
 
-                    return nodes;
-                  })}
-              </ul>
-            )}
-          </section>
-
-          {/* Materials */}
-          <section aria-label="Matériaux">
-            <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-widest text-muted">
-              Matériaux
-            </h2>
-            {materials.length === 0 ? (
-              <p className="text-sm text-muted">Aucun matériau requis.</p>
-            ) : (
-              <ul className="flex flex-col gap-1.5" role="list">
-                {materials.map(mat => (
-                  <li key={mat.id} className="flex items-center justify-between text-sm">
-                    <span className={mat.is_acquired ? 'text-muted line-through' : 'text-ink'}>
-                      {mat.name}
-                    </span>
-                    <span className="font-mono text-xs text-muted">{mat.quantity}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+            {/* Materials */}
+            <section aria-label="Matériaux">
+              <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-widest text-muted">
+                Matériaux
+              </h2>
+              {materials.length === 0 ? (
+                <p className="text-sm text-muted">Aucun matériau requis.</p>
+              ) : (
+                <ul className="flex flex-col gap-1.5" role="list">
+                  {materials.map(mat => (
+                    <li key={mat.id} className="flex items-center justify-between text-sm">
+                      <span className={mat.is_acquired ? 'text-muted line-through' : 'text-ink'}>
+                        {mat.name}
+                      </span>
+                      <span className="font-mono text-xs text-muted">{mat.quantity}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            </div>
+          ) : null}
+          {/* Monté à la première ouverture, puis gardé monté (masqué) : un lot
+              d'envois en cours ne doit pas perdre sa grille ni son état. */}
+          {journalOpened && (
+            <div
+              id="inspector-panel-journal"
+              role="tabpanel"
+              aria-labelledby="inspector-tab-journal"
+              hidden={contentTab !== 'journal'}
+            >
+              <CardJournal key={card.id} cardId={card.id} canEdit={journalEditable} onCountChange={setJournalCount} />
+            </div>
+          )}
         </div>
       </aside>
 
@@ -685,7 +739,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
         <ConfirmDialog
           open
           title={`Supprimer ${card.name_base} ?`}
-          description="Cette action est définitive. La carte et sa progression seront perdues."
+          description={deleteCardDescription(journalCount)}
           confirmLabel="Supprimer définitivement"
           onConfirm={handleDelete}
           onCancel={() => setConfirmingDelete(false)}
