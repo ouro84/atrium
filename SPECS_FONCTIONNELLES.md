@@ -104,7 +104,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 * **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$), évalués par le LLM — **sauf** si l'utilisateur saisit une durée à l'Atelier (« Options avancées », issue #20) : alors `hp = round(durée_heures × 10)` **forcé** (durée décimale acceptée, ex. 1,5 h → 15 HP), et la durée est injectée comme *hint* dans le prompt. Le LLM ne décide que si le champ est vide.
 
 ### Isolation multi-utilisateur
-* **RG-08 — Isolation par utilisateur :** Toute donnée utilisateur (`cards`, `quests`, `quest_steps`, `materials`, `categories`, `card_photos`, bucket `card-journal`, et à venir `dodojo_connections`) est liée à `user_id = auth.uid()`, directement ou via sa carte. RLS active (policies `for all using/with check`). Aucune requête ne retourne les données d'un autre utilisateur. Insert sans session = refusé. Seule exception à l'usage de la session : la route cron `/api/cron/dodojo-sync` (clé service, ADR-09). Migration d'activation : PURGE complète de la table `cards` (suppression inconditionnelle — cascade sur `quests`/`materials`) avant activation de RLS ; les données v1 (`user_id` NULL) sont jetables.
+* **RG-08 — Isolation par utilisateur :** Toute donnée utilisateur (`cards`, `quests`, `quest_steps`, `materials`, `categories`, `card_photos`, bucket `card-journal`, et `dodojo_connections`) est liée à `user_id = auth.uid()`, directement ou via sa carte. RLS active (policies `for all using/with check`). Aucune requête ne retourne les données d'un autre utilisateur. Insert sans session = refusé. Seule exception à l'usage de la session : la route cron `/api/cron/dodojo-sync` (clé service, ADR-09). Migration d'activation : PURGE complète de la table `cards` (suppression inconditionnelle — cascade sur `quests`/`materials`) avant activation de RLS ; les données v1 (`user_id` NULL) sont jetables.
 
 ### Référentiel des catégories
 * **RG-09 — Référentiel des catégories (per-user, issue #88) :** Les catégories de projet sont gérées dans une table `categories`, scopée par utilisateur (`user_id`, RLS propriétaire — comme `cards`/`quests`/`materials`). Chaque catégorie a un nom unique par utilisateur, un élément associé (fixe) et un statut actif/inactif. Un nouvel utilisateur reçoit automatiquement une copie des 10 catégories par défaut à l'inscription (trigger sur `auth.users`). Seules les catégories actives de l'utilisateur courant apparaissent dans le select de l'Atelier. La carte stocke le **nom** de la catégorie (`cards.category`, sans FK) et l'élément résolu (`cards.type`). Supprimer ou désactiver une catégorie ne change pas les cartes existantes, mais empêche leur régénération complète (qui re-résout la catégorie). Les catégories ne se renomment pas.
@@ -165,7 +165,7 @@ Non retenues : liste d'achats / matériel interactif (le matériel reste informa
 
 > **Règle de calcul de la progression :** La progression d'une carte n'est **jamais stockée** en base. Elle est calculée à la volée depuis la table `quests` : `quests_completed / quests_total`. Le stade d'évolution (RG-04) est dérivé du count de `is_completed = true`. Stocker cette valeur créerait deux sources de vérité susceptibles de diverger. De même, l'état « assoupie » (RG-22) est dérivé de `last_activity_at`, jamais stocké.
 
-Légende : les éléments marqués **(à venir — X)** sont spécifiés par une feature du cycle et pas encore migrés.
+Légende : les éléments spécifiés mais pas encore implémentés (RG-24, découpage IA) sont marqués **(spécifié, non implémenté)**.
 
 ### 1. Table `cards`
 * `id` : UUID (Primary Key)
@@ -218,7 +218,7 @@ Légende : les éléments marqués **(à venir — X)** sont spécifiés par une
 ### 6. Table `card_photos` — *(implémentée, #161, RG-23)*
 `id`, `card_id` (FK `cards`, cascade), `user_id`, `storage_path`, `caption` (≤ 280), `width`, `height`, `created_at`. Bucket privé `card-journal`. Détail : [`docs/features/journal-photo.md`](docs/features/journal-photo.md).
 
-### 7. Table `dodojo_connections` — **(à venir — Dodojo, RG-25)**
+### 7. Table `dodojo_connections` — (RG-25, #151)
 Une ligne par utilisateur : `user_id`, `client_id`, `access_token_enc`, `refresh_token_enc`, `expires_at`, `status` (`connected` | `reconnect`), `last_synced_at`, `created_at`, `updated_at`. Détail : [`docs/features/dodojo.md`](docs/features/dodojo.md).
 
 ---

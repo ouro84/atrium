@@ -75,7 +75,7 @@ Dodojo est l'application de tâches du quotidien (« aujourd'hui »). Atrium dé
   - renommage : pas de propagation, la tâche Dodojo garde l'ancien titre ;
   - suppression : la tâche reste orpheline dans Dodojo ; la synchro ignore les ids inconnus ;
   - ajout de sous-étapes ou découpage IA d'une quête envoyée sans sous-étape : la quête n'est plus une feuille, la synchro ne la coche plus via son ancien id. Le badge « Dans Dodojo » reste ; les nouvelles sous-étapes sont envoyables séparément.
-- **Retour visuel :** badge « Coché via Dodojo » ; toast au prochain chargement de `/exposition` (horodatage de dernière visite en `localStorage`) ; célébration rejouée **seulement** sur un changement de stade (stade vu par carte mémorisé en `localStorage`, comparé au chargement). Une carte archivée par la synchro est annoncée dans le toast.
+- **Retour visuel :** badge « Coché via Dodojo » ; toast au prochain chargement de `/exposition` (horodatage de dernière visite en `localStorage`) ; célébration rejouée **seulement** sur un changement de stade (stade vu par carte mémorisé en `localStorage`, comparé au chargement).
   - Toast : les cartes archivées par la synchro sont annoncées (« « {projet} » a rejoint le Panthéon. », ou « {k} cartes ont rejoint le Panthéon. »). Première visite : aucun toast.
 
 ## Textes
