@@ -35,7 +35,8 @@ Un projet manuel (bricolage, jardinage) laisse peu de traces : une fois terminé
 | Cas | Texte |
 |---|---|
 | Supprimer une photo | **Supprimer la photo ?** — Elle sera définitivement effacée. · Supprimer · Annuler |
-| Échec d'envoi | Vignette en erreur avec « Réessayer » ; toast « {n} photo(s) non envoyée(s). » |
+| Échec d'envoi | Vignette « Échec » avec « Réessayer » et « Retirer » ; toast « {n} photo(s) non envoyée(s). » |
+| Refus définitif (quota, carte gelée) | Vignette « Refusée » avec « Retirer » ; la raison du serveur dans le toast |
 | Format illisible | « Format non pris en charge — utilise JPEG, PNG ou WebP. » |
 | Quota dépassé | « 12 photos max — {n} ignorées » |
 | Journal vide | « Aucune photo. Garde une trace de l'avancement. » |
