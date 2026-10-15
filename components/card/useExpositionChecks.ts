@@ -116,5 +116,5 @@ export function useExpositionChecks(initialCards: CardFull[]) {
     retained.map(r => r.card.id).filter(id => !liveCards.some(c => c.id === id))
   );
 
-  return { liveCards, gridCards, retainedIds, celebrations, pendingCardIds, check };
+  return { liveCards, gridCards, retainedIds, celebrations, pendingCardIds, check, celebrate };
 }

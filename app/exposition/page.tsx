@@ -5,6 +5,8 @@ import { dormantDaysById } from '@/lib/dormancy';
 import { countPhotosByCard } from '@/lib/journal';
 import { getDodojoStatus } from '@/lib/dodojo/connection';
 import { dodojoBaseUrl } from '@/lib/dodojo/oauth';
+import { getRecentSyncEvents } from '@/lib/dodojo/sync-events';
+import type { SyncEvent } from '@/lib/dodojo/return';
 import type { DodojoStatus } from '@/lib/dodojo/shared';
 import type { Card, Quest, QuestStep, Material } from '@/types';
 
@@ -91,9 +93,33 @@ async function getDodojoView(): Promise<{ status: DodojoStatus; url: string }> {
   }
 }
 
+const SYNC_EVENTS_WINDOW_MS = 30 * 24 * 3600 * 1000;
+
+// RG-26 : accessoire aussi — getRecentSyncEvents ne lève jamais ; le catch
+// couvre la création du client.
+async function getSyncEvents(): Promise<SyncEvent[]> {
+  try {
+    const supabase = await createClient();
+    return await getRecentSyncEvents(supabase, new Date(Date.now() - SYNC_EVENTS_WINDOW_MS).toISOString());
+  } catch (error) {
+    console.error('[exposition] événements Dodojo illisibles', error instanceof Error ? error.message : error);
+    return [];
+  }
+}
+
 export default async function ExpositionPage() {
-  const [{ cards, dormantDaysById, photoCountById }, dodojo] = await Promise.all([getExpositionData(), getDodojoView()]);
+  const [{ cards, dormantDaysById, photoCountById }, dodojo, syncEvents] = await Promise.all([
+    getExpositionData(),
+    getDodojoView(),
+    getSyncEvents(),
+  ]);
   return (
-    <ExpositionClient initialCards={cards} dormantDaysById={dormantDaysById} photoCountById={photoCountById} dodojo={dodojo} />
+    <ExpositionClient
+      initialCards={cards}
+      dormantDaysById={dormantDaysById}
+      photoCountById={photoCountById}
+      dodojo={dodojo}
+      syncEvents={syncEvents}
+    />
   );
 }

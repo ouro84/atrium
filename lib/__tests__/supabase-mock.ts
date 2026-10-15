@@ -59,6 +59,7 @@ const CHAIN_METHODS = [
   'eq',
   'neq',
   'in',
+  'gte',
   'is',
   'order',
   'single',
