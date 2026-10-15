@@ -81,6 +81,10 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
   const scrolledRef = useRef(false);
   const loadedAtRef = useRef(0);
   const refreshingRef = useRef(false);
+  const thumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const addInputRef = useRef<HTMLInputElement>(null);
+  // Dernière photo vue ; -1 = plus de vignette. null = rien à restaurer.
+  const lastViewedRef = useRef<number | null>(null);
 
   // Applique un résultat de chargement ; false si le journal reste indisponible.
   const applyResult = useCallback((result: PhotosResult): boolean => {
@@ -117,6 +121,16 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
     scrolledRef.current = true;
     lastItemRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [photos]);
+
+  // À la fermeture de la visionneuse, le focus revient sur la vignette de la dernière photo vue,
+  // à défaut sur la dernière vignette, à défaut sur « Ajouter des photos » (#177).
+  useEffect(() => {
+    if (viewerIndex !== null || lastViewedRef.current === null || !photos) return;
+    const target =
+      thumbRefs.current[Math.min(lastViewedRef.current, photos.length - 1)] ?? addInputRef.current;
+    lastViewedRef.current = null;
+    target?.focus();
+  }, [viewerIndex, photos]);
 
   // Libère les aperçus restants au démontage.
   useEffect(() => {
@@ -256,6 +270,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
             multiple
             disabled={busy || full}
             aria-label="Ajouter des photos"
+            ref={addInputRef}
             className="sr-only"
             onChange={e => handleFiles(e.currentTarget.files, e.currentTarget)}
           />
@@ -283,8 +298,9 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
             <li key={p.id} ref={i === photos.length - 1 ? lastItemRef : undefined}>
               <button
                 type="button"
+                ref={el => { thumbRefs.current[i] = el; }}
                 aria-label={`Ouvrir la photo ${i + 1}`}
-                onClick={() => setViewerIndex(i)}
+                onClick={() => { lastViewedRef.current = i; setViewerIndex(i); }}
                 className="block w-full overflow-hidden rounded-md"
               >
                 <img src={p.url} alt={p.caption ?? ''} loading="lazy" onError={() => void handleImageError()} className="aspect-square w-full object-cover" />
@@ -337,12 +353,13 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
           photos={photos}
           index={viewerIndex}
           canEdit={canEdit}
-          onIndexChange={setViewerIndex}
+          onIndexChange={i => { lastViewedRef.current = i; setViewerIndex(i); }}
           onClose={() => setViewerIndex(null)}
           onImageError={() => void handleImageError()}
           onPhotoUpdated={updated => setPhotos(current => current?.map(p => (p.id === updated.id ? updated : p)) ?? current)}
           onPhotoDeleted={photoId => {
             const remaining = photos.filter(p => p.id !== photoId);
+            lastViewedRef.current = remaining.length === 0 ? -1 : Math.min(viewerIndex, remaining.length - 1);
             setPhotos(remaining);
             setViewerIndex(remaining.length === 0 ? null : Math.min(viewerIndex, remaining.length - 1));
           }}

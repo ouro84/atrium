@@ -40,6 +40,28 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe('PhotoViewer — navigation', () => {
+  it('Tab reste dans la visionneuse (dernier → premier)', () => {
+    renderViewer();
+    const dialog = screen.getByRole('dialog');
+    const focusables = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), textarea'));
+    focusables[focusables.length - 1].focus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+    expect(document.activeElement).toBe(focusables[0]);
+  });
+
+  it('verrouille le défilement de la page et restaure la valeur d’origine', () => {
+    document.body.style.overflow = 'scroll';
+    const { unmount } = render(
+      <ToastProvider>
+        <PhotoViewer cardId="c1" photos={PHOTOS} index={0} canEdit onIndexChange={vi.fn()} onClose={vi.fn()} onPhotoUpdated={vi.fn()} onPhotoDeleted={vi.fn()} />
+      </ToastProvider>
+    );
+    expect(document.body.style.overflow).toBe('hidden');
+    unmount();
+    expect(document.body.style.overflow).toBe('scroll');
+    document.body.style.overflow = '';
+  });
+
   it('erreur de chargement de l’image → onImageError', () => {
     const onImageError = vi.fn();
     renderViewer({ onImageError });

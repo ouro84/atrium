@@ -319,3 +319,27 @@ describe('CardJournal — URL signées périmées', () => {
     expect(listCardPhotos).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('CardJournal — focus (#177)', () => {
+  it('#177 : fermer la visionneuse rend le focus à la vignette ouverte', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [photo(1), photo(2)] });
+    renderJournal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir la photo 2' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer la visionneuse' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ouvrir la photo 2' }));
+  });
+
+  it('#177 : seule photo supprimée → le focus va sur « Ajouter des photos »', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [photo(1)] });
+    (deletePhoto as Mock).mockResolvedValue({});
+    renderJournal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir la photo 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer la photo' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(screen.getByLabelText('Ajouter des photos'));
+  });
+});
