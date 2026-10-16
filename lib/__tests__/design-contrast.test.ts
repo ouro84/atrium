@@ -8,9 +8,8 @@ import { contrastRatio, extractColorTokens } from '../contrast';
 // CI. Seuils : 4,5:1 pour le texte (AA), 3:1 pour les éléments non textuels
 // (bordure de champ, WCAG 1.4.11).
 //
-// Réutilisable pour le thème nuit : appeler `describePairs('nuit', tokens, …)`
-// avec les jetons nuit (jetons jour + surcharges du thème nuit, extraits par
-// `extractColorTokens`) ; les mêmes tableaux de paires s'appliquent.
+// Les mêmes tableaux de paires servent aux deux thèmes : le thème nuit réutilise
+// `describePairs` avec les jetons jour fusionnés aux surcharges nuit (en bas).
 
 const TEXT_MIN = 4.5;
 const NON_TEXT_MIN = 3;
@@ -99,3 +98,46 @@ describe('design-contrast : garde-fous du calcul', () => {
 
 describePairs('thème jour', dayTokens, THEME_TEXT_PAIRS, THEME_NON_TEXT_PAIRS);
 describePairs('jetons fixes (carte, types)', dayTokens, FIXED_TEXT_PAIRS);
+
+// ── Thème nuit (issue #185, PR D) ───────────────────────────────────────────
+// Deux blocs identiques dans globals.css : `:root[data-theme="dark"]` (choix
+// explicite) et la media query `prefers-color-scheme: dark` (Auto). Ouvreurs avec
+// l'accolade pour ne pas tomber sur la mention en commentaire.
+const NIGHT_EXPLICIT_OPENER = ':root[data-theme="dark"] {';
+const NIGHT_AUTO_OPENER = '@media (prefers-color-scheme: dark) {';
+
+const nightOverrides = extractColorTokens(css, NIGHT_EXPLICIT_OPENER);
+const nightAutoOverrides = extractColorTokens(css, NIGHT_AUTO_OPENER);
+// Jetons nuit = jetons jour + surcharges (le reste, dont types/scrim/card, est hérité).
+const nightTokens = { ...dayTokens, ...nightOverrides };
+
+describe('thème nuit : structure', () => {
+  it('le bloc Auto (media query) est identique au bloc explicite', () => {
+    expect(nightAutoOverrides).toEqual(nightOverrides);
+  });
+
+  it('les deux blocs déclarent aussi color-scheme: dark', () => {
+    const explicit = css.slice(css.indexOf(NIGHT_EXPLICIT_OPENER));
+    const auto = css.slice(css.indexOf(NIGHT_AUTO_OPENER));
+    expect(explicit.slice(0, explicit.indexOf('}'))).toContain('color-scheme: dark;');
+    expect(auto.slice(0, auto.indexOf('}'))).toContain('color-scheme: dark;');
+  });
+
+  it('la media query Auto exclut le jour explicite', () => {
+    expect(css).toMatch(/@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme="light"\]\) \{/);
+  });
+
+  it('ne surcharge jamais scrim, type-*, card-* ni gold (fixes dans les deux thèmes)', () => {
+    for (const name of Object.keys(nightOverrides)) {
+      expect(name).not.toMatch(/^(scrim|on-scrim|type-|card-|gold)/);
+    }
+  });
+
+  it('chaque surcharge nuit remplace un jeton jour existant', () => {
+    for (const name of Object.keys(nightOverrides)) {
+      expect(dayTokens[name], `--color-${name}`).toBeDefined();
+    }
+  });
+});
+
+describePairs('thème nuit', nightTokens, THEME_TEXT_PAIRS, THEME_NON_TEXT_PAIRS);
