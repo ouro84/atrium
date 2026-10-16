@@ -85,8 +85,9 @@ describe('cutoutFromChroma', () => {
   });
 
   it('liseré vert résiduel sur un pixel semi-transparent : G plafonné à max(R, B)', async () => {
-    // (20,190,20) est à ~71 de la clé : entre ALPHA_T0 et ALPHA_T1, donc semi-transparent.
-    const fringe = '<rect x="40" y="100" width="20" height="20" fill="#14be14"/>';
+    // (60,120,40) : dominance du vert 60, entre DOMINANCE_T0 et DOMINANCE_T1 de la
+    // clé (255) — pixel de bord mêlé de vert, donc semi-transparent.
+    const fringe = '<rect x="40" y="100" width="20" height="20" fill="#3c7828"/>';
     const result = await cutoutFromChroma(await canvas('#00FF00', DISC('#ff0000') + fringe));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -95,5 +96,15 @@ describe('cutoutFromChroma', () => {
     expect(a).toBeLessThan(255);
     expect(g).toBeLessThanOrEqual(Math.max(r, b) + 4);
     expect(g).toBeLessThan(80);
+  });
+
+  it('ombre portée vert foncé (essai réel flux-klein) : transparente', async () => {
+    // (30,110,30) est loin de la clé en RVB (~150) mais aussi « verte » que le fond.
+    const shadow = '<ellipse cx="160" cy="200" rx="90" ry="12" fill="#1e6e1e"/>';
+    const result = await cutoutFromChroma(await canvas('#00FF00', shadow + DISC('#ff0000')));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const [, , , a] = await rgbaAt(result.buffer, 90, 200);
+    expect(a).toBe(0);
   });
 });

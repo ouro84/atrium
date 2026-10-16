@@ -28,6 +28,17 @@ export const ALPHA_T0 = 40;
 export const ALPHA_T1 = 90;
 export const COVERAGE_MIN = 0.04;
 export const COVERAGE_MAX = 0.8;
+// Dominance de la clé, en fraction de celle du fond : un pixel où le canal de la
+// clé domine autant que sur le fond est du fond, même s'il est plus sombre.
+// Essai réel du 2026-10-16 (flux-klein, 5 types) : malgré « no cast shadow »,
+// le modèle dessine une ombre au sol vert foncé, loin de la clé en RVB (gardée
+// par la seule distance) mais aussi « verte » que le fond. Au-delà de
+// DOMINANCE_T1 × dominance du fond → transparent ; en deçà de DOMINANCE_T0 → opaque.
+// Seuils plus tolérants pour le magenta (PLANT) : les rouges et roses d'une
+// fleur sont proches du magenta et seraient troués ; une ombre violette peut
+// rester sur une Plante, compromis assumé (le lot BiRefNet garde aussi des ombres).
+export const DOMINANCE_T0 = { green: 0.12, magenta: 0.35 } as const;
+export const DOMINANCE_T1 = { green: 0.3, magenta: 0.6 } as const;
 
 type Rgb = [number, number, number];
 
@@ -100,6 +111,12 @@ export async function cutoutFromChroma(image: Buffer): Promise<CutoutResult> {
 
   // Canaux dominants de la clé : G pour un vert, R et B pour un magenta.
   const keyIsGreen = key[1] >= key[0] && key[1] >= key[2];
+  const dominance = (r: number, g: number, b: number): number =>
+    keyIsGreen ? g - Math.max(r, b) : Math.min(r, b) - g;
+  const keyDominance = Math.max(1, dominance(key[0], key[1], key[2]));
+  const keyName: ChromaKey = keyIsGreen ? 'green' : 'magenta';
+  const domT0 = DOMINANCE_T0[keyName] * keyDominance;
+  const domT1 = DOMINANCE_T1[keyName] * keyDominance;
 
   const out = new Uint8Array(data.length);
   let foreground = 0;
@@ -113,6 +130,10 @@ export async function cutoutFromChroma(image: Buffer): Promise<CutoutResult> {
     if (d <= ALPHA_T0) alpha = 0;
     else if (d >= ALPHA_T1) alpha = 255;
     else alpha = Math.round(((d - ALPHA_T0) / span) * 255);
+    // Ombres et liserés de la teinte de la clé : transparents même loin en RVB.
+    const dom = dominance(data[i], data[i + 1], data[i + 2]);
+    if (dom >= domT1) alpha = 0;
+    else if (dom > domT0) alpha = Math.min(alpha, Math.round(((domT1 - dom) / (domT1 - domT0)) * 255));
 
     let r = data[i];
     let g = data[i + 1];
