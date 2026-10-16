@@ -166,6 +166,32 @@
   object-fit: cover;
 }
 
+/* Issue #188 : décor de type + créature détourée. Le décor est identique en
+   jour et en nuit (recto fixe) ; les effets holo (z-index 2+) restent
+   au-dessus. .artLayer groupe les deux images pour l'animation d'évolution. */
+.artLayer {
+  position: absolute;
+  inset: 0;
+}
+
+.artDecor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.92) contrast(0.96);
+}
+
+.artCutout {
+  position: absolute;
+  inset: 4% 6% 0;
+  width: 88%;
+  height: 96%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
 .card[data-stage='nv1'] .artZone {
   background:
     radial-gradient(

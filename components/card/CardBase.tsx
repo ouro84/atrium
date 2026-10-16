@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Card, CardStage, CardType } from '@/types';
 import { getShineTier } from '@/lib/card-evolution';
+import { decorUrlFor } from '@/lib/card-decor';
 import styles from './CardBase.module.css';
 
 // Palette de types UNIQUE, identique en jour et en nuit (issue #185) : les
@@ -150,10 +151,47 @@ export interface CardBaseProps {
 // Repli progressif (nv2 → nv1 → base), cohérent avec getStageContent : une
 // carte < 4 quêtes n'a pas d'image nv1/nv2, mais peut avoir atteint nv2 via
 // une décompte de quêtes différent du nombre d'images générées.
-function getStageImageUrl(card: Card, stage: CardStage): string | null {
-  if (stage === 'nv2') return card.image_url_nv2 ?? card.image_url_nv1 ?? card.image_url_base ?? null;
-  if (stage === 'nv1') return card.image_url_nv1 ?? card.image_url_base ?? null;
-  return card.image_url_base ?? null;
+//
+// Issue #188 : le détourage est celui du stade DONT VIENT l'illustration
+// retenue, jamais celui d'un autre stade (sinon une créature de base serait
+// posée sur la fenêtre d'un nv2 dont l'image est celle du nv1).
+type StageArt = { imageUrl: string | null; cutoutUrl: string | null };
+
+function getStageArt(card: Card, stage: CardStage): StageArt {
+  const chain: CardStage[] = stage === 'nv2' ? ['nv2', 'nv1', 'base'] : stage === 'nv1' ? ['nv1', 'base'] : ['base'];
+  for (const s of chain) {
+    const imageUrl = card[`image_url_${s}`];
+    if (imageUrl != null) return { imageUrl, cutoutUrl: card[`cutout_url_${s}`] ?? null };
+  }
+  return { imageUrl: null, cutoutUrl: null };
+}
+
+// Une couche d'illustration : décor de type + créature détourée (issue #188)
+// ou, en repli, l'illustration brute. Le conteneur porte l'animation
+// d'évolution pour que décor et créature fondent ensemble.
+function ArtLayer({
+  art,
+  decorUrl,
+  showCutout,
+  className,
+  onFail,
+}: {
+  art: StageArt;
+  decorUrl: string;
+  showCutout: boolean;
+  className?: string;
+  onFail?: () => void;
+}) {
+  if (showCutout && art.cutoutUrl) {
+    return (
+      <div className={[styles.artLayer, className].filter(Boolean).join(' ')}>
+        <img src={decorUrl} alt="" aria-hidden="true" className={styles.artDecor} onError={onFail} />
+        <img src={art.cutoutUrl} alt="" className={styles.artCutout} onError={onFail} />
+      </div>
+    );
+  }
+  if (!art.imageUrl) return null;
+  return <img src={art.imageUrl} alt="" className={[styles.artImage, className].filter(Boolean).join(' ')} />;
 }
 
 function getStageContent(card: Card, stage: CardStage): { name: string; lore: string } {
@@ -213,26 +251,35 @@ export function CardBase({
     '--lore-lines': richEffects ? 2 : 3,
   };
 
-  const imageUrl = getStageImageUrl(card, stage);
+  const { imageUrl, cutoutUrl } = getStageArt(card, stage);
+  // Décor ou détourage en erreur (fichier absent, réseau) : repli sur
+  // l'illustration brute. L'état retient l'URL en échec, donc il se remet
+  // tout seul à zéro quand le détourage change (nouvelle illustration).
+  const [failedCutoutUrl, setFailedCutoutUrl] = useState<string | null>(null);
+  const showCutout = cutoutUrl !== null && failedCutoutUrl !== cutoutUrl;
+  const decorUrl = decorUrlFor(card);
+  // Clé du fondu d'évolution : ce qui est réellement affiché.
+  const artKey = cutoutUrl ?? imageUrl;
 
-  const [prevImageUrl, setPrevImageUrl] = useState<string | null>(null);
+  type PrevArt = { art: StageArt; showCutout: boolean };
+  const [prevArt, setPrevArt] = useState<PrevArt | null>(null);
   const [flashing, setFlashing] = useState(false);
-  const imageUrlRef = useRef(imageUrl);
+  const artRef = useRef<{ key: string | null } & PrevArt>({ key: artKey, art: { imageUrl, cutoutUrl }, showCutout });
 
   useEffect(() => {
-    const previous = imageUrlRef.current;
-    imageUrlRef.current = imageUrl;
-    if (previous === imageUrl || previous === null) return;
+    const previous = artRef.current;
+    artRef.current = { key: artKey, art: { imageUrl, cutoutUrl }, showCutout };
+    if (previous.key === artKey || previous.key === null) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    setPrevImageUrl(previous);
+    setPrevArt({ art: previous.art, showCutout: previous.showCutout });
     setFlashing(true);
     const t = setTimeout(() => {
       setFlashing(false);
-      setPrevImageUrl(null);
+      setPrevArt(null);
     }, EVOLUTION_FLASH_MS);
     return () => clearTimeout(t);
-  }, [imageUrl]);
+  }, [artKey, imageUrl, cutoutUrl, showCutout]);
 
   const [pulsing, setPulsing] = useState(false);
   const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -305,14 +352,16 @@ export function CardBase({
         {artPending && !imageUrl && (
           <span className="sr-only" role="status" aria-label="Illustration en cours…" />
         )}
-        {flashing && prevImageUrl && (
-          <img src={prevImageUrl} alt="" className={`${styles.artImage} ${styles.artImagePrev}`} />
+        {flashing && prevArt && (
+          <ArtLayer art={prevArt.art} decorUrl={decorUrl} showCutout={prevArt.showCutout} className={styles.artImagePrev} />
         )}
         {imageUrl && (
-          <img
-            src={imageUrl}
-            alt=""
-            className={[styles.artImage, flashing ? styles.artImageEntering : ''].filter(Boolean).join(' ')}
+          <ArtLayer
+            art={{ imageUrl, cutoutUrl }}
+            decorUrl={decorUrl}
+            showCutout={showCutout}
+            className={flashing ? styles.artImageEntering : undefined}
+            onFail={() => setFailedCutoutUrl(cutoutUrl)}
           />
         )}
         <span className={styles.stageBadge} aria-hidden="true">
