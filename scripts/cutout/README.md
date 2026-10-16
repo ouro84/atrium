@@ -52,6 +52,7 @@ lisent pas.
 | `python scripts/cutout/cutout.py --fixtures DIR --out DIR` | Aucune base : détoure chaque image du dossier, écrit `{nom}-cutout.webp` et `{nom}-magenta.png`. |
 | `python scripts/cutout/cutout.py --preview DIR` | Comme le lot réel (lit la base, télécharge les images) mais écrit cutouts et composites magenta dans `DIR`, sans rien uploader ni écrire en base. |
 | `python scripts/cutout/cutout.py` | Lot réel : upload dans `card-art`, puis `PATCH` de `cutout_url_<stade>`. |
+| `python scripts/cutout/cutout.py --upload-from DIR --accept FICHIER` | Uploade **seulement** les stades validés d'un aperçu (`FICHIER` : une ligne `card_id stade`, `#` pour commenter), sans recalcul. L'URL d'illustration vient du `manifest.json` écrit par `--preview` : si l'illustration a changé depuis l'aperçu, le stade est « périmé » et rien n'est écrit. |
 
 Options : `--card ID`, `--stage base|nv1|nv2`, `--limit N`, `--force` (retraite aussi
 les stades déjà détourés), `--alpha-low 0.2`, `--alpha-high 0.8`.
@@ -70,6 +71,18 @@ la raison), périmés. Le code de sortie est 1 s'il y a des échecs.
 Environ 2 minutes par image sur processeur (mesuré : 124 s pour la première image
 sur un portable, davantage quand la machine est chargée). Prévoir de lancer
 `--preview --limit 3` avant un lot complet.
+
+## Procédure recommandée pour l'existant
+
+BiRefNet garde parfois un sol, un socle ou fait un trou dans un membre (essai du
+2026-10-16 : un bras troué et un sol noir sur 3 images). Ne pas lancer le lot réel
+à l'aveugle :
+
+1. `--preview DIR` sur tous les stades (rien n'est écrit en base) ;
+2. contrôle de chaque `*-magenta.png` en taille réelle, liste des stades bons dans
+   un fichier `accept.txt` ;
+3. `--upload-from DIR --accept accept.txt`. Les stades refusés restent en
+   illustration brute (repli RG-10).
 
 ## Contrôle visuel (obligatoire avant le lot réel)
 

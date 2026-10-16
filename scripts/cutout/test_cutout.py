@@ -12,7 +12,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from cutout import alpha_curve, parse_env, pending_stages, public_url  # noqa: E402
+from cutout import alpha_curve, manifest_key, parse_accept_list, parse_env, pending_stages, public_url  # noqa: E402
 
 
 class AlphaCurveTest(unittest.TestCase):
@@ -94,6 +94,23 @@ class HelpersTest(unittest.TestCase):
             public_url("https://x.supabase.co", "c1", "nv1", 7),
             "https://x.supabase.co/storage/v1/object/public/card-art/c1/nv1-cutout.webp?v=7",
         )
+
+
+class AcceptListTest(unittest.TestCase):
+    def test_formats_commentaires_doublons(self):
+        text = """
+# validés après contrôle magenta
+abc base
+abc/nv1   # socle gardé, acceptable
+abc base
+def nv3
+ghi
+xyz nv2
+"""
+        self.assertEqual(parse_accept_list(text), [("abc", "base"), ("abc", "nv1"), ("xyz", "nv2")])
+
+    def test_cle_de_manifeste(self):
+        self.assertEqual(manifest_key("abc", "nv1"), "abc-nv1")
 
 
 if __name__ == "__main__":

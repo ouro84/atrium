@@ -95,6 +95,34 @@ def pending_stages(
     return pending
 
 
+MANIFEST_NAME = "manifest.json"
+
+
+def parse_accept_list(text: str) -> list[tuple[str, str]]:
+    """Lignes « <card_id> <stade> » ou « <card_id>/<stade> » ; # = commentaire.
+
+    Ignore les lignes vides et les stades inconnus ; sans doublon, ordre conservé.
+    """
+    seen: set[tuple[str, str]] = set()
+    out: list[tuple[str, str]] = []
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.replace("/", " ").split()
+        if len(parts) < 2 or parts[1] not in STAGES:
+            continue
+        key = (parts[0], parts[1])
+        if key not in seen:
+            seen.add(key)
+            out.append(key)
+    return out
+
+
+def manifest_key(card_id: str, stage: str) -> str:
+    return f"{card_id}-{stage}"
+
+
 def parse_env(text: str) -> dict[str, str]:
     """Parse simple `KEY=VALUE` (commentaires `#`, guillemets optionnels)."""
     env: dict[str, str] = {}
@@ -281,6 +309,9 @@ def run_database(args) -> int:
 
     session = load_session()
     report: dict = {"processed": [], "failed": [], "stale": []}
+    manifest: dict[str, str] = {}
+    if preview and (preview / MANIFEST_NAME).exists():
+        manifest = json.loads((preview / MANIFEST_NAME).read_text(encoding="utf-8"))
     for p in pending:
         label = f"{p.card_id}/{p.stage}"
         started = time.monotonic()
@@ -290,6 +321,11 @@ def run_database(args) -> int:
             if preview:
                 (preview / f"{p.card_id}-{p.stage}-cutout.webp").write_bytes(data)
                 magenta_composite(rgba).convert("RGB").save(preview / f"{p.card_id}-{p.stage}-magenta.png")
+                # URL de l'illustration détourée : `--upload-from` s'en sert pour la mise à
+                # jour conditionnelle (un détourage d'une illustration régénérée depuis
+                # l'aperçu n'est jamais écrit).
+                manifest[manifest_key(p.card_id, p.stage)] = p.image_url
+                (preview / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2), encoding="utf-8")
                 report["processed"].append(label)
             else:
                 db.upload_cutout(p.card_id, p.stage, data)
@@ -313,6 +349,45 @@ def run_database(args) -> int:
     return 1 if report["failed"] else 0
 
 
+def run_upload_from(args) -> int:
+    """Uploade seulement les détourages validés d'un aperçu, sans recalcul.
+
+    `--accept` liste les stades retenus après contrôle magenta ; l'URL
+    d'illustration vient du manifeste de l'aperçu (mise à jour conditionnelle).
+    """
+    url, key = load_credentials()
+    db = Supabase(url, key)
+    src = Path(args.upload_from)
+    manifest = json.loads((src / MANIFEST_NAME).read_text(encoding="utf-8"))
+    accepted = parse_accept_list(Path(args.accept).read_text(encoding="utf-8"))
+    print(f"{len(accepted)} stade(s) validé(s) à uploader depuis {src}")
+    report: dict = {"processed": [], "failed": [], "stale": []}
+    for card_id, stage in accepted:
+        label = f"{card_id}/{stage}"
+        try:
+            image_url = manifest.get(manifest_key(card_id, stage))
+            if not image_url:
+                raise LookupError("absent du manifeste de l'aperçu")
+            data = (src / f"{card_id}-{stage}-cutout.webp").read_bytes()
+            db.upload_cutout(card_id, stage, data)
+            cutout_url = public_url(url.rstrip("/"), card_id, stage, int(time.time() * 1000))
+            if db.set_cutout_url(card_id, stage, image_url, cutout_url):
+                report["processed"].append(label)
+                print(f"ok {label}")
+            else:
+                report["stale"].append(label)
+                print(f"périmé {label} : l'illustration a changé depuis l'aperçu")
+        except Exception as err:  # noqa: BLE001 — chaque échec est consigné dans le rapport
+            report["failed"].append({"stage": label, "reason": f"{type(err).__name__}: {err}"})
+            print(f"ÉCHEC {label} : {type(err).__name__}: {err}", file=sys.stderr)
+    path = write_report(report)
+    print(
+        f"{len(report['processed'])} uploadé(s), {len(report['failed'])} échec(s), "
+        f"{len(report['stale'])} périmé(s). Rapport : {path}"
+    )
+    return 1 if report["failed"] else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Détourage BiRefNet local des illustrations de cartes (#188)")
     parser.add_argument("--dry-run", action="store_true", help="liste les stades en attente, n'écrit rien")
@@ -325,6 +400,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--force", action="store_true", help="retraite aussi les stades déjà détourés")
     parser.add_argument("--alpha-low", type=float, default=DEFAULT_ALPHA_LOW)
     parser.add_argument("--alpha-high", type=float, default=DEFAULT_ALPHA_HIGH)
+    parser.add_argument("--upload-from", metavar="DIR", help="uploade les détourages validés d'un aperçu (avec --accept), sans recalcul")
+    parser.add_argument("--accept", metavar="FILE", help="liste des stades validés : une ligne « card_id stade » par stade")
     return parser
 
 
@@ -335,6 +412,10 @@ def main(argv: list[str] | None = None) -> int:
         if not args.out:
             parser.error("--fixtures demande --out")
         return run_fixtures(args, load_session())
+    if args.upload_from:
+        if not args.accept:
+            parser.error("--upload-from demande --accept")
+        return run_upload_from(args)
     return run_database(args)
 
 
