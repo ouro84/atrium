@@ -20,6 +20,9 @@ export interface Card {
   image_url_base?: string | null;
   image_url_nv1?: string | null;
   image_url_nv2?: string | null;
+  cutout_url_base?: string | null;
+  cutout_url_nv1?: string | null;
+  cutout_url_nv2?: string | null;
   name_base: string;
   lore_base: string;
   name_nv1?: string | null;
