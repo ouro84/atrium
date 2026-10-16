@@ -19,6 +19,7 @@ import type { SyncEvent } from '@/lib/dodojo/return';
 import { pauseCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import { RoomTitle } from '@/components/ui/RoomTitle';
+import { Button, buttonClasses } from '@/components/ui/Button';
 import type { Card, Quest, Material } from '@/types';
 import { MAX_HAND } from '@/lib/hand';
 
@@ -120,10 +121,7 @@ export function ExpositionClient({
           <RoomTitle className="mb-8" title="Exposition" />
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-muted">Ton exposition est vide.</p>
-            <Link
-              href="/reserve"
-              className="flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
-            >
+            <Link href="/reserve" className={buttonClasses()}>
               Expose une carte depuis ta Réserve
             </Link>
           </div>
@@ -171,14 +169,16 @@ export function ExpositionClient({
                     </span>
                   )}
                   {!retained && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="quiet"
+                      tone="primary"
+                      fullWidth
+                      className="bg-primary/10"
                       onClick={() => handleRemiser(card.id)}
                       aria-label={`Remiser ${card.name_base}`}
-                      className="flex min-h-11 w-full items-center justify-center rounded-md bg-primary/10 px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
                     >
                       Remiser
-                    </button>
+                    </Button>
                   )}
                 </li>
               );
