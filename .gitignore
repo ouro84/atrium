@@ -70,3 +70,6 @@ supabase/.temp/
 /scripts/cutout/.venv/
 /scripts/cutout/out/
 __pycache__/
+
+# Seed d audit (issue #188) : ids insérés, jamais commités
+/scripts/dev-mock/seeded-ids.json
