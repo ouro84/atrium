@@ -253,9 +253,12 @@ Atrium uses a **hybrid of soft ambient shadow and card-type glow**, not the flat
 ## 5. Components
 
 ### Buttons
-- **Shape:** `rounded-md` (8px).
-- **Primary** (`button-primary`): `bg-primary` / `text-on-primary`, `px-3 py-1.5` (nav) to `px-4 py-2.5` (forms), `font-semibold`. Hover: `opacity-90`. Disabled: `opacity-50`, `cursor-not-allowed`.
-- **Ghost** (`button-ghost`, e.g. "Se déconnecter" in `/profil`): transparent background, `border border-surface-raised`, `text-muted`. Hover: `text-ink`. No background change on hover — chrome stays flat per the Flat-By-Default Rule.
+- **One primitive:** `components/ui/Button.tsx` (`Button`, and the pure `buttonClasses()` for a `Link` styled as a button). Every new button goes through it; no recopied `bg-primary` class strings.
+- **One size:** `min-h-11` (44 px) at every screen width, `rounded-md` (8px), `px-4`, `text-sm font-semibold`, `inline-flex` with `gap-2` for an icon. Focus: `focus-visible:outline-2 outline-offset-2 outline-primary`.
+- **Variants:** `primary` (`bg-primary` / `text-on-primary`, hover `opacity-90`), `secondary` (`border border-surface-raised`, `text-ink`, hover `bg-surface-raised`), `danger` (`bg-danger` / `text-on-danger`, hover `opacity-90`), `quiet` (no border, no fill at rest). `quiet` takes a `tone`: `neutral` (`text-muted`, hover `surface-raised` + `text-ink`, the old text buttons), `primary` (`text-primary`, hover `bg-primary/10`) and `danger` (`text-muted`, hover `bg-danger/10` + `text-danger`, the old "danger ghost").
+- **States:** `disabled` is `opacity-50` + `cursor-not-allowed`; `fullWidth` adds `w-full`. `type="button"` is the default, so a button without a `type` inside a form never submits — submit buttons pass `type="submit"` explicitly.
+- **Square icon buttons** (trash, close): `variant="quiet"` with `min-w-11 px-0!` (the trailing `!` is Tailwind v4's important modifier: it beats `px-4` without relying on class order).
+- **Outside the palette** (kept as is, with a reason): the buttons drawn over a scrim (`PhotoViewer`, the overlay buttons on photo tiles — `on-scrim` colours), the stage and content tabs (`role="tab"`, `min-h-11`), the file-input label of the journal (its disabled state is a class switch) and the `AppNav` / tab-bar chrome.
 
 ### Cards / Containers — CardBase (signature component)
 The core unit; every other component serves it or references it.
@@ -310,11 +313,13 @@ The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is ac
 - **Flip mechanic (unaffected by the fix):** `rotateY(180deg)` on a `perspective: 1200px` scene, 500ms `cubic-bezier(0.16, 1, 0.3, 1)`. Assert on `aria-pressed`, never on visibility — `backface-visibility` is unreliable in jsdom/Playwright (see `CLAUDE.md`).
 
 ### Inputs / Fields
-- **Style:** `rounded-md`, `border border-border-input` (≥ 3:1, WCAG 1.4.11), `bg-surface`, `text-ink`, `px-3 py-2`.
-- **Focus:** `border-primary`, `outline: none` — a border-color shift, not a ring or glow.
-- **Disabled:** `opacity-50`.
-- **Label:** Cinzel, `text-xs uppercase tracking-wider text-muted`, always paired above the field.
-- **Error state:** `text-danger`, with `hover:border-danger-dim hover:text-danger` on destructive-action buttons (see Colors §2). Previously raw, ungoverned `text-red-600`/`hover:border-red-300` spread across 7 files (login, reset-password, AtelierForm, ReferentielsClient, Réserve, Panthéon, Référentiels) — now a token, fixed as part of a polish pass.
+- **One primitive set:** `components/ui/Field.tsx` — `Field` (label, hint and error wired with `aria-describedby` / `aria-invalid`, ids from `useId`), `Input`, `Select`, `Textarea` and `CheckboxField`. A field-level error is `text-danger text-sm` with `role="alert"`; form-level messages (login failure, server error) stay a separate `role="alert"` paragraph.
+- **One density:** `min-h-11`, `w-full`, `rounded-md`, `border border-border-input` (≥ 3:1, WCAG 1.4.11), `bg-surface`, `text-ink`, `px-3`; `Textarea` adds `py-2`. **`text-base md:text-sm`: 16 px below `md`**, so iOS Safari never zooms on focus. The compact 30 px filters are gone; to shrink a select inside a flex row use `w-auto!`.
+- **Tones:** `surface` (default) and `inline` (`bg-void`, for in-place editing in `QuestEditor` / `QuestSplitPanel`, where the field sits on a `surface` row).
+- **Focus:** `border-primary`, `outline: none` — a border-color shift, not a ring or glow. **Disabled:** `opacity-50`; **read-only:** `opacity-60`.
+- **Label:** `font-display`, `text-xs uppercase tracking-wider text-muted`, always above the field (`Field`'s default `labelClassName`).
+- **Checkbox:** `CheckboxField` keeps the 16 px box (`h-4 w-4`, `accent-primary`) and gives its `label` a 44 px tap zone (`inline-flex min-h-11 cursor-pointer items-center gap-3`). Where the row has its own layout (quests and sub-steps in the inspector) the enclosing `<label>` carries `min-h-11` instead.
+- **Destructive actions:** `Button variant="quiet" tone="danger"` (see Buttons); there is no raw `text-red-*` anywhere.
 
 ### Room title (RoomTitle)
 - **Role:** the `h1` of Exposition, Réserve, Panthéon and Profil, carved on a veined stone plaque (`components/ui/RoomTitle.tsx`, issue #186). The Atelier keeps its own heading until [#194](https://github.com/ouro84/atrium/issues/194); on the Panthéon only the title changes, the gradient hero stays ([#193](https://github.com/ouro84/atrium/issues/193)).
