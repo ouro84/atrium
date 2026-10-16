@@ -1,9 +1,10 @@
 // e2e/touch-targets.spec.ts
 // Cibles tactiles ≥44x44px sur mobile (issue #40) : onglets de nav (#189), fermeture
-// Inspecteur, Remiser, Exposer, Supprimer. Viewport 390x844 = celui de
+// Inspecteur, Remiser, Exposer, Supprimer ; puis (issue #187) onglets de stade,
+// filtres de la Réserve et libellés de sous-étape. Viewport 390x844 = celui de
 // l'audit UI/UX du 06/07/2026 qui a mesuré les tailles fautives.
 import { test, expect } from '@playwright/test';
-import { seedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { seedCard, seedArchivedCard, seedCardWithSteps, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 
 const MIN_SIZE = 44;
 
@@ -14,6 +15,8 @@ test.beforeAll(async () => {
   await cleanupUserCards(userId);
   await seedCard(userId, { name_base: 'Cible tactile HAND', status: 'HAND' });
   await seedCard(userId, { name_base: 'Cible tactile DECK', status: 'DECK' });
+  // 5 quêtes toutes cochées : le Panthéon affiche les onglets de stade Base / Nv. 1.
+  await seedArchivedCard(userId, { name: 'Cible tactile ARCHIVED', questsTotal: 5, questsCompleted: 5 });
 });
 
 test.afterAll(async () => {
@@ -46,6 +49,40 @@ test.describe('mobile (390x844)', () => {
     const supprimer = await page.getByRole('button', { name: 'Supprimer Cible tactile DECK' }).boundingBox();
     expect(exposer?.height).toBeGreaterThanOrEqual(MIN_SIZE);
     expect(supprimer?.height).toBeGreaterThanOrEqual(MIN_SIZE);
+  });
+
+  test("onglets de stade de l'inspecteur ≥44px de haut", async ({ page }) => {
+    await page.goto('/pantheon');
+    await page.getByText('Cible tactile ARCHIVED').first().click();
+    const tabs = page.getByRole('dialog', { name: /Inspecteur/ }).getByRole('tablist', { name: 'Stade affiché' }).getByRole('tab');
+    await expect(tabs.first()).toBeVisible();
+    const count = await tabs.count();
+    expect(count).toBeGreaterThan(1);
+    for (let i = 0; i < count; i++) {
+      const box = await tabs.nth(i).boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(MIN_SIZE);
+      expect(box?.width).toBeGreaterThanOrEqual(MIN_SIZE);
+    }
+  });
+
+  test('filtres de la Réserve ≥44px de haut', async ({ page }) => {
+    await page.goto('/reserve');
+    for (const name of ['Trier par', 'Filtrer']) {
+      const box = await page.getByLabel(name).boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(MIN_SIZE);
+    }
+    const group = await page.getByRole('checkbox', { name: 'Grouper par catégorie' }).locator('xpath=ancestor::label').boundingBox();
+    expect(group?.height).toBeGreaterThanOrEqual(MIN_SIZE);
+  });
+
+  test('libellé de sous-étape ≥44px de haut', async ({ page }) => {
+    await seedCardWithSteps(userId);
+    await page.goto('/exposition');
+    await page.getByText('Carte à sous-étapes').first().click();
+    const label = page.getByRole('checkbox', { name: 'Sous-étape 1' }).locator('xpath=ancestor::label');
+    await expect(label).toBeVisible();
+    const box = await label.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(MIN_SIZE);
   });
 
   test("fermeture de l'Inspecteur ≥44x44px", async ({ page }) => {

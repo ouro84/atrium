@@ -3,6 +3,8 @@
 import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { Button } from '@/components/ui/Button';
+import { Field, Input } from '@/components/ui/Field';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -32,33 +34,27 @@ export default function ResetPasswordPage() {
         Nouveau mot de passe
       </h1>
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="password" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-            Mot de passe
-          </label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            required
-            minLength={8}
-            autoComplete="new-password"
-            disabled={loading}
-            className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
-          />
-        </div>
+        <Field label="Mot de passe" id="password">
+          {control => (
+            <Input
+              {...control}
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              disabled={loading}
+            />
+          )}
+        </Field>
         {error && (
           <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
             {error}
           </p>
         )}
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <Button type="submit" disabled={loading}>
           {loading ? 'Enregistrement…' : 'Définir le mot de passe'}
-        </button>
+        </Button>
       </form>
     </div>
   );

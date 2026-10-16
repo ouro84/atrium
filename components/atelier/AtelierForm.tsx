@@ -5,6 +5,8 @@ import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Category } from '@/types';
 import { VALID_RARITIES, RARITY_LABELS } from '@/lib/rarity';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { RevealOverlay, type GenerateResponse } from './RevealOverlay';
 
 const COMMENT_MAX = 500;
@@ -106,122 +108,95 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
       </p>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="title" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-            Titre du projet
-          </label>
-          <input
-            id="title"
-            name="title"
-            type="text"
-            required
-            placeholder="ex: Monter une cuisine IKEA"
-            className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
-          />
-        </div>
+        <Field label="Titre du projet" id="title">
+          {control => (
+            <Input
+              {...control}
+              name="title"
+              type="text"
+              required
+              placeholder="ex: Monter une cuisine IKEA"
+              className="placeholder:text-muted"
+            />
+          )}
+        </Field>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="category" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-            Catégorie
-          </label>
-          <select
-            id="category"
-            name="category"
-            required
-            className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
-          >
-            <option value="">Sélectionner…</option>
-            {categories.map(cat => (
-              <option key={cat.id} value={cat.name}>{cat.name}</option>
-            ))}
-          </select>
-        </div>
+        <Field label="Catégorie" id="category">
+          {control => (
+            <Select {...control} name="category" required>
+              <option value="">Sélectionner…</option>
+              {categories.map(cat => (
+                <option key={cat.id} value={cat.name}>{cat.name}</option>
+              ))}
+            </Select>
+          )}
+        </Field>
 
         <details className="rounded-md border border-surface-raised bg-surface">
           <summary className="cursor-pointer select-none px-3 py-2 font-display text-xs font-medium uppercase tracking-wider text-muted">
             Options avancées
           </summary>
           <div className="flex flex-col gap-5 border-t border-surface-raised px-3 py-4">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="rarity" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-                Rareté (forcée)
-              </label>
-              <select
-                id="rarity"
-                name="rarity"
-                    defaultValue=""
-                className="rounded-md border border-border-input bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
-              >
-                <option value="">Laisser l&apos;Atelier décider</option>
-                {VALID_RARITIES.map(r => (
-                  <option key={r} value={r}>{RARITY_LABELS[r]}</option>
-                ))}
-              </select>
-            </div>
+            <Field label="Rareté (forcée)" id="rarity">
+              {control => (
+                <Select {...control} name="rarity" defaultValue="">
+                  <option value="">Laisser l&apos;Atelier décider</option>
+                  {VALID_RARITIES.map(r => (
+                    <option key={r} value={r}>{RARITY_LABELS[r]}</option>
+                  ))}
+                </Select>
+              )}
+            </Field>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="durationHours" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-                Durée estimée (heures)
-              </label>
-              <input
-                id="durationHours"
-                name="durationHours"
-                type="number"
-                min="0"
-                step="0.5"
-                inputMode="decimal"
-                placeholder="Laisser vide = l'Atelier décide (10 PV = 1 h)"
-                    className="rounded-md border border-border-input bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
-              />
-            </div>
+            <Field label="Durée estimée (heures)" id="durationHours">
+              {control => (
+                <Input
+                  {...control}
+                  name="durationHours"
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  inputMode="decimal"
+                  placeholder="Laisser vide = l'Atelier décide (10 PV = 1 h)"
+                  className="placeholder:text-muted"
+                />
+              )}
+            </Field>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="comment" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-                Commentaire (contexte)
-              </label>
-              <textarea
-                id="comment"
-                name="comment"
-                rows={3}
-                maxLength={COMMENT_MAX}
-                placeholder="ex: J'ai déjà les outils, cuisine de 12m²…"
-                    className="resize-y rounded-md border border-border-input bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
-              />
-            </div>
+            <Field label="Commentaire (contexte)" id="comment">
+              {control => (
+                <Textarea
+                  {...control}
+                  name="comment"
+                  rows={3}
+                  maxLength={COMMENT_MAX}
+                  placeholder="ex: J'ai déjà les outils, cuisine de 12m²…"
+                  className="resize-y placeholder:text-muted"
+                />
+              )}
+            </Field>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="creatureFamily" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-                Famille de créature
-              </label>
-              <select
-                id="creatureFamily"
-                name="creatureFamily"
-                defaultValue=""
-                className="rounded-md border border-border-input bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
-              >
-                <option value="">Laisser l&apos;Atelier décider</option>
-                {CREATURE_FAMILY_OPTIONS.map(f => (
-                  <option key={f.value} value={f.value}>{f.label}</option>
-                ))}
-              </select>
-            </div>
+            <Field label="Famille de créature" id="creatureFamily">
+              {control => (
+                <Select {...control} name="creatureFamily" defaultValue="">
+                  <option value="">Laisser l&apos;Atelier décider</option>
+                  {CREATURE_FAMILY_OPTIONS.map(f => (
+                    <option key={f.value} value={f.value}>{f.label}</option>
+                  ))}
+                </Select>
+              )}
+            </Field>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="creatureRegister" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-                Registre
-              </label>
-              <select
-                id="creatureRegister"
-                name="creatureRegister"
-                defaultValue=""
-                className="rounded-md border border-border-input bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
-              >
-                <option value="">Laisser l&apos;Atelier décider</option>
-                {CREATURE_REGISTER_OPTIONS.map(r => (
-                  <option key={r.value} value={r.value}>{r.label}</option>
-                ))}
-              </select>
-            </div>
+            <Field label="Registre" id="creatureRegister">
+              {control => (
+                <Select {...control} name="creatureRegister" defaultValue="">
+                  <option value="">Laisser l&apos;Atelier décider</option>
+                  {CREATURE_REGISTER_OPTIONS.map(r => (
+                    <option key={r.value} value={r.value}>{r.label}</option>
+                  ))}
+                </Select>
+              )}
+            </Field>
           </div>
         </details>
 
@@ -231,12 +206,9 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
           </p>
         )}
 
-        <button
-          type="submit"
-          className="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
-        >
+        <Button type="submit">
           Invoquer la carte
-        </button>
+        </Button>
       </form>
     </div>
   );

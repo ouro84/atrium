@@ -18,6 +18,8 @@ import {
   type FieldResult,
   type QuestEditOp,
 } from '@/lib/quest-edit';
+import { Button } from '@/components/ui/Button';
+import { Input, Textarea } from '@/components/ui/Field';
 import type { Quest } from '@/types';
 
 export interface QuestEditorProps {
@@ -34,21 +36,15 @@ function nextTempId(): string {
   return `tmp-${tempSeq}`;
 }
 
-// text-base (16px) sous md : en dessous, Safari iOS zoome au focus du champ.
-const INPUT_CLASS =
-  'min-h-11 w-full rounded-md border border-border-input bg-void px-2 text-base md:text-sm text-ink focus:border-primary focus:outline-none read-only:opacity-60';
-const TEXTAREA_CLASS =
-  'mt-1 w-full rounded-md border border-border-input bg-void p-2 text-base md:text-xs text-ink focus:border-primary focus:outline-none read-only:opacity-60';
-const ICON_BUTTON_CLASS =
-  'flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted transition-colors hover:text-danger disabled:cursor-not-allowed disabled:opacity-40';
+// Champs en ligne : `Input`/`Textarea` tone="inline" (fond `void`, 44 px, 16 px
+// sous md — Safari iOS zoome sinon au focus). Corbeille : `Button` quiet danger carré.
+const ICON_BUTTON_CLASS = 'min-w-11 px-0!';
 // Aucun bouton n'est bloqué pendant qu'une Server Action est en cours : un
 // commit au blur démarre la transition AVANT le clic qui a causé ce blur, et
 // un bouton désactivé sur `isPending` avalerait ce premier clic. Next
 // sérialise les Server Actions et `useOptimistic` compose les mises à jour ;
 // seules les conditions durables, calculées sur l'état optimiste, désactivent
 // (élément temporaire `tmp-`, 1 quête minimum, 15 maximum).
-const LINK_BUTTON_CLASS =
-  'flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-primary transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-40';
 // Coche en lecture seule : mêmes tailles que les coches du mode normal de
 // CardInspector, centrée sur la hauteur (min-h-11) du champ voisin.
 const CHECK_WRAPPER_CLASS = 'flex min-h-11 flex-shrink-0 items-center';
@@ -93,20 +89,21 @@ function TextField(props: {
   return (
     <div className="min-w-0 flex-1">
       {props.multiline ? (
-        <textarea
+        <Textarea
+          tone="inline"
           {...common}
           rows={3}
           onChange={e => props.onChange(e.target.value)}
           onKeyDown={onKeyDown}
-          className={TEXTAREA_CLASS}
+          className="mt-1"
         />
       ) : (
-        <input
+        <Input
+          tone="inline"
           {...common}
           type="text"
           onChange={e => props.onChange(e.target.value)}
           onKeyDown={onKeyDown}
-          className={INPUT_CLASS}
         />
       )}
       {props.error && (
@@ -308,8 +305,9 @@ export function QuestEditor({ quests, onEdit, onDone, autoFocusFirst = false }: 
                   validate={validateQuestTitle}
                   onCommit={title => emit({ type: 'updateQuest', questId: quest.id, title, details: quest.instruction_details })}
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="quiet"
+                  tone="danger"
                   aria-label={`Supprimer la quête « ${quest.title} »`}
                   aria-describedby={atMin ? minHelpId : undefined}
                   disabled={temp || atMin}
@@ -317,7 +315,7 @@ export function QuestEditor({ quests, onEdit, onDone, autoFocusFirst = false }: 
                   className={ICON_BUTTON_CLASS}
                 >
                   <TrashIcon />
-                </button>
+                </Button>
               </div>
 
               <details className="mt-1">
@@ -355,15 +353,16 @@ export function QuestEditor({ quests, onEdit, onDone, autoFocusFirst = false }: 
                           validate={validateStepLabel}
                           onCommit={label => emit({ type: 'updateStep', questId: quest.id, stepId: step.id, label })}
                         />
-                        <button
-                          type="button"
+                        <Button
+                          variant="quiet"
+                          tone="danger"
                           aria-label={`Supprimer la sous-étape « ${step.label} »`}
                           disabled={stepTemp}
                           onClick={() => emit({ type: 'deleteStep', questId: quest.id, stepId: step.id })}
                           className={ICON_BUTTON_CLASS}
                         >
                           <TrashIcon />
-                        </button>
+                        </Button>
                       </li>
                     );
                   })}
@@ -382,16 +381,16 @@ export function QuestEditor({ quests, onEdit, onDone, autoFocusFirst = false }: 
                     }}
                   />
                 ) : (
-                  <button
-                    type="button"
+                  <Button
+                    variant="quiet"
+                    tone="primary"
                     ref={focusTrigger(`step:${quest.id}`)}
                     aria-label={`Ajouter une sous-étape à la quête ${n}`}
                     disabled={temp}
                     onClick={() => setDraftStepFor(quest.id)}
-                    className={LINK_BUTTON_CLASS}
                   >
                     + Sous-étape
-                  </button>
+                  </Button>
                 )}
               </div>
             </li>
@@ -410,16 +409,16 @@ export function QuestEditor({ quests, onEdit, onDone, autoFocusFirst = false }: 
           }}
         />
       ) : (
-        <button
-          type="button"
+        <Button
+          variant="quiet"
+          tone="primary"
           ref={focusTrigger('quest')}
           disabled={atMax}
           aria-describedby={atMax ? maxHelpId : undefined}
           onClick={() => setDraftQuest(true)}
-          className={LINK_BUTTON_CLASS}
         >
           + Ajouter une quête
-        </button>
+        </Button>
       )}
       {atMax && (
         <p id={maxHelpId} className="text-xs text-muted">
@@ -432,13 +431,9 @@ export function QuestEditor({ quests, onEdit, onDone, autoFocusFirst = false }: 
         </p>
       )}
 
-      <button
-        type="button"
-        onClick={onDone}
-        className="flex min-h-11 items-center justify-center self-end rounded-md bg-primary px-4 text-sm font-medium text-on-primary"
-      >
+      <Button onClick={onDone} className="self-end">
         Terminé
-      </button>
+      </Button>
     </div>
   );
 }

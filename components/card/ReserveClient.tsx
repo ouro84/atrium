@@ -9,6 +9,8 @@ import { pickCard, deleteCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { RoomTitle } from '@/components/ui/RoomTitle';
+import { Button, buttonClasses } from '@/components/ui/Button';
+import { CheckboxField, Select } from '@/components/ui/Field';
 import { VALID_RARITIES } from '@/lib/rarity';
 import { deleteCardDescription } from '@/lib/journal';
 import type { Card } from '@/types';
@@ -110,27 +112,23 @@ export function ReserveClient({
           stage={getStage(card.questsCompleted, card.questsTotal)}
         />
         <div className="flex flex-col gap-2">
-          <button
-            type="button"
+          <Button
+            fullWidth
             onClick={() => handleExpose(card.id)}
             disabled={expositionFull}
             aria-label={expositionFull ? "Exposition pleine — impossible d'exposer" : `Exposer ${card.name_base}`}
-            className={
-              expositionFull
-                ? 'flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-md border border-surface-raised bg-surface-raised px-3 text-xs font-semibold text-muted'
-                : 'flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-on-primary transition-opacity hover:opacity-90'
-            }
           >
             {expositionFull ? 'Exposition pleine' : 'Exposer'}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="quiet"
+            tone="danger"
+            fullWidth
             onClick={() => setConfirmingCard(card)}
             aria-label={`Supprimer ${card.name_base}`}
-            className="flex min-h-11 w-full items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:border-danger-dim hover:text-danger"
           >
             Supprimer
-          </button>
+          </Button>
         </div>
       </li>
     );
@@ -142,10 +140,7 @@ export function ReserveClient({
         <RoomTitle className="mb-8" title="Réserve" />
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm text-muted">Ta réserve est vide.</p>
-          <Link
-            href="/atelier"
-            className="flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
-          >
+          <Link href="/atelier" className={buttonClasses()}>
             Invoque une carte
           </Link>
         </div>
@@ -174,42 +169,39 @@ export function ReserveClient({
       <div className="mb-8 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-xs text-muted">
           Trier par
-          <select
+          <Select
             value={sortKey}
             onChange={e => setSortKey(e.target.value as SortKey)}
-            className="rounded-md border border-border-input bg-surface px-2 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
+            className="w-auto!"
           >
             <option value="created_desc">Date (récent d&apos;abord)</option>
             <option value="created_asc">Date (ancien d&apos;abord)</option>
             <option value="rarity">Rareté</option>
             <option value="category">Catégorie</option>
-          </select>
+          </Select>
         </label>
 
         <label className="flex items-center gap-2 text-xs text-muted">
           Filtrer
-          <select
+          <Select
             value={filterCategory}
             onChange={e => setFilterCategory(e.target.value)}
-            className="rounded-md border border-border-input bg-surface px-2 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
+            className="w-auto!"
           >
             <option value={ALL_CATEGORIES}>Toutes les catégories</option>
             {categories.map(cat => (
               <option key={cat} value={cat}>{cat}</option>
             ))}
             <option value={UNCATEGORIZED}>Sans catégorie</option>
-          </select>
+          </Select>
         </label>
 
-        <label className="flex items-center gap-2 text-xs text-muted">
-          <input
-            type="checkbox"
-            checked={groupByCategory}
-            onChange={e => setGroupByCategory(e.target.checked)}
-            className="h-4 w-4 rounded border-border-input accent-primary"
-          />
-          Grouper par catégorie
-        </label>
+        <CheckboxField
+          label="Grouper par catégorie"
+          labelClassName="text-xs text-muted"
+          checked={groupByCategory}
+          onChange={e => setGroupByCategory(e.target.checked)}
+        />
       </div>
 
       {groups ? (

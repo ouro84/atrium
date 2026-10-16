@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { CardBase } from '@/components/card/CardBase';
 import { CardInspector } from '@/components/card/CardInspector';
 import { RoomTitle } from '@/components/ui/RoomTitle';
+import { Select } from '@/components/ui/Field';
 import { getStage } from '@/lib/card-evolution';
 import { VALID_RARITIES } from '@/lib/rarity';
 import type { CardStats } from '@/lib/stats';
@@ -129,31 +130,31 @@ export function PantheonClient({
         <div className="mb-8 flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-xs text-muted">
             Trier par
-            <select
+            <Select
               value={sortKey}
               onChange={e => setSortKey(e.target.value as SortKey)}
-              className="rounded-md border border-border-input bg-surface px-2 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
+              className="w-auto!"
             >
               <option value="archived_desc">Date d&apos;archivage (récent d&apos;abord)</option>
               <option value="archived_asc">Date d&apos;archivage (ancien d&apos;abord)</option>
               <option value="rarity">Rareté</option>
               <option value="category">Catégorie</option>
-            </select>
+            </Select>
           </label>
 
           <label className="flex items-center gap-2 text-xs text-muted">
             Filtrer
-            <select
+            <Select
               value={filterCategory}
               onChange={e => setFilterCategory(e.target.value)}
-              className="rounded-md border border-border-input bg-surface px-2 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
+              className="w-auto!"
             >
               <option value={ALL_CATEGORIES}>Toutes les catégories</option>
               {categories.map(cat => (
                 <option key={cat} value={cat}>{cat}</option>
               ))}
               <option value={UNCATEGORIZED}>Sans catégorie</option>
-            </select>
+            </Select>
           </label>
         </div>
 

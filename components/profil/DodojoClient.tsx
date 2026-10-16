@@ -7,6 +7,7 @@ import { useState, useTransition } from 'react';
 import { connectDodojo, disconnectDodojo, syncDodojoNow } from '@/lib/dodojo-actions';
 import { DODOJO_MESSAGES, type DodojoStatus } from '@/lib/dodojo/shared';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Button } from '@/components/ui/Button';
 
 interface DodojoClientProps {
   status: DodojoStatus;
@@ -16,11 +17,6 @@ interface DodojoClientProps {
   /** Injecté par les tests ; navigation complète vers Dodojo par défaut. */
   navigate?: (url: string) => void;
 }
-
-const PRIMARY_BUTTON =
-  'min-h-11 w-fit rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50';
-const SECONDARY_BUTTON =
-  'min-h-11 w-fit rounded-md border border-surface-raised bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-50';
 
 export function DodojoClient({
   status,
@@ -85,21 +81,21 @@ export function DodojoClient({
       {status === 'connected' && (
         <>
           <p className="text-sm text-ink">Connecté à Dodojo.</p>
-          <button type="button" onClick={syncNow} disabled={isPending} className={PRIMARY_BUTTON}>
+          <Button onClick={syncNow} disabled={isPending} className="w-fit">
             {DODOJO_MESSAGES.syncNow}
-          </button>
-          <button type="button" onClick={() => setConfirming(true)} disabled={isPending} className={SECONDARY_BUTTON}>
+          </Button>
+          <Button variant="secondary" onClick={() => setConfirming(true)} disabled={isPending} className="w-fit">
             Déconnecter
-          </button>
+          </Button>
         </>
       )}
 
       {status === 'reconnect' && (
         <>
           <p className="text-sm text-ink">{DODOJO_MESSAGES.reconnectNeeded}</p>
-          <button type="button" onClick={connect} disabled={isPending} className={PRIMARY_BUTTON}>
+          <Button onClick={connect} disabled={isPending} className="w-fit">
             Reconnecter
-          </button>
+          </Button>
           {loginHint}
         </>
       )}
@@ -107,9 +103,9 @@ export function DodojoClient({
       {status === 'absent' && (
         <>
           <p className="text-sm text-muted">Envoie tes quêtes dans Dodojo et rapatrie leurs coches.</p>
-          <button type="button" onClick={connect} disabled={isPending} className={PRIMARY_BUTTON}>
+          <Button onClick={connect} disabled={isPending} className="w-fit">
             Connecter Dodojo
-          </button>
+          </Button>
           {loginHint}
         </>
       )}

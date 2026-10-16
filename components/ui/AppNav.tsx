@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getInitials, getAvatarColor } from '@/lib/profile';
 import { Logo } from './Logo';
+import { buttonClasses } from './Button';
 import { TabBar } from './TabBar';
 import { ROOM_ITEMS, isActive } from './nav-items';
 
@@ -64,10 +65,7 @@ export function AppNav({ email, firstName, lastName }: AppNavProps) {
             <Link
               href="/atelier"
               aria-current={onAtelier ? 'page' : undefined}
-              className={[
-                'inline-flex min-h-11 items-center rounded-md bg-primary px-3 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90',
-                onAtelier ? ACTIVE_RING : '',
-              ].join(' ')}
+              className={buttonClasses({ variant: 'primary', className: onAtelier ? ACTIVE_RING : undefined })}
             >
               Atelier
             </Link>

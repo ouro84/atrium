@@ -4,6 +4,8 @@
 import { useState, useTransition, type FormEvent } from 'react';
 import { getInitials, getAvatarColor } from '@/lib/profile';
 import { updateProfile, updatePassword } from '@/lib/profile-actions';
+import { Button } from '@/components/ui/Button';
+import { Field, Input } from '@/components/ui/Field';
 
 type IdentiteClientProps = {
   email: string;
@@ -88,86 +90,44 @@ export function IdentiteClient({
 
       <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4">
         <div className="flex flex-wrap gap-3">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="firstName" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-              Prénom
-            </label>
-            <input
-              id="firstName"
-              name="firstName"
-              defaultValue={firstName}
-              disabled={isPending}
-              className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="lastName" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-              Nom
-            </label>
-            <input
-              id="lastName"
-              name="lastName"
-              defaultValue={lastName}
-              disabled={isPending}
-              className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
-            />
-          </div>
+          <Field label="Prénom" id="firstName">
+            {control => <Input {...control} name="firstName" defaultValue={firstName} disabled={isPending} />}
+          </Field>
+          <Field label="Nom" id="lastName">
+            {control => <Input {...control} name="lastName" defaultValue={lastName} disabled={isPending} />}
+          </Field>
         </div>
         {profileError && (
           <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
             {profileError}
           </p>
         )}
-        <button
-          type="submit"
-          disabled={isPending}
-          className="w-fit rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <Button type="submit" disabled={isPending} className="w-fit">
           Enregistrer
-        </button>
+        </Button>
       </form>
 
       <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4">
         <div className="flex flex-wrap gap-3">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="password" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-              Nouveau mot de passe
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              disabled={isPending}
-              className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="confirmation" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-              Confirmer le mot de passe
-            </label>
-            <input
-              id="confirmation"
-              name="confirmation"
-              type="password"
-              autoComplete="new-password"
-              disabled={isPending}
-              className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
-            />
-          </div>
+          <Field label="Nouveau mot de passe" id="password">
+            {control => (
+              <Input {...control} name="password" type="password" autoComplete="new-password" disabled={isPending} />
+            )}
+          </Field>
+          <Field label="Confirmer le mot de passe" id="confirmation">
+            {control => (
+              <Input {...control} name="confirmation" type="password" autoComplete="new-password" disabled={isPending} />
+            )}
+          </Field>
         </div>
         {passwordError && (
           <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
             {passwordError}
           </p>
         )}
-        <button
-          type="submit"
-          disabled={isPending}
-          className="w-fit rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <Button type="submit" disabled={isPending} className="w-fit">
           Changer le mot de passe
-        </button>
+        </Button>
       </form>
     </div>
   );

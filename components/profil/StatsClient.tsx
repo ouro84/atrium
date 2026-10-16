@@ -18,7 +18,7 @@ export function StatsClient({ stats }: { stats: CardStats }) {
           type="button"
           aria-selected={tab === 'chiffres'}
           onClick={() => setTab('chiffres')}
-          className="px-3 py-2 text-xs font-medium uppercase tracking-wider text-muted aria-selected:text-ink aria-selected:border-b-2 aria-selected:border-primary"
+          className="min-h-11 px-3 py-2 text-xs font-medium uppercase tracking-wider text-muted aria-selected:text-ink aria-selected:border-b-2 aria-selected:border-primary"
         >
           Chiffres
         </button>
@@ -27,7 +27,7 @@ export function StatsClient({ stats }: { stats: CardStats }) {
           type="button"
           aria-selected={tab === 'graphique'}
           onClick={() => setTab('graphique')}
-          className="px-3 py-2 text-xs font-medium uppercase tracking-wider text-muted aria-selected:text-ink aria-selected:border-b-2 aria-selected:border-primary"
+          className="min-h-11 px-3 py-2 text-xs font-medium uppercase tracking-wider text-muted aria-selected:text-ink aria-selected:border-b-2 aria-selected:border-primary"
         >
           Graphique
         </button>
