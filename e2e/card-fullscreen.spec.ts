@@ -25,15 +25,15 @@ test('clic sur la carte du tiroir ouvre le plein écran, "Retour" le ferme', asy
   await page.goto('/exposition');
   await page.getByText('Carte Fullscreen').click();
 
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: /Vue plein écran/ })).toHaveCount(0);
   await page.getByRole('button', { name: /^Agrandir/ }).click();
 
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: /Vue plein écran/ });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('article')).toContainText('Carte Fullscreen');
 
   await page.getByRole('button', { name: 'Fermer la vue plein écran' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: /Vue plein écran/ })).toHaveCount(0);
 
   // Le tiroir reste ouvert derrière (superposition, pas remplacement).
   await expect(page.getByRole('dialog', { name: /Inspecteur/ })).toBeVisible();
@@ -48,7 +48,7 @@ test('le flip du tiroir et celui du plein écran sont indépendants', async ({ p
   await page.getByRole('button', { name: 'Retourner la carte' }).click();
 
   await page.getByRole('button', { name: /^Agrandir/ }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: /Vue plein écran/ });
   await expect(dialog).toBeVisible();
 
   // Le plein écran s'ouvre toujours sur le recto, indépendamment de l'état du tiroir.

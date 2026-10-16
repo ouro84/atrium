@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, act } from '@testing-library/react';
+import { render, screen, cleanup, act, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import {
   RevealOverlay,
@@ -23,6 +23,10 @@ vi.mock('@/components/card/useCardImagePoll', () => ({
 }));
 
 afterEach(() => cleanup());
+
+// L'overlay est un Dialog rendu dans un portal sur `body` (#187) : on cible son
+// panneau (le voile du Dialog est lui aussi aria-hidden, hors du panneau).
+const overlayEl = () => screen.getByRole('dialog', { name: 'Révélation de ta carte' });
 
 function pending<T>() {
   let resolve!: (v: T) => void;
@@ -99,15 +103,15 @@ describe('RevealOverlay — paliers skeleton/aura/bandeau', () => {
 
   it('skeleton absent avant SKELETON_AT_MS, présent après (aria-hidden, décoratif)', async () => {
     const { promise } = pending<{ cardId: string; status: 'HAND' }>();
-    const { container } = render(
+    render(
       <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
     );
-    expect(container.querySelector('[aria-hidden="true"]')).not.toBeInTheDocument();
+    expect(overlayEl().querySelector('[aria-hidden="true"]')).not.toBeInTheDocument();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SKELETON_AT_MS);
     });
-    expect(container.querySelector('[aria-hidden="true"]')).toBeInTheDocument();
+    expect(overlayEl().querySelector('[aria-hidden="true"]')).toBeInTheDocument();
   });
 
   it("le bandeau attend la rareté si le fetch n'a pas encore résolu, même après BANNER_AT_MS", async () => {
@@ -136,7 +140,7 @@ describe('RevealOverlay — paliers skeleton/aura/bandeau', () => {
 
   it('le glow derrière le skeleton apparaît dès showSkeleton, sans attendre de palier séparé', async () => {
     const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
-    const { container } = render(
+    render(
       <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
     );
 
@@ -147,7 +151,7 @@ describe('RevealOverlay — paliers skeleton/aura/bandeau', () => {
       await vi.advanceTimersByTimeAsync(SKELETON_AT_MS);
     });
 
-    expect(container.querySelector('[class*="cardSlotAura"]')).toBeInTheDocument();
+    expect(overlayEl().querySelector('[class*="cardSlotAura"]')).toBeInTheDocument();
   });
 
   it('le bandeau de rareté reste affiché après le flip (pas juste pendant le zoom)', async () => {
@@ -239,7 +243,7 @@ describe('RevealOverlay — flip et reveal final', () => {
 
   it('le flip 3D (skeleton → carte) : même conteneur skeleton/carte, classe "retournée" posée au reveal, aria-hidden retiré (issue #125, feedback utilisateur)', async () => {
     const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
-    const { container } = render(
+    render(
       <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
     );
 
@@ -250,7 +254,7 @@ describe('RevealOverlay — flip et reveal final', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SKELETON_AT_MS);
     });
-    const cardSlot = container.querySelector('[aria-hidden="true"]');
+    const cardSlot = overlayEl().querySelector('[aria-hidden="true"]');
     expect(cardSlot).toBeInTheDocument(); // skeleton décoratif avant reveal
 
     await act(async () => {
@@ -265,12 +269,12 @@ describe('RevealOverlay — flip et reveal final', () => {
     // lui, reste aria-hidden en permanence (seconde face du flip, jamais
     // retirée du DOM, juste masquée visuellement par backface-visibility).
     // toBeVisible() tient compte des aria-hidden posés sur les ancêtres.
-    const article = container.querySelector('article');
+    const article = overlayEl().querySelector('article');
     expect(article).toBeVisible();
 
     // Le conteneur de flip a basculé vers sa classe "retournée" (module CSS
     // → suffixe de hash, on matche le préfixe plutôt que l'égalité stricte).
-    const flipCard = container.querySelector('[class*="flipCard"]');
+    const flipCard = overlayEl().querySelector('[class*="flipCard"]');
     expect(flipCard?.className).toMatch(/flipCardRevealed/);
   });
 
@@ -311,7 +315,7 @@ describe('RevealOverlay — couleur néon (aura + bandeau) déduite du jeton de 
   // recopiée en dur — la carte et l'overlay partagent ainsi la même source.
   it("l'aura du skeleton dérive du jeton de type (éclairci), jamais du jeton brut ni d'une valeur en dur", async () => {
     const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
-    const { container } = render(
+    render(
       <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
     );
 
@@ -322,7 +326,7 @@ describe('RevealOverlay — couleur néon (aura + bandeau) déduite du jeton de 
       await vi.advanceTimersByTimeAsync(SKELETON_AT_MS);
     });
 
-    const aura = container.querySelector('[class*="cardSlotAura"]') as HTMLElement;
+    const aura = overlayEl().querySelector('[class*="cardSlotAura"]') as HTMLElement;
     const value = aura.style.getPropertyValue('--card-type-color');
     expect(value).toBe(neonTypeColor('FIRE'));
     expect(value).toContain(TYPE_COLOR_VAR.FIRE);
@@ -332,7 +336,7 @@ describe('RevealOverlay — couleur néon (aura + bandeau) déduite du jeton de 
 
   it('le bandeau de rareté porte lui aussi la couleur néon du type (glow statique, feedback demandé)', async () => {
     const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
-    const { container } = render(
+    render(
       <RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />
     );
 
@@ -343,10 +347,90 @@ describe('RevealOverlay — couleur néon (aura + bandeau) déduite du jeton de 
       await vi.advanceTimersByTimeAsync(BANNER_AT_MS);
     });
 
-    const banner = container.querySelector('[class*="rarityBanner"]') as HTMLElement;
+    const banner = overlayEl().querySelector('[class*="rarityBanner"]') as HTMLElement;
     const value = banner.style.getPropertyValue('--card-type-color');
     expect(value).toBe(neonTypeColor('FIRE'));
     expect(value).toContain(TYPE_COLOR_VAR.FIRE);
     expect(value).not.toMatch(/oklch\(/);
+  });
+});
+
+describe('RevealOverlay — dialogue modal accessible (#187)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    pollState.ready = false;
+    pollState.card = null;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('expose un dialogue nommé « Révélation de ta carte », aria-modal', () => {
+    const { promise } = pending<{ cardId: string; status: 'HAND' }>();
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
+    expect(screen.getByRole('dialog', { name: 'Révélation de ta carte' })).toHaveAttribute('aria-modal', 'true');
+  });
+
+  it('focus initial sur « Passer » dès qu’il apparaît', async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByRole('button', { name: 'Passer' })).toHaveFocus();
+  });
+
+  it('Échap pendant la séquence → même effet que « Passer »', async () => {
+    const onSkip = vi.fn();
+    const onComplete = vi.fn();
+    const { promise, resolve } = pending<{ cardId: string; status: 'DECK' }>();
+    render(<RevealOverlay request={promise} onComplete={onComplete} onError={vi.fn()} onSkip={onSkip} />);
+    resolve({ cardId: 'card-1', status: 'DECK' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    act(() => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    });
+    expect(onSkip).toHaveBeenCalledWith('DECK');
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it('à la fin, le focus passe sur « Continuer » et Échap → même effet que « Continuer »', async () => {
+    const onSkip = vi.fn();
+    const onComplete = vi.fn();
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    render(<RevealOverlay request={promise} onComplete={onComplete} onError={vi.fn()} onSkip={onSkip} />);
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('SR');
+    pollState.ready = true;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BANNER_AT_MS);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FLIP_MS);
+    });
+    expect(screen.getByRole('button', { name: 'Continuer' })).toHaveFocus();
+    act(() => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    });
+    expect(onComplete).toHaveBeenCalledWith('HAND');
+    expect(onSkip).not.toHaveBeenCalled();
+  });
+
+  it('un clic hors du panneau (voile) ne fait rien', async () => {
+    const onSkip = vi.fn();
+    const onComplete = vi.fn();
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    render(<RevealOverlay request={promise} onComplete={onComplete} onError={vi.fn()} onSkip={onSkip} />);
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const backdrop = document.body.querySelector('[data-dialog-backdrop]') as HTMLElement;
+    act(() => {
+      fireEvent.click(backdrop);
+    });
+    expect(onSkip).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
   });
 });

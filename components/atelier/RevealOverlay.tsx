@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CardBase, TYPE_COLOR_VAR } from '@/components/card/CardBase';
+import { Dialog } from '@/components/ui/Dialog';
 import cardStyles from '@/components/card/CardBase.module.css';
 import { getStage } from '@/lib/card-evolution';
 import { createRevealCycle } from './reveal-messages';
@@ -72,6 +73,8 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
   const [bannerTimerDone, setBannerTimerDone] = useState(false);
   const [generateResult, setGenerateResult] = useState<{ cardId: string; status: 'HAND' | 'DECK' } | null>(null);
   const stepEndAtRef = useRef(0);
+  const skipButtonRef = useRef<HTMLButtonElement>(null);
+  const continueButtonRef = useRef<HTMLButtonElement>(null);
 
   const poll = useCardImagePoll(generateResult?.cardId ?? null);
   const revealed = phase === 'reveal';
@@ -150,6 +153,20 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
     onSkip(generateResult.status);
   }
 
+  function handleContinue() {
+    if (!generateResult) return;
+    onComplete(generateResult.status);
+  }
+
+  // Focus (#187) : « Passer » dès qu'il apparaît (cardId connu), puis « Continuer »
+  // quand le reveal est atteint — le bouton précédent est démonté à ce moment.
+  const hasResult = generateResult !== null;
+  useEffect(() => {
+    if (!hasResult) return;
+    if (revealed) continueButtonRef.current?.focus();
+    else skipButtonRef.current?.focus();
+  }, [hasResult, revealed]);
+
   const auraStyle = poll.card
     ? ({ '--card-type-color': neonTypeColor(poll.card.type) } as CSSProperties)
     : undefined;
@@ -166,7 +183,18 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
   } as CSSProperties;
 
   return (
-    <div className={styles.overlay}>
+    // Dialogue modal (#187) : Échap = « Passer » pendant la séquence, « Continuer »
+    // à la fin ; pas de fermeture par clic sur le voile (le panneau le couvre).
+    <Dialog
+      open
+      layer="modal"
+      label="Révélation de ta carte"
+      closeOnBackdrop={false}
+      backdropClassName="bg-transparent"
+      panelClassName={styles.overlay}
+      initialFocusRef={skipButtonRef}
+      onClose={phase === 'sequence' ? handleSkip : handleContinue}
+    >
       {showSkeleton && (
         <div
           // aria-hidden tant que non révélée (skeleton = décoratif) ; retiré au
@@ -230,19 +258,20 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
       )}
 
       {phase === 'sequence' && generateResult && (
-        <button type="button" className={styles.skipButton} onClick={handleSkip}>
+        <button ref={skipButtonRef} type="button" className={styles.skipButton} onClick={handleSkip}>
           Passer
         </button>
       )}
       {revealed && generateResult && (
         <button
+          ref={continueButtonRef}
           type="button"
           className={styles.skipButton}
-          onClick={() => onComplete(generateResult.status)}
+          onClick={handleContinue}
         >
           Continuer
         </button>
       )}
-    </div>
+    </Dialog>
   );
 }

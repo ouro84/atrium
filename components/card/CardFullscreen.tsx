@@ -10,6 +10,7 @@
 // continue (pas juste un booléen 0/180) pour que le sens du swipe se ressente
 // dans le sens de la rotation plutôt que de toujours retomber sur le même 180°.
 import { useRef, useState } from 'react';
+import { Dialog } from '@/components/ui/Dialog';
 import { CardBase } from '@/components/card/CardBase';
 import { HoloTilt } from '@/components/card/HoloTilt';
 import { getShineTier, isStageReachable, isStageUnlocked } from '@/lib/card-evolution';
@@ -29,6 +30,7 @@ interface CardFullscreenProps {
 export function CardFullscreen({ card, questsCompleted, questsTotal, stage, onClose }: CardFullscreenProps) {
   const [rotation, setRotation] = useState(0);
   const touchStartX = useRef<number | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   // SSR (Reverse Holo) a aussi droit au tilt réel en plein écran, en plus des
   // paliers holo (UR/LR) déjà couverts par getShineTier — SR reste statique.
   const hasHolo = getShineTier(card.rarity) !== 'none' || card.rarity === 'SSR';
@@ -57,79 +59,83 @@ export function CardFullscreen({ card, questsCompleted, questsTotal, stage, onCl
     flip(dx < 0 ? -1 : 1);
   }
 
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'Escape') onClose();
-  }
-
+  // Dialogue modal (#187) : focus initial sur « Retour », Échap, piège de Tab,
+  // couche --z-viewer (au-dessus de l'inspecteur). Le voile scrim/flou est celui
+  // du panneau (.backdrop) ; le clic dans le vide ferme via .dismissArea.
   return (
-    <div
-      className={styles.backdrop}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Vue plein écran : ${card.name_base}`}
-      onClick={onClose}
-      onKeyDown={handleKeyDown}
+    <Dialog
+      open
+      layer="viewer"
+      label={`Vue plein écran : ${card.name_base}`}
+      onClose={onClose}
+      initialFocusRef={closeButtonRef}
+      closeOnBackdrop={false}
+      backdropClassName="bg-transparent"
+      panelClassName={styles.backdrop}
     >
-      <button
-        type="button"
-        onClick={e => { e.stopPropagation(); onClose(); }}
-        className={styles.closeButton}
-        aria-label="Fermer la vue plein écran"
-      >
-        &#8592; Retour
-      </button>
-
-      <div
-        className={styles.flipScene}
-        onClick={e => e.stopPropagation()}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
-        <div
-          className={styles.flipCard}
-          style={{ transform: `rotateY(${rotation}deg)` }}
+      <div className={styles.dismissArea} onClick={onClose}>
+        <button
+          ref={closeButtonRef}
+          type="button"
+          onClick={e => { e.stopPropagation(); onClose(); }}
+          className={styles.closeButton}
+          aria-label="Fermer la vue plein écran"
         >
-          <div className={styles.face}>
-            {hasHolo ? (
-              <HoloTilt>
+          &#8592; Retour
+        </button>
+
+        <div
+          className={styles.flipScene}
+          onClick={e => e.stopPropagation()}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
+          <div
+            className={styles.flipCard}
+            style={{ transform: `rotateY(${rotation}deg)` }}
+          >
+            <div className={styles.face}>
+              {hasHolo ? (
+                <HoloTilt>
+                  <CardBase card={card} questsCompleted={questsCompleted} questsTotal={questsTotal} stage={stage} richEffects />
+                </HoloTilt>
+              ) : (
                 <CardBase card={card} questsCompleted={questsCompleted} questsTotal={questsTotal} stage={stage} richEffects />
-              </HoloTilt>
-            ) : (
-              <CardBase card={card} questsCompleted={questsCompleted} questsTotal={questsTotal} stage={stage} richEffects />
-            )}
-          </div>
-          <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
-            <p className={styles.backLore}>{card.lore_base}</p>
-            {isStageReachable('nv1', questsTotal) && (
-              <p className={[styles.backLore, !isStageUnlocked('nv1', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
-                {isStageUnlocked('nv1', questsCompleted) ? (card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 1.'}
-              </p>
-            )}
-            {isStageReachable('nv2', questsTotal) && (
-              <p className={[styles.backLore, !isStageUnlocked('nv2', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
-                {isStageUnlocked('nv2', questsCompleted) ? (card.lore_nv2 ?? card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 2.'}
-              </p>
-            )}
+              )}
+            </div>
+            <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
+              <p className={styles.backLore}>{card.lore_base}</p>
+              {isStageReachable('nv1', questsTotal) && (
+                <p className={[styles.backLore, !isStageUnlocked('nv1', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
+                  {isStageUnlocked('nv1', questsCompleted) ? (card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 1.'}
+                </p>
+              )}
+              {isStageReachable('nv2', questsTotal) && (
+                <p className={[styles.backLore, !isStageUnlocked('nv2', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
+                  {isStageUnlocked('nv2', questsCompleted) ? (card.lore_nv2 ?? card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 2.'}
+                </p>
+              )}
+            </div>
           </div>
         </div>
-      </div>
 
-      <button
-        type="button"
-        onClick={e => { e.stopPropagation(); flip(1); }}
-        className={styles.controls}
-        aria-pressed={flipped}
-        aria-label="Retourner la carte"
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M21 3v5h-5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        Retourner
-      </button>
-      <p className={styles.hint} onClick={e => e.stopPropagation()}>
-        Glisse à gauche ou à droite pour retourner la carte
-      </p>
-    </div>
+        <button
+          type="button"
+          onClick={e => { e.stopPropagation(); flip(1); }}
+          className={styles.controls}
+          aria-pressed={flipped}
+          aria-label="Retourner la carte"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M21 3v5h-5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Retourner
+        </button>
+        <p className={styles.hint} onClick={e => e.stopPropagation()}>
+          Glisse à gauche ou à droite pour retourner la carte
+        </p>
+      </div>
+    </Dialog>
   );
 }

@@ -3,9 +3,15 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50; /* au-dessus du tiroir (aside, z-40) */
+  /* La couche (z-index) vient du Dialog : layer="viewer", au-dessus de l'inspecteur. */
   background: color-mix(in oklch, var(--color-scrim) 55%, transparent);
   backdrop-filter: blur(6px);
+  display: flex;
+}
+
+/* Zone qui remplit le panneau : centre le contenu, un clic dans le vide ferme. */
+.dismissArea {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
