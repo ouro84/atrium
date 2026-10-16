@@ -18,29 +18,29 @@ colors:
   type-lightning: "oklch(0.44 0.19 330)"
 typography:
   display:
-    fontFamily: "Chakra Petch, system-ui, sans-serif"
+    fontFamily: "Cinzel, Trajan Pro, Georgia, serif"
     fontSize: "clamp(1.5rem, 4vw, 3rem)"
     fontWeight: 700
     lineHeight: 1.05
-    letterSpacing: "-0.02em"
+    letterSpacing: "0.06em"
   headline:
-    fontFamily: "Chakra Petch, system-ui, sans-serif"
+    fontFamily: "Cinzel, Trajan Pro, Georgia, serif"
     fontSize: "clamp(1.125rem, 2.5vw, 1.75rem)"
     fontWeight: 600
-    lineHeight: 1.15
-    letterSpacing: "-0.01em"
+    lineHeight: 1.2
+    letterSpacing: "0.06em"
   body:
-    fontFamily: "Onest, system-ui, sans-serif"
-    fontSize: "clamp(0.875rem, 1.5vw, 1rem)"
+    fontFamily: "Alegreya Sans, Gill Sans, system-ui, sans-serif"
+    fontSize: "1.0625rem"
     fontWeight: 400
-    lineHeight: 1.65
+    lineHeight: 1.6
     letterSpacing: "0"
   label:
-    fontFamily: "Chakra Petch, system-ui, sans-serif"
+    fontFamily: "Cinzel, Trajan Pro, Georgia, serif"
     fontSize: "0.6875rem"
     fontWeight: 500
     lineHeight: 1.2
-    letterSpacing: "0.06em"
+    letterSpacing: "0.08em"
   mono:
     fontFamily: "var(--font-geist-mono), ui-monospace, monospace"
     fontSize: "0.875rem"
@@ -97,7 +97,7 @@ The references remain Pokémon TCG Pocket (card-art as the product) and Criterio
 - Cards as the chromatic event: every glow, tint, and border-color belongs to the card's type, never to the chrome
 - Every surface, including the card's verso, follows the active theme's tokens — no surface is hardcoded dark (fixed in [issue #55](https://github.com/ouro84/atrium/issues/55); a prior draft of this file briefly miscategorized the bug as a deliberate exception)
 - Full type color system carried over unchanged in role, re-tuned darker for contrast on a light ground
-- Chakra Petch for display and labels: arcane, condensed, legible at small sizes
+- Cinzel (lapidary capitals) for titles, card names and short labels; Alegreya Sans for prose
 - A full dark counterpart is now specified (same hues, inverted lightness ramp) as the target for a future theme toggle — not yet wired into any component
 
 ## 2. Colors: The Sunlit Reliquary Palette
@@ -118,7 +118,7 @@ The palette has three layers: the ground (structural), the reliquary system (UI)
 
 ### Neutral
 
-- **Deep Slate Ink** (`oklch(0.15 0.012 278)`, token `ink`): All body text, card names, HP and damage numbers. Contrast against `void` ≈ 14.7:1 — comfortably above the 4.5:1 floor.
+- **Deep Slate Ink** (`oklch(0.15 0.012 278)`, token `ink`): All body text, card names, PV and damage numbers. Contrast against `void` ≈ 14.7:1 — comfortably above the 4.5:1 floor.
 - **Dusty Violet Gray** (`oklch(0.48 0.010 278)`, token `muted`): Metadata, lore text, secondary labels, attack names. Contrast against `void` ≈ 4.6:1 — passes AA for normal text but with little headroom; don't drop it further without rechecking.
 - **Danger Red** (`oklch(0.577 0.245 27.325)`, token `danger`): Error text (`role="alert"` messages) and destructive-action hover states (delete/supprimer buttons). Bit-identical to Tailwind's `red-600` — already AA on `surface` — tokenized rather than re-tuned, since the existing value already worked. Paired with **Danger Red Dim** (`oklch(0.808 0.114 19.571)`, token `danger-dim`, ≡ `red-300`) for the hover border on delete affordances. Distinct hue (27°) from `type-fire` (22°) so a danger state never reads as a FIRE-type card.
 ### Tertiary (Type Spectrum)
@@ -163,25 +163,25 @@ Each card type still owns one color, unchanged in role from the original spec: i
 
 ## 3. Typography
 
-**Display Font:** Chakra Petch (Google Fonts)
-**Body Font:** Onest (Google Fonts)
+**Display Font:** Cinzel (Google Fonts, self-hosted via next/font)
+**Body Font:** Alegreya Sans (Google Fonts, self-hosted via next/font)
 **Mono/Stats Font:** Geist Mono
 
-**Character:** Chakra Petch is arcane-geometric — the name text on a foil card from a game that takes itself seriously. Onest is humanist and warm, keeping lore and quest text readable in dark-ink-on-light-paper at small sizes without feeling clinical. The pairing is contrast-axis: geometric-condensed display vs. humanist-open body. Unchanged by the theme pivot — this pairing worked in the original dark concept and holds on light.
+**Character:** Cinzel is lapidary — Roman inscription capitals, the engraved plaque of a museum rather than the foil of a game. Its lowercase letters render as small capitals, which is intended for titles and card names and must never be used for running text. Alegreya Sans is humanist and calligraphic, warm without being clinical, keeping lore and quest text readable at small sizes. The pairing is contrast-axis: stone-cut capitals vs. hand-drawn humanist body. Alegreya Sans has a smaller x-height than the former body face, hence the base size of 1.0625rem.
 
 ### Hierarchy
 
-- **Display** (700, `clamp(1.5rem, 4vw, 3rem)`, lh 1.05, ls -0.02em): Card names at large size in CardInspector, screen titles.
-- **Headline** (600, `clamp(1.125rem, 2.5vw, 1.75rem)`, lh 1.15, ls -0.01em): Section headers, card name on CardBase.
-- **Body** (400, `clamp(0.875rem, 1.5vw, 1rem)`, lh 1.65): Quest instructions, lore text, all prose. Max 65ch (enforced globally via `app/globals.css:79` `p, li { max-width: 65ch }`).
-- **Label** (500, 0.6875rem, lh 1.2, ls 0.06em, uppercase): Type badge, rarity badge, HP label, stage badge, nav wordmark, form labels.
-- **Mono** (400, 0.875rem, lh 1.4): HP values, attack damage numbers. Geist Mono, numbers only.
+- **Display** (Cinzel 700, `clamp(1.5rem, 4vw, 3rem)`, lh 1.05, ls 0.06em): Card names at large size in CardInspector, screen titles.
+- **Headline** (Cinzel 600, `clamp(1.125rem, 2.5vw, 1.75rem)`, lh 1.2, ls 0.06em): Section headers, card name on CardBase. Base `h1…h6` rule: weight 600, lh 1.2, ls 0.06em.
+- **Body** (Alegreya Sans 400/500/700 + italic 400, `1.0625rem`, lh 1.6): Quest instructions, lore text, all prose. Max 65ch (enforced globally via `app/globals.css` `p, li { max-width: 65ch }`).
+- **Label** (Cinzel 500, 0.6875rem, lh 1.2, ls 0.08em, uppercase): Type badge, rarity badge, PV label, stage badge, nav wordmark, form labels (`tracking-wider` on `text-xs` form labels).
+- **Mono** (Geist Mono 400, 0.875rem, lh 1.4): PV values, attack damage numbers. Numbers only.
 
 ### Named Rules
 
-**The Chakra Ceiling Rule.** Chakra Petch is used only for display, headlines, and short labels. Never for quest instructions, lore paragraphs, or any body text longer than three words.
+**The Cinzel Ceiling Rule.** Cinzel is used only for display, headlines, card names and short labels. Never in a paragraph: quest instructions, lore and any body text longer than three words use Alegreya Sans. (Replaces the former "Chakra Ceiling Rule"; Chakra Petch and Onest are removed everywhere.)
 
-**The Number Rule.** HP and attack damage use Geist Mono exclusively — the "foil stat block" look.
+**The Number Rule.** PV (displayed name of the `hp` column) and attack damage use Geist Mono exclusively — the "stat block" look.
 
 ## 4. Elevation
 
@@ -260,15 +260,15 @@ The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is ac
 - **Style:** `rounded-md`, `border border-surface-raised`, `bg-surface`, `text-ink`, `px-3 py-2`.
 - **Focus:** `border-primary`, `outline: none` — a border-color shift, not a ring or glow.
 - **Disabled:** `opacity-50`.
-- **Label:** Chakra Petch, `text-xs uppercase tracking-widest text-muted`, always paired above the field.
+- **Label:** Cinzel, `text-xs uppercase tracking-wider text-muted`, always paired above the field.
 - **Error state:** `text-danger`, with `hover:border-danger-dim hover:text-danger` on destructive-action buttons (see Colors §2). Previously raw, ungoverned `text-red-600`/`hover:border-red-300` spread across 7 files (login, reset-password, AtelierForm, ReferentielsClient, Réserve, Panthéon, Référentiels) — now a token, fixed as part of a polish pass.
 
 ### Navigation
 - **Style:** Sticky header, `border-b border-surface-raised`, `bg-void/90` with `backdrop-blur-sm`. Horizontal link row on desktop (`md:flex`); a hamburger-triggered drawer below `md` (see `CLAUDE.md` — assert `aria-expanded`, never CSS visibility).
 - **Active state:** `bg-surface text-ink`. **Inactive:** `text-muted`, hover `text-ink`. No color-coded "active violet" — active state is a surface lift, not a hue change, keeping `primary` reserved for true CTAs.
-- **Wordmark:** Chakra Petch, `text-primary`, uppercase, `tracking-widest`.
+- **Wordmark:** Cinzel, `text-primary`, uppercase, `tracking-widest`.
 - **Logo / app icons:** the impossible-triangle logo is drawn in `currentColor` (`components/ui/Logo.tsx`), so it follows the surrounding text color (`text-primary` where it is standalone). Generated assets (brand SVGs, favicon, PWA icons) are imperial-purple `#7d1453` on a solid stone `#eee5d8` ground — never transparent — and the PWA manifest `theme_color`/`background_color` is that same stone. See `CLAUDE.md` ("Logo = `currentColor` généré…") for the regeneration workflow.
-- **CTA:** the "+ Créer" link uses `button-primary`, the only saturated-violet surface in the nav.
+- **CTA:** the "Atelier" link uses `button-primary`, the only saturated-violet surface in the nav.
 
 ## 6. Do's and Don'ts
 
@@ -276,7 +276,7 @@ The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is ac
 - **Do** use `void` (`oklch(0.965 0.006 278)`) as the one and only app background. No per-screen backgrounds.
 - **Do** let card type color own the card's chromatic identity — border, badge, art-zone tint, hover glow.
 - **Do** reserve `gold` for rarity signals only: UR/LR border and Holo/Holo Suprême dressing (`getShineTier`), never tied to stage or completion.
-- **Do** use Chakra Petch for card names, screen titles, and short labels; Onest for all prose.
+- **Do** use Cinzel for card names, screen titles, and short labels; Alegreya Sans for all prose.
 - **Do** render the CardInspector verso with the active theme's `surface`/`ink` tokens, same as every other surface — fixed in [issue #55](https://github.com/ouro84/atrium/issues/55).
 - **Do** ensure touch targets ≥ 44px — 80% of usage is mobile, one-handed (per `PRODUCT.md`).
 - **Do** respect `prefers-reduced-motion` on every animation — crossfade or instant alternative, already implemented for the Holo/Holo Suprême foil sweep (frozen mid-sweep, not a flat wash), card hover, and skeleton pulse.
@@ -288,7 +288,7 @@ The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is ac
 - **Don't** use a mobile UI style that resembles Clash of Clans, PTCGP's battle screen, or any app with flashing buttons and HUD overlays.
 - **Don't** use kanban columns, gray ticket-cards, or any list-based layout. Cards are objects, not tasks.
 - **Don't** use `gold` for hover states, active nav, or any UI that isn't a rarity signal.
-- **Don't** use Chakra Petch for quest instructions, lore paragraphs, or prose body copy.
+- **Don't** use Cinzel for quest instructions, lore paragraphs, or prose body copy.
 - **Don't** use `border-left` greater than 1px as a colored stripe on any UI element.
 - **Don't** use `background-clip: text` with gradients. Card names use a single solid color.
 - **Don't** apply the same entrance animation to every section.
