@@ -11,6 +11,8 @@ import { requestQuestSplit } from '@/lib/quest-split-client';
 import { SPLIT_MESSAGES, SPLIT_SAVE_MAX_STEPS, validateSplitSteps } from '@/lib/quest-split';
 import { EDIT_MESSAGES, STEP_LABEL_MAX, type EditResult } from '@/lib/quest-edit';
 import { splitQuest } from '@/lib/quest-edit-actions';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Field';
 
 interface QuestSplitPanelProps {
   cardId: string;
@@ -27,17 +29,8 @@ interface QuestSplitPanelProps {
 type Row = { key: number; label: string };
 type Status = 'loading' | 'error' | 'ready';
 
-// text-base (16 px) sous md : en dessous, Safari iOS zoome au focus du champ.
-const INPUT_CLASS =
-  'min-h-11 w-full rounded-md border border-border-input bg-void px-2 text-base md:text-sm text-ink focus:border-primary focus:outline-none read-only:opacity-60';
-const ICON_BUTTON_CLASS =
-  'flex min-h-11 min-w-11 flex-shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:text-danger disabled:cursor-not-allowed disabled:opacity-40';
-const LINK_BUTTON_CLASS =
-  'flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-primary transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-40';
-const SECONDARY_BUTTON_CLASS =
-  'flex min-h-11 items-center justify-center rounded-md border border-surface-raised px-4 text-xs font-medium text-ink transition-colors hover:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-40';
-const PRIMARY_BUTTON_CLASS =
-  'flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60';
+// Corbeille carrée : `Button` quiet danger, 44 × 44 px.
+const ICON_BUTTON_CLASS = 'min-w-11 flex-shrink-0 px-0!';
 
 export function QuestSplitPanel({ cardId, questId, questTitle, inDodojo, onCancel, onSaved }: QuestSplitPanelProps) {
   const [attempt, setAttempt] = useState(0);
@@ -194,7 +187,8 @@ export function QuestSplitPanel({ cardId, questId, questTitle, inDodojo, onCance
           <ul className="mt-2 flex flex-col gap-2" role="list">
             {rows.map((row, index) => (
               <li key={row.key} className="flex items-center gap-1">
-                <input
+                <Input
+                  tone="inline"
                   ref={el => {
                     if (el && focusIndexRef.current === index) {
                       el.focus();
@@ -207,28 +201,28 @@ export function QuestSplitPanel({ cardId, questId, questTitle, inDodojo, onCance
                   readOnly={saving}
                   onChange={event => updateRow(row.key, event.target.value)}
                   aria-label={`Sous-étape ${index + 1}`}
-                  className={INPUT_CLASS}
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="quiet"
+                  tone="danger"
                   onClick={() => removeRow(index)}
                   disabled={rows.length <= 1 || saving}
                   aria-label={`Supprimer la sous-étape ${index + 1}`}
                   className={ICON_BUTTON_CLASS}
                 >
                   <span aria-hidden="true">✕</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
-          <button
-            type="button"
+          <Button
+            variant="quiet"
+            tone="primary"
             onClick={addRow}
             disabled={rows.length >= SPLIT_SAVE_MAX_STEPS || saving}
-            className={LINK_BUTTON_CLASS}
           >
             + Ajouter une sous-étape
-          </button>
+          </Button>
           {saveError && (
             <p role="alert" className="mt-1 text-xs text-danger">
               {saveError}
@@ -239,17 +233,17 @@ export function QuestSplitPanel({ cardId, questId, questTitle, inDodojo, onCance
 
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {status !== 'loading' && (
-          <button ref={retryRef} type="button" onClick={retry} disabled={saving} className={SECONDARY_BUTTON_CLASS}>
+          <Button ref={retryRef} variant="secondary" onClick={retry} disabled={saving}>
             Relancer
-          </button>
+          </Button>
         )}
-        <button ref={cancelRef} type="button" onClick={onCancel} disabled={saving} className={SECONDARY_BUTTON_CLASS}>
+        <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={saving}>
           Annuler
-        </button>
+        </Button>
         {status === 'ready' && (
-          <button ref={validateRef} type="button" onClick={save} disabled={saving} className={PRIMARY_BUTTON_CLASS}>
+          <Button ref={validateRef} onClick={save} disabled={saving}>
             {saving ? 'Enregistrement…' : 'Valider'}
-          </button>
+          </Button>
         )}
       </div>
     </section>

@@ -14,6 +14,7 @@ import {
   JOURNAL_BUCKET, JOURNAL_MESSAGES, MAX_PHOTOS, failedUploadsMessage, quotaIgnoredMessage, signedUrlsMayHaveExpired, splitSelection,
 } from '@/lib/journal';
 import { useToast } from '@/components/ui/ToastProvider';
+import { Button } from '@/components/ui/Button';
 import { PhotoViewer } from './PhotoViewer';
 import type { JournalPhoto } from '@/types';
 
@@ -260,13 +261,9 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
     return (
       <div className="flex flex-col items-start gap-2">
         <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">{loadError}</p>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="flex min-h-11 items-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink"
-        >
+        <Button variant="secondary" onClick={() => void load()}>
           Réessayer
-        </button>
+        </Button>
       </div>
     );
   }
@@ -302,13 +299,9 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
       {loadError !== null && (
         <div className="flex flex-col items-start gap-2">
           <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">{loadError}</p>
-          <button
-            type="button"
-            onClick={() => void reloadAndDropDone()}
-            className="flex min-h-11 items-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink"
-          >
+          <Button variant="secondary" onClick={() => void reloadAndDropDone()}>
             Réessayer
-          </button>
+          </Button>
         </div>
       )}
 

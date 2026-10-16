@@ -11,6 +11,7 @@ import { CAPTION_MAX, formatAddedOn, normalizeCaption } from '@/lib/journal';
 import { FOCUSABLE_SELECTOR } from '@/components/ui/focus-trap';
 import { lockScroll, unlockScroll } from '@/components/ui/dialog-stack';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { JournalPhoto } from '@/types';
 
@@ -234,13 +235,9 @@ export function PhotoViewer({
                 >
                   🗑
                 </button>
-                <button
-                  type="submit"
-                  disabled={pending || unchanged}
-                  className="flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50"
-                >
+                <Button type="submit" disabled={pending || unchanged}>
                   Enregistrer
-                </button>
+                </Button>
               </div>
             </div>
           </form>

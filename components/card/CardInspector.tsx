@@ -29,6 +29,7 @@ import {
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog } from '@/components/ui/Dialog';
+import { Button } from '@/components/ui/Button';
 import type { Card, CardStage, Quest, Material } from '@/types';
 import styles from './CardInspector.module.css';
 
@@ -415,14 +416,15 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
           <span className="font-display text-xs font-medium uppercase tracking-wider text-muted">
             Inspecteur
           </span>
-          <button
+          <Button
             ref={closeButtonRef}
+            variant="quiet"
             onClick={onClose}
             aria-label="Fermer l'inspecteur"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted transition-colors hover:text-ink"
+            className="min-w-11 px-0!"
           >
             &#x2715;
-          </button>
+          </Button>
         </div>
 
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
@@ -541,17 +543,16 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
           {(['base', 'nv1', 'nv2'] as const)
             .filter(s => isStageUnlocked(s, questsCompleted) && !card[`image_url_${s}`])
             .map(s => (
-              <button
+              <Button
                 key={s}
-                type="button"
+                variant="secondary"
                 onClick={() => handleRegenerateImage(s)}
                 disabled={imagePending && regeneratingStage === s}
-                className="flex min-h-11 items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink disabled:opacity-50"
               >
                 {imagePending && regeneratingStage === s
                   ? 'Génération en cours…'
                   : `Générer l'illustration (${STAGE_LABELS[s]})`}
-              </button>
+              </Button>
             ))}
           {imageError && (
             <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
@@ -561,15 +562,14 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
 
           {/* RG-20 : stade devenu atteignable sur une ancienne carte, jamais généré. */}
           {missingStages.map(s => (
-            <button
+            <Button
               key={`stage-${s}`}
-              type="button"
+              variant="secondary"
               onClick={() => handleGenerateStage(s)}
               disabled={stagePending}
-              className="flex min-h-11 items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink disabled:opacity-50"
             >
               {stagePending && generatingStage === s ? 'Génération du stade…' : `Générer le stade (${STAGE_LABELS[s]})`}
-            </button>
+            </Button>
           ))}
           {stageError && (
             <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
@@ -578,14 +578,9 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
           )}
 
           {card.origin_title != null && questsCompleted === 0 && (
-            <button
-              type="button"
-              onClick={() => setConfirmingRegenerate(true)}
-              disabled={regeneratePending}
-              className="flex min-h-11 items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:text-ink disabled:opacity-50"
-            >
+            <Button variant="secondary" onClick={() => setConfirmingRegenerate(true)} disabled={regeneratePending}>
               {regeneratePending ? 'Régénération en cours…' : 'Régénérer toute la carte'}
-            </button>
+            </Button>
           )}
           {regenerateError && (
             <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
@@ -594,14 +589,9 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
           )}
 
           {card.status === 'ARCHIVED' && (
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(true)}
-              disabled={deletePending}
-              className="flex min-h-11 items-center justify-center rounded-md border border-surface-raised px-3 text-xs text-muted transition-colors hover:border-danger-dim hover:text-danger disabled:opacity-50"
-            >
+            <Button variant="quiet" tone="danger" onClick={() => setConfirmingDelete(true)} disabled={deletePending}>
               {deletePending ? 'Suppression en cours…' : 'Supprimer'}
-            </button>
+            </Button>
           )}
           {deleteError && (
             <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
@@ -620,13 +610,9 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
               <p className="text-sm text-ink">
                 Aucune activité depuis {dormantDays} jours. La remiser libère une place dans l’Exposition.
               </p>
-              <button
-                type="button"
-                onClick={onRemiser}
-                className="flex min-h-11 flex-shrink-0 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
-              >
+              <Button onClick={onRemiser} className="flex-shrink-0">
                 Remiser la carte
-              </button>
+              </Button>
             </div>
           )}
 
@@ -676,21 +662,20 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                   Quêtes
                 </h2>
                 {canEdit && !isEditing && (
-                  <button
+                  <Button
                     ref={editButtonRef}
-                    type="button"
+                    variant="quiet"
                     aria-label="Modifier les quêtes"
                     onClick={() => {
                       setSplittingQuestId(null);
                       setEditing(true);
                     }}
-                    className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted transition-colors hover:text-ink"
                   >
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                       <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                     Modifier
-                  </button>
+                  </Button>
                 )}
               </div>
               {isEditing ? (
