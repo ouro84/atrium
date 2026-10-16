@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { createCategory, toggleCategoryActive, deleteCategory } from '@/lib/referentiels-actions';
 import { TYPE_LABELS } from '@/components/card/CardBase';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Select } from '@/components/ui/Field';
 import type { Category, CardType } from '@/types';
 
 const ELEMENTS = Object.keys(TYPE_LABELS) as CardType[];
@@ -60,41 +62,28 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
   return (
     <div className="flex flex-col gap-6">
       <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="cat-name" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-            Nom
-          </label>
-          <input
-            id="cat-name"
-            value={name}
-            onChange={e => setName(e.target.value)}
-            disabled={isPending}
-            className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="cat-element" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-            Élément
-          </label>
-          <select
-            id="cat-element"
-            value={element}
-            onChange={e => setElement(e.target.value as CardType)}
-            disabled={isPending}
-            className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
-          >
-            {ELEMENTS.map(el => (
-              <option key={el} value={el}>{TYPE_LABELS[el]}</option>
-            ))}
-          </select>
-        </div>
-        <button
-          type="submit"
-          disabled={isPending}
-          className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <Field label="Nom" id="cat-name">
+          {control => (
+            <Input {...control} value={name} onChange={e => setName(e.target.value)} disabled={isPending} />
+          )}
+        </Field>
+        <Field label="Élément" id="cat-element">
+          {control => (
+            <Select
+              {...control}
+              value={element}
+              onChange={e => setElement(e.target.value as CardType)}
+              disabled={isPending}
+            >
+              {ELEMENTS.map(el => (
+                <option key={el} value={el}>{TYPE_LABELS[el]}</option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Button type="submit" disabled={isPending}>
           Ajouter
-        </button>
+        </Button>
       </form>
 
       {error && (
@@ -120,24 +109,23 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
               <td className="py-2 text-muted">{cat.is_active ? 'Active' : 'Inactive'}</td>
               <td className="py-2">
                 <div className="flex gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
                     onClick={() => handleToggle(cat)}
                     disabled={isPending}
                     aria-label={`${cat.is_active ? 'Désactiver' : 'Activer'} ${cat.name}`}
-                    className="rounded-md border border-surface-raised px-2 py-1 text-xs text-muted transition-colors hover:text-ink disabled:opacity-50"
                   >
                     {cat.is_active ? 'Désactiver' : 'Activer'}
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="quiet"
+                    tone="danger"
                     onClick={() => setConfirmingDelete(cat)}
                     disabled={isPending}
                     aria-label={`Supprimer ${cat.name}`}
-                    className="rounded-md border border-surface-raised px-2 py-1 text-xs text-muted transition-colors hover:border-danger-dim hover:text-danger disabled:opacity-50"
                   >
                     Supprimer
-                  </button>
+                  </Button>
                 </div>
               </td>
             </tr>
