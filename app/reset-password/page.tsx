@@ -28,12 +28,12 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="mx-auto max-w-sm px-6 py-16">
-      <h1 className="font-display mb-8 text-2xl font-semibold tracking-tight text-ink">
+      <h1 className="font-display mb-8 text-2xl font-semibold text-ink">
         Nouveau mot de passe
       </h1>
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="password" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+          <label htmlFor="password" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
             Mot de passe
           </label>
           <input

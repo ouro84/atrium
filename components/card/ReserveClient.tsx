@@ -212,7 +212,7 @@ export function ReserveClient({
         <div className="flex flex-col gap-8">
           {groups.map(([key, cards]) => (
             <section key={key}>
-              <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-widest text-muted">
+              <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-wider text-muted">
                 {key === UNCATEGORIZED ? 'Sans catégorie' : key}
               </h2>
               <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6" role="list">

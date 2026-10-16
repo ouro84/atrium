@@ -413,7 +413,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
         aria-label={`Inspecteur : ${card.name_base}`}
       >
         <div className="flex items-center justify-between border-b border-surface-raised px-6 py-4">
-          <span className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+          <span className="font-display text-xs font-medium uppercase tracking-wider text-muted">
             Inspecteur
           </span>
           <button
@@ -468,7 +468,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
             </button>
             <button
               type="button"
-              className="flex min-h-11 items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-widest text-muted transition-colors hover:text-ink"
+              className="flex min-h-11 items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-wider text-muted transition-colors hover:text-ink"
               aria-pressed={flipped}
               aria-label="Retourner la carte"
               onClick={() => setFlipped(f => !f)}
@@ -672,7 +672,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
             {/* Quests */}
             <section aria-label="Quêtes">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+                <h2 className="font-display text-xs font-medium uppercase tracking-wider text-muted">
                   Quêtes
                 </h2>
                 {canEdit && !isEditing && (
@@ -846,7 +846,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
 
             {/* Materials */}
             <section aria-label="Matériaux">
-              <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-widest text-muted">
+              <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-wider text-muted">
                 Matériaux
               </h2>
               {materials.length === 0 ? (

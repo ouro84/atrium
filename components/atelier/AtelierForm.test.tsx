@@ -117,7 +117,7 @@ describe('AtelierForm — formulaire avancé', () => {
     });
   });
 
-  it('U-142-36 : les deux selects existent avec « laisser le tirage décider » par défaut', () => {
+  it("U-142-36 : les deux selects existent avec « laisser l'Atelier décider » par défaut", () => {
     render(<AtelierForm categories={CATEGORIES} />);
     const family = screen.getByLabelText(/famille de créature/i) as HTMLSelectElement;
     const register = screen.getByLabelText(/registre/i) as HTMLSelectElement;

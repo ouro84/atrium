@@ -1,20 +1,22 @@
 import type { Metadata, Viewport } from 'next';
-import { Chakra_Petch, Onest, Geist_Mono } from 'next/font/google';
+import { Cinzel, Alegreya_Sans, Geist_Mono } from 'next/font/google';
 import { AppNav } from '@/components/ui/AppNav';
 import { UpdateToast } from '@/components/ui/UpdateToast';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { createClient } from '@/lib/supabase/server';
 import './globals.css';
 
-const chakraPetch = Chakra_Petch({
-  variable: '--font-chakra-petch',
+const cinzel = Cinzel({
+  variable: '--font-cinzel',
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: ['500', '600', '700'],
 });
 
-const onest = Onest({
-  variable: '--font-onest',
+const alegreyaSans = Alegreya_Sans({
+  variable: '--font-alegreya-sans',
   subsets: ['latin'],
+  weight: ['400', '500', '700'],
+  style: ['normal', 'italic'],
 });
 
 const geistMono = Geist_Mono({
@@ -49,7 +51,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const metadata = (user?.user_metadata ?? {}) as { first_name?: string; last_name?: string };
 
   return (
-    <html lang="fr" className={`${chakraPetch.variable} ${onest.variable} ${geistMono.variable}`}>
+    <html lang="fr" className={`${cinzel.variable} ${alegreyaSans.variable} ${geistMono.variable}`}>
       <body>
         <ToastProvider>
           {user && (
