@@ -1,78 +1,84 @@
 // @vitest-environment jsdom
 // components/ui/AppNav.test.tsx
-// Nav responsive (issue #22) : hamburger sous md, drawer togglable via aria-expanded —
-// pas un test de visibilité CSS (jsdom n'évalue pas les media queries, même piège que
-// le flip recto/verso de CardInspector documenté dans CLAUDE.md).
-// Avatar (issue #100) : seul point d'entrée vers /profil, aria-label "Profil" en desktop
-// ET dans le drawer mobile.
+// Nav (issues #22, #189) : barre du haut desktop + barre d'onglets mobile. jsdom n'évalue pas
+// les media queries : on teste la structure, les noms de landmarks et aria-current, jamais la
+// visibilité CSS (même piège que le flip recto/verso de CardInspector, voir CLAUDE.md).
+// Avatar (issue #100) : lien Profil de la barre du haut, aria-label "Profil". La barre du bas
+// a aussi un onglet "Profil" : cibler via within(nav).
 
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, screen, cleanup, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/exposition' }));
-vi.mock('@/lib/auth-actions', () => ({ signOut: vi.fn() }));
+const pathname = vi.hoisted(() => ({ value: '/exposition' }));
+vi.mock('next/navigation', () => ({ usePathname: () => pathname.value }));
 
 import { AppNav } from './AppNav';
 
+beforeEach(() => {
+  pathname.value = '/exposition';
+});
 afterEach(() => cleanup());
 
-describe('AppNav — responsive', () => {
-  it('le hamburger est fermé par défaut (aria-expanded=false)', () => {
-    render(<AppNav email="test@atrium.dev" />);
-    expect(screen.getByRole('button', { name: 'Ouvrir le menu' })).toHaveAttribute('aria-expanded', 'false');
+function topNav() {
+  return within(screen.getByRole('navigation', { name: 'Navigation principale' }));
+}
+function tabBar() {
+  return within(screen.getByRole('navigation', { name: 'Onglets' }));
+}
+
+describe('AppNav — structure', () => {
+  it('rend deux navigations aux noms distincts', () => {
+    render(<AppNav email="ada@x.io" firstName="Ada" lastName="Lovelace" />);
+    expect(screen.getByRole('navigation', { name: 'Navigation principale' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Onglets' })).toBeInTheDocument();
   });
 
-  it('cliquer le hamburger l’ouvre et affiche le drawer', async () => {
-    render(<AppNav email="test@atrium.dev" />);
-    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir le menu' }));
-
-    expect(screen.getByRole('button', { name: 'Fermer le menu' })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getAllByRole('link', { name: 'Réserve' }).length).toBeGreaterThan(1);
+  it("n'a plus de hamburger ni de déconnexion", () => {
+    render(<AppNav email="ada@x.io" />);
+    expect(screen.queryByRole('button', { name: /menu/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Se déconnecter' })).toBeNull();
   });
 
-  it('cliquer un lien du drawer le referme', async () => {
-    render(<AppNav email="test@atrium.dev" />);
-    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir le menu' }));
-
-    const drawerLinks = screen.getAllByRole('link', { name: 'Réserve' });
-    await userEvent.click(drawerLinks[drawerLinks.length - 1]);
-
-    expect(screen.getByRole('button', { name: 'Ouvrir le menu' })).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('les liens de nav principaux sont toujours présents dans le DOM', () => {
-    render(<AppNav email="test@atrium.dev" />);
-    expect(screen.getAllByRole('link', { name: 'Exposition' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: 'Panthéon' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: 'Atelier' }).length).toBeGreaterThan(0);
+  it('rend les 5 onglets dans l’ordre', () => {
+    render(<AppNav email="ada@x.io" />);
+    const tabs = tabBar().getAllByRole('link');
+    expect(tabs.map(t => t.textContent)).toEqual(['Exposition', 'Réserve', 'Atelier', 'Panthéon', 'Profil']);
   });
 
   it('affiche le logo à côté du texte "Atrium"', () => {
-    render(<AppNav email="test@atrium.dev" />);
+    render(<AppNav email="ada@x.io" />);
     expect(screen.getByTestId('logo')).toBeInTheDocument();
   });
 });
 
-describe('AppNav — avatar (issue #100)', () => {
-  it('l’avatar (lien Profil) est présent en desktop, et un second apparaît dans le drawer une fois ouvert', async () => {
-    render(<AppNav email="ada@atrium.dev" firstName="Ada" lastName="Lovelace" />);
-
-    expect(screen.getAllByRole('link', { name: 'Profil' }).length).toBe(1);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir le menu' }));
-
-    expect(screen.getAllByRole('link', { name: 'Profil' }).length).toBe(2);
+describe('AppNav — état actif', () => {
+  it.each([
+    ['/atelier', 'Atelier'],
+    ['/profil', 'Profil'],
+    ['/reserve', 'Réserve'],
+  ])('marque %s actif dans les deux barres', (path, label) => {
+    pathname.value = path;
+    render(<AppNav email="ada@x.io" />);
+    expect(tabBar().getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page');
+    expect(topNav().getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('active une salle sur une sous-route', () => {
+    pathname.value = '/reserve/abc';
+    render(<AppNav email="ada@x.io" />);
+    expect(tabBar().getByRole('link', { name: 'Réserve' })).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+describe('AppNav — avatar (issue #100)', () => {
   it('l’avatar affiche les initiales prénom/nom', () => {
     render(<AppNav email="ada@atrium.dev" firstName="Ada" lastName="Lovelace" />);
-    expect(screen.getByRole('link', { name: 'Profil' })).toHaveTextContent('AL');
+    expect(topNav().getByRole('link', { name: 'Profil' })).toHaveTextContent('AL');
   });
 
   it('sans prénom/nom, l’avatar retombe sur les 2 premières lettres de l’email', () => {
-    render(<AppNav email="zed@atrium.dev" />);
-    expect(screen.getByRole('link', { name: 'Profil' })).toHaveTextContent('ZE');
+    render(<AppNav email="zelie@x.io" />);
+    expect(topNav().getByRole('link', { name: 'Profil' })).toHaveTextContent('ZE');
   });
 });
