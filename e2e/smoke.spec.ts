@@ -58,7 +58,7 @@ test('@smoke prod : login → création réelle → visible à la Réserve → c
   await expect(page.locator('[role="list"] li').first()).toBeVisible({ timeout: 60_000 });
 });
 
-test('@smoke prod : formulaire avancé → rareté + HP forcés (issue #20)', async ({ page }) => {
+test('@smoke prod : formulaire avancé → rareté + PV forcés (issue #20)', async ({ page }) => {
   test.setTimeout(300_000);
   const email = process.env.E2E_USER_EMAIL!;
   const password = process.env.E2E_USER_PASSWORD!;
@@ -84,10 +84,10 @@ test('@smoke prod : formulaire avancé → rareté + HP forcés (issue #20)', as
   // 3. Reveal gacha v2 (issue #125) : "Passer" redirige immédiatement.
   await skipReveal(page);
 
-  // 4. Exposition ou Réserve (RG-01a) : la carte porte rarity=UR et 50 HP quelle
+  // 4. Exposition ou Réserve (RG-01a) : la carte porte rarity=UR et 50 PV quelle
   // que soit la sortie LLM.
   await page.waitForURL(/\/(exposition|reserve)/, { timeout: 60_000 });
   const card = page.locator('[role="list"] li [data-rarity="ur"]').first();
   await expect(card).toBeVisible({ timeout: 60_000 });
-  await expect(card).toContainText('50 HP');
+  await expect(card).toContainText('50 PV');
 });

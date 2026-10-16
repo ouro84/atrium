@@ -46,6 +46,7 @@ describe('AppNav — responsive', () => {
     render(<AppNav email="test@atrium.dev" />);
     expect(screen.getAllByRole('link', { name: 'Exposition' }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: 'Panthéon' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'Atelier' }).length).toBeGreaterThan(0);
   });
 
   it('affiche le logo à côté du texte "Atrium"', () => {

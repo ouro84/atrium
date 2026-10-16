@@ -284,7 +284,7 @@ export function CardBase({
       role={isClickable && onClick ? 'button' : undefined}
       tabIndex={isClickable && onClick ? 0 : undefined}
       onKeyDown={isClickable ? handleKeyDown : undefined}
-      aria-label={`${name} — ${TYPE_LABELS[card.type]}, ${card.rarity}, ${card.hp} HP`}
+      aria-label={`${name} — ${TYPE_LABELS[card.type]}, ${card.rarity}, ${card.hp} PV`}
     >
       {/* Art zone */}
       <div
@@ -314,9 +314,9 @@ export function CardBase({
 
       {/* Card content */}
       <div className={styles.content}>
-        {/* Stat strip: HP — type — rarity */}
+        {/* Stat strip: PV — type — rarity */}
         <div className={styles.statStrip}>
-          <span className={styles.hp}>{card.hp} HP</span>
+          <span className={styles.hp}>{card.hp} PV</span>
           <span className={styles.typeBadge}>
             <TypeIcon />
             {TYPE_LABELS[card.type]}

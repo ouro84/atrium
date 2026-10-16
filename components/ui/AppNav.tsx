@@ -68,7 +68,7 @@ export function AppNav({ email, firstName, lastName }: AppNavProps) {
             href="/atelier"
             className="rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
-            + Créer
+            Atelier
           </Link>
           <form action={signOut}>
             <button
@@ -151,7 +151,7 @@ export function AppNav({ email, firstName, lastName }: AppNavProps) {
               onClick={() => setOpen(false)}
               className="rounded-md bg-primary px-3 py-2 text-center text-sm font-semibold text-white transition-opacity hover:opacity-90"
             >
-              + Créer
+              Atelier
             </Link>
             <form action={signOut}>
               <button

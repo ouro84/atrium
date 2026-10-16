@@ -98,7 +98,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
 
   return (
     <div className="mx-auto max-w-lg px-6 py-12">
-      <h1 className="font-display mb-2 text-2xl font-semibold tracking-tight text-ink">
+      <h1 className="font-display mb-2 text-2xl font-semibold text-ink">
         Invocation
       </h1>
       <p className="mb-8 text-sm text-muted">
@@ -107,7 +107,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="title" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+          <label htmlFor="title" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
             Titre du projet
           </label>
           <input
@@ -121,7 +121,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="category" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+          <label htmlFor="category" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
             Catégorie
           </label>
           <select
@@ -138,12 +138,12 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
         </div>
 
         <details className="rounded-md border border-surface-raised bg-surface">
-          <summary className="cursor-pointer select-none px-3 py-2 font-display text-xs font-medium uppercase tracking-widest text-muted">
+          <summary className="cursor-pointer select-none px-3 py-2 font-display text-xs font-medium uppercase tracking-wider text-muted">
             Options avancées
           </summary>
           <div className="flex flex-col gap-5 border-t border-surface-raised px-3 py-4">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="rarity" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+              <label htmlFor="rarity" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
                 Rareté (forcée)
               </label>
               <select
@@ -152,7 +152,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
                     defaultValue=""
                 className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
               >
-                <option value="">Laisser le LLM décider</option>
+                <option value="">Laisser l&apos;Atelier décider</option>
                 {VALID_RARITIES.map(r => (
                   <option key={r} value={r}>{RARITY_LABELS[r]}</option>
                 ))}
@@ -160,7 +160,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="durationHours" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+              <label htmlFor="durationHours" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
                 Durée estimée (heures)
               </label>
               <input
@@ -170,13 +170,13 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
                 min="0"
                 step="0.5"
                 inputMode="decimal"
-                placeholder="Laisser vide = LLM décide (10 HP = 1h)"
+                placeholder="Laisser vide = l'Atelier décide (10 PV = 1 h)"
                     className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="comment" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+              <label htmlFor="comment" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
                 Commentaire (contexte)
               </label>
               <textarea
@@ -190,7 +190,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="creatureFamily" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+              <label htmlFor="creatureFamily" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
                 Famille de créature
               </label>
               <select
@@ -199,7 +199,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
                 defaultValue=""
                 className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
               >
-                <option value="">Laisser le tirage décider</option>
+                <option value="">Laisser l&apos;Atelier décider</option>
                 {CREATURE_FAMILY_OPTIONS.map(f => (
                   <option key={f.value} value={f.value}>{f.label}</option>
                 ))}
@@ -207,7 +207,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="creatureRegister" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+              <label htmlFor="creatureRegister" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
                 Registre
               </label>
               <select
@@ -216,7 +216,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
                 defaultValue=""
                 className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
               >
-                <option value="">Laisser le tirage décider</option>
+                <option value="">Laisser l&apos;Atelier décider</option>
                 {CREATURE_REGISTER_OPTIONS.map(r => (
                   <option key={r.value} value={r.value}>{r.label}</option>
                 ))}

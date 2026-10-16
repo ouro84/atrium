@@ -71,9 +71,9 @@ describe('CardBase — a11y (N-01)', () => {
     expect(container.querySelector('article')).not.toHaveAttribute('tabindex');
   });
 
-  it('aria-label de la carte : nom, type lisible, rareté, HP', () => {
+  it('aria-label de la carte : nom, type lisible, rareté, PV', () => {
     render(<CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" />);
-    expect(screen.getByLabelText('Salamandre — Feu, SSR, 40 HP')).toBeInTheDocument();
+    expect(screen.getByLabelText('Salamandre — Feu, SSR, 40 PV')).toBeInTheDocument();
   });
 
   it('progressbar : valeurs aria min/max/now + libellé quêtes', () => {
