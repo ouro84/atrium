@@ -51,7 +51,8 @@ describe('CardJournal — états', () => {
     (listCardPhotos as Mock).mockResolvedValue({ photos: [] });
     renderJournal();
 
-    expect(screen.getByRole('status')).toHaveTextContent('Chargement du journal…');
+    // La zone de toasts porte aussi un role=status (#187) : on cible celui du journal.
+    expect(screen.getByText('Chargement du journal…').closest('[role="status"]')).not.toBeNull();
     expect(await screen.findByText("Aucune photo. Garde une trace de l'avancement.")).toBeInTheDocument();
     expect(screen.getByLabelText('Ajouter des photos')).toHaveAttribute('accept', 'image/*');
     expect(screen.getByLabelText('Ajouter des photos')).toHaveAttribute('multiple');

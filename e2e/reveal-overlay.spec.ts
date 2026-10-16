@@ -19,7 +19,7 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     await page.getByLabel('Catégorie').selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Invoquer la carte' }).click();
 
-    await page.getByRole('status').waitFor({ timeout: 10_000 });
+    await page.getByRole('dialog', { name: 'Révélation de ta carte' }).getByRole('status').waitFor({ timeout: 10_000 });
 
     const slot = page.locator('[class*="cardSlot"]').first();
     await expect(slot).toBeVisible({ timeout: 10_000 });
@@ -39,7 +39,7 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     await page.getByLabel('Catégorie').selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Invoquer la carte' }).click();
 
-    await page.getByRole('status').waitFor({ timeout: 10_000 });
+    await page.getByRole('dialog', { name: 'Révélation de ta carte' }).getByRole('status').waitFor({ timeout: 10_000 });
     await expect(page.getByRole('button', { name: 'Continuer' })).toBeVisible({ timeout: 20_000 });
 
     // Régression #125 : la carte disparaissait au reveal (collision de
@@ -54,7 +54,7 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     await page.getByLabel('Catégorie').selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Invoquer la carte' }).click();
 
-    await page.getByRole('status').waitFor({ timeout: 10_000 });
+    await page.getByRole('dialog', { name: 'Révélation de ta carte' }).getByRole('status').waitFor({ timeout: 10_000 });
     const aura = page.locator('[class*="cardSlotAura"]').first();
     await expect(aura).toBeVisible({ timeout: 15_000 });
     // Le pulse vit sur le ::after (opacity seule, jamais transform ni
@@ -96,7 +96,7 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     await page.getByLabel('Catégorie').selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Invoquer la carte' }).click();
 
-    await page.getByRole('status').waitFor({ timeout: 10_000 });
+    await page.getByRole('dialog', { name: 'Révélation de ta carte' }).getByRole('status').waitFor({ timeout: 10_000 });
     const aura = page.locator('[class*="cardSlotAura"]').first();
     await page.waitForFunction(
       () => {
@@ -138,7 +138,7 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     await page.getByLabel('Catégorie').selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Invoquer la carte' }).click();
 
-    await page.getByRole('status').waitFor({ timeout: 10_000 });
+    await page.getByRole('dialog', { name: 'Révélation de ta carte' }).getByRole('status').waitFor({ timeout: 10_000 });
     const slot = page.locator('[class*="cardSlot"]').first();
     await slot.waitFor({ timeout: 15_000 });
     await page.waitForTimeout(400);
@@ -180,7 +180,7 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     await page.locator('#rarity').selectOption('SR');
     await page.getByRole('button', { name: 'Invoquer la carte' }).click();
 
-    await page.getByRole('status').waitFor({ timeout: 10_000 });
+    await page.getByRole('dialog', { name: 'Révélation de ta carte' }).getByRole('status').waitFor({ timeout: 10_000 });
     await expect(page.getByRole('button', { name: 'Continuer' })).toBeVisible({ timeout: 20_000 });
 
     const article = page.locator('article').first();

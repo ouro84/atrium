@@ -69,7 +69,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       data-theme={themeAttribute(theme)}
       className={`${cinzel.variable} ${alegreyaSans.variable} ${geistMono.variable}`}>
       <body data-nav={user ? 'tabbar' : undefined}>
-        <ToastProvider>
+        <ToastProvider persistent={<UpdateToast />}>
           {user && (
             <>
               <AtriumBackdrop />
@@ -78,7 +78,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             </>
           )}
           <main>{children}</main>
-          <UpdateToast />
         </ToastProvider>
       </body>
     </html>
