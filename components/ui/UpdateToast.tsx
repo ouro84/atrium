@@ -29,10 +29,8 @@ export function UpdateToast() {
   if (!updateAvailable) return null;
 
   return (
-    <div
-      role="status"
-      className="fixed bottom-4 left-1/2 z-[var(--z-toast)] flex -translate-x-1/2 items-center gap-3 rounded-md border border-surface-raised bg-surface px-4 py-3 text-sm shadow-lg"
-    >
+    // Positionnement et couche : zone de toasts de ToastProvider (`persistent`, #187).
+    <div className="pointer-events-auto flex items-center justify-between gap-3 rounded-md border border-surface-raised bg-surface px-4 py-3 text-sm shadow-lg">
       <span className="text-ink">Nouvelle version disponible</span>
       <button
         type="button"

@@ -27,7 +27,7 @@ describe('UpdateToast', () => {
   it('ne montre rien tant qu’aucune mise à jour n’est détectée', async () => {
     render(<UpdateToast />);
     await waitFor(() => expect(register).toHaveBeenCalled());
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nouvelle version disponible')).not.toBeInTheDocument();
   });
 
   it('affiche le toast quand l’event "waiting" se déclenche, et rafraîchit au clic', async () => {
@@ -40,7 +40,8 @@ describe('UpdateToast', () => {
     if (!waitingCall) throw new Error('listener "waiting" non enregistré');
     waitingCall[1]();
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Nouvelle version disponible');
+    // Plus de role=status propre : la zone de ToastProvider porte la live region (#187).
+    expect(await screen.findByText('Nouvelle version disponible')).toBeInTheDocument();
 
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });

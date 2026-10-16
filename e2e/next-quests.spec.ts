@@ -43,7 +43,7 @@ test.describe('mobile (390x844) — bandeau déplié par défaut', () => {
       panel.getByRole('button', { name: 'Cocher « Étape 1 » — Projet bandeau' }).click(),
     ]);
     await expect(panel.getByText('Étape 2')).toBeVisible();
-    await expect(page.getByRole('status')).toContainText('Coché');
+    await expect(page.getByRole('status', { name: 'Notifications' })).toContainText('Coché');
 
     await Promise.all([serverAction(page), page.getByRole('button', { name: 'Annuler' }).click()]);
     await expect(panel.getByText('Étape 1')).toBeVisible();

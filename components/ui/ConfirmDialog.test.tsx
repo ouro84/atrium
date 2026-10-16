@@ -75,10 +75,11 @@ describe('ConfirmDialog', () => {
 
   it('clic sur le fond (backdrop) → onCancel appelé', async () => {
     const onCancel = vi.fn();
-    const { container } = render(
+    render(
       <ConfirmDialog open title="T" description="D" confirmLabel="Supprimer" onConfirm={vi.fn()} onCancel={onCancel} />
     );
-    const backdrop = container.querySelector('[aria-hidden="true"]') as HTMLElement;
+    // Le dialogue est rendu dans un portal sur `body`, hors du conteneur de test.
+    const backdrop = document.body.querySelector('[data-dialog-backdrop]') as HTMLElement;
     await userEvent.click(backdrop);
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
@@ -122,5 +123,19 @@ describe('ConfirmDialog', () => {
     fireEvent.click(trigger);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(trigger).toHaveFocus();
+  });
+
+  it('deux ConfirmDialog ouverts en même temps ont des aria-labelledby différents (#187)', () => {
+    render(
+      <>
+        <ConfirmDialog open title="Premier" description="D1" confirmLabel="Oui" onConfirm={vi.fn()} onCancel={vi.fn()} />
+        <ConfirmDialog open title="Second" description="D2" confirmLabel="Oui" onConfirm={vi.fn()} onCancel={vi.fn()} />
+      </>
+    );
+    const [first, second] = screen.getAllByRole('alertdialog', { hidden: true });
+    expect(first.getAttribute('aria-labelledby')).not.toBe(second.getAttribute('aria-labelledby'));
+    expect(first.getAttribute('aria-describedby')).not.toBe(second.getAttribute('aria-describedby'));
+    expect(first).toHaveAccessibleName('Premier');
+    expect(second).toHaveAccessibleName('Second');
   });
 });

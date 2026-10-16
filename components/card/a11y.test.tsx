@@ -89,10 +89,13 @@ describe('CardBase — a11y (N-01)', () => {
 describe('CardInspector — a11y (N-02)', () => {
   const CARD = makeCard();
 
-  it('région complémentaire nommée + bouton fermer accessible', () => {
+  it('dialogue modal nommé + bouton fermer accessible, qui reçoit le focus à l’ouverture', () => {
     renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
-    expect(screen.getByRole('complementary', { name: /Inspecteur/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: "Fermer l'inspecteur" })).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: /Inspecteur/ });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    const close = screen.getByRole('button', { name: "Fermer l'inspecteur" });
+    expect(close).toBeInTheDocument();
+    expect(close).toHaveFocus();
   });
 
   it('chaque checkbox de quête a pour nom accessible le titre de la quête', () => {

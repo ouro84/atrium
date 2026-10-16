@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { IdentiteClient } from '@/components/profil/IdentiteClient';
@@ -12,6 +13,8 @@ import { getDodojoStatus } from '@/lib/dodojo/connection';
 import { dodojoBaseUrl } from '@/lib/dodojo/oauth';
 import { computeCardStats } from '@/lib/stats';
 import type { Category } from '@/types';
+
+export const metadata: Metadata = { title: 'Profil' };
 
 export default async function ProfilPage({
   searchParams,

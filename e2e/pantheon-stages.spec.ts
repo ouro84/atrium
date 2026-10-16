@@ -19,7 +19,7 @@ test('Panthéon : switcher entre les stades Base et Nv.1 dans l’inspecteur (is
   await page.goto('/pantheon');
   await page.getByText('Carte évoluée').click();
 
-  const inspector = page.getByRole('complementary');
+  const inspector = page.getByRole('dialog', { name: /Inspecteur/ });
   await expect(inspector.getByRole('tab', { name: 'Nv. 1' })).toHaveAttribute('aria-selected', 'true');
   await expect(inspector.getByRole('tab', { name: 'Nv. 2' })).toHaveCount(0);
 

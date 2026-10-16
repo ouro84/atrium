@@ -1,6 +1,7 @@
 // components/ui/focus-trap.ts
-// Piège de Tab pour les modales maison (visionneuse du journal, #177).
-// ConfirmDialog garde sa version à deux boutons.
+// Sélecteur des focusables et piège de Tab simple (#177). Depuis #187 le piège
+// des dialogues vit dans `Dialog` (qui ajoute la zone de toasts) ; `trapTab` reste
+// disponible pour un conteneur sans `Dialog`.
 
 export const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';

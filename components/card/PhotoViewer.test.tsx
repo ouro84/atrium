@@ -2,10 +2,11 @@
 // components/card/PhotoViewer.test.tsx
 // Visionneuse du journal (RG-23) : flèches, clavier, swipe, Escape, légende
 // éditable, suppression confirmée.
-// Les événements clavier partent de `document` : ConfirmDialog y écoute, puis
-// l'événement remonte à `window` où la visionneuse l'ignore pendant la confirmation.
+// Les événements clavier partent de `document` : ils remontent à `window`, où le Dialog de
+// confirmation écoute, et où la visionneuse (capture) les ignore pendant la confirmation.
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import '@testing-library/jest-dom/vitest';
 
 vi.mock('@/lib/journal-actions', () => ({ updatePhotoCaption: vi.fn(), deletePhoto: vi.fn() }));
@@ -13,6 +14,7 @@ vi.mock('@/lib/journal-actions', () => ({ updatePhotoCaption: vi.fn(), deletePho
 import { PhotoViewer } from './PhotoViewer';
 import { updatePhotoCaption, deletePhoto } from '@/lib/journal-actions';
 import { ToastProvider } from '@/components/ui/ToastProvider';
+import { Dialog } from '@/components/ui/Dialog';
 import type { JournalPhoto } from '@/types';
 
 const PHOTOS: JournalPhoto[] = [
@@ -199,5 +201,62 @@ describe('PhotoViewer — suppression', () => {
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(props.onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('PhotoViewer dans un Dialog parent (inspecteur, #187)', () => {
+  function Harness({ onParentClose }: { onParentClose: () => void }) {
+    const [viewing, setViewing] = useState(true);
+    return (
+      <ToastProvider>
+        <Dialog open onClose={onParentClose} label="Parent">
+          <button type="button">Dans le parent</button>
+          {viewing && (
+            <PhotoViewer
+              cardId="c1"
+              photos={PHOTOS}
+              index={0}
+              canEdit
+              onIndexChange={vi.fn()}
+              onClose={() => setViewing(false)}
+              onPhotoUpdated={vi.fn()}
+              onPhotoDeleted={vi.fn()}
+            />
+          )}
+        </Dialog>
+      </ToastProvider>
+    );
+  }
+
+  it('Escape ferme seulement la visionneuse, le Dialog parent reste ouvert', () => {
+    const onParentClose = vi.fn();
+    render(<Harness onParentClose={onParentClose} />);
+    expect(screen.getByRole('dialog', { name: /^Photo 1 sur 2/ })).toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Fermer la visionneuse' }), { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /^Photo/ })).not.toBeInTheDocument();
+    expect(onParentClose).not.toHaveBeenCalled();
+
+    // Un second Escape ferme alors le parent.
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Dans le parent' }), { key: 'Escape' });
+    expect(onParentClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Escape dans une légende modifiée ne ferme ni la visionneuse ni le parent', () => {
+    const onParentClose = vi.fn();
+    render(<Harness onParentClose={onParentClose} />);
+    const caption = screen.getByRole('textbox', { name: 'Légende' });
+    fireEvent.change(caption, { target: { value: 'Autre légende' } });
+    fireEvent.keyDown(caption, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: /^Photo 1 sur 2/ })).toBeInTheDocument();
+    expect(onParentClose).not.toHaveBeenCalled();
+  });
+
+  it('démonter le Dialog parent visionneuse ouverte restaure body.style.overflow', () => {
+    document.body.style.overflow = 'scroll';
+    const { unmount } = render(<Harness onParentClose={vi.fn()} />);
+    expect(document.body.style.overflow).toBe('hidden');
+    unmount();
+    expect(document.body.style.overflow).toBe('scroll');
   });
 });

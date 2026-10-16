@@ -76,14 +76,14 @@ describe('ExpositionClient', () => {
   it('C-32 : sélection ouvre l’inspecteur, fermeture le retire', async () => {
     renderWithToast(<ExpositionClient initialCards={[makeCard('c1', 'Alpha')]} />);
 
-    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Inspecteur/ })).not.toBeInTheDocument();
 
     // La carte (role=button via onClick, aria-label « Alpha — Feu… ») ouvre l'inspecteur
     await userEvent.click(screen.getByRole('button', { name: /^Alpha — Feu/ }));
-    expect(screen.getByRole('complementary')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /Inspecteur/ })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: "Fermer l'inspecteur" }));
-    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Inspecteur/ })).not.toBeInTheDocument();
   });
 
   it('issue #98 : la carte sélectionnée reste affichée dans l’inspecteur même si initialCards ne la contient plus (post-archivage)', async () => {
@@ -91,7 +91,7 @@ describe('ExpositionClient', () => {
     const { rerender } = renderWithToast(<ExpositionClient initialCards={[card]} />);
 
     await userEvent.click(screen.getByRole('button', { name: /^Alpha — Feu/ }));
-    expect(screen.getByRole('complementary')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /Inspecteur/ })).toBeInTheDocument();
 
     // Simule le revalidatePath('/exposition') qui suit l'archivage : le
     // Server Component refetch ne renvoie plus la carte (status devenu
@@ -102,9 +102,9 @@ describe('ExpositionClient', () => {
       </ToastProvider>
     );
 
-    expect(screen.getByRole('complementary')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /Inspecteur/ })).toBeInTheDocument();
     expect(
-      within(screen.getByRole('complementary')).getByRole('heading', { name: 'Alpha' })
+      within(screen.getByRole('dialog', { name: /Inspecteur/ })).getByRole('heading', { name: 'Alpha' })
     ).toBeInTheDocument();
   });
 
@@ -184,7 +184,7 @@ describe('ExpositionClient', () => {
     const checkbox = await screen.findByRole('checkbox', { name: 'Q' });
     expect(checkbox).toBeChecked();
     expect(checkbox).toBeDisabled();
-    const inspector = screen.getByRole('complementary');
+    const inspector = screen.getByRole('dialog', { name: /Inspecteur/ });
     expect(inspector).toHaveTextContent('Projet terminé — la carte a rejoint le Panthéon.');
     expect(within(inspector).getByRole('link', { name: 'Voir au Panthéon' })).toHaveAttribute('href', '/pantheon');
   });
@@ -222,7 +222,7 @@ describe('ExpositionClient', () => {
     const step = await screen.findByRole('checkbox', { name: 'Étape' });
     expect(step).toBeChecked();
     expect(step).toBeDisabled();
-    expect(screen.getByRole('complementary')).toHaveTextContent('la carte a rejoint le Panthéon');
+    expect(screen.getByRole('dialog', { name: /Inspecteur/ })).toHaveTextContent('la carte a rejoint le Panthéon');
   });
 });
 

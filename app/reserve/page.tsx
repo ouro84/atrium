@@ -1,4 +1,5 @@
 // app/reserve/page.tsx
+import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { ReserveClient } from '@/components/card/ReserveClient';
 import type { Card } from '@/types';
@@ -53,6 +54,8 @@ async function getReserveData(): Promise<{ cards: CardWithProgress[]; exposition
 
   return { cards, expositionCount: expositionCount ?? 0, photoCountById: countPhotosByCard(photos ?? []) };
 }
+
+export const metadata: Metadata = { title: 'Réserve' };
 
 export default async function ReservePage() {
   const { cards, expositionCount, photoCountById } = await getReserveData();

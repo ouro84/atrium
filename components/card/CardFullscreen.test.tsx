@@ -4,8 +4,8 @@
 // lore verso doit masquer un stade mécaniquement inatteignable, pas juste
 // afficher "Verrouillé" comme si c'était une question de temps.
 
-import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
@@ -72,5 +72,22 @@ describe('CardFullscreen — lore du verso verrouillé sur la vraie progression 
 
     expect(screen.getAllByText('Lore Nv1 déjà écrit').length).toBeGreaterThan(0);
     expect(screen.queryByText('Verrouillé — atteins le niveau 1.')).not.toBeInTheDocument();
+  });
+});
+
+describe('CardFullscreen — dialogue modal accessible (#187)', () => {
+  it('à l’ouverture, le focus est dans le dialogue « Vue plein écran » (bouton « Retour »)', () => {
+    render(<CardFullscreen card={CARD} questsCompleted={0} questsTotal={3} stage="base" onClose={() => {}} />);
+    const dialog = screen.getByRole('dialog', { name: 'Vue plein écran : Base' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('button', { name: 'Fermer la vue plein écran' })).toHaveFocus();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('Échap appelle onClose sans que le focus ait été placé à la main', () => {
+    const onClose = vi.fn();
+    render(<CardFullscreen card={CARD} questsCompleted={0} questsTotal={3} stage="base" onClose={onClose} />);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

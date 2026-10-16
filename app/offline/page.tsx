@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
 import { Logo } from '@/components/ui/Logo';
+
+export const metadata: Metadata = { title: 'Hors ligne' };
 
 export default function OfflinePage() {
   return (

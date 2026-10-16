@@ -1,7 +1,7 @@
 .overlay {
+  /* La couche (z-index) vient du Dialog : layer="modal". */
   position: fixed;
   inset: 0;
-  z-index: 50;
   display: flex;
   flex-direction: column;
   align-items: center;

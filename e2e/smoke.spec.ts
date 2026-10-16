@@ -49,7 +49,7 @@ test('@smoke prod : login → création réelle → visible à la Réserve → c
   // est bien affichée, puis utilise "Passer" — visible dès que /api/generate a
   // résolu et toujours actif jusqu'au bout — pour sortir immédiatement sans
   // attendre les paliers timeline (skeleton/aura/bandeau) ni l'image.
-  await expect(page.getByRole('status')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('dialog', { name: 'Révélation de ta carte' }).getByRole('status')).toBeVisible({ timeout: 10_000 });
   await skipReveal(page);
 
   // 4. Redirection Exposition ou Réserve (RG-01a : HAND si une place est libre —
