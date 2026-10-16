@@ -88,6 +88,57 @@
   --container-page: 112.5rem; /* 1800px */
 }
 
+/* ── Thème nuit (issue #185, PR D) ──────────────────────────────────────────
+   Surcharge UNIQUEMENT les jetons du groupe « thème » : void, surface,
+   surface-raised, ink, muted, border-input, primary(-dim), on-primary,
+   danger(-dim), on-danger. Jamais `scrim`, `type-*`, `card-*` (fixes : le recto
+   de carte est un objet physique, un voile reste sombre).
+
+   Hors `@layer` exprès : une règle non superposée l'emporte sur le `:root` du
+   `@theme static` (qui vit dans `@layer theme`), quelle que soit la spécificité.
+
+   DUPLICATION ASSUMÉE : les deux blocs ci-dessous doivent rester IDENTIQUES.
+   - `:root[data-theme="dark"]` : choix explicite « Nuit » (cookie `atrium-theme`,
+     lu par app/layout.tsx).
+   - `@media (prefers-color-scheme: dark)` + `:root:not([data-theme="light"])` :
+     « Auto » (aucun attribut) quand l'appareil est en mode sombre, sans script ;
+     un « Jour » explicite (`data-theme="light"`) garde le jour.
+   `lib/__tests__/design-contrast.test.ts` compare les deux blocs et vérifie les
+   contrastes AA ; `lib/theme.test.ts` vérifie `theme-color` = `--color-void`. */
+:root[data-theme="dark"] {
+  --color-void: oklch(0.205 0.012 60);
+  --color-surface: oklch(0.225 0.013 60);
+  --color-surface-raised: oklch(0.27 0.014 62);
+  --color-ink: oklch(0.93 0.015 80);
+  --color-muted: oklch(0.74 0.02 72);
+  --color-border-input: oklch(0.6 0.015 62);
+  --color-primary: oklch(0.68 0.15 350);
+  --color-primary-dim: oklch(0.5 0.12 350);
+  --color-on-primary: oklch(0.18 0.02 350);
+  --color-danger: oklch(0.72 0.17 25);
+  --color-danger-dim: oklch(0.52 0.14 25);
+  --color-on-danger: oklch(0.18 0.02 25);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-void: oklch(0.205 0.012 60);
+    --color-surface: oklch(0.225 0.013 60);
+    --color-surface-raised: oklch(0.27 0.014 62);
+    --color-ink: oklch(0.93 0.015 80);
+    --color-muted: oklch(0.74 0.02 72);
+    --color-border-input: oklch(0.6 0.015 62);
+    --color-primary: oklch(0.68 0.15 350);
+    --color-primary-dim: oklch(0.5 0.12 350);
+    --color-on-primary: oklch(0.18 0.02 350);
+    --color-danger: oklch(0.72 0.17 25);
+    --color-danger-dim: oklch(0.52 0.14 25);
+    --color-on-danger: oklch(0.18 0.02 25);
+    color-scheme: dark;
+  }
+}
+
 @layer base {
   *,
   *::before,

@@ -1,8 +1,11 @@
+import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { IdentiteClient } from '@/components/profil/IdentiteClient';
 import { ReferentielsClient } from '@/components/profil/ReferentielsClient';
 import { StatsClient } from '@/components/profil/StatsClient';
 import { DodojoClient } from '@/components/profil/DodojoClient';
+import { ThemeSetting } from '@/components/profil/ThemeSetting';
+import { THEME_COOKIE, parseTheme } from '@/lib/theme';
 import { getDodojoStatus } from '@/lib/dodojo/connection';
 import { dodojoBaseUrl } from '@/lib/dodojo/oauth';
 import { computeCardStats } from '@/lib/stats';
@@ -42,6 +45,7 @@ export default async function ProfilPage({
 
   const metadata = (user.user_metadata ?? {}) as { first_name?: string; last_name?: string };
   const stats = computeCardStats(statsCardsResult.data ?? []);
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 
   return (
     <div className="mx-auto flex max-w-page flex-col gap-12 px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
@@ -55,6 +59,11 @@ export default async function ProfilPage({
           archivedCount={archivedResult.count ?? 0}
           activeCategoriesCount={activeResult.count ?? 0}
         />
+      </div>
+
+      <div role="region" aria-label="Apparence">
+        <h2 className="font-display mb-6 text-lg font-semibold text-ink">Apparence</h2>
+        <ThemeSetting initialTheme={theme} />
       </div>
 
       <div role="region" aria-label="Statistiques">

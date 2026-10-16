@@ -2,6 +2,8 @@
 name: Atrium
 description: Gestionnaire de projets gamifié — cartes TCG générées par LLM qui évoluent avec tes quêtes
 colors:
+  # Valeurs JOUR. Le thème nuit surcharge void…on-danger (voir §2) ; scrim, card-*
+  # et type-* sont identiques dans les deux thèmes.
   void: "oklch(0.925 0.02 78)"
   surface: "oklch(0.975 0.01 80)"
   surface-raised: "oklch(0.86 0.026 72)"
@@ -101,9 +103,9 @@ components:
 
 **Creative North Star: "The Sunlit Reliquary"**
 
-Atrium is a cabinet of precious, living things, seen by daylight rather than by candlelight. `app/globals.css` ships `color-scheme: light` with a warm stone ground (`oklch(0.925 0.02 78)`) — this is the real, current, shipped identity, not an aspiration. The identity is being reworked as a Roman atrium under two lights, day and night ([issue #185](https://github.com/ouro84/atrium/issues/185)); the day palette is specified in §2. The reliquary doctrine survives the pivot from the original dark concept intact: cards are still revealed against a chrome that recedes, type color still carries a card's soul. (The gold rationing rule was lifted in #185.) What changed is the light the room is lit with, not the doctrine of what deserves to glow in it.
+Atrium is a Roman atrium seen under two lights, day and night ([issue #185](https://github.com/ouro84/atrium/issues/185)): a cabinet of precious, living things, by daylight (a warm travertine ground, `oklch(0.925 0.02 78)`) or by lamplight (a warm umber ground, `oklch(0.205 0.012 60)`). Both themes ship. The user picks Auto (follows the device), Day or Night in `/profil` → Apparence; the palettes are specified in §2. The reliquary doctrine survives the pivot from the original dark concept intact: cards are still revealed against a chrome that recedes, type color still carries a card's soul. (The gold rationing rule was lifted in #185.) What changes between the themes is the light the room is lit with, not the doctrine of what deserves to glow in it — and a card is a physical object, so its recto looks the same in both.
 
-**This file previously described "The Aurora Reliquary" — a near-black void.** That version was written before any code existed (`<!-- SEED -->`) and was never resynchronized once the team shipped a light theme instead. [Issue #39](https://github.com/ouro84/atrium/issues/39) tracked the drift; this rewrite closes it by documenting the light system that is actually running, and by formally specifying — not yet implementing — a dark counterpart so a future theme toggle has a real target instead of a guess.
+**This file previously described "The Aurora Reliquary" — a near-black void.** That version was written before any code existed (`<!-- SEED -->`) and was never resynchronized once the team shipped a light theme instead. [Issue #39](https://github.com/ouro84/atrium/issues/39) tracked the drift. The first dark counterpart specified here failed WCAG AA and was never wired; the night theme of #185 replaces it with measured values.
 
 The references remain Pokémon TCG Pocket (card-art as the product) and Criterion Collection (editorial restraint in service of precious content — packaging that knows when to disappear), swapping Diablo IV's dark-world glow for a museum-vitrine reading: precious objects under gallery light, glass and paper rather than shadow. The system still rejects generic SaaS chrome — but on a light ground, that means resisting the cream/sand "AI default" (see Named Rules) as hard as the old spec resisted slate-gray dark mode.
 
@@ -113,19 +115,19 @@ The references remain Pokémon TCG Pocket (card-art as the product) and Criterio
 - Every surface, including the card's verso, follows the active theme's tokens — no surface is hardcoded dark (fixed in [issue #55](https://github.com/ouro84/atrium/issues/55); a prior draft of this file briefly miscategorized the bug as a deliberate exception)
 - One type palette for both themes, with an `-ink` twin per type for text on the aplat
 - Cinzel (lapidary capitals) for titles, card names and short labels; Alegreya Sans for prose
-- A full dark counterpart is now specified (same hues, inverted lightness ramp) as the target for a future theme toggle — not yet wired into any component
+- Two themes from one token set: day and night differ only by overriding the "theme" tokens; the card recto, scrim and type palette never change. Auto / Day / Night is remembered per device in a cookie and applied before first paint
 
 ## 2. Colors: The Atrium Palette
 
-> Identity ([issue #185](https://github.com/ouro84/atrium/issues/185)): a Roman atrium under two lights, day and night. This section specifies the **day** palette, which is what ships. Every colour is a token declared in the `@theme static` block of `app/globals.css`, and the night theme will only override the tokens of the "theme" group below — the type, scrim and card tokens are identical in both themes.
+> Identity ([issue #185](https://github.com/ouro84/atrium/issues/185)): a Roman atrium under two lights, day and night. Every colour is a token declared in the `@theme static` block of `app/globals.css` (day values). The night theme only **overrides the tokens of the "theme" group** below, in `:root[data-theme="dark"]`; the type, scrim and card tokens are identical in both themes. The names and descriptions in this section are day values; the night values are in the table of "The night theme".
 
-The palette has four layers: the ground (structural), the action colours, the fixed tokens (scrim, card, types), and the type spectrum (card identity). All values are checked by `lib/__tests__/design-contrast.test.ts`, which reads `app/globals.css` and fails CI if a text pair drops under 4.5:1 or a field border under 3:1.
+The palette has four layers: the ground (structural), the action colours, the fixed tokens (scrim, card, types), and the type spectrum (card identity). All values, in both themes, are checked by `lib/__tests__/design-contrast.test.ts`, which reads `app/globals.css` and fails CI if a text pair drops under 4.5:1 or a field border under 3:1.
 
 ### Theme tokens (these switch with the theme)
 
 - **Warm Travertine** (`oklch(0.925 0.02 78)`, token `void`): The app background, a warm stone. Used everywhere as the base surface; never per-screen.
 - **Plaster White** (`oklch(0.975 0.01 80)`, token `surface`): Panels, drawers, the CardInspector verso, input fills.
-- **Worn Marble** (`oklch(0.86 0.026 72)`, token `surface-raised`): Dividers, skeleton fill, inactive track backgrounds, the DECK frost scrim. The highest structural layer.
+- **Worn Marble** (`oklch(0.86 0.026 72)`, token `surface-raised`): Dividers, skeleton fill, inactive track backgrounds. The highest structural layer.
 - **Umber Ink** (`oklch(0.25 0.02 55)`, token `ink`): All body text. Contrast against `void` ≈ 12.9:1, against `surface` ≈ 14.9:1.
 - **Clay Gray** (`oklch(0.44 0.022 58)`, token `muted`): Metadata, secondary labels. ≈ 6.3:1 on `void`, ≈ 5.1:1 on `surface-raised` — it passes AA on every structural surface.
 - **Field Edge** (`oklch(0.58 0.025 70)`, token `border-input`): The border of every `input`, `select` and `textarea` (and checkbox). ≥ 3:1 on `void` (3.4:1) and on `surface` (4.0:1), per WCAG 1.4.11. Decorative rules (panel borders, dividers) keep `surface-raised`.
@@ -163,28 +165,36 @@ Metal sits at L 0.54 (not 0.56): at 0.56 white on it only reached 4.36:1, so the
 
 **Lifted rules.** The following rules of the previous system are **abandoned** by the identity rework: *The Gold Scarcity Rule* (the `gold` token is deleted; the UR/LR halo in the reveal overlay now uses a local brass literal, `oklch(0.72 0.11 80)`, and the celebration glows use `primary-dim`; the remaining gold literals in `CardBase.module.css` belong to the card material, reworked by #153), *The No-Cream Rule* (a warm stone ground is now the identity), and *The Type Ownership Rule (absolute)*: the type colour still drives the border, the badge and the glow, but it is no longer untouchable — holo and rarity may now dress the frame.
 
-> Nuit : spécifiée dans la PR « thème nuit » (en cours). La table ci-dessous est l'ancienne spécification sombre : sa colonne « Light » et `gold` sont caducs, elle échoue en AA et sera remplacée.
+### The night theme
 
-**The Same-Hue, Inverted-Light Rule (dark theme spec, not yet shipped).** A dark counterpart exists as a specification target, reusing the exact hue/chroma pairs above with lightness inverted:
+The night is the same room by lamplight: the same hues, a warm umber ground instead of stone, and a pink-shifted purple that stays the one saturated signal. The values below are the **only** tokens the night overrides. Everything else (`scrim`, `on-scrim`, `card-*`, `type-*`, `type-*-ink`) keeps its day value, so the card recto, the veils and the type palette look the same in both themes.
 
-| Token | Light (shipped) | Dark (spec'd, unshipped) |
-|---|---|---|
-| `void` | `oklch(0.965 0.006 278)` | `oklch(0.08 0.015 270)` |
-| `surface` | `oklch(0.990 0.004 278)` | `oklch(0.12 0.018 270)` |
-| `surface-raised` | `oklch(0.935 0.008 278)` | `oklch(0.16 0.020 270)` |
-| `ink` | `oklch(0.15 0.012 278)` | `oklch(0.92 0.008 270)` |
-| `muted` | `oklch(0.48 0.010 278)` | `oklch(0.55 0.012 270)` |
-| `primary` | `oklch(0.45 0.210 278)` | `oklch(0.58 0.210 278)` |
-| `primary-dim` | `oklch(0.60 0.150 278)` | `oklch(0.38 0.180 278)` |
-| `gold` | `oklch(0.55 0.180 55)` | `oklch(0.75 0.175 55)` |
-| `type-metal` | `oklch(0.4 0.035 250)` | `oklch(0.72 0.03 250)` |
-| `type-earth` | `oklch(0.4 0.1 75)` | `oklch(0.62 0.085 75)` |
-| `type-plant` | `oklch(0.38 0.165 152)` | `oklch(0.58 0.155 152)` |
-| `type-fire` | `oklch(0.42 0.205 22)` | `oklch(0.6 0.195 22)` |
-| `type-water` | `oklch(0.38 0.155 200)` | `oklch(0.51 0.135 200)` |
-| `type-lightning` | `oklch(0.44 0.19 330)` | `oklch(0.62 0.175 330)` |
+| Token | Day | Night | Night role and measured contrast |
+|---|---|---|---|
+| `void` | `oklch(0.925 0.02 78)` | `oklch(0.205 0.012 60)` | App ground, `#1b1612`. `ink` on it 14.6:1 |
+| `surface` | `oklch(0.975 0.01 80)` | `oklch(0.225 0.013 60)` | Panels, drawers, inspector verso, fields. `ink` 13.9:1 |
+| `surface-raised` | `oklch(0.86 0.026 72)` | `oklch(0.27 0.014 62)` | Dividers, skeletons. `ink` 12.3:1, `muted` 6.5:1 |
+| `ink` | `oklch(0.25 0.02 55)` | `oklch(0.93 0.015 80)` | Body text, a warm off-white (never pure white) |
+| `muted` | `oklch(0.44 0.022 58)` | `oklch(0.74 0.02 72)` | Secondary text. 7.8:1 on `void`, 7.4:1 on `surface` |
+| `border-input` | `oklch(0.58 0.025 70)` | `oklch(0.6 0.015 62)` | Field edge. 4.5:1 on `void`, 4.3:1 on `surface` (≥ 3:1 required) |
+| `primary` | `oklch(0.4 0.15 350)` | `oklch(0.68 0.15 350)` | ≈ `#db6ea5`. 5.8:1 on `void`, 5.5:1 on `surface`, 4.9:1 on `surface-raised` |
+| `primary-dim` | `oklch(0.58 0.13 350)` | `oklch(0.5 0.12 350)` | Glows only (celebration, LR halo, fallback type colour). Not a text colour |
+| `on-primary` | `oklch(0.98 0.01 80)` | `oklch(0.18 0.02 350)` | Text on a `primary` aplat: **dark** in night (6.1:1). `bg-primary text-on-primary` flips for free |
+| `danger` | `oklch(0.5 0.2 27)` | `oklch(0.72 0.17 25)` | Error text. 6.7:1 on `void`, 6.4:1 on `surface` |
+| `danger-dim` | `oklch(0.808 0.114 19.571)` | `oklch(0.52 0.14 25)` | Hover border of destructive buttons (non-text) |
+| `on-danger` | `oklch(0.98 0.01 80)` | `oklch(0.18 0.02 25)` | Text on a `danger` aplat. 7.1:1 |
 
-**Implementation path (not yet built).** Every token above is already declared as a Tailwind v4 `@theme` custom property in `app/globals.css:5-16` (e.g. `--color-void`), so Tailwind utilities like `bg-void` already resolve through `var(--color-void)` rather than a baked literal. A toggle can therefore be added without touching a single component class: define a `:root[data-theme='dark'] { --color-void: oklch(0.08 0.015 270); ... }` override block (redeclaring the same custom properties from the table above), flip `html[data-theme]` client-side, and every existing `bg-void`/`text-ink`/`border-surface-raised` usage repaints for free. `html { color-scheme: light }` (`app/globals.css:60`) becomes `color-scheme: light dark` driven by the same attribute. This is a specification, not a task in flight — no component currently reads `data-theme`.
+The night ground is deliberately **not** near-black (`L = 0.205`, where the abandoned first draft had `L = 0.08`): it leaves room for three distinct structural layers (`void` < `surface` < `surface-raised`) and keeps the card recto, which stays a light paper, from glaring. The warm hue (60°) keeps it a lamp-lit stone rather than a neutral grey. The values come from the mock-up validated in the #152 audit; all of them clear AA as drawn, so none was adjusted, and `lib/__tests__/design-contrast.test.ts` keeps them there.
+
+**The Same-Tokens, Two-Values Rule.** A component never branches on the theme: it uses `bg-void`, `text-ink`, `border-surface-raised`, `text-on-primary`… and the token carries the theme. A new colour that is not a token (a hex, an `oklch()` literal, `bg-white`, `ring-offset` left on its default white) is a night bug waiting to happen. The only literals left are the card material and holo layers (issue #153).
+
+### How the theme is chosen and applied
+
+- **Setting.** Three values: **Auto** (follows `prefers-color-scheme`), **Day**, **Night**. Stored in the cookie `atrium-theme` (`auto` | `light` | `dark`, one year, `path=/`, `SameSite=Lax`), per device — never synced through Supabase. Absent cookie = Auto. The control is `components/profil/ThemeSetting.tsx` (section "Apparence" of `/profil`): a segmented group of three `min-h-11` buttons with `aria-pressed` and a check mark on the active one; it applies the theme immediately (no reload) and then writes the cookie through the Server Action `setTheme` (`lib/theme-actions.ts`, strict allow-list, independent of the session). On failure it reverts and shows a `role="alert"` message.
+- **No flash, no inline script.** `app/layout.tsx` reads the cookie on the server and sets `data-theme="light"` or `data-theme="dark"` on `<html>` for an explicit choice; in Auto it sets nothing and the CSS switches by itself.
+- **CSS.** In `app/globals.css`, after the `@theme static` block and **outside any `@layer`** (an unlayered rule beats the `@layer theme` declarations whatever the specificity): `:root[data-theme="dark"] { …night tokens…; color-scheme: dark }` and `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { …the same tokens… } }`. The duplication is deliberate (CSS cannot share a block between an attribute selector and a media query without a preprocessor); `design-contrast.test.ts` fails if the two blocks diverge. `html { color-scheme: light }` stays the day default.
+- **`theme-color` and `color-scheme`.** `generateViewport()` in `app/layout.tsx` reads the same cookie: `colorScheme` is `light dark` (Auto), `light` or `dark`; `themeColor` is the theme's ground — day `#eee5d8`, night `#1b1612` (both = `--color-void`, checked by `lib/theme.test.ts`) — or, in Auto, two entries with `(prefers-color-scheme: light|dark)` media queries.
+- **Manifest.** `app/manifest.ts` is static and stays on the day stone (`#eee5d8`): a PWA splash or title bar that is light on a phone in dark mode is an accepted trade-off.
 
 ## 3. Typography
 
@@ -210,7 +220,7 @@ Metal sits at L 0.54 (not 0.56): at 0.56 white on it only reached 4.36:1, so the
 
 ## 4. Elevation
 
-Atrium uses a **hybrid of soft ambient shadow and card-type glow**, not the flat/glow-only model the original dark spec called for. On a near-white ground, a pure colored glow doesn't read as depth the way it did against near-black — `CardBase.module.css` layers a neutral ambient shadow (`scrim` at 10% opacity, for the lift) underneath a colored tint (`{type-color}` at 14–30% opacity, for identity). Structural chrome (nav, buttons, inputs) stays flat at rest, same as before.
+Atrium uses a **hybrid of soft ambient shadow and card-type glow**, not the flat/glow-only model the original dark spec called for. On a near-white ground, a pure colored glow doesn't read as depth the way it did against near-black — `CardBase.module.css` layers a neutral ambient shadow (`scrim` at 10% opacity, for the lift) underneath a colored tint (`{type-color}` at 14–30% opacity, for identity). Structural chrome (nav, buttons, inputs) stays flat at rest, same as before. In the night theme the ambient shadow nearly disappears against the dark ground (it is `scrim`, which never changes) while the type-coloured tint carries the lift — which is the intended reading: a lamp-lit card glows rather than casts a shadow. Panels, toasts and menus separate from the ground by their `surface-raised` border, never by their shadow.
 
 ### Shadow Vocabulary
 
@@ -274,7 +284,7 @@ Shared CSS vars factor the structure (`--holo-mask` / `--holo-mask-size` / `--ho
 
 The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is active (`CardBase.tsx`: `(isHolo || isHoloSupreme) && !richEffects`) — it existed for the grid where no tilt input is available; the interactive shine replaces it rather than stacking (two colored blend-mode layers at once was an illegibility bug). `.lrStars` is the exception rendered in **both** grid and rich (`isHoloSupreme`), since the user asked for the stars everywhere.
 - **Progress bar:** 3px track at the card's bottom edge, `surface-raised` empty / `{type-color}` fill, `gold` fill on LR (`.progressHoloSupreme`).
-- **DECK scrim:** `surface-raised` at 75% opacity over the whole card — a "milky frost" rather than a darkening overlay, consistent with a light ground.
+- **DECK state:** the whole card is desaturated and slightly dimmed with `filter: saturate(0.7) brightness(0.96)` (`.cardDeck`). There is no veil colour: a veil built from `surface-raised` would turn into a dark film over the light paper in the night theme, so the recto stays on `card-*` only.
 - **Mobile size:** fills width minus padding, `max-width: 320px`. **Desktop:** fixed width in grid contexts, expanded in `CardInspector`.
 
 ### CardInspector verso
@@ -317,4 +327,5 @@ The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is ac
 - **Don't** use `background-clip: text` with gradients. Card names use a single solid color.
 - **Don't** apply the same entrance animation to every section.
 - **Don't** write quest progression or card stage inline in components — `lib/card-evolution.ts` is the single source of truth.
-- **Don't** wire `data-theme` into components speculatively before a toggle is actually scoped — the dual-theme table is a specification for when that work is picked up, not a green light to start it unprompted.
+- **Don't** read `data-theme` or `prefers-color-scheme` in a component, and don't add a `dark:` variant: the theme lives only in the token values (`globals.css`). A component that needs a different look in night needs a new token, not a branch.
+- **Don't** override `scrim`, `card-*` or `type-*` in the night theme, and don't build a veil on the card recto from a theme token (`surface`, `ink`).
