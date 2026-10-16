@@ -1,33 +1,62 @@
 @import "tailwindcss";
 
-@theme {
-  /* ── Atrium system (light) ───────────────────────────── */
-  --color-void: oklch(0.965 0.006 278);
-  --color-surface: oklch(0.990 0.004 278);
-  --color-surface-raised: oklch(0.935 0.008 278);
-  --color-ink: oklch(0.15 0.012 278);
-  --color-muted: oklch(0.48 0.010 278);
+/* `@theme static` : toutes les variables sont émises dans le CSS final, même
+   celles qu'aucune classe Tailwind n'utilise — indispensable pour les CSS
+   modules qui lisent `var(--color-…)` directement (sans cela Tailwind v4
+   élague les variables « inutilisées »). Le thème nuit (issue #185, PR D) ne
+   fait que surcharger les jetons de la section « thème » ; les jetons
+   `type-*`, `scrim`, `card-*` sont identiques dans les deux thèmes. */
+@theme static {
+  /* ── Atrium : jour (pierre chaude, pourpre impériale) ── */
+  --color-void: oklch(0.925 0.02 78);
+  --color-surface: oklch(0.975 0.01 80);
+  --color-surface-raised: oklch(0.86 0.026 72);
+  --color-ink: oklch(0.25 0.02 55);
+  --color-muted: oklch(0.44 0.022 58);
 
-  /* ── Status ────────────────────────────────────────────
-     Governs error text/borders — was raw `text-red-600` /
-     `hover:border-red-300` scattered across 7 files. Values kept
-     bit-identical to Tailwind's red-600/red-300 (already AA on
-     `surface`) so tokenizing introduces zero visual regression. */
-  --color-danger: oklch(0.577 0.245 27.325);
+  /* Bordure de champ de saisie (input/select/textarea) : >= 3:1 sur void ET
+     surface (WCAG 1.4.11). Les filets décoratifs gardent surface-raised. */
+  --color-border-input: oklch(0.58 0.025 70);
+
+  /* ── Action principale ───────────────────────────────── */
+  --color-primary: oklch(0.4 0.15 350);
+  --color-primary-dim: oklch(0.58 0.13 350);
+  --color-on-primary: oklch(0.98 0.01 80);
+
+  /* ── Status ──────────────────────────────────────────── */
+  --color-danger: oklch(0.5 0.2 27);
   --color-danger-dim: oklch(0.808 0.114 19.571);
+  --color-on-danger: oklch(0.98 0.01 80);
 
-  /* ── Reliquary UI ────────────────────────────────────── */
-  --color-primary: oklch(0.45 0.210 278);
-  --color-primary-dim: oklch(0.60 0.150 278);
-  --color-gold: oklch(0.55 0.180 55);
+  /* ── Voile et texte de voile (modales, visionneuse, plein écran) ──
+     Identiques en jour et en nuit : ne s'inversent jamais. Usage avec les
+     modificateurs d'opacité Tailwind (`bg-scrim/40`, `text-on-scrim/70`). */
+  --color-scrim: oklch(0.14 0.015 55);
+  --color-on-scrim: oklch(0.98 0.01 80);
 
-  /* ── Type spectrum (card identity only) ─────────────── */
-  --color-type-metal: oklch(0.38 0.025 220);
-  --color-type-earth: oklch(0.40 0.135 62);
-  --color-type-plant: oklch(0.35 0.155 145);
-  --color-type-fire: oklch(0.40 0.195 35);
-  --color-type-water: oklch(0.35 0.145 210);
-  --color-type-lightning: oklch(0.44 0.190 90);
+  /* ── Recto de carte : objet physique, FIXE quel que soit le thème ──
+     Ne jamais surcharger en nuit. Le recto n'utilise que ces trois jetons
+     pour son papier et son texte, jamais `surface`/`ink`/`muted`. */
+  --color-card-paper: oklch(0.975 0.01 80);
+  --color-card-ink: oklch(0.25 0.02 55);
+  --color-card-muted: oklch(0.44 0.022 58);
+
+  /* ── Palette de types (unique, identique jour et nuit) ──
+     Aplat, bordure ou lueur uniquement : jamais un texte sur le fond de
+     l'interface. Le texte posé SUR l'aplat prend le jumeau `-ink`
+     (contraste >= 4,5:1, vérifié par lib/__tests__/design-contrast.test.ts). */
+  --color-type-metal: oklch(0.54 0.035 240);
+  --color-type-metal-ink: oklch(0.98 0 0);
+  --color-type-earth: oklch(0.52 0.1 62);
+  --color-type-earth-ink: oklch(0.98 0 0);
+  --color-type-plant: oklch(0.52 0.14 150);
+  --color-type-plant-ink: oklch(0.98 0 0);
+  --color-type-fire: oklch(0.56 0.19 32);
+  --color-type-fire-ink: oklch(0.98 0 0);
+  --color-type-water: oklch(0.52 0.13 238);
+  --color-type-water-ink: oklch(0.98 0 0);
+  --color-type-lightning: oklch(0.83 0.16 92);
+  --color-type-lightning-ink: oklch(0.22 0.03 80);
 
   /* ── Typography ─────────────────────────────────────── */
   --font-display: var(--font-cinzel), "Trajan Pro", Georgia, serif;

@@ -74,7 +74,7 @@ export default function LoginPage() {
             required
             autoComplete="email"
             disabled={loading}
-            className="rounded-md border border-surface-raised bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+            className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
           />
         </div>
 
@@ -90,7 +90,7 @@ export default function LoginPage() {
               required
               autoComplete="current-password"
               disabled={loading}
-              className="rounded-md border border-surface-raised bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+              className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
             />
           </div>
         )}
@@ -109,7 +109,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={loading}
-          className="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading ? 'Patiente…' : forgot ? 'Envoyer le lien' : 'Se connecter'}
         </button>

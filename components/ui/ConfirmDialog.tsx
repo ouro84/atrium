@@ -60,7 +60,7 @@ export function ConfirmDialog({ open, title, description, confirmLabel, onConfir
   return (
     <>
       <div
-        className="fixed inset-0 z-[var(--z-confirm-backdrop)] bg-ink/40 backdrop-blur-sm"
+        className="fixed inset-0 z-[var(--z-confirm-backdrop)] bg-scrim/40 backdrop-blur-sm"
         onClick={onCancel}
         aria-hidden="true"
       />
@@ -90,7 +90,7 @@ export function ConfirmDialog({ open, title, description, confirmLabel, onConfir
             ref={confirmButtonRef}
             type="button"
             onClick={onConfirm}
-            className="flex min-h-11 items-center justify-center rounded-md bg-danger px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+            className="flex min-h-11 items-center justify-center rounded-md bg-danger px-4 text-xs font-semibold text-on-danger transition-opacity hover:opacity-90"
           >
             {confirmLabel}
           </button>

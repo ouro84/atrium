@@ -2,20 +2,35 @@
 name: Atrium
 description: Gestionnaire de projets gamifié — cartes TCG générées par LLM qui évoluent avec tes quêtes
 colors:
-  void: "oklch(0.965 0.006 278)"
-  surface: "oklch(0.990 0.004 278)"
-  surface-raised: "oklch(0.935 0.008 278)"
-  ink: "oklch(0.15 0.012 278)"
-  muted: "oklch(0.48 0.010 278)"
-  primary: "oklch(0.45 0.210 278)"
-  primary-dim: "oklch(0.60 0.150 278)"
-  gold: "oklch(0.55 0.180 55)"
-  type-metal: "oklch(0.4 0.035 250)"
-  type-earth: "oklch(0.4 0.1 75)"
-  type-plant: "oklch(0.38 0.165 152)"
-  type-fire: "oklch(0.42 0.205 22)"
-  type-water: "oklch(0.38 0.155 200)"
-  type-lightning: "oklch(0.44 0.19 330)"
+  void: "oklch(0.925 0.02 78)"
+  surface: "oklch(0.975 0.01 80)"
+  surface-raised: "oklch(0.86 0.026 72)"
+  ink: "oklch(0.25 0.02 55)"
+  muted: "oklch(0.44 0.022 58)"
+  border-input: "oklch(0.58 0.025 70)"
+  primary: "oklch(0.4 0.15 350)"
+  primary-dim: "oklch(0.58 0.13 350)"
+  on-primary: "oklch(0.98 0.01 80)"
+  danger: "oklch(0.5 0.2 27)"
+  danger-dim: "oklch(0.808 0.114 19.571)"
+  on-danger: "oklch(0.98 0.01 80)"
+  scrim: "oklch(0.14 0.015 55)"
+  on-scrim: "oklch(0.98 0.01 80)"
+  card-paper: "oklch(0.975 0.01 80)"
+  card-ink: "oklch(0.25 0.02 55)"
+  card-muted: "oklch(0.44 0.022 58)"
+  type-metal: "oklch(0.54 0.035 240)"
+  type-metal-ink: "oklch(0.98 0 0)"
+  type-earth: "oklch(0.52 0.1 62)"
+  type-earth-ink: "oklch(0.98 0 0)"
+  type-plant: "oklch(0.52 0.14 150)"
+  type-plant-ink: "oklch(0.98 0 0)"
+  type-fire: "oklch(0.56 0.19 32)"
+  type-fire-ink: "oklch(0.98 0 0)"
+  type-water: "oklch(0.52 0.13 238)"
+  type-water-ink: "oklch(0.98 0 0)"
+  type-lightning: "oklch(0.83 0.16 92)"
+  type-lightning-ink: "oklch(0.22 0.03 80)"
 typography:
   display:
     fontFamily: "Cinzel, Trajan Pro, Georgia, serif"
@@ -55,7 +70,7 @@ rounded:
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
-    textColor: "#ffffff"
+    textColor: "{colors.on-primary}"
     rounded: "{rounded.md}"
     padding: "10px 16px"
   button-primary-hover:
@@ -86,59 +101,69 @@ components:
 
 **Creative North Star: "The Sunlit Reliquary"**
 
-Atrium is a cabinet of precious, living things, seen by daylight rather than by candlelight. `app/globals.css` ships `color-scheme: light` with a near-white, faintly violet-tinted ground (`oklch(0.965 0.006 278)`) — this is the real, current, shipped identity, not an aspiration. The reliquary doctrine survives the pivot from the original dark concept intact: cards are still revealed against a chrome that recedes, type color still carries a card's soul, gold is still rationed to moments of rarity. What changed is the light the room is lit with, not the doctrine of what deserves to glow in it.
+Atrium is a cabinet of precious, living things, seen by daylight rather than by candlelight. `app/globals.css` ships `color-scheme: light` with a warm stone ground (`oklch(0.925 0.02 78)`) — this is the real, current, shipped identity, not an aspiration. The identity is being reworked as a Roman atrium under two lights, day and night ([issue #185](https://github.com/ouro84/atrium/issues/185)); the day palette is specified in §2. The reliquary doctrine survives the pivot from the original dark concept intact: cards are still revealed against a chrome that recedes, type color still carries a card's soul. (The gold rationing rule was lifted in #185.) What changed is the light the room is lit with, not the doctrine of what deserves to glow in it.
 
 **This file previously described "The Aurora Reliquary" — a near-black void.** That version was written before any code existed (`<!-- SEED -->`) and was never resynchronized once the team shipped a light theme instead. [Issue #39](https://github.com/ouro84/atrium/issues/39) tracked the drift; this rewrite closes it by documenting the light system that is actually running, and by formally specifying — not yet implementing — a dark counterpart so a future theme toggle has a real target instead of a guess.
 
 The references remain Pokémon TCG Pocket (card-art as the product) and Criterion Collection (editorial restraint in service of precious content — packaging that knows when to disappear), swapping Diablo IV's dark-world glow for a museum-vitrine reading: precious objects under gallery light, glass and paper rather than shadow. The system still rejects generic SaaS chrome — but on a light ground, that means resisting the cream/sand "AI default" (see Named Rules) as hard as the old spec resisted slate-gray dark mode.
 
 **Key Characteristics:**
-- Near-white ground with a barely-perceptible violet tint — never a warm cream/sand default
-- Cards as the chromatic event: every glow, tint, and border-color belongs to the card's type, never to the chrome
+- Warm stone ground and imperial-purple action colour; every colour is a token
+- Cards as the chromatic event: glows, tints and border-colors come from the card's type, never from the chrome; a type colour is never text on the interface
 - Every surface, including the card's verso, follows the active theme's tokens — no surface is hardcoded dark (fixed in [issue #55](https://github.com/ouro84/atrium/issues/55); a prior draft of this file briefly miscategorized the bug as a deliberate exception)
-- Full type color system carried over unchanged in role, re-tuned darker for contrast on a light ground
+- One type palette for both themes, with an `-ink` twin per type for text on the aplat
 - Cinzel (lapidary capitals) for titles, card names and short labels; Alegreya Sans for prose
 - A full dark counterpart is now specified (same hues, inverted lightness ramp) as the target for a future theme toggle — not yet wired into any component
 
-## 2. Colors: The Sunlit Reliquary Palette
+## 2. Colors: The Atrium Palette
 
-The palette has three layers: the ground (structural), the reliquary system (UI), and the type spectrum (card identity). Every token below is normative for the **light theme, which is what ships today**. A **dark theme** is specified in parallel at the end of this section as the target for a future toggle: same hue and chroma per token, inverted lightness — nothing here was invented for this rewrite; the dark values are the ones this file originally committed to before the pivot, now correctly labeled as a future variant rather than a stale default.
+> Identity ([issue #185](https://github.com/ouro84/atrium/issues/185)): a Roman atrium under two lights, day and night. This section specifies the **day** palette, which is what ships. Every colour is a token declared in the `@theme static` block of `app/globals.css`, and the night theme will only override the tokens of the "theme" group below — the type, scrim and card tokens are identical in both themes.
 
-### Primary (Reliquary System)
+The palette has four layers: the ground (structural), the action colours, the fixed tokens (scrim, card, types), and the type spectrum (card identity). All values are checked by `lib/__tests__/design-contrast.test.ts`, which reads `app/globals.css` and fails CI if a text pair drops under 4.5:1 or a field border under 3:1.
 
-- **Alabaster Mist** (`oklch(0.965 0.006 278)`, token `void`): The app background. Near-white with the barest violet hint — the same restraint the original dark spec applied to its near-black, inverted. Used everywhere as the base surface; never per-screen.
-- **Paper White** (`oklch(0.990 0.004 278)`, token `surface`): Card backs, panels, drawers, input fills. Marginally lighter than `void` — a sheet of paper laid on the gallery wall.
-- **Soft Stone** (`oklch(0.935 0.008 278)`, token `surface-raised`): Dividers, skeleton fill, inactive track backgrounds, the DECK frost scrim. The highest structural layer.
-- **Vitrine Violet** (`oklch(0.45 0.210 278)`, token `primary`): The UI's active signal. CTAs, active navigation, focus rings. Saturated enough to read as intentional on a near-white ground without shouting.
-- **Pale Violet Rule** (`oklch(0.60 0.150 278)`, token `primary-dim`): Resting card borders (HAND default before type takes over is not used — see Named Rules), DECK borders, structural dividers.
+### Theme tokens (these switch with the theme)
 
-### Secondary (Gold — The Holographic Signal)
+- **Warm Travertine** (`oklch(0.925 0.02 78)`, token `void`): The app background, a warm stone. Used everywhere as the base surface; never per-screen.
+- **Plaster White** (`oklch(0.975 0.01 80)`, token `surface`): Panels, drawers, the CardInspector verso, input fills.
+- **Worn Marble** (`oklch(0.86 0.026 72)`, token `surface-raised`): Dividers, skeleton fill, inactive track backgrounds, the DECK frost scrim. The highest structural layer.
+- **Umber Ink** (`oklch(0.25 0.02 55)`, token `ink`): All body text. Contrast against `void` ≈ 12.9:1, against `surface` ≈ 14.9:1.
+- **Clay Gray** (`oklch(0.44 0.022 58)`, token `muted`): Metadata, secondary labels. ≈ 6.3:1 on `void`, ≈ 5.1:1 on `surface-raised` — it passes AA on every structural surface.
+- **Field Edge** (`oklch(0.58 0.025 70)`, token `border-input`): The border of every `input`, `select` and `textarea` (and checkbox). ≥ 3:1 on `void` (3.4:1) and on `surface` (4.0:1), per WCAG 1.4.11. Decorative rules (panel borders, dividers) keep `surface-raised`.
+- **Imperial Purple** (`oklch(0.4 0.15 350)`, token `primary`, ≈ #7d1453): The UI's active signal. CTAs, active tab underline, focus border. ≈ 8.0:1 on `void`. Its text pair is **`on-primary`** (`oklch(0.98 0.01 80)`, ≈ 9.4:1): every `bg-primary` button uses `text-on-primary`, never `text-white`.
+- **Faded Purple** (`oklch(0.58 0.13 350)`, token `primary-dim`): The lighter sibling of `primary`, for glows and fallbacks (type-colour fallback in the inspector, celebration glow, the LR halo in the reveal overlay). Not a text colour (3.7:1 on `void`).
+- **Danger Red** (`oklch(0.5 0.2 27)`, token `danger`): Error text (`role="alert"`) and destructive buttons. ≈ 5.3:1 on `void`, ≈ 6.2:1 on `surface`. Its text pair is **`on-danger`** (`oklch(0.98 0.01 80)`, ≈ 6.3:1) for `bg-danger` (ConfirmDialog). **Danger Red Dim** (`oklch(0.808 0.114 19.571)`, token `danger-dim`) is the hover border on delete affordances. It is never an aplat on a card.
 
-- **Reliquary Gold** (`oklch(0.55 0.180 55)`, token `gold`): Reserved for rarity signals only. LR border and Holo Suprême aura/shimmer, UR border and Holo shimmer, the Holo Suprême progress fill — all driven by `card.rarity`, never by stage or completion. Its scarcity is unchanged by the [issue #53](https://github.com/ouro84/atrium/issues/53) rework that decoupled it from the old "Shiny" completion stage — the rule that gold means something because it rarely appears matters exactly as much tied to rarity as it did tied to completion.
+### Fixed tokens (identical in day and night, never overridden)
 
-### Neutral
+- **Scrim** (`oklch(0.14 0.015 55)`, token `scrim`) and **On-scrim** (`oklch(0.98 0.01 80)`, token `on-scrim`, ≈ 18.8:1): The veil behind modals, the photo viewer, the fullscreen card and the reveal overlay, and the text on it. They never invert in the night theme: a modal backdrop is dark in both. Used with Tailwind opacity modifiers (`bg-scrim/40`, `text-on-scrim/70`) or `color-mix` in CSS modules.
+- **Card paper / ink / muted** (`card-paper` `oklch(0.975 0.01 80)`, `card-ink` `oklch(0.25 0.02 55)`, `card-muted` `oklch(0.44 0.022 58)`): The recto of a card is a physical object, identical in both themes. `CardBase` uses only these three tokens for its paper and its text, never `surface`/`ink`/`muted`. Both text pairs are ≥ 4.5:1 on `card-paper` (14.9:1 and 7.3:1).
 
-- **Deep Slate Ink** (`oklch(0.15 0.012 278)`, token `ink`): All body text, card names, PV and damage numbers. Contrast against `void` ≈ 14.7:1 — comfortably above the 4.5:1 floor.
-- **Dusty Violet Gray** (`oklch(0.48 0.010 278)`, token `muted`): Metadata, lore text, secondary labels, attack names. Contrast against `void` ≈ 4.6:1 — passes AA for normal text but with little headroom; don't drop it further without rechecking.
-- **Danger Red** (`oklch(0.577 0.245 27.325)`, token `danger`): Error text (`role="alert"` messages) and destructive-action hover states (delete/supprimer buttons). Bit-identical to Tailwind's `red-600` — already AA on `surface` — tokenized rather than re-tuned, since the existing value already worked. Paired with **Danger Red Dim** (`oklch(0.808 0.114 19.571)`, token `danger-dim`, ≡ `red-300`) for the hover border on delete affordances. Distinct hue (27°) from `type-fire` (22°) so a danger state never reads as a FIRE-type card.
-### Tertiary (Type Spectrum)
+### Type spectrum (one palette, both themes)
 
-Each card type still owns one color, unchanged in role from the original spec: it drives the card's **border unconditionally** (see Named Rules — no status or rarity may ever override it), the type badge, art-zone gradient, and evolved glow, and is never used for UI chrome. Re-tuned twice this cycle: first pass widened hue spacing (previous FIRE/EARTH pair sat only 27° apart at near-identical lightness — indistinguishable at a glance and fragile for colorblind users) to ≥36° between any two neighbors, EARTH pulled well away from `gold` in chroma (not just hue) so it never reads as a doré liseré. Second pass recolored LIGHTNING: a yellow-green attempt at h116° (chosen to fit the AA-safe lightness band for badge text) read as a "muddy olive-green" rather than electric yellow — dark-enough-for-AA yellows always drift toward olive, never toward a clean yellow. Moved to violet-magenta (h330°) instead, which sidesteps that contrast trap entirely and stays a clear 52° away from `primary` (h278°) so it never reads as UI chrome. A small SVG glyph per type (`TYPE_ICONS`, `CardBase.tsx`) backs the color as a second, non-color channel — **filled silhouettes, not thin strokes** (a first attempt used 2.4px stroke outlines on detailed shapes, illegible at 10-11px — FIRE and METAL in particular read as unrecognizable blobs; solid single-shape fills hold up at small size), decorative (`aria-hidden`), the text label remains the only accessibility carrier.
+Each card type owns one colour, used as a flat fill, a border or a glow — **never as text on the interface background**. Text laid *on* the fill takes the twin token `type-X-ink`, so each pair clears 4.5:1 (checked by the contrast test). One palette serves both themes: the aplats are mid-lightness (L ≈ 0.52–0.56), readable as borders on stone and on a dark ground alike; Lightning is a true electric yellow (L 0.83), usable only as an aplat precisely because its `-ink` is dark.
 
-- **Steel Shadow** (`oklch(0.4 0.035 250)`, `type-metal`) — shield glyph
-- **Baked Ochre** (`oklch(0.4 0.1 75)`, `type-earth`) — mountain glyph
-- **Deep Verdant** (`oklch(0.38 0.165 152)`, `type-plant`) — leaf glyph
-- **Ember Red** (`oklch(0.42 0.205 22)`, `type-fire`) — flame glyph
-- **Deep Teal** (`oklch(0.38 0.155 200)`, `type-water`) — droplet glyph
-- **Charged Violet** (`oklch(0.44 0.19 330)`, `type-lightning`) — bolt glyph
+| Type | Token | Value | `-ink` | Contrast |
+|---|---|---|---|---|
+| Metal | `type-metal` | `oklch(0.54 0.035 240)` | `oklch(0.98 0 0)` | 4.75:1 |
+| Earth | `type-earth` | `oklch(0.52 0.1 62)` | `oklch(0.98 0 0)` | 5.35:1 |
+| Plant | `type-plant` | `oklch(0.52 0.14 150)` | `oklch(0.98 0 0)` | 4.88:1 |
+| Fire | `type-fire` | `oklch(0.56 0.19 32)` | `oklch(0.98 0 0)` | 4.82:1 |
+| Water | `type-water` | `oklch(0.52 0.13 238)` | `oklch(0.98 0 0)` | 5.02:1 |
+| Lightning | `type-lightning` | `oklch(0.83 0.16 92)` | `oklch(0.22 0.03 80)` | 10.25:1 |
+
+Metal sits at L 0.54 (not 0.56): at 0.56 white on it only reached 4.36:1, so the lightness was lowered, keeping hue and chroma, until it cleared 4.5:1. In code the palette is exposed as `TYPE_COLOR_VAR` / `TYPE_INK_VAR` (`components/card/CardBase.tsx`): they hold `var(--color-type-…)` references, never a colour value; `RevealOverlay` derives its neon glow from the same token with `color-mix` toward white. The 36° minimum hue spacing between neighbours and the SVG glyph per type (`TYPE_ICONS`, **filled silhouettes, not thin strokes** — strokes were illegible at 10-11px) still back the colour as a second, non-colour channel; the glyph is decorative (`aria-hidden`), the text label remains the accessibility carrier.
 
 ### Named Rules
 
-**The Gold Scarcity Rule.** `gold` never appears on a card's border, on any status or rarity — it only shows up as an accent layered *on top of* the type-colored border: a subtle ambient shadow for UR, and an aura + the progress-bar fill for LR ([issue #53](https://github.com/ouro84/atrium/issues/53), refined further after feedback that a gold *border* on UR/LR made every rare card's type unreadable — e.g. a PLANT card in UR read as having an orange border). The former gold inset rim (`.lrGoldRing`) was removed entirely (feedback), and LR's holographic stars are now metallic rainbow, not gold — so gold on LR is down to the aura + progress fill. Never on hover states, active nav, or any structural UI element, and never on the ARCHIVED status either. If gold appears for an ordinary reason, it stops meaning anything.
+**The Type Is Never Text Rule.** A type colour is an aplat, a border or a glow. It is never the colour of text on `void`, `surface` or `surface-raised` (Lightning would be unreadable, and the others only borderline). Text on a type aplat uses `type-X-ink` (the type badge on a card, the avatar chip). Other chrome text is `ink` or `muted`.
 
-**The Type Ownership Rule (absolute).** The card border is *always* `{type-color}` — full stop, on every status (HAND/DECK/ARCHIVED) and every rarity (SR/SSR/UR/LR). Nothing is allowed to override it; rarity and status are communicated entirely through layers *on top of* the border (texture, foil sweep, aura, gold rim), never by recoloring it. A FIRE card's border is Ember Red whether it's a fresh SR pickup or an archived LR — the type is the one constant identity signal on every card, every screen. The navigation bar, modal backdrop, and progress track are never tinted by a card's type either — ownership runs one way.
+**The Fixed Card Rule.** The card recto depends on no token that changes with the theme: paper, text and muted are `card-*`, the veil is derived from `scrim`. The inspector verso and every interface panel, by contrast, follow `surface`/`ink`.
 
-**The No-Cream Rule.** `void` is a near-white *violet-tinted* neutral (`oklch(0.965 0.006 278)`), not a warm sand/cream. Do not nudge its hue toward 40–100° (the warm band) even for "elegance" — that drifts straight into the saturated 2026 AI-generic-landing-page default this system needs to avoid on a light ground just as hard as the original spec avoided generic SaaS dark mode.
+**The Token-Only Rule.** No `text-white`, `bg-white`, hex or `oklch()` literal in a component; the only literals left are the card material and holo layers (rainbow, foil), whose rework is [issue #153](https://github.com/ouro84/atrium/issues/153). Everything is declared in an `@theme static` block so that the variables read from CSS modules (`var(--color-…)`) are emitted — a plain `@theme` lets Tailwind v4 prune variables no utility class uses.
+
+**Lifted rules.** The following rules of the previous system are **abandoned** by the identity rework: *The Gold Scarcity Rule* (the `gold` token is deleted; the UR/LR halo in the reveal overlay now uses a local brass literal, `oklch(0.72 0.11 80)`, and the celebration glows use `primary-dim`; the remaining gold literals in `CardBase.module.css` belong to the card material, reworked by #153), *The No-Cream Rule* (a warm stone ground is now the identity), and *The Type Ownership Rule (absolute)*: the type colour still drives the border, the badge and the glow, but it is no longer untouchable — holo and rarity may now dress the frame.
+
+> Nuit : spécifiée dans la PR « thème nuit » (en cours). La table ci-dessous est l'ancienne spécification sombre : sa colonne « Light » et `gold` sont caducs, elle échoue en AA et sera remplacée.
 
 **The Same-Hue, Inverted-Light Rule (dark theme spec, not yet shipped).** A dark counterpart exists as a specification target, reusing the exact hue/chroma pairs above with lightness inverted:
 
@@ -185,11 +210,11 @@ Each card type still owns one color, unchanged in role from the original spec: i
 
 ## 4. Elevation
 
-Atrium uses a **hybrid of soft ambient shadow and card-type glow**, not the flat/glow-only model the original dark spec called for. On a near-white ground, a pure colored glow doesn't read as depth the way it did against near-black — `CardBase.module.css` layers a neutral ambient shadow (`ink` at 8–10% opacity, for the lift) underneath a colored tint (`{type-color}` at 14–30% opacity, for identity). Structural chrome (nav, buttons, inputs) stays flat at rest, same as before.
+Atrium uses a **hybrid of soft ambient shadow and card-type glow**, not the flat/glow-only model the original dark spec called for. On a near-white ground, a pure colored glow doesn't read as depth the way it did against near-black — `CardBase.module.css` layers a neutral ambient shadow (`scrim` at 10% opacity, for the lift) underneath a colored tint (`{type-color}` at 14–30% opacity, for identity). Structural chrome (nav, buttons, inputs) stays flat at rest, same as before.
 
 ### Shadow Vocabulary
 
-- **Card hover lift** (`0 4px 16px 0 oklch(0.15 0.012 278 / 0.10), 0 2px 8px 0 color-mix(in oklch, {type-color} 18%, transparent)`): HAND-state cards on hover/focus. Ambient shadow for lift, type-color tint for identity.
+- **Card hover lift** (`0 4px 16px 0 color-mix(in oklch, {scrim} 10%, transparent), 0 2px 8px 0 color-mix(in oklch, {type-color} 18%, transparent)`): HAND-state cards on hover/focus. Ambient shadow for lift, type-color tint for identity.
 - **Holo card accent** (`0 2px 10px 0 color-mix(in oklch, {gold} 18%, transparent)`), intensifying on hover to the standard hover lift tinted gold: UR rarity, `.cardHolo`. Subtle, always-on, independent of stage/status — distinguishes UR from SR/SSR at rest without a border color change.
 - **Holo Suprême card aura** (`0 0 40px 8px color-mix(in oklch, {gold} 25%, transparent), 0 0 80px 20px color-mix(in oklch, {type-color} 15%, transparent)`), intensifying on hover to `0 0 48px 10px … {gold} 30%, 0 0 90px 24px … {type-color} 18%`: LR rarity, `.cardHoloSupreme`. Ceremony, not decoration — the one place gold owns a shadow, driven purely by rarity ([issue #53](https://github.com/ouro84/atrium/issues/53) — no longer tied to 100% completion). The second layer used to be a fixed `primary` violet regardless of the card's type — replaced by `{type-color}` so every LR card has its own gold+type signature instead of a shared gold+violet one (rarity refonte). The pointer-tracked parallax tilt (`perspective(900px) rotateX/rotateY`) has been removed entirely — gadget-feeling and non-functional on touch, where 80% of usage happens; the aura alone now carries the preciousness, with no JS and nothing to fall back from under `prefers-reduced-motion`.
 
@@ -201,17 +226,17 @@ Atrium uses a **hybrid of soft ambient shadow and card-type glow**, not the flat
 
 ### Buttons
 - **Shape:** `rounded-md` (8px).
-- **Primary** (`button-primary`): `bg-primary` / white text, `px-3 py-1.5` (nav) to `px-4 py-2.5` (forms), `font-semibold`. Hover: `opacity-90`. Disabled: `opacity-50`, `cursor-not-allowed`.
+- **Primary** (`button-primary`): `bg-primary` / `text-on-primary`, `px-3 py-1.5` (nav) to `px-4 py-2.5` (forms), `font-semibold`. Hover: `opacity-90`. Disabled: `opacity-50`, `cursor-not-allowed`.
 - **Ghost** (`button-ghost`, e.g. "Déconnexion"): transparent background, `border border-surface-raised`, `text-muted`. Hover: `text-ink`. No background change on hover — chrome stays flat per the Flat-By-Default Rule.
 
 ### Cards / Containers — CardBase (signature component)
 The core unit; every other component serves it or references it.
 - **Aspect ratio:** 5:7 (`aspect-ratio: 5 / 7`), standard TCG proportions.
 - **Corner style:** Gently curved (`radius.card`, 10px).
-- **Border:** 2px solid, always `{type-color}` — on every status (HAND/DECK/ARCHIVED) and every rarity (SR/SSR/UR/LR), no exception (Type Ownership Rule, absolute). Earlier iterations let `gold` override the border for UR/LR, which made a card's type unreadable at the tiers where it matters most (a PLANT card in UR rendered with an orange border) — corrected: rarity is now communicated entirely through layers on top of the border, never by recoloring it.
-- **Art zone:** top 50%, a radial `{type-color}`-tinted gradient (16% opacity at Base, 24% at Nv1, 32% at Nv2) over `surface`.
+- **Border:** 2px solid, always `{type-color}` — on every status (HAND/DECK/ARCHIVED) and every rarity (SR/SSR/UR/LR), no exception today (the former absolute Type Ownership Rule is lifted, §2: the border stays type-coloured as shipped, but #153 may now dress the frame with holo and rarity). Earlier iterations let `gold` override the border for UR/LR, which made a card's type unreadable at the tiers where it matters most (a PLANT card in UR rendered with an orange border) — corrected: rarity is now communicated entirely through layers on top of the border, never by recoloring it.
+- **Art zone:** top 50%, a radial `{type-color}`-tinted gradient (16% opacity at Base, 24% at Nv1, 32% at Nv2) over `card-paper`. **Type badge:** a `{type-color}` aplat with `{type-X-ink}` text, never type-coloured text. The recto reads only the `card-*` tokens, so it is identical in day and night.
 - **Body tint (all rarities, everywhere):** `.content` carries a light `color-mix(… {type-color} 15% …)` background on **every** rarity, in the grid and in rich rendering alike — so a card visibly "carries its type color" on Exposition/Réserve/Panthéon, not only when holo (user feedback: cards should feel homogeneous on this axis). SSR in rich pushes it a touch further (26%) since its frame *is* the effect. Lore stays legible at these opacities.
-- **Stage badge:** top-right, `ink` at 82% opacity pill with near-white text — purely `base | nv1 | nv2`, never altered by rarity. **This is a color wash, not illustration** — there is no generated card art yet ([issue #25](https://github.com/ouro84/atrium/issues/25) tracks LLM-generated monster art as a separate, coordinated piece of this same "no reliquary atmosphere" gap).
+- **Stage badge:** top-right, `scrim` at 82% opacity pill with `on-scrim` text — purely `base | nv1 | nv2`, never altered by rarity. **This is a color wash, not illustration** — there is no generated card art yet ([issue #25](https://github.com/ouro84/atrium/issues/25) tracks LLM-generated monster art as a separate, coordinated piece of this same "no reliquary atmosphere" gap).
 - **Rarity dressing in the grid, 4 tiers, all layered on top of the type-colored border:**
   - **SR** — barely-there matte texture (`.cardMatteSR`, `feTurbulence` noise at 5% opacity, `mix-blend-mode: multiply`), clipped to the name/badges band. Static, no color.
   - **SSR** — **no light effect in the grid** (feedback: the earlier satin sheen and the large type-icon watermark were both removed). SSR reads as SSR in the grid purely through the type-tinted body + type-colored border; `.cardSatinSSR` survives only as a tier *marker* class (a lone custom property keeps the CSS-module key alive). Its full "Reverse Holo" treatment is reserved for rich rendering (below).
@@ -257,7 +282,7 @@ The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is ac
 - **Flip mechanic (unaffected by the fix):** `rotateY(180deg)` on a `perspective: 1200px` scene, 500ms `cubic-bezier(0.16, 1, 0.3, 1)`. Assert on `aria-pressed`, never on visibility — `backface-visibility` is unreliable in jsdom/Playwright (see `CLAUDE.md`).
 
 ### Inputs / Fields
-- **Style:** `rounded-md`, `border border-surface-raised`, `bg-surface`, `text-ink`, `px-3 py-2`.
+- **Style:** `rounded-md`, `border border-border-input` (≥ 3:1, WCAG 1.4.11), `bg-surface`, `text-ink`, `px-3 py-2`.
 - **Focus:** `border-primary`, `outline: none` — a border-color shift, not a ring or glow.
 - **Disabled:** `opacity-50`.
 - **Label:** Cinzel, `text-xs uppercase tracking-wider text-muted`, always paired above the field.
@@ -273,21 +298,20 @@ The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is ac
 ## 6. Do's and Don'ts
 
 ### Do:
-- **Do** use `void` (`oklch(0.965 0.006 278)`) as the one and only app background. No per-screen backgrounds.
+- **Do** use `void` (`oklch(0.925 0.02 78)`) as the one and only app background. No per-screen backgrounds.
 - **Do** let card type color own the card's chromatic identity — border, badge, art-zone tint, hover glow.
-- **Do** reserve `gold` for rarity signals only: UR/LR border and Holo/Holo Suprême dressing (`getShineTier`), never tied to stage or completion.
+- **Do** put text on a type aplat in its `type-X-ink` twin, and keep every colour behind a token (Token-Only Rule, §2).
 - **Do** use Cinzel for card names, screen titles, and short labels; Alegreya Sans for all prose.
 - **Do** render the CardInspector verso with the active theme's `surface`/`ink` tokens, same as every other surface — fixed in [issue #55](https://github.com/ouro84/atrium/issues/55).
 - **Do** ensure touch targets ≥ 44px — 80% of usage is mobile, one-handed (per `PRODUCT.md`).
 - **Do** respect `prefers-reduced-motion` on every animation — crossfade or instant alternative, already implemented for the Holo/Holo Suprême foil sweep (frozen mid-sweep, not a flat wash), card hover, and skeleton pulse.
 - **Do** compute card progression at render time from `quests` — never store `current_progression`.
-- **Do** treat the dual-theme table in §2 as the normative dark spec if a toggle is ever built — don't re-derive dark values from scratch.
+- **Do** keep the card recto on the fixed `card-*` tokens and the interface on the theme tokens (Fixed Card Rule, §2).
 
 ### Don't:
-- **Don't** let `void` drift toward a warm cream/sand hue "for elegance" (The No-Cream Rule, §2) — that's the 2026 AI-generic-landing-page default, on light exactly as the old spec rejected slate-gray on dark.
+- **Don't** colour text with a type colour on `void`/`surface` (The Type Is Never Text Rule, §2), and don't write `text-white`, hex or `oklch()` literals in components.
 - **Don't** use a mobile UI style that resembles Clash of Clans, PTCGP's battle screen, or any app with flashing buttons and HUD overlays.
 - **Don't** use kanban columns, gray ticket-cards, or any list-based layout. Cards are objects, not tasks.
-- **Don't** use `gold` for hover states, active nav, or any UI that isn't a rarity signal.
 - **Don't** use Cinzel for quest instructions, lore paragraphs, or prose body copy.
 - **Don't** use `border-left` greater than 1px as a colored stripe on any UI element.
 - **Don't** use `background-clip: text` with gradients. Card names use a single solid color.

@@ -36,9 +36,9 @@ function nextTempId(): string {
 
 // text-base (16px) sous md : en dessous, Safari iOS zoome au focus du champ.
 const INPUT_CLASS =
-  'min-h-11 w-full rounded-md border border-surface-raised bg-void px-2 text-base md:text-sm text-ink focus:border-primary focus:outline-none read-only:opacity-60';
+  'min-h-11 w-full rounded-md border border-border-input bg-void px-2 text-base md:text-sm text-ink focus:border-primary focus:outline-none read-only:opacity-60';
 const TEXTAREA_CLASS =
-  'mt-1 w-full rounded-md border border-surface-raised bg-void p-2 text-base md:text-xs text-ink focus:border-primary focus:outline-none read-only:opacity-60';
+  'mt-1 w-full rounded-md border border-border-input bg-void p-2 text-base md:text-xs text-ink focus:border-primary focus:outline-none read-only:opacity-60';
 const ICON_BUTTON_CLASS =
   'flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted transition-colors hover:text-danger disabled:cursor-not-allowed disabled:opacity-40';
 // Aucun bouton n'est bloqué pendant qu'une Server Action est en cours : un
@@ -295,7 +295,7 @@ export function QuestEditor({ quests, onEdit, onDone, autoFocusFirst = false }: 
                     disabled
                     readOnly
                     aria-label={`Quête ${n} terminée`}
-                    className="h-4 w-4 rounded border-surface-raised accent-primary"
+                    className="h-4 w-4 rounded border-border-input accent-primary"
                   />
                 </span>
                 <CommitField
@@ -343,7 +343,7 @@ export function QuestEditor({ quests, onEdit, onDone, autoFocusFirst = false }: 
                             disabled
                             readOnly
                             aria-label={`Sous-étape ${stepIndex + 1} de la quête ${n} terminée`}
-                            className="h-3.5 w-3.5 rounded border-surface-raised accent-primary"
+                            className="h-3.5 w-3.5 rounded border-border-input accent-primary"
                           />
                         </span>
                         <CommitField
@@ -433,7 +433,7 @@ export function QuestEditor({ quests, onEdit, onDone, autoFocusFirst = false }: 
       <button
         type="button"
         onClick={onDone}
-        className="flex min-h-11 items-center justify-center self-end rounded-md bg-primary px-4 text-sm font-medium text-white"
+        className="flex min-h-11 items-center justify-center self-end rounded-md bg-primary px-4 text-sm font-medium text-on-primary"
       >
         Terminé
       </button>

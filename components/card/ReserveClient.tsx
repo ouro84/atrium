@@ -117,7 +117,7 @@ export function ReserveClient({
             className={
               expositionFull
                 ? 'flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-md border border-surface-raised bg-surface-raised px-3 text-xs font-semibold text-muted'
-                : 'flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-white transition-opacity hover:opacity-90'
+                : 'flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-on-primary transition-opacity hover:opacity-90'
             }
           >
             {expositionFull ? 'Exposition pleine' : 'Exposer'}
@@ -143,7 +143,7 @@ export function ReserveClient({
           <p className="text-sm text-muted">Ta réserve est vide.</p>
           <Link
             href="/atelier"
-            className="flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            className="flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
           >
             Invoque une carte
           </Link>
@@ -173,7 +173,7 @@ export function ReserveClient({
           <select
             value={sortKey}
             onChange={e => setSortKey(e.target.value as SortKey)}
-            className="rounded-md border border-surface-raised bg-surface px-2 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
+            className="rounded-md border border-border-input bg-surface px-2 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
           >
             <option value="created_desc">Date (récent d&apos;abord)</option>
             <option value="created_asc">Date (ancien d&apos;abord)</option>
@@ -187,7 +187,7 @@ export function ReserveClient({
           <select
             value={filterCategory}
             onChange={e => setFilterCategory(e.target.value)}
-            className="rounded-md border border-surface-raised bg-surface px-2 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
+            className="rounded-md border border-border-input bg-surface px-2 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
           >
             <option value={ALL_CATEGORIES}>Toutes les catégories</option>
             {categories.map(cat => (
@@ -202,7 +202,7 @@ export function ReserveClient({
             type="checkbox"
             checked={groupByCategory}
             onChange={e => setGroupByCategory(e.target.checked)}
-            className="h-4 w-4 rounded border-surface-raised accent-primary"
+            className="h-4 w-4 rounded border-border-input accent-primary"
           />
           Grouper par catégorie
         </label>

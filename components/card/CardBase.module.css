@@ -17,7 +17,8 @@
 /* ── Card shell ───────────────────────────────────────────────────────────── */
 
 .card {
-  --card-type-color: oklch(0.48 0.010 278); /* fallback: muted */
+  --card-type-color: var(--color-card-muted); /* fallback */
+  --card-type-ink: var(--color-card-paper); /* texte posé sur l'aplat de type */
 
   position: relative;
   aspect-ratio: 5 / 7;
@@ -30,7 +31,9 @@
      via la matière/le reflet/le liseré (plus bas), jamais via la teinte de
      bordure elle-même. */
   border: 2px solid var(--card-type-color);
-  background-color: oklch(0.990 0.004 278); /* surface */
+  background-color: var(--color-card-paper);
+  /* Recto = objet physique : son texte ne dépend jamais du thème (jetons card-*). */
+  color: var(--color-card-ink);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -49,7 +52,7 @@
 .cardHand:focus-visible {
   transform: translateY(-2px);
   box-shadow:
-    0 4px 16px 0 oklch(0.15 0.012 278 / 0.10),
+    0 4px 16px 0 color-mix(in oklch, var(--color-scrim) 10%, transparent),
     0 2px 8px 0 color-mix(in oklch, var(--card-type-color) 18%, transparent);
   outline: none;
 }
@@ -83,6 +86,7 @@
   outline-offset: 2px;
 }
 
+/* matière : migrée par #153 (littéraux holo/rareté ci-dessous laissés en l'état) */
 /* ── Holo (UR) — light cosmetic dressing, independent of stage/status ────── */
 /* Pas de recoloration de bordure : seul un léger halo doré au repos signale
    UR, sans jamais masquer la couleur du type (Type Ownership Rule). */
@@ -94,7 +98,7 @@
 .cardHolo.cardHand:hover,
 .cardHolo.cardHand:focus-visible {
   box-shadow:
-    0 4px 16px 0 oklch(0.15 0.012 278 / 0.10),
+    0 4px 16px 0 color-mix(in oklch, var(--color-scrim) 10%, transparent),
     0 2px 8px 0 color-mix(in oklch, oklch(0.55 0.180 55) 28%, transparent);
 }
 
@@ -150,7 +154,7 @@
       color-mix(in oklch, var(--card-type-color) 16%, transparent) 0%,
       transparent 62%
     ),
-    oklch(0.990 0.004 278); /* surface */
+    var(--color-card-paper);
   overflow: hidden;
 }
 
@@ -169,7 +173,7 @@
       color-mix(in oklch, var(--card-type-color) 24%, transparent) 0%,
       transparent 64%
     ),
-    oklch(0.990 0.004 278);
+    var(--color-card-paper);
 }
 
 .card[data-stage='nv2'] .artZone {
@@ -179,7 +183,7 @@
       color-mix(in oklch, var(--card-type-color) 32%, transparent) 0%,
       transparent 68%
     ),
-    oklch(0.990 0.004 278);
+    var(--color-card-paper);
 }
 
 /* ── Gradation par localisation (SR → LR), pas juste par opacité ──────────── */
@@ -637,8 +641,8 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: oklch(0.97 0.004 278); /* near-white */
-  background: oklch(0.15 0.012 278 / 0.82); /* ink at 82% */
+  color: var(--color-on-scrim);
+  background: color-mix(in oklch, var(--color-scrim) 82%, transparent);
   padding: 2px 5px;
   border-radius: 3px;
   backdrop-filter: blur(4px);
@@ -676,7 +680,7 @@
   font-family: var(--font-mono);
   font-size: 0.625rem;
   font-weight: 400;
-  color: oklch(0.15 0.012 278); /* ink */
+  color: var(--color-card-ink);
   line-height: 1;
   margin-right: auto;
   letter-spacing: 0;
@@ -699,13 +703,14 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  color: var(--card-type-color);
-  background: color-mix(in oklch, var(--card-type-color) 12%, transparent);
+  /* Aplat de type + son jumeau -ink : jamais du texte coloré en type. */
+  color: var(--card-type-ink);
+  background: var(--card-type-color);
 }
 
 .rarityBadge {
-  color: oklch(0.48 0.010 278); /* muted */
-  background: oklch(0.935 0.008 278); /* surface-raised */
+  color: var(--color-card-muted);
+  background: color-mix(in oklch, var(--color-card-ink) 10%, var(--color-card-paper));
 }
 
 .card[data-rarity='lr'] .rarityBadge {
@@ -721,7 +726,7 @@
   font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1.2;
-  color: oklch(0.15 0.012 278); /* ink */
+  color: var(--color-card-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -740,7 +745,7 @@
   font-weight: 400;
   font-style: italic;
   line-height: 1.2;
-  color: oklch(0.48 0.010 278); /* muted */
+  color: var(--color-card-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -755,7 +760,7 @@
   font-size: 0.5625rem;
   font-weight: 400;
   line-height: 1.5;
-  color: oklch(0.48 0.010 278); /* muted */
+  color: var(--color-card-muted);
   overflow: hidden;
   display: -webkit-box;
   /* --lore-lines (issue #133) : 3 en grille, 2 en rendu enrichi (posé par
@@ -773,7 +778,7 @@
 
 .divider {
   border: none;
-  border-top: 1px solid oklch(0.935 0.008 278); /* surface-raised */
+  border-top: 1px solid color-mix(in oklch, var(--color-card-ink) 10%, var(--color-card-paper));
   margin: 1px 0;
   margin-top: auto;
   flex-shrink: 0;
@@ -801,7 +806,7 @@
   font-weight: 500;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: oklch(0.48 0.010 278); /* muted */
+  color: var(--color-card-muted);
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -812,7 +817,7 @@
   font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 700;
-  color: oklch(0.15 0.012 278); /* ink */
+  color: var(--color-card-ink);
   flex-shrink: 0;
   letter-spacing: 0;
 }
@@ -825,7 +830,7 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: oklch(0.935 0.008 278); /* surface-raised */
+  background: color-mix(in oklch, var(--color-card-ink) 10%, var(--color-card-paper));
 }
 
 .progressFill {
@@ -868,15 +873,15 @@
   width: 100%;
   max-width: 320px;
   border-radius: 10px;
-  border: 2px solid oklch(0.935 0.008 278); /* surface-raised */
-  background-color: oklch(0.990 0.004 278); /* surface */
+  border: 2px solid color-mix(in oklch, var(--color-card-ink) 10%, var(--color-card-paper));
+  background-color: var(--color-card-paper);
   overflow: hidden;
   animation: skeletonPulse 2.8s ease-in-out infinite;
 }
 
 .skeletonArt {
   height: 50%;
-  background: oklch(0.935 0.008 278); /* surface-raised */
+  background: color-mix(in oklch, var(--color-card-ink) 10%, var(--color-card-paper));
 }
 
 .skeletonContent {
@@ -889,7 +894,7 @@
 .skeletonLine {
   height: 7px;
   border-radius: 3px;
-  background: oklch(0.935 0.008 278); /* surface-raised */
+  background: color-mix(in oklch, var(--color-card-ink) 10%, var(--color-card-paper));
 }
 
 @keyframes skeletonPulse {

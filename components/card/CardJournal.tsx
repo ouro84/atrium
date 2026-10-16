@@ -279,7 +279,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
       {canEdit && (
         <label
           className={[
-            'flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white transition-opacity',
+            'flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity',
             // L'input est sr-only : l'anneau de focus clavier se dessine sur le libellé.
             'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary has-[:focus-visible]:ring-offset-2',
             busy || full ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:opacity-90',
@@ -332,7 +332,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
           {tiles.map(tile => (
             <li key={`tile-${tile.key}`} data-tile-key={tile.key} className="relative overflow-hidden rounded-md">
               <img src={tile.previewUrl} alt="" className="aspect-square w-full object-cover opacity-60" />
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-ink/40 p-1 text-center text-xs font-medium text-white">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-scrim/40 p-1 text-center text-xs font-medium text-on-scrim">
                 {tile.state === 'error' || tile.state === 'rejected' ? (
                   <>
                     <span title={tile.reason}>{tile.state === 'rejected' ? 'Refusée' : 'Échec'}</span>
@@ -343,7 +343,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
                           aria-label="Réessayer l’envoi"
                           disabled={busy}
                           onClick={() => handleRetry(tile)}
-                          className="flex min-h-11 min-w-11 items-center justify-center rounded-md bg-white/90 text-ink disabled:opacity-50"
+                          className="flex min-h-11 min-w-11 items-center justify-center rounded-md bg-on-scrim/90 text-scrim disabled:opacity-50"
                         >
                           ↻
                         </button>
@@ -352,7 +352,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
                         type="button"
                         aria-label="Retirer la photo"
                         onClick={() => handleRemove(tile)}
-                        className="flex min-h-11 min-w-11 items-center justify-center rounded-md bg-white/90 text-ink"
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-md bg-on-scrim/90 text-scrim"
                       >
                         ✕
                       </button>

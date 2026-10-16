@@ -1,7 +1,7 @@
 // e2e/card-rarity-visuals.spec.ts
 // Non-régression refonte visuelle rareté/type : data-rarity/data-shine cohérents
-// par palier (SR/SSR/UR/LR) en grille réelle, et Gold Scarcity Rule (une carte
-// ARCHIVED ne porte le style gold que si elle est UR/LR) vérifiée dans un vrai
+// par palier (SR/SSR/UR/LR) en grille réelle, et habillage holo réservé à UR/LR
+// (une carte ARCHIVED ne le porte que si elle est UR/LR) vérifié dans un vrai
 // navigateur — pas seulement en jsdom (CardBase.test.tsx).
 import { test, expect } from '@playwright/test';
 import { seedCard, seedArchivedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
@@ -78,7 +78,7 @@ test('Exposition : zone couverte par palier reflète l\'inspiration nommée (SR=
   expect(lrClip).toBe('none'); // aucun clip : LR (Shiny Vault) couvre l'illustration
 });
 
-test('Panthéon : une carte archivée non-UR/LR ne porte jamais le style gold (Gold Scarcity Rule)', async ({ page }) => {
+test("Panthéon : une carte archivée non-UR/LR ne porte jamais l'habillage holo", async ({ page }) => {
   await seedArchivedCard(userId, { name: 'Archivée SR', questsTotal: 2, questsCompleted: 2, rarity: 'SR' });
   await seedArchivedCard(userId, { name: 'Archivée LR', questsTotal: 2, questsCompleted: 2, rarity: 'LR' });
 

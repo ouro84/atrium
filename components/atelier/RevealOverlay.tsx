@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { CardBase } from '@/components/card/CardBase';
+import { CardBase, TYPE_COLOR_VAR } from '@/components/card/CardBase';
 import cardStyles from '@/components/card/CardBase.module.css';
 import { getStage } from '@/lib/card-evolution';
 import { createRevealCycle } from './reveal-messages';
@@ -24,33 +24,30 @@ export type GenerateResponse =
 
 type Phase = 'sequence' | 'reveal';
 
-// Variante "néon" de TYPE_COLORS (CardBase), réservée aux effets lumineux sur
-// fond sombre de l'overlay (aura + glow du bandeau de rareté). TYPE_COLORS est
-// calibrée pour une bordure/badge sur fond CLAIR (carte blanche) — volontairement
-// sombre et peu saturée (ex. METAL oklch(0.40 0.035 250)). Réutilisée telle
-// quelle comme couleur de glow sur fond quasi-noir (.overlay), elle se fond dans
-// le fond au lieu de rayonner : c'est la cause du "cadre noir" ressenti entre la
-// carte et le glow (feedback) — le dégradé est bien collé au bord (vérifié par
-// échantillonnage pixel), mais sa couleur elle-même est trop sombre/désaturée
-// pour lire comme un glow là où il touche la carte. Même teinte (hue) que
-// TYPE_COLORS par type, lightness/chroma remontés pour un rendu néon lisible.
-// Resynchronisé avec la repalette des 6 types (CardBase.tsx) pour que la carte
-// révélée ait la même identité de couleur que la même carte vue ensuite en grille.
-const NEON_TYPE_COLORS: Record<CardType, string> = {
-  METAL:     'oklch(0.7 0.06 250)',
-  EARTH:     'oklch(0.7 0.12 75)',
-  PLANT:     'oklch(0.68 0.2 152)',
-  FIRE:      'oklch(0.7 0.23 22)',
-  WATER:     'oklch(0.71 0.18 200)',
-  LIGHTNING: 'oklch(0.78 0.2 116)',
-};
+// Variante "néon" du jeton de type, réservée aux effets lumineux sur le fond
+// sombre de l'overlay (aura + glow du bandeau de rareté). La couleur de type
+// (`--color-type-*`, calibrée pour un aplat/une bordure sur la carte claire) est
+// trop sombre pour rayonner telle quelle sur le fond quasi-noir : elle s'y fond
+// au lieu de lire comme un glow — c'était la cause du "cadre noir" ressenti
+// entre la carte et le glow (feedback). On la DÉDUIT donc du jeton (aucune
+// valeur de couleur en dur ici, la carte et l'overlay partagent la même source)
+// en l'éclaircissant vers le blanc. NEON_MIX_PERCENT = part de couleur de type
+// conservée : assez basse pour que ça rayonne sur fond sombre, assez haute pour
+// que la teinte reste celle de la carte révélée.
+export const NEON_MIX_PERCENT = 60;
+
+export function neonTypeColor(type: CardType): string {
+  return `color-mix(in oklch, ${TYPE_COLOR_VAR[type]} ${NEON_MIX_PERCENT}%, white)`;
+}
 
 const SHAKE_AMPLITUDE_PX: Record<CardRarity, number> = { SR: 0, SSR: 1, UR: 3, LR: 6 };
 const HALO_COLOR: Record<CardRarity, string> = {
   SR: 'transparent',
   SSR: 'transparent',
-  UR: 'color-mix(in oklch, oklch(0.55 0.180 55) 45%, transparent)',
-  LR: 'color-mix(in oklch, oklch(0.45 0.210 278) 45%, transparent)',
+  // Laiton (la couleur « or » a quitté la palette, issue #185) : littéral local,
+  // le halo n'est pas un jeton de thème.
+  UR: 'color-mix(in oklch, oklch(0.72 0.11 80) 45%, transparent)',
+  LR: 'color-mix(in oklch, var(--color-primary-dim) 45%, transparent)',
 };
 export const RARITY_BANNER_LABEL: Record<CardRarity, string> = {
   SR: 'SUPER RARE !',
@@ -154,14 +151,14 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
   }
 
   const auraStyle = poll.card
-    ? ({ '--card-type-color': NEON_TYPE_COLORS[poll.card.type] } as CSSProperties)
+    ? ({ '--card-type-color': neonTypeColor(poll.card.type) } as CSSProperties)
     : undefined;
   // Bandeau de rareté : même variante néon que l'aura (fond sombre), distincte
   // de la couleur d'origine posée par CardBase elle-même sur l'article recto
   // (fond clair de la carte, inchangée par ce style — élément différent, pas
   // d'héritage entre les deux).
   const bannerStyle = poll.card
-    ? ({ '--card-type-color': NEON_TYPE_COLORS[poll.card.type] } as CSSProperties)
+    ? ({ '--card-type-color': neonTypeColor(poll.card.type) } as CSSProperties)
     : undefined;
   const impactStyle = {
     '--shake-amplitude': `${SHAKE_AMPLITUDE_PX[rarity ?? 'SR']}px`,

@@ -133,7 +133,7 @@ export function PantheonClient({
             <select
               value={sortKey}
               onChange={e => setSortKey(e.target.value as SortKey)}
-              className="rounded-md border border-surface-raised bg-surface px-2 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
+              className="rounded-md border border-border-input bg-surface px-2 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
             >
               <option value="archived_desc">Date d&apos;archivage (récent d&apos;abord)</option>
               <option value="archived_asc">Date d&apos;archivage (ancien d&apos;abord)</option>
@@ -147,7 +147,7 @@ export function PantheonClient({
             <select
               value={filterCategory}
               onChange={e => setFilterCategory(e.target.value)}
-              className="rounded-md border border-surface-raised bg-surface px-2 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
+              className="rounded-md border border-border-input bg-surface px-2 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
             >
               <option value={ALL_CATEGORIES}>Toutes les catégories</option>
               {categories.map(cat => (

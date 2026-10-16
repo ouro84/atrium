@@ -66,7 +66,7 @@ export function AppNav({ email, firstName, lastName }: AppNavProps) {
         <div className="hidden items-center gap-3 md:flex">
           <Link
             href="/atelier"
-            className="rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            className="rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
           >
             Atelier
           </Link>
@@ -83,7 +83,7 @@ export function AppNav({ email, firstName, lastName }: AppNavProps) {
             href="/profil"
             aria-label="Profil"
             aria-current={onProfil ? 'page' : undefined}
-            className={`flex h-9 w-9 items-center justify-center rounded-full font-display text-xs font-semibold text-white transition-opacity hover:opacity-90 ${avatarColor}`}
+            className={`flex h-9 w-9 items-center justify-center rounded-full font-display text-xs font-semibold transition-opacity hover:opacity-90 ${avatarColor}`}
           >
             {initials}
           </Link>
@@ -139,7 +139,7 @@ export function AppNav({ email, firstName, lastName }: AppNavProps) {
               className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted transition-colors hover:text-ink"
             >
               <span
-                className={`flex h-7 w-7 items-center justify-center rounded-full font-display text-[0.65rem] font-semibold text-white ${avatarColor}`}
+                className={`flex h-7 w-7 items-center justify-center rounded-full font-display text-[0.65rem] font-semibold ${avatarColor}`}
                 aria-hidden="true"
               >
                 {initials}
@@ -149,7 +149,7 @@ export function AppNav({ email, firstName, lastName }: AppNavProps) {
             <Link
               href="/atelier"
               onClick={() => setOpen(false)}
-              className="rounded-md bg-primary px-3 py-2 text-center text-sm font-semibold text-white transition-opacity hover:opacity-90"
+              className="rounded-md bg-primary px-3 py-2 text-center text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
             >
               Atelier
             </Link>

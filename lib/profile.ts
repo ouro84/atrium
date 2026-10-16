@@ -1,10 +1,10 @@
 export const AVATAR_COLORS = [
-  'bg-type-metal',
-  'bg-type-earth',
-  'bg-type-plant',
-  'bg-type-fire',
-  'bg-type-water',
-  'bg-type-lightning',
+  'bg-type-metal text-type-metal-ink',
+  'bg-type-earth text-type-earth-ink',
+  'bg-type-plant text-type-plant-ink',
+  'bg-type-fire text-type-fire-ink',
+  'bg-type-water text-type-water-ink',
+  'bg-type-lightning text-type-lightning-ink',
 ] as const;
 
 export function getInitials(firstName?: string, lastName?: string, email?: string): string {

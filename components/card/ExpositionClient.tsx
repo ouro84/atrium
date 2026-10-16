@@ -5,7 +5,7 @@ import { useState, useTransition, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { PendingCardArt } from '@/components/card/PendingCardArt';
 import { CardInspector } from '@/components/card/CardInspector';
-import { TYPE_COLORS } from '@/components/card/CardBase';
+import { TYPE_COLOR_VAR } from '@/components/card/CardBase';
 import { NextQuestsPanel, type NextQuestRow } from '@/components/card/NextQuestsPanel';
 import { useExpositionChecks } from '@/components/card/useExpositionChecks';
 import { useDodojoReturn } from '@/components/card/useDodojoReturn';
@@ -121,7 +121,7 @@ export function ExpositionClient({
             <p className="text-sm text-muted">Ton exposition est vide.</p>
             <Link
               href="/reserve"
-              className="flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+              className="flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
             >
               Expose une carte depuis ta Réserve
             </Link>
@@ -146,7 +146,7 @@ export function ExpositionClient({
               const questsCompleted = card.quests.filter(q => q.is_completed).length;
               const questsTotal = card.quests.length;
               const retained = checks.retainedIds.has(card.id);
-              const celebrationStyle: CelebrationStyle = { '--card-type-color': TYPE_COLORS[card.type] };
+              const celebrationStyle: CelebrationStyle = { '--card-type-color': TYPE_COLOR_VAR[card.type] };
               const dormant = dormantDaysById[card.id];
               return (
                 <li key={card.id} className="flex flex-col gap-1.5 rounded-lg bg-surface p-2">
