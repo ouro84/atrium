@@ -9,6 +9,8 @@
 import sharp from 'sharp';
 import { createDeadline, sleep, TimeoutError, withTimeout } from '@/lib/deadline';
 import type { CreatureFamily, CreatureRegister } from '@/lib/creature-design';
+import { chromaKeyFor, type ChromaKey } from '@/lib/chroma-key';
+import type { CardType } from '@/types';
 
 export type ImageGenResult =
   | { ok: true; buffer: Buffer; contentType: string }
@@ -26,6 +28,8 @@ export type StyleContext = {
   stage: ImageStage;
   register: CreatureRegister;
   family: CreatureFamily;
+  // Issue #188 : le type fixe la couleur de la clé chroma (magenta pour PLANT).
+  type: CardType;
 };
 
 // RG-13 et RG-15 : la charte de rendu est appliquée en code, jamais déléguée
@@ -41,17 +45,28 @@ export type StyleContext = {
 //
 // Les deux dernières clauses sont les filets anti-têtes-coupées documentés
 // dans app/api/generate/CLAUDE.md — ne pas les retirer.
-const STYLE_BASE = [
-  'single creature, full body, three-quarter view, standing, facing the viewer',
-  'bold readable silhouette filling the frame, no thin fragile appendages',
-  'limited palette of two dominant colors plus one saturated accent',
-  'one signature feature the creature carries',
-  'thick uniform dark outline, flat cel shading with two shadow tones',
-  'plain flat background contrasting with the creature, no scenery',
-  'trading card creature art',
-  'generous headroom above the head',
-  'subject never touching the frame edges',
-].join(', ');
+//
+// Clause 6 (issue #188) : fond chroma uni, ni sol ni ombre portée, pour que
+// lib/chroma-key.ts détoure la créature dès la génération. Magenta pour PLANT :
+// une créature verte sur fond vert serait trouée. Même position qu'avant.
+const CHROMA_CLAUSES: Record<ChromaKey, string> = {
+  green: 'solid uniform pure chroma green (#00FF00) background, no ground, no floor, no cast shadow, no scenery',
+  magenta: 'solid uniform pure magenta (#FF00FF) background, no ground, no floor, no cast shadow, no scenery',
+};
+
+function styleBase(type: CardType): string {
+  return [
+    'single creature, full body, three-quarter view, standing, facing the viewer',
+    'bold readable silhouette filling the frame, no thin fragile appendages',
+    'limited palette of two dominant colors plus one saturated accent',
+    'one signature feature the creature carries',
+    'thick uniform dark outline, flat cel shading with two shadow tones',
+    CHROMA_CLAUSES[chromaKeyFor(type)],
+    'trading card creature art',
+    'generous headroom above the head',
+    'subject never touching the frame edges',
+  ].join(', ');
+}
 
 // RG-18 : trois courbes distinctes, pas une progression unique du mignon vers
 // l'imposant. Le corpus compte des lignes qui ne sont mignonnes à aucun stade
@@ -100,7 +115,7 @@ const ESCALATION_CLAUSES: Record<CreatureFamily, string> = {
 export const STYLE_SUFFIX_MAX_CHARS = 900;
 
 export function buildStyleSuffix(ctx: StyleContext): string {
-  const parts = [STYLE_BASE, REGISTER_CLAUSES[ctx.register][ctx.stage]];
+  const parts = [styleBase(ctx.type),REGISTER_CLAUSES[ctx.register][ctx.stage]];
   if (ctx.stage !== 'base') parts.push(ESCALATION_CLAUSES[ctx.family]);
   return `, ${parts.join(', ')}`;
 }

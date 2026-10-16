@@ -146,6 +146,7 @@ function scheduleCardImages(
   cardId: string,
   fusedPrompts: FusedPrompts,
   design: CreatureDesign,
+  element: CardType,
   startedAt?: number
 ): void {
   after(async () => {
@@ -158,7 +159,7 @@ function scheduleCardImages(
           nv1: fusedPrompts.image_prompt_nv1,
           nv2: fusedPrompts.image_prompt_nv2,
         },
-        { family: design.family, register: design.register },
+        { family: design.family, register: design.register, type: element },
         { startedAt }
       );
       if (Object.keys(imageUpdates).length > 0) {
@@ -240,7 +241,7 @@ export async function createCardRecord(
     return { error: 'Erreur base de données (matériaux)', step: 'materials' };
   }
 
-  scheduleCardImages(supabase, card.id, fusedPrompts, design, run?.startedAt);
+  scheduleCardImages(supabase, card.id, fusedPrompts, design, element, run?.startedAt);
   return { cardId: card.id, status };
 }
 
@@ -307,6 +308,9 @@ export async function replaceCardContent(
         image_url_base: null,
         image_url_nv1: null,
         image_url_nv2: null,
+        cutout_url_base: null,
+        cutout_url_nv1: null,
+        cutout_url_nv2: null,
       },
       { count: 'exact' }
     )
@@ -327,7 +331,7 @@ export async function replaceCardContent(
     ? await supabase.from('materials').delete().in('id', oldMaterialIds)
     : { error: null };
 
-  scheduleCardImages(supabase, cardId, fusedPrompts, design, run?.startedAt);
+  scheduleCardImages(supabase, cardId, fusedPrompts, design, element, run?.startedAt);
 
   if (questsCleanupError || materialsCleanupError) {
     console.error('[card-creation] replace cleanup error:', questsCleanupError ?? materialsCleanupError);

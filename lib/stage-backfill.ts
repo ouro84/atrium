@@ -99,7 +99,14 @@ export async function generateAndStoreStage(
 
   // Illustration best-effort (RG-10) : un échec laisse le bouton
   // « Générer l'illustration » de l'inspecteur (RG-13).
-  const rendered = await renderAndStoreStageImage(supabase, cardId, stage, prompt, design, run?.startedAt ?? Date.now());
+  const rendered = await renderAndStoreStageImage(
+    supabase,
+    cardId,
+    stage,
+    prompt,
+    { ...design, type: row.type },
+    run?.startedAt ?? Date.now()
+  );
   if (!rendered.ok) console.warn(`[stage-backfill] image ${stage} non enregistrée (${rendered.reason})`);
   return {};
 }

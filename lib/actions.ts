@@ -172,7 +172,14 @@ export async function regenerateCardImage(
     origin_creature_register: row.origin_creature_register as CreatureRegister | null,
   });
 
-  const rendered = await renderAndStoreStageImage(supabase, cardId, stage, prompt, design, startedAt);
+  const rendered = await renderAndStoreStageImage(
+    supabase,
+    cardId,
+    stage,
+    prompt,
+    { ...design, type: row.type as CardType },
+    startedAt
+  );
   if (!rendered.ok) {
     if (rendered.reason === 'generation') return { error: 'Génération image échouée — réessaie plus tard' };
     if (rendered.reason === 'upload') return { error: "Échec de sauvegarde de l'image" };

@@ -7,13 +7,15 @@ import { makeSupabase } from './__tests__/supabase-mock';
 const { generateCardImage } = vi.hoisted(() => ({ generateCardImage: vi.fn() }));
 vi.mock('@/lib/image-gen', () => ({ generateCardImage }));
 const { uploadCardImage } = vi.hoisted(() => ({ uploadCardImage: vi.fn() }));
-vi.mock('@/lib/image-storage', () => ({ uploadCardImage }));
+const { cutoutAndStore } = vi.hoisted(() => ({ cutoutAndStore: vi.fn() }));
+vi.mock('@/lib/image-storage', () => ({ uploadCardImage, cutoutAndStore }));
 
 import { renderAndStoreStageImage } from '@/lib/stage-image';
 import type { ServerSupabase } from '@/lib/quest-guards';
 import type { CreatureDesign } from '@/lib/creature-design';
+import type { CardType } from '@/types';
 
-const DESIGN: CreatureDesign = { family: 'objet-mecanique', register: 'noble', archetypes: [] };
+const DESIGN: CreatureDesign & { type: CardType } = { family: 'objet-mecanique', register: 'noble', archetypes: [], type: 'METAL' };
 
 function client(responses: NonNullable<Parameters<typeof makeSupabase>[0]>['responses']) {
   const c = makeSupabase({ user: { id: 'u1' }, responses });
@@ -24,16 +26,32 @@ beforeEach(() => {
   vi.clearAllMocks();
   (generateCardImage as Mock).mockResolvedValue({ ok: true, buffer: Buffer.from('x'), contentType: 'image/webp' });
   (uploadCardImage as Mock).mockResolvedValue('https://cdn/c1/nv1.webp?v=1');
+  (cutoutAndStore as Mock).mockResolvedValue('https://cdn/c1/nv1-cutout.webp?v=1');
 });
 
 describe('renderAndStoreStageImage', () => {
   it('succès : génère avec famille/registre du design, uploade, enregistre image_url_{stade}', async () => {
     const { c, sb } = client([{ error: null }]);
     expect(await renderAndStoreStageImage(sb, 'c1', 'nv1', 'a prompt', DESIGN, 123)).toEqual({ ok: true });
-    expect(generateCardImage).toHaveBeenCalledWith('a prompt', { stage: 'nv1', family: 'objet-mecanique', register: 'noble' }, { startedAt: 123 });
+    expect(generateCardImage).toHaveBeenCalledWith('a prompt', { stage: 'nv1', family: 'objet-mecanique', register: 'noble', type: 'METAL' }, { startedAt: 123 });
     expect(uploadCardImage).toHaveBeenCalledWith(sb, 'c1', 'nv1', expect.any(Buffer), 'image/webp');
-    expect(c._builder.update).toHaveBeenCalledWith({ image_url_nv1: 'https://cdn/c1/nv1.webp?v=1' });
+    expect(c._builder.update).toHaveBeenCalledTimes(1);
+    expect(c._builder.update).toHaveBeenCalledWith({
+      image_url_nv1: 'https://cdn/c1/nv1.webp?v=1',
+      cutout_url_nv1: 'https://cdn/c1/nv1-cutout.webp?v=1',
+    });
     expect(c._builder.eq).toHaveBeenCalledWith('id', 'c1');
+  });
+
+  it('clé chroma en échec → cutout_url_nv1: null écrit avec la nouvelle illustration (invalide un ancien détourage)', async () => {
+    (cutoutAndStore as Mock).mockResolvedValue(null);
+    const { c, sb } = client([{ error: null }]);
+    expect(await renderAndStoreStageImage(sb, 'c1', 'nv1', 'p', DESIGN, 1)).toEqual({ ok: true });
+    expect(cutoutAndStore).toHaveBeenCalledWith(sb, 'c1', 'nv1', expect.any(Buffer));
+    expect(c._builder.update).toHaveBeenCalledWith({
+      image_url_nv1: 'https://cdn/c1/nv1.webp?v=1',
+      cutout_url_nv1: null,
+    });
   });
 
   it('génération en échec → reason generation, rien uploadé', async () => {

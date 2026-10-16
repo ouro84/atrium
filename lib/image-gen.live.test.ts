@@ -29,6 +29,7 @@ describe.skipIf(!RUN)('generateCardImage — appel réel (check pré-déploiemen
         stage: 'base',
         register: 'mignon',
         family: 'animal-reel',
+        type: 'FIRE',
       });
 
       expect(result.ok).toBe(true);

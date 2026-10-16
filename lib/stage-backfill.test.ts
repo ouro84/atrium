@@ -8,8 +8,8 @@ const { generateStage } = vi.hoisted(() => ({ generateStage: vi.fn() }));
 vi.mock('@/lib/llm', () => ({ generateStage }));
 const { generateCardImage } = vi.hoisted(() => ({ generateCardImage: vi.fn() }));
 vi.mock('@/lib/image-gen', () => ({ generateCardImage }));
-const { uploadCardImage } = vi.hoisted(() => ({ uploadCardImage: vi.fn() }));
-vi.mock('@/lib/image-storage', () => ({ uploadCardImage }));
+const { uploadCardImage, cutoutAndStore } = vi.hoisted(() => ({ uploadCardImage: vi.fn(), cutoutAndStore: vi.fn() }));
+vi.mock('@/lib/image-storage', () => ({ uploadCardImage, cutoutAndStore }));
 const { after } = vi.hoisted(() => ({ after: vi.fn() }));
 vi.mock('next/server', () => ({ after }));
 
@@ -40,6 +40,7 @@ beforeEach(() => {
   (generateStage as Mock).mockResolvedValue({ name: 'Brasiarque', lore: 'Lore nv2', image_prompt: 'towering, crowned with flames' });
   (generateCardImage as Mock).mockResolvedValue({ ok: true, buffer: Buffer.from('x'), contentType: 'image/webp' });
   (uploadCardImage as Mock).mockResolvedValue('https://cdn/card/nv2.webp?v=1');
+  (cutoutAndStore as Mock).mockResolvedValue('https://cdn/card/nv2-cutout.webp?v=1');
 });
 
 describe('generateAndStoreStage', () => {
@@ -68,10 +69,14 @@ describe('generateAndStoreStage', () => {
     expect(c._builder.is).toHaveBeenCalledWith('name_nv2', null);
     expect(generateCardImage).toHaveBeenCalledWith(
       'A chubby ember salamander, sitting, towering, crowned with flames',
-      expect.objectContaining({ stage: 'nv2' }),
+      // Le type lu en base (FIRE) est transmis à la génération d'image.
+      expect.objectContaining({ stage: 'nv2', type: 'FIRE' }),
       expect.any(Object)
     );
-    expect(c._builder.update).toHaveBeenNthCalledWith(2, { image_url_nv2: 'https://cdn/card/nv2.webp?v=1' });
+    expect(c._builder.update).toHaveBeenNthCalledWith(2, {
+      image_url_nv2: 'https://cdn/card/nv2.webp?v=1',
+      cutout_url_nv2: 'https://cdn/card/nv2-cutout.webp?v=1',
+    });
   });
 
   it("design résolu (surcharges origin_creature_*) transmis au LLM et à la génération d'image", async () => {
