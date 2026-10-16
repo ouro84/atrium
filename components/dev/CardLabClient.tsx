@@ -139,7 +139,7 @@ export function CardLabClient() {
         </div>
 
         <div className="flex flex-wrap items-center gap-4">
-          <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-muted">
+          <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted">
             Statut
             <select
               value={status}
@@ -152,7 +152,7 @@ export function CardLabClient() {
             </select>
           </label>
 
-          <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-muted">
+          <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted">
             <input
               type="checkbox"
               checked={richEffects}

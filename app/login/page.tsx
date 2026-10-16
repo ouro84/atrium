@@ -55,7 +55,7 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-sm px-6 py-16">
       <Logo size={32} className="mb-3 text-primary" />
-      <h1 className="font-display mb-2 text-2xl font-semibold tracking-tight text-ink">
+      <h1 className="font-display mb-2 text-2xl font-semibold text-ink">
         Atrium
       </h1>
       <p className="mb-8 text-sm text-muted">
@@ -64,7 +64,7 @@ export default function LoginPage() {
 
       <form onSubmit={forgot ? handleForgot : handleLogin} className="flex flex-col gap-5">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="email" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+          <label htmlFor="email" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
             Email
           </label>
           <input
@@ -80,7 +80,7 @@ export default function LoginPage() {
 
         {!forgot && (
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="password" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+            <label htmlFor="password" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
               Mot de passe
             </label>
             <input

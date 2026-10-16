@@ -89,7 +89,7 @@ export function IdentiteClient({
       <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4">
         <div className="flex flex-wrap gap-3">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="firstName" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+            <label htmlFor="firstName" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
               Prénom
             </label>
             <input
@@ -101,7 +101,7 @@ export function IdentiteClient({
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="lastName" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+            <label htmlFor="lastName" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
               Nom
             </label>
             <input
@@ -130,7 +130,7 @@ export function IdentiteClient({
       <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4">
         <div className="flex flex-wrap gap-3">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="password" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+            <label htmlFor="password" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
               Nouveau mot de passe
             </label>
             <input
@@ -143,7 +143,7 @@ export function IdentiteClient({
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="confirmation" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+            <label htmlFor="confirmation" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
               Confirmer le mot de passe
             </label>
             <input

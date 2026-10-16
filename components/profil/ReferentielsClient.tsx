@@ -61,7 +61,7 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
     <div className="flex flex-col gap-6">
       <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="cat-name" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+          <label htmlFor="cat-name" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
             Nom
           </label>
           <input
@@ -73,7 +73,7 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="cat-element" className="font-display text-xs font-medium uppercase tracking-widest text-muted">
+          <label htmlFor="cat-element" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
             Élément
           </label>
           <select
@@ -105,7 +105,7 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
 
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-left text-xs uppercase tracking-widest text-muted">
+          <tr className="text-left text-xs uppercase tracking-wider text-muted">
             <th className="pb-2">Nom</th>
             <th className="pb-2">Élément</th>
             <th className="pb-2">Statut</th>
