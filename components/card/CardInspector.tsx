@@ -28,6 +28,7 @@ import {
 } from '@/lib/quest-edit-actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Dialog } from '@/components/ui/Dialog';
 import type { Card, CardStage, Quest, Material } from '@/types';
 import styles from './CardInspector.module.css';
 
@@ -106,6 +107,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   const [generatingStage, setGeneratingStage] = useState<MissingStage | null>(null);
   const [stageError, setStageError] = useState<string | null>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   // RG-24 : une seule prévisualisation de découpage à la fois ; le bouton
   // « ⋯ » qui l'a ouverte reçoit le focus à sa fermeture.
   const [splittingQuestId, setSplittingQuestId] = useState<string | null>(null);
@@ -399,24 +401,22 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
 
   return (
     <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 z-[30] bg-scrim/20 backdrop-blur-sm"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Drawer */}
-      <aside
-        className="fixed inset-y-0 right-0 z-[40] flex w-full max-w-md flex-col bg-void shadow-xl md:max-w-2xl"
-        role="complementary"
-        aria-label={`Inspecteur : ${card.name_base}`}
+      {/* Dialogue modal (#187) : focus initial sur « Fermer », Échap, piège de Tab, fond inerte. */}
+      <Dialog
+        open
+        layer="modal"
+        label={`Inspecteur : ${card.name_base}`}
+        onClose={onClose}
+        initialFocusRef={closeButtonRef}
+        backdropClassName="bg-scrim/20 backdrop-blur-sm"
+        panelClassName="fixed inset-y-0 right-0 flex w-full max-w-md flex-col bg-void shadow-xl md:max-w-2xl"
       >
         <div className="flex items-center justify-between border-b border-surface-raised px-6 py-4">
           <span className="font-display text-xs font-medium uppercase tracking-wider text-muted">
             Inspecteur
           </span>
           <button
+            ref={closeButtonRef}
             onClick={onClose}
             aria-label="Fermer l'inspecteur"
             className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted transition-colors hover:text-ink"
@@ -879,7 +879,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
             </div>
           )}
         </div>
-      </aside>
+      </Dialog>
 
       {confirmingDelete && (
         <ConfirmDialog

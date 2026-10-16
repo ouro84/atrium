@@ -197,7 +197,7 @@ describe('ExpositionClient — Prochaines quêtes (RG-21)', () => {
   it('le libellé ouvre l’inspecteur de la carte', () => {
     renderExpo([makeCard('a', 'Alpha', [makeQuest('a', 1)], 'Refaire le garage')]);
     fireEvent.click(within(panel()).getByRole('button', { name: /^Refaire le garage/ }));
-    expect(screen.getByRole('complementary')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /Inspecteur/ })).toBeInTheDocument();
   });
 
   it('badge « Dans Dodojo » sur la ligne dont la prochaine quête est envoyée, pas sur les autres', () => {

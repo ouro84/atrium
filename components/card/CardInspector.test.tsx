@@ -155,16 +155,41 @@ describe('CardInspector', () => {
 
   it('C-24b : clic sur le backdrop appelle onClose', async () => {
     const onClose = vi.fn();
-    const { container } = renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={onClose} />);
-    const backdrop = container.querySelector('[aria-hidden="true"]') as HTMLElement;
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={onClose} />);
+    const backdrop = document.body.querySelector('[data-dialog-backdrop]') as HTMLElement;
     await userEvent.click(backdrop);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('C-inspector : préview carte présente (complémentaire)', () => {
+  it('C-inspector : préview carte présente (dialogue)', () => {
     renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
     // La préview CardBase rend le nom de la carte comme titre.
-    expect(within(screen.getByRole('complementary')).getByRole('heading', { name: 'Base' })).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog', { name: /Inspecteur/ })).getByRole('heading', { name: 'Base' })).toBeInTheDocument();
+  });
+
+  it('#187 : Échap appelle onClose', () => {
+    const onClose = vi.fn();
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={onClose} />);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('#187 : confirmation de suppression ouverte + Échap → seule la confirmation se ferme, l’inspecteur redevient interactif', async () => {
+    const onClose = vi.fn();
+    const archived: Card = { ...CARD, status: 'ARCHIVED' };
+    renderWithToast(<CardInspector card={archived} quests={[]} materials={[]} onClose={onClose} />);
+    const inspector = screen.getByRole('dialog', { name: /Inspecteur/ });
+    const inspectorRoot = inspector.closest('[data-dialog-root]') as HTMLElement;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(inspectorRoot).toHaveAttribute('inert');
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(inspectorRoot).not.toHaveAttribute('inert');
+    expect(inspector).toContainElement(document.activeElement as HTMLElement);
   });
 
   it('C-25a : flip fermé par défaut (aria-pressed=false)', () => {
@@ -737,9 +762,9 @@ describe('célébration de stade — hausse uniquement (RG-19)', () => {
     const quests = Array.from({ length: 6 }, (_, i) =>
       quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i < 4 })
     );
-    const { container } = renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
     act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Q1' })); });
-    expect(container.querySelector('[class*="celebrateStage"]')).toBeNull();
+    expect(document.body.querySelector('[class*="celebrateStage"]')).toBeNull();
     vi.useRealTimers();
   });
 
@@ -754,13 +779,13 @@ describe('célébration de stade — hausse uniquement (RG-19)', () => {
         <CardInspector card={CARD} quests={make(done)} materials={[]} onClose={vi.fn()} />
       </ToastProvider>
     );
-    const { container, rerender } = render(ui(3));
+    const { rerender } = render(ui(3));
     rerender(ui(4));
-    expect(container.querySelector('[class*="celebrateStage"]')).not.toBeNull();
+    expect(document.body.querySelector('[class*="celebrateStage"]')).not.toBeNull();
     rerender(ui(3));
-    expect(container.querySelector('[class*="celebrateStage"]')).toBeNull();
+    expect(document.body.querySelector('[class*="celebrateStage"]')).toBeNull();
     rerender(ui(4));
-    expect(container.querySelector('[class*="celebrateStage"]')).not.toBeNull();
+    expect(document.body.querySelector('[class*="celebrateStage"]')).not.toBeNull();
     vi.useRealTimers();
   });
 
@@ -769,9 +794,9 @@ describe('célébration de stade — hausse uniquement (RG-19)', () => {
     const quests = Array.from({ length: 6 }, (_, i) =>
       quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i < 3 })
     );
-    const { container } = renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
     act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Q4' })); });
-    expect(container.querySelector('[class*="celebrateStage"]')).not.toBeNull();
+    expect(document.body.querySelector('[class*="celebrateStage"]')).not.toBeNull();
     vi.useRealTimers();
   });
 });
@@ -971,7 +996,7 @@ describe('édition des quêtes (RG-19, issue #158)', () => {
         <CardInspector card={CARD} quests={make(done, total)} materials={[]} onClose={vi.fn()} />
       </ToastProvider>
     );
-    const { container, rerender } = render(ui(4, 5));
+    const { rerender } = render(ui(4, 5));
     fireEvent.click(screen.getByRole('button', { name: 'Modifier les quêtes' }));
     fireEvent.click(screen.getByRole('button', { name: 'Supprimer la quête « Q5 »' }));
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Terminer le projet ?');
@@ -979,11 +1004,11 @@ describe('édition des quêtes (RG-19, issue #158)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Supprimer et terminer' }));
     });
     expect(screen.getByText('Modification non enregistrée — réessaie.')).toBeInTheDocument();
-    expect(container.querySelector('[class*="celebrateComplete"]')).toBeNull();
+    expect(document.body.querySelector('[class*="celebrateComplete"]')).toBeNull();
 
     rerender(ui(3, 6));
     rerender(ui(4, 6));
-    expect(container.querySelector('[class*="celebrateStage"]')).not.toBeNull();
+    expect(document.body.querySelector('[class*="celebrateStage"]')).not.toBeNull();
     vi.useRealTimers();
   });
 
@@ -1018,7 +1043,7 @@ describe('édition des quêtes (RG-19, issue #158)', () => {
       quest({ id: 'q1', sequence_order: 1, title: 'Faite', is_completed: true }),
       quest({ id: 'q2', sequence_order: 2, title: 'Inutile' }),
     ];
-    const { container } = renderWithToast(
+    renderWithToast(
       <CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} onCompleted={onCompleted} />
     );
     fireEvent.click(screen.getByRole('button', { name: 'Modifier les quêtes' }));
@@ -1027,7 +1052,7 @@ describe('édition des quêtes (RG-19, issue #158)', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Supprimer et terminer' }));
     });
-    expect(container.querySelector('[class*="celebrateComplete"]')).not.toBeNull();
+    expect(document.body.querySelector('[class*="celebrateComplete"]')).not.toBeNull();
     expect(onCompleted).toHaveBeenCalledWith([expect.objectContaining({ id: 'q1', is_completed: true })]);
     vi.useRealTimers();
   });

@@ -36,7 +36,7 @@ test('clic sur la carte du tiroir ouvre le plein écran, "Retour" le ferme', asy
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // Le tiroir reste ouvert derrière (superposition, pas remplacement).
-  await expect(page.getByRole('complementary')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: /Inspecteur/ })).toBeVisible();
 });
 
 test('le flip du tiroir et celui du plein écran sont indépendants', async ({ page }) => {

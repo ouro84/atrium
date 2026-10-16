@@ -79,13 +79,13 @@ describe('PantheonClient', () => {
   it('clic sur une carte ouvre l’inspecteur, fermeture le retire', async () => {
     renderWithToast(<PantheonClient initialCards={[makeCard('c1', 'Alpha')]} stats={EMPTY_STATS} />);
 
-    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Inspecteur/ })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /^Alpha — Feu/ }));
-    expect(screen.getByRole('complementary')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /Inspecteur/ })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: "Fermer l'inspecteur" }));
-    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Inspecteur/ })).not.toBeInTheDocument();
   });
 
   it('#177 : changer de carte sélectionnée ne garde pas le compte du journal de la précédente', async () => {

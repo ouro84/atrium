@@ -101,7 +101,7 @@ test('E-09c — Suppression (RG-06) : possible depuis le Panthéon, après confi
   await page.goto('/pantheon');
   await page.getByText('Souvenir de test').click();
 
-  const inspector = page.getByRole('complementary');
+  const inspector = page.getByRole('dialog', { name: /Inspecteur/ });
   await inspector.getByRole('button', { name: 'Supprimer' }).click();
 
   // Confirmation requise : la carte est toujours là tant que non confirmé.
