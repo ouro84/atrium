@@ -16,6 +16,12 @@ colors:
   danger: "oklch(0.5 0.2 27)"
   danger-dim: "oklch(0.808 0.114 19.571)"
   on-danger: "oklch(0.98 0.01 80)"
+  # Décor de l'atrium (#186), surchargés en nuit aussi (voir §2 « The atrium decor »)
+  veil: "oklch(0.93 0.02 78 / 0.62)"
+  stone-hi: "oklch(0.95 0.015 80)"
+  stone-mid: "oklch(0.86 0.02 76)"
+  stone-lo: "oklch(0.7 0.025 70)"
+  engrave: "oklch(0.3 0.03 55)"
   scrim: "oklch(0.14 0.015 55)"
   on-scrim: "oklch(0.98 0.01 80)"
   card-paper: "oklch(0.975 0.01 80)"
@@ -196,6 +202,18 @@ The night ground is deliberately **not** near-black (`L = 0.205`, where the aban
 - **`theme-color` and `color-scheme`.** `generateViewport()` in `app/layout.tsx` reads the same cookie: `colorScheme` is `light dark` (Auto), `light` or `dark`; `themeColor` is the theme's ground — day `#eee5d8`, night `#1b1612` (both = `--color-void`, checked by `lib/theme.test.ts`) — or, in Auto, two entries with `(prefers-color-scheme: light|dark)` media queries.
 - **Manifest.** `app/manifest.ts` is static and stays on the day stone (`#eee5d8`): a PWA splash or title bar that is light on a phone in dark mode is an accepted trade-off.
 
+### The atrium decor
+
+Issue [#186](https://github.com/ouro84/atrium/issues/186). A fixed backdrop behind every signed-in page: the real atrium, in a day and a night image, under a veil, with a slow idle life. It is mounted by `app/layout.tsx` under the same `user` condition as `AppNav`: `<AtriumBackdrop />` (a server component, static markup, `aria-hidden`) and `<IdlePause />` (a client component with no render). `body` keeps `background-color: var(--color-void)`, which stays visible while the image loads (`e2e/theme.spec.ts` checks it).
+
+- **Layers** (`components/ui/AtriumBackdrop.module.css`, `position: fixed; inset: 0; z-index: -1; overflow: hidden`): the image (`public/atrium/day.webp` / `night.webp`, 1344×768, `cover`, `center 40%`, 1.5 px blur) with the `veil` gradient on top; day-only **leaf shadows** and a **sunbeam**; night-only **water reflections** and **spots**. Panels stay opaque, so only text laid directly on the backdrop depends on the veil.
+- **Idle.** CSS only, on `transform` (`translate`, `rotate`, `scale`) and `opacity`: no `mix-blend-mode`, no `filter` on an animated layer, no JS clock. Durations are prime numbers so the cycles never realign and the eye finds no loop: leaves 17 s (drift) + 23 s (turn), sunbeam 13 s, water 7 s, spots 11 s + 13 s. `IdlePause` sets `data-idle="paused"` on `<html>` while `document.hidden` and removes it on return and on unmount; the CSS turns that into `animation-play-state: paused`. `prefers-reduced-motion: reduce` removes every animation (the backdrop stays, still).
+- **Tokens** (declared in `@theme static`, overridden in both night blocks): `veil` (day `oklch(0.93 0.02 78 / 0.62)`, night `oklch(0.13 0.012 60 / 0.55)`), `stone-hi` / `stone-mid` / `stone-lo` (the plaque of the room title; day `0.95 0.015 80` / `0.86 0.02 76` / `0.7 0.025 70`, night `0.5 0.015 65` / `0.4 0.014 62` / `0.24 0.012 60`) and `engrave` (the carved text on the plaque; day `oklch(0.3 0.03 55)`, night `oklch(0.97 0.012 80)`). Measured contrast (`design-contrast.test.ts`): `engrave` on `stone-hi` / `stone-mid` 11.9:1 / 9.0:1 day, 5.5:1 / 8.5:1 night; `ink` and `muted` on the opaque `veil` 13.1:1 and 6.4:1 day, 16.4:1 and 8.7:1 night. The `veil` pairs are a **floor**: the parser ignores alpha and measures the opaque colour. Real legibility of text laid on image + veil (notably "Ton exposition est vide." in `muted`) is checked on a screenshot in preview.
+- **Non-colour variables**, read only by the backdrop CSS and never by a component: `--atrium-image` (`url('/atrium/day.webp')` or `night.webp`), `--atrium-leaf` (opacity, day 0.34 / night 0), `--atrium-sun` (beam colour, night transparent), `--atrium-moon` (reflection colour, day transparent), `--atrium-spot` (opacity, day 0 / night 1). The day values sit in a plain `:root` block after `@theme static`; the night values are inside **both** night blocks, which must stay textually identical (`lib/__tests__/atrium-decor.test.ts` compares them, since `extractColorTokens` only sees `--color-*`). They may hold `oklch()` literals: the Token-Only Rule below targets components, not these variables.
+- **Theme follows the setting, not the system.** The images and intensities live in the night blocks, so a forced Day on a phone in dark mode (and the reverse) gets the right backdrop with no script.
+- **Textures** (`scripts/gen-textures.mjs`, fixed seed, tileable noise, 1-channel PNG): `public/textures/stone.png` and `wood.png`, 1024². Never edit the PNGs by hand: re-run the script (two runs give identical files). `lib/texture-placement.ts` (`texturePlacement(id)`, FNV-1a then mulberry32) draws position, scale (180–260 %) and rotation from an identifier, so two plaques never show the same piece of stone. Only the room title uses stone here; wood is for the shelves of [#191](https://github.com/ouro84/atrium/issues/191); the holo textures stay with [#153](https://github.com/ouro84/atrium/issues/153).
+- **PWA precache.** An explicit allow-list in `next.config.ts` (`PRECACHED_PUBLIC_FILES`, fed to `additionalPrecacheEntries` with the file hash as revision): the two backdrops are precached for the offline shell; the textures (PNG 1024², holo included) and the future card decors (`public/decors/`, #188) are served normally but stay out of the precache. (Serwist ignores `globPublicPatterns` as soon as `additionalPrecacheEntries` is set, hence an explicit list.)
+
 ## 3. Typography
 
 **Display Font:** Cinzel (Google Fonts, self-hosted via next/font)
@@ -298,6 +316,11 @@ The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is ac
 - **Label:** Cinzel, `text-xs uppercase tracking-wider text-muted`, always paired above the field.
 - **Error state:** `text-danger`, with `hover:border-danger-dim hover:text-danger` on destructive-action buttons (see Colors §2). Previously raw, ungoverned `text-red-600`/`hover:border-red-300` spread across 7 files (login, reset-password, AtelierForm, ReferentielsClient, Réserve, Panthéon, Référentiels) — now a token, fixed as part of a polish pass.
 
+### Room title (RoomTitle)
+- **Role:** the `h1` of Exposition, Réserve, Panthéon and Profil, carved on a veined stone plaque (`components/ui/RoomTitle.tsx`, issue #186). The Atelier keeps its own heading until [#194](https://github.com/ouro84/atrium/issues/194); on the Panthéon only the title changes, the gradient hero stays ([#193](https://github.com/ouro84/atrium/issues/193)).
+- **Style:** `fit-content` plaque, centred, `max-width: 100%`, `stone-hi` → `stone-mid` gradient with the stone texture multiplied on top (opacity 0.3, placed by `texturePlacementStyle(title)`). Title in Cinzel 700, `letter-spacing: 0.3em`, colour `engrave`; the text wraps without overflow down to 320 px. Optional subtitle (`<p>`, Geist Mono, uppercase) for the counter: Exposition "n/5 cartes actives", Réserve "n carte(s)", Panthéon "n carte(s) terminée(s)". Empty and error states show the plaque without subtitle.
+- **Rule:** the `h1` text is exactly the room name (`Exposition`, `Réserve`, `Panthéon`, `Profil`): the e2e specs find it by role and name. Static: no animation, one blend.
+
 ### Navigation
 - **Desktop (`md` and up) — top bar:** sticky header, `border-b border-surface-raised`, `bg-void/90` with `backdrop-blur-sm`, hidden below `md`. Wordmark, the three rooms (Exposition, Réserve, Panthéon), the "Atelier" CTA and the profile avatar. **No sign-out here** — it lives in `/profil` (section « Session »). Every target is ≥ 44px tall (`min-h-11`, avatar `h-11 w-11`).
 - **Mobile (below `md`) — tab bar:** no header at all. A fixed bottom bar (`nav` « Onglets »), `h-16` (4rem) plus `env(safe-area-inset-bottom)`, `border-t border-surface-raised`, `bg-void/95` with `backdrop-blur-sm`. Five columns: Exposition, Réserve, **Atelier** (centre), Panthéon, Profil. Line icons (24px, `currentColor`, `components/ui/nav-icons.tsx`) above a `text-xs` label. Atelier is a raised `bg-primary` / `text-on-primary` disc (`h-14 w-14 -mt-6`, `shadow-md` — a floating element, the one allowed shadow in the nav) with a `text-primary` bold label. The body reserves the bar's height through `--app-bottom-inset` (see `CLAUDE.md`).
@@ -310,7 +333,7 @@ The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is ac
 ## 6. Do's and Don'ts
 
 ### Do:
-- **Do** use `void` (`oklch(0.925 0.02 78)`) as the one and only app background. No per-screen backgrounds.
+- **Do** give every signed-in page the atrium backdrop (day or night image under the `veil`, [issue #186](https://github.com/ouro84/atrium/issues/186), §2 "The atrium decor"), and keep `void` as the flat ground of the entry pages (login, reset, `/offline`) until [#197](https://github.com/ouro84/atrium/issues/197) redoes them. Panels (`bg-surface`) stay opaque on the backdrop, and no texture ever goes on an interface panel: textures are for the room title plaque and, later, objects (shelves, #191).
 - **Do** let card type color own the card's chromatic identity — border, badge, art-zone tint, hover glow.
 - **Do** put text on a type aplat in its `type-X-ink` twin, and keep every colour behind a token (Token-Only Rule, §2).
 - **Do** use Cinzel for card names, screen titles, and short labels; Alegreya Sans for all prose.

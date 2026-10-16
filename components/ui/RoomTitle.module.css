@@ -1,0 +1,69 @@
+/* Frise gravée d'une salle (issue #186, DESIGN.md §5). Adaptée de `.frieze` de la
+   maquette. Plaque en jetons `stone-*`, texte en `engrave` (>= 4,5:1 sur stone-hi
+   et stone-mid dans les deux thèmes, lib/__tests__/design-contrast.test.ts).
+   La texture pierre est statique (aucune animation, un seul blend). */
+
+.frieze {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  /* `margin-inline` et non `margin` : un `mb-8` passé en className reste libre. */
+  margin-inline: auto;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.75rem clamp(1.25rem, 6vw, 3.5rem);
+  text-align: center;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(var(--color-stone-hi), var(--color-stone-mid));
+  box-shadow:
+    0 0.4rem 1rem color-mix(in oklch, var(--color-stone-lo) 55%, transparent),
+    inset 0 1px 0 color-mix(in oklch, var(--color-stone-hi) 70%, white);
+}
+
+/* Texture : calque CARRÉ centré, de côté 3 fois la largeur de la plaque, pour la
+   couvrir après n'importe quelle rotation (un `inset` négatif en % suit les deux
+   dimensions : sur une plaque large et basse, le calque tourné ne couvrait qu'une
+   bande diagonale, visible comme un rectangle plus sombre). */
+.frieze::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 300%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  z-index: -1;
+  background: url('/textures/stone.png') var(--tex-x) var(--tex-y) / calc(var(--tex-scale) / 3);
+  mix-blend-mode: multiply;
+  opacity: 0.3;
+  rotate: var(--tex-rotate);
+  pointer-events: none;
+}
+
+.title {
+  margin: 0;
+  /* `padding-left` égal à l'interlettrage : centre optiquement le dernier espace. */
+  padding-left: 0.3em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.1rem, 4.5vw + 0.25rem, 2rem);
+  letter-spacing: 0.3em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  color: var(--color-engrave);
+  /* Gravure : liseré clair dessous, ombre au-dessus (couleurs dérivées des jetons). */
+  text-shadow:
+    0 1px 0 color-mix(in oklch, var(--color-stone-hi) 80%, white),
+    0 -1px 0 color-mix(in oklch, var(--color-stone-lo) 60%, transparent);
+}
+
+.subtitle {
+  margin: 0.25rem 0 0;
+  max-width: none;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-engrave);
+  overflow-wrap: anywhere;
+}

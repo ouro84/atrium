@@ -1,0 +1,165 @@
+/* Décor de l'atrium (issue #186, DESIGN.md §2 « The atrium decor »).
+   Adapté de la maquette « Maquettes des salles » (.scene, .leaves, .sunbeam,
+   .ripple). Règles de coût :
+   - on n'anime que `transform` (translate/rotate/scale) et `opacity` ;
+   - aucun `mix-blend-mode`, aucun `filter` sur un calque animé (un blend plein
+     écran recompose chaque image sur un GPU faible) : les flous sont cuits dans
+     les dégradés et dans le SVG, le multiply est remplacé par un alpha ;
+   - durées premières entre elles (7, 11, 13, 17, 23 s) : les cycles ne se
+     recouvrent jamais, l'œil ne voit pas de boucle.
+   Les images et intensités viennent des variables `--atrium-*` / `--color-veil`
+   (globals.css), basculées en nuit par les deux blocs nuit. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  /* Derrière le contenu ; le fond `void` du body reste visible pendant le
+     chargement de l'image. */
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.backdrop > * {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* ── Image + voile ─────────────────────────────────────────────────────── */
+.image {
+  inset: -2%;
+  background: var(--atrium-image) center 40% / cover;
+  filter: blur(1.5px) saturate(0.9); /* statique : pas de recomposition par image */
+}
+
+.image::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  /* Le voile garantit la lecture du texte posé sans panneau (« Ton exposition est
+     vide. », filtres) : plein en haut et en bas, un peu plus transparent au milieu
+     pour laisser vivre l'image. */
+  background: linear-gradient(
+    180deg,
+    var(--color-veil),
+    color-mix(in oklch, var(--color-veil) 70%, transparent) 40%,
+    var(--color-veil)
+  );
+}
+
+/* ── Jour : ombres de feuillage (17 s + 23 s) ──────────────────────────── */
+.leaves {
+  inset: -20%;
+  opacity: var(--atrium-leaf);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='420'%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='9'/%3E%3C/filter%3E%3Cg filter='url(%23b)' fill='%23302418' fill-opacity='.8'%3E%3Cellipse cx='80' cy='60' rx='70' ry='26' transform='rotate(-25 80 60)'/%3E%3Cellipse cx='170' cy='40' rx='60' ry='20' transform='rotate(18 170 40)'/%3E%3Cellipse cx='120' cy='120' rx='80' ry='24' transform='rotate(-8 120 120)'/%3E%3Cellipse cx='420' cy='300' rx='90' ry='28' transform='rotate(30 420 300)'/%3E%3Cellipse cx='500' cy='240' rx='60' ry='18' transform='rotate(-20 500 240)'/%3E%3Cellipse cx='360' cy='370' rx='70' ry='22' transform='rotate(-35 360 370)'/%3E%3Cellipse cx='300' cy='90' rx='40' ry='14' transform='rotate(40 300 90)'/%3E%3C/g%3E%3C/svg%3E") 0 0 / max(60%, 900px) auto;
+  /* Plancher de 900px : sur mobile, 60 % d'un écran étroit réduisait les ombres
+     en taches nettes ; elles gardent ainsi leur taille et leur flou. */
+  /* `translate` et `rotate` sont des propriétés distinctes : les deux animations
+     se composent au lieu de s'écraser (deux animations de `transform` : la
+     seconde l'emporterait). */
+  animation:
+    leaves-drift 17s ease-in-out infinite alternate,
+    leaves-turn 23s ease-in-out infinite alternate;
+}
+
+@keyframes leaves-drift {
+  from { translate: -4% -1%; }
+  to { translate: 5% 3%; }
+}
+
+@keyframes leaves-turn {
+  from { rotate: -2deg; }
+  to { rotate: 2.5deg; }
+}
+
+/* ── Jour : rai de lumière (13 s) ──────────────────────────────────────── */
+.sunbeam {
+  left: 30%;
+  top: -30%;
+  width: 34%;
+  height: 170%;
+  transform-origin: 50% 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--atrium-sun) 35%,
+    var(--atrium-sun) 65%,
+    transparent
+  );
+  animation: sway 13s ease-in-out infinite alternate;
+}
+
+@keyframes sway {
+  from { transform: rotate(12deg); opacity: 0.7; }
+  to { transform: rotate(18deg); opacity: 1; }
+}
+
+/* ── Nuit : reflets d'eau (7 s) ────────────────────────────────────────── */
+.water {
+  inset: 62% 15% -5%;
+  -webkit-mask: radial-gradient(closest-side, #000 30%, transparent);
+  mask: radial-gradient(closest-side, #000 30%, transparent);
+  background: repeating-radial-gradient(
+    ellipse 60% 18% at 50% 40%,
+    var(--atrium-moon) 0 2px,
+    transparent 3px 22px
+  );
+  /* `scale`, pas `background-size` (la maquette l'anime, ce qui repeint chaque image). */
+  animation: ripple 7s ease-in-out infinite alternate;
+}
+
+@keyframes ripple {
+  from { transform: scale(1); }
+  to { transform: scale(1.12); }
+}
+
+/* ── Nuit : spots qui respirent (11 s et 13 s) ──────────────────────────────
+   Lumière chaude = `on-scrim` (fixe dans les deux thèmes) à 40 %. Opacité de
+   base du conteneur = `--atrium-spot` (0 le jour), respiration sur les halos. */
+.spots {
+  inset: 0 0 40% 0;
+  opacity: var(--atrium-spot);
+  --spot-light: color-mix(in oklch, var(--color-on-scrim) 40%, transparent);
+}
+
+.spots::before,
+.spots::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.spots::before {
+  background:
+    radial-gradient(ellipse 22% 70% at 20% 0%, var(--spot-light), transparent),
+    radial-gradient(ellipse 22% 70% at 50% 0%, var(--spot-light), transparent);
+  animation: breathe 11s ease-in-out infinite;
+}
+
+.spots::after {
+  background: radial-gradient(ellipse 22% 70% at 80% 0%, var(--spot-light), transparent);
+  animation: breathe 13s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+/* ── Pause hors onglet (IdlePause) et mouvement réduit ─────────────────── */
+:global([data-idle='paused']) .backdrop * {
+  animation-play-state: paused;
+}
+
+:global([data-idle='paused']) .backdrop *::before,
+:global([data-idle='paused']) .backdrop *::after {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop *,
+  .backdrop *::before,
+  .backdrop *::after {
+    animation: none !important;
+  }
+}

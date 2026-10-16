@@ -18,6 +18,7 @@ import { DODOJO_MESSAGES, type DodojoStatus } from '@/lib/dodojo/shared';
 import type { SyncEvent } from '@/lib/dodojo/return';
 import { pauseCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
+import { RoomTitle } from '@/components/ui/RoomTitle';
 import type { Card, Quest, Material } from '@/types';
 import { MAX_HAND } from '@/lib/hand';
 
@@ -116,7 +117,7 @@ export function ExpositionClient({
     <>
       {checks.gridCards.length === 0 ? (
         <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-          <h1 className="font-display mb-8 text-xl font-semibold text-ink">Exposition</h1>
+          <RoomTitle className="mb-8" title="Exposition" />
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-muted">Ton exposition est vide.</p>
             <Link
@@ -129,10 +130,11 @@ export function ExpositionClient({
         </div>
       ) : (
         <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-          <div className="mb-8 flex items-center justify-between">
-            <h1 className="font-display text-xl font-semibold text-ink">Exposition</h1>
-            <span className="font-mono text-xs text-muted">{initialCards.length}/{MAX_HAND} cartes actives</span>
-          </div>
+          <RoomTitle
+            className="mb-8"
+            title="Exposition"
+            subtitle={`${initialCards.length}/${MAX_HAND} cartes actives`}
+          />
 
           <NextQuestsPanel
             rows={rows}

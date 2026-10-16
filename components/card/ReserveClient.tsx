@@ -8,6 +8,7 @@ import { getStage } from '@/lib/card-evolution';
 import { pickCard, deleteCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { RoomTitle } from '@/components/ui/RoomTitle';
 import { VALID_RARITIES } from '@/lib/rarity';
 import { deleteCardDescription } from '@/lib/journal';
 import type { Card } from '@/types';
@@ -138,7 +139,7 @@ export function ReserveClient({
   if (initialCards.length === 0) {
     return (
       <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Réserve</h1>
+        <RoomTitle className="mb-8" title="Réserve" />
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm text-muted">Ta réserve est vide.</p>
           <Link
@@ -155,8 +156,11 @@ export function ReserveClient({
   return (
     <>
     <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-      <div className="mb-6 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <h1 className="font-display text-xl font-semibold text-ink">Réserve</h1>
+      <div className="mb-6 flex flex-col items-center gap-3">
+        <RoomTitle
+          title="Réserve"
+          subtitle={initialCards.length === 1 ? '1 carte' : `${initialCards.length} cartes`}
+        />
         {expositionFull && (
           <p role="status" className="rounded-md bg-surface px-3 py-1.5 text-xs text-muted">
             Exposition pleine — libère une place.{' '}

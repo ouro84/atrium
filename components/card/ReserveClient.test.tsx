@@ -58,6 +58,22 @@ describe('ReserveClient', () => {
     expect(screen.getByRole('link', { name: /Invoque une carte/ })).toHaveAttribute('href', '/atelier');
   });
 
+  it('#186 : la frise annonce le nombre de cartes (pluriel)', () => {
+    renderWithToast(
+      <ReserveClient
+        initialCards={[makeCard('c1', 'Alpha'), makeCard('c2', 'Beta'), makeCard('c3', 'Gamma')]}
+        expositionFull={false}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Réserve' })).toBeInTheDocument();
+    expect(screen.getByText('3 cartes')).toBeInTheDocument();
+  });
+
+  it('#186 : la frise annonce « 1 carte » au singulier', () => {
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
+    expect(screen.getByText('1 carte')).toBeInTheDocument();
+  });
+
   it('un bouton Exposer et un bouton Supprimer par carte', () => {
     renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
     expect(screen.getByRole('button', { name: 'Exposer Alpha' })).toBeInTheDocument();

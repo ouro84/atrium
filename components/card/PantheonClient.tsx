@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react';
 import { CardBase } from '@/components/card/CardBase';
 import { CardInspector } from '@/components/card/CardInspector';
+import { RoomTitle } from '@/components/ui/RoomTitle';
 import { getStage } from '@/lib/card-evolution';
 import { VALID_RARITIES } from '@/lib/rarity';
 import type { CardStats } from '@/lib/stats';
@@ -111,12 +112,10 @@ export function PantheonClient({
     <>
       <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
         <div className={styles.hero}>
-          <div className="flex items-center justify-between">
-            <h1 className={`font-display text-xl font-semibold text-ink ${styles.heroTitle}`}>Panthéon</h1>
-            <span className="font-mono text-xs text-muted">
-              {initialCards.length} carte{initialCards.length > 1 ? 's' : ''} terminée{initialCards.length > 1 ? 's' : ''}
-            </span>
-          </div>
+          <RoomTitle
+            title="Panthéon"
+            subtitle={`${initialCards.length} carte${initialCards.length > 1 ? 's' : ''} terminée${initialCards.length > 1 ? 's' : ''}`}
+          />
 
           <div className="mt-4 flex flex-wrap gap-3">
             {VALID_RARITIES.map(r => (
