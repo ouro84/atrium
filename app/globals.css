@@ -164,6 +164,25 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Contrat --app-bottom-inset : espace occupé en bas par la barre d'onglets mobile (issue #189).
+     Défini ici (#189), consommé par `main` ci-dessous et par les toasts de #187
+     (`bottom: calc(var(--app-bottom-inset, 0px) + 1rem)`). 4rem = hauteur `h-16` de TabBar.tsx.
+     `data-nav="tabbar"` est posé sur <body> par app/layout.tsx seulement si connecté : sur
+     /login, /reset-password et /offline la barre n'existe pas, donc aucun espace réservé. */
+  body[data-nav="tabbar"] {
+    --app-bottom-inset: calc(4rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  @media (width >= 48rem) {
+    body[data-nav="tabbar"] {
+      --app-bottom-inset: 0px;
+    }
+  }
+
+  main {
+    padding-bottom: var(--app-bottom-inset, 0px);
+  }
+
   h1,
   h2,
   h3,

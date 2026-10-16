@@ -66,7 +66,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       lang="fr"
       data-theme={themeAttribute(theme)}
       className={`${cinzel.variable} ${alegreyaSans.variable} ${geistMono.variable}`}>
-      <body>
+      <body data-nav={user ? 'tabbar' : undefined}>
         <ToastProvider>
           {user && (
             <AppNav email={user.email ?? ''} firstName={metadata.first_name} lastName={metadata.last_name} />
