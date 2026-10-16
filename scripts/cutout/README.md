@@ -78,7 +78,7 @@ BiRefNet garde parfois un sol, un socle ou fait un trou dans un membre (essai du
 2026-10-16 : un bras troué et un sol noir sur 3 images). Ne pas lancer le lot réel
 à l'aveugle :
 
-1. `--preview DIR` sur tous les stades (rien n'est écrit en base) ;
+1. `--preview DIR` sur tous les stades (rien n'est écrit en base) ; un aperçu interrompu se reprend avec la même commande, les stades déjà présents dans `DIR` ne sont pas recalculés (`--force` pour tout refaire) ;
 2. contrôle de chaque `*-magenta.png` en taille réelle, liste des stades bons dans
    un fichier `accept.txt` ;
 3. `--upload-from DIR --accept accept.txt`. Les stades refusés restent en

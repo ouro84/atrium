@@ -312,8 +312,15 @@ def run_database(args) -> int:
     manifest: dict[str, str] = {}
     if preview and (preview / MANIFEST_NAME).exists():
         manifest = json.loads((preview / MANIFEST_NAME).read_text(encoding="utf-8"))
+    skipped = 0
     for p in pending:
         label = f"{p.card_id}/{p.stage}"
+        # Reprise d'un aperçu interrompu : un stade déjà détouré dans DIR n'est pas
+        # recalculé (environ 2 min par image). Son URL va quand même au manifeste.
+        if preview and not args.force and (preview / f"{p.card_id}-{p.stage}-cutout.webp").exists():
+            manifest.setdefault(manifest_key(p.card_id, p.stage), p.image_url)
+            skipped += 1
+            continue
         started = time.monotonic()
         try:
             rgba = cutout_image(session, download_image(p.image_url), args.alpha_low, args.alpha_high)
@@ -341,6 +348,10 @@ def run_database(args) -> int:
             report["failed"].append({"stage": label, "reason": f"{type(err).__name__}: {err}"})
             print(f"ÉCHEC {label} : {type(err).__name__}: {err}", file=sys.stderr)
 
+    if preview:
+        (preview / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        if skipped:
+            print(f"{skipped} stade(s) déjà présent(s) dans l'aperçu, non recalculé(s)")
     path = write_report(report)
     print(
         f"{len(report['processed'])} traité(s), {len(report['failed'])} échec(s), "
@@ -406,6 +417,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Sortie ligne à ligne même redirigée vers un fichier (suivi d'un lot long).
+    sys.stdout.reconfigure(line_buffering=True)
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.fixtures:
