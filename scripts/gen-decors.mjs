@@ -110,7 +110,10 @@ function buildPrompt(type, n) {
   const { scene, palette, elements } = SCENES[type];
   const { moment, angle } = VARIATIONS[n];
   return [
-    'soft painterly background scenery for a trading card',
+    // Jamais « trading card » ni « card » dans ce prompt : au premier lot (2026-10-16),
+    // le modèle a dessiné un cadre de carte (bordure arrondie crème ou noire, bandes vides,
+    // pictogramme) sur 20 décors sur 24. Le décor est une scène plein cadre, bord à bord.
+    'soft painterly landscape illustration, full-bleed scene filling the entire image edge to edge',
     'portrait orientation',
     scene,
     moment,
@@ -118,7 +121,8 @@ function buildPrompt(type, n) {
     elements[n - 2],
     `palette of ${palette}`,
     'gentle depth, open uncluttered center, empty ground in the lower half',
-    'no creature, no character, no person, no animal, no text, no frame',
+    'no creature, no character, no person, no animal, no text, no logo, no symbol',
+    'no border, no frame, no margin, no rounded corners, no vignette, no letterbox bars',
   ].join(', ');
 }
 
