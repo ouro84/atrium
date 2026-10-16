@@ -512,7 +512,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                     disabled={!unlocked}
                     onClick={() => setViewStage(s)}
                     className={[
-                      'flex min-h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors',
+                      'flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors',
                       viewStage === s
                         ? 'border-primary bg-primary text-on-primary'
                         : 'border-surface-raised text-muted hover:text-ink',
@@ -724,7 +724,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                           <div className="flex items-start gap-1">
                           <label
                             className={[
-                              'flex min-w-0 flex-1 items-start gap-3 rounded-md p-2 transition-colors',
+                              'flex min-h-11 min-w-0 flex-1 items-start gap-3 rounded-md p-2 transition-colors',
                               hasSteps ? '' : 'cursor-pointer hover:bg-surface',
                             ].join(' ')}
                           >
@@ -789,13 +789,13 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                                   return (
                                     <li key={s.id}>
                                       <div className="flex items-start gap-1">
-                                      <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-md p-1 transition-colors hover:bg-surface">
+                                      <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md p-1 transition-colors hover:bg-surface">
                                         <input
                                           type="checkbox"
                                           checked={stepChecked}
                                           disabled={isPending || celebration === 'complete' || readOnly}
                                           onChange={() => handleToggleStep(s.id, quest.id, s.is_completed)}
-                                          className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 rounded border-border-input accent-primary"
+                                          className="h-3.5 w-3.5 flex-shrink-0 rounded border-border-input accent-primary"
                                           aria-label={s.label}
                                         />
                                         <span className={['flex items-center gap-1.5 text-xs leading-snug', stepChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
