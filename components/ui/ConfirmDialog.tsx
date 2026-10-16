@@ -2,6 +2,7 @@
 'use client';
 
 import { useId, useRef } from 'react';
+import { Button } from './Button';
 import { Dialog } from './Dialog';
 
 interface ConfirmDialogProps {
@@ -40,21 +41,12 @@ export function ConfirmDialog({ open, title, description, confirmLabel, onConfir
         {description}
       </p>
       <div className="mt-6 flex justify-end gap-3">
-        <button
-          ref={cancelButtonRef}
-          type="button"
-          onClick={onCancel}
-          className="flex min-h-11 items-center justify-center rounded-md border border-surface-raised px-4 text-xs font-medium text-ink transition-colors hover:bg-surface-raised"
-        >
+        <Button ref={cancelButtonRef} variant="secondary" onClick={onCancel}>
           Annuler
-        </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          className="flex min-h-11 items-center justify-center rounded-md bg-danger px-4 text-xs font-semibold text-on-danger transition-opacity hover:opacity-90"
-        >
+        </Button>
+        <Button variant="danger" onClick={onConfirm}>
           {confirmLabel}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

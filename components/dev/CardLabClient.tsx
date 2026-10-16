@@ -8,6 +8,7 @@
 // une Server Action (toggleQuest, regenerateCardImage…) échouerait dessus.
 import { useState } from 'react';
 import { CardBase } from '@/components/card/CardBase';
+import { CheckboxField, Select } from '@/components/ui/Field';
 import { getStage } from '@/lib/card-evolution';
 import type { Card, CardStatus } from '@/types';
 
@@ -141,26 +142,23 @@ export function CardLabClient() {
         <div className="flex flex-wrap items-center gap-4">
           <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted">
             Statut
-            <select
+            <Select
               value={status}
               onChange={e => setStatus(e.target.value as CardStatus)}
-              className="rounded-md border border-border-input bg-surface px-2 py-1.5 text-sm text-ink"
+              className="w-auto!"
             >
               {STATUS_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
-            </select>
+            </Select>
           </label>
 
-          <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted">
-            <input
-              type="checkbox"
-              checked={richEffects}
-              onChange={e => setRichEffects(e.target.checked)}
-              className="h-4 w-4 rounded border-border-input accent-primary"
-            />
-            Rendu enrichi (CardInspector)
-          </label>
+          <CheckboxField
+            label="Rendu enrichi (CardInspector)"
+            labelClassName="text-xs font-medium uppercase tracking-wider text-muted"
+            checked={richEffects}
+            onChange={e => setRichEffects(e.target.checked)}
+          />
         </div>
       </div>
 

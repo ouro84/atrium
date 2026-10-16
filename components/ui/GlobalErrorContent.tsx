@@ -5,6 +5,7 @@
 // pour pouvoir être testé sans rendre <html> dans un <div>. Pas d'accès au cookie
 // de thème ici (la coquille remplace le layout racine) : rendu jour, compromis assumé.
 import { useEffect } from 'react';
+import { Button } from './Button';
 
 interface GlobalErrorContentProps {
   error: Error & { digest?: string };
@@ -22,13 +23,7 @@ export function GlobalErrorContent({ error, reset }: GlobalErrorContentProps) {
       <p className="text-sm text-muted">
         Une erreur empêche l&apos;application de s&apos;ouvrir. Réessaie dans un instant.
       </p>
-      <button
-        type="button"
-        onClick={reset}
-        className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
-      >
-        Réessayer
-      </button>
+      <Button onClick={reset}>Réessayer</Button>
     </div>
   );
 }

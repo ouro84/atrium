@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { Button } from './Button';
 
 export interface ToastAction {
   label: string;
@@ -149,17 +150,17 @@ export function ToastProvider({ children, persistent }: { children: ReactNode; p
                   {toast.action && (
                     <>
                       <span aria-hidden="true" className="text-muted">·</span>
-                      <button
-                        type="button"
+                      <Button
+                        variant="quiet"
+                        tone="primary"
                         onClick={() => {
                           const action = toast.action;
                           dismiss();
                           action?.onClick();
                         }}
-                        className="min-h-11 rounded-md px-2 font-semibold text-primary transition-colors hover:bg-primary/10"
                       >
                         {toast.action.label}
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>
