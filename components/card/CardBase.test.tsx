@@ -183,6 +183,138 @@ describe('CardBase — illustration par stade (issue #25)', () => {
   });
 });
 
+describe('CardBase — décor de type + créature détourée (issue #188)', () => {
+  const ART = {
+    image_url_base: 'https://cdn.test/base.webp',
+    cutout_url_base: 'https://cdn.test/base-cutout.webp',
+  };
+
+  it('image + détourage → deux images : décor de type puis créature détourée', () => {
+    const { container } = render(
+      <CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" />
+    );
+    const imgs = container.querySelectorAll('img');
+    expect(imgs).toHaveLength(2);
+    expect(imgs[0].getAttribute('src')).toMatch(/^\/decors\/fire-[1-5]\.webp$/);
+    expect(imgs[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(imgs[1]).toHaveAttribute('src', 'https://cdn.test/base-cutout.webp');
+  });
+
+  it('même décor aux trois stades (tiré par card.id)', () => {
+    const card = makeCard({
+      ...ART,
+      image_url_nv1: 'https://cdn.test/nv1.webp',
+      cutout_url_nv1: 'https://cdn.test/nv1-cutout.webp',
+    });
+    const base = render(<CardBase card={card} questsCompleted={0} questsTotal={5} stage="base" />);
+    const baseDecor = base.container.querySelector('img')?.getAttribute('src');
+    cleanup();
+    const nv1 = render(<CardBase card={card} questsCompleted={4} questsTotal={5} stage="nv1" />);
+    expect(nv1.container.querySelector('img')?.getAttribute('src')).toBe(baseDecor);
+  });
+
+  it('sans détourage → une seule image : l’illustration brute', () => {
+    const { container } = render(
+      <CardBase
+        card={makeCard({ image_url_base: ART.image_url_base })}
+        questsCompleted={0}
+        questsTotal={3}
+        stage="base"
+      />
+    );
+    const imgs = container.querySelectorAll('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toHaveAttribute('src', ART.image_url_base);
+  });
+
+  it('nv2 sans image nv2, avec image nv1 brute et seulement le détourage de base → illustration nv1 brute, jamais le détourage de base', () => {
+    const { container } = render(
+      <CardBase
+        card={makeCard({ image_url_nv1: 'https://cdn.test/nv1.webp', cutout_url_base: ART.cutout_url_base })}
+        questsCompleted={10}
+        questsTotal={12}
+        stage="nv2"
+      />
+    );
+    const imgs = container.querySelectorAll('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toHaveAttribute('src', 'https://cdn.test/nv1.webp');
+  });
+
+  it('nv2 sans image nv2 → le détourage est celui du stade dont vient l’illustration (nv1)', () => {
+    const { container } = render(
+      <CardBase
+        card={makeCard({
+          image_url_nv1: 'https://cdn.test/nv1.webp',
+          cutout_url_nv1: 'https://cdn.test/nv1-cutout.webp',
+          cutout_url_base: ART.cutout_url_base,
+        })}
+        questsCompleted={10}
+        questsTotal={12}
+        stage="nv2"
+      />
+    );
+    const imgs = container.querySelectorAll('img');
+    expect(imgs).toHaveLength(2);
+    expect(imgs[1]).toHaveAttribute('src', 'https://cdn.test/nv1-cutout.webp');
+  });
+
+  it('décor en erreur (fichier absent) → repli sur l’illustration brute', () => {
+    const { container } = render(
+      <CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" />
+    );
+    fireEvent.error(container.querySelectorAll('img')[0]);
+    const imgs = container.querySelectorAll('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toHaveAttribute('src', ART.image_url_base);
+  });
+
+  it('détourage en erreur → même repli sur l’illustration brute', () => {
+    const { container } = render(
+      <CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" />
+    );
+    fireEvent.error(container.querySelectorAll('img')[1]);
+    const imgs = container.querySelectorAll('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toHaveAttribute('src', ART.image_url_base);
+  });
+
+  it('le repli est remis à zéro quand l’URL du détourage change (nouvelle illustration)', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+    const { container, rerender } = render(
+      <CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" />
+    );
+    fireEvent.error(container.querySelectorAll('img')[1]);
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+
+    rerender(
+      <CardBase
+        card={makeCard({ ...ART, cutout_url_base: 'https://cdn.test/base-cutout.webp?v=2' })}
+        questsCompleted={0}
+        questsTotal={3}
+        stage="base"
+      />
+    );
+    expect(container.querySelectorAll('img')).toHaveLength(2);
+    vi.unstubAllGlobals();
+  });
+
+  it('aucune illustration → rendu inchangé (pas d’image, PendingCardArt intact)', () => {
+    const { container } = render(
+      <CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" artPending />
+    );
+    expect(container.querySelector('img')).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Illustration en cours…' })).toBeInTheDocument();
+  });
+
+  it('le décor ne lit pas le thème : aucune image ne dépend de data-theme ni de prefers-color-scheme', () => {
+    const { container } = render(
+      <CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" />
+    );
+    expect(container.querySelector('[data-theme]')).toBeNull();
+  });
+});
+
 describe('CardBase — habillage holo/holo-suprême par rareté (indépendant du stade)', () => {
   it('SR au stade Base → aucun habillage', () => {
     render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);

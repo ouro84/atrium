@@ -282,7 +282,8 @@ describe('createCardRecord', () => {
       client,
       'card-1',
       { base: 'stocky slate-grey creature, img', nv1: 'stocky slate-grey creature, larger', nv2: 'stocky slate-grey creature, huge' },
-      { family: design.family, register: design.register },
+      // Le type de la carte est transmis (couleur de la clé chroma, issue #188).
+      { family: design.family, register: design.register, type: 'FIRE' },
       { startedAt: undefined }
     );
     expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn/x.png' });
@@ -412,6 +413,10 @@ describe('replaceCardContent — régénération sans delete/insert de carte (D5
       image_url_base: null,
       image_url_nv1: null,
       image_url_nv2: null,
+      // Un ancien détourage ne doit jamais survivre à une régénération complète (#188).
+      cutout_url_base: null,
+      cutout_url_nv1: null,
+      cutout_url_nv2: null,
     });
     expect(cardUpdate).not.toHaveProperty('status');
     expect(cardUpdate).not.toHaveProperty('creature_identity');
@@ -421,6 +426,40 @@ describe('replaceCardContent — régénération sans delete/insert de carte (D5
     expect(client._builder.in).toHaveBeenCalledWith('id', ['old-q1']);
     expect(client._builder.in).toHaveBeenCalledWith('id', ['old-m1']);
     expect(after).toHaveBeenCalledTimes(1);
+  });
+
+  it('images différées de la régénération : le type de la carte est transmis (#188)', async () => {
+    const client = makeSupabase({
+      responses: [
+        OLD_QUESTS,
+        OLD_MATERIALS,
+        NEW_QUESTS,
+        NEW_MATERIALS,
+        { error: null, count: 1 },
+        { error: null },
+        { error: null },
+        { error: null }, // update cards (image_url_* + cutout_url_*)
+      ],
+    });
+    (generateAndStoreCardImages as unknown as Mock).mockResolvedValue({
+      image_url_base: 'https://cdn/x.png',
+      cutout_url_base: null,
+    });
+
+    await replaceCardContent(client as unknown as Client, 'card-1', 'Etagère', 'Bricolage', 'PLANT', {});
+    await runDeferredAfterTask();
+
+    expect(generateAndStoreCardImages).toHaveBeenCalledWith(
+      client,
+      'card-1',
+      expect.any(Object),
+      expect.objectContaining({ type: 'PLANT' }),
+      expect.any(Object)
+    );
+    expect(client._builder.update).toHaveBeenLastCalledWith({
+      image_url_base: 'https://cdn/x.png',
+      cutout_url_base: null,
+    });
   });
 
   it('insert des nouvelles quêtes en échec → erreur, carte et ancien contenu intacts', async () => {

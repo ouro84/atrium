@@ -15,6 +15,7 @@ import {
   type StyleContext,
 } from './image-gen';
 import { CREATURE_FAMILIES, CREATURE_REGISTERS } from '@/lib/creature-design';
+import type { CardType } from '@/types';
 
 const fetchMock = vi.fn();
 
@@ -69,7 +70,7 @@ describe('generateCardImage — succès direct', () => {
   it('Cloudflare répond → buffer retourné, Pollinations jamais appelé', async () => {
     fetchMock.mockResolvedValueOnce(CF_OK);
 
-    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
+    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
 
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -84,7 +85,7 @@ describe('generateCardImage — succès direct', () => {
   it('Cloudflare reçoit width/height en multipart/form-data (contrat de l\'API, pas de JSON)', async () => {
     fetchMock.mockResolvedValueOnce(CF_OK);
 
-    await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
+    await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
 
     const body = fetchMock.mock.calls[0][1].body as FormData;
     expect(body).toBeInstanceOf(FormData);
@@ -95,7 +96,7 @@ describe('generateCardImage — succès direct', () => {
   it('le prompt envoyé inclut une consigne de marge/headroom (évite les têtes coupées au crop)', async () => {
     fetchMock.mockResolvedValueOnce(CF_OK);
 
-    await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
+    await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
 
     const body = fetchMock.mock.calls[0][1].body as FormData;
     expect(body.get('prompt')).toContain('headroom');
@@ -106,7 +107,7 @@ describe('generateCardImage — bascule immédiate (quota/404/503)', () => {
   it('Cloudflare HTTP 429 → bascule immédiate vers Pollinations klein (pas de retry sur Cloudflare)', async () => {
     fetchMock.mockResolvedValueOnce(CF_QUOTA_429).mockResolvedValueOnce(POLLINATIONS_OK);
 
-    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
+    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
 
     expect(result.ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -116,7 +117,7 @@ describe('generateCardImage — bascule immédiate (quota/404/503)', () => {
   it('Cloudflare quota détecté dans le corps (HTTP 200, errors[]) → bascule quand même', async () => {
     fetchMock.mockResolvedValueOnce(CF_QUOTA_IN_BODY).mockResolvedValueOnce(POLLINATIONS_OK);
 
-    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
+    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
 
     expect(result.ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -129,7 +130,7 @@ describe('generateCardImage — bascule immédiate (quota/404/503)', () => {
       .mockResolvedValueOnce(POLLINATIONS_FAIL)
       .mockResolvedValueOnce(CF_QUOTA_429);
 
-    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
+    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
 
     expect(result.ok).toBe(false);
   });
@@ -143,7 +144,7 @@ describe('generateCardImage — retry transitoire', () => {
       .mockRejectedValueOnce(new Error('ECONNRESET'))
       .mockResolvedValueOnce(POLLINATIONS_OK);
 
-    const p = generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
+    const p = generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
     await vi.runAllTimersAsync();
     const result = await p;
 
@@ -166,7 +167,7 @@ describe('generateCardImage — issue #<image-format> : format normalisé au rat
       jsonResponse({ success: true, result: { image: squarePng.toString('base64') } })
     );
 
-    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
+    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -184,7 +185,7 @@ describe('generateCardImage — issue #<image-format> : format normalisé au rat
       .toBuffer();
     fetchMock.mockResolvedValueOnce(binaryResponse(new Uint8Array(alreadyRightRatio), 200, 'image/jpeg'));
 
-    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
+    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -196,7 +197,7 @@ describe('generateCardImage — issue #<image-format> : format normalisé au rat
   it('buffer non-image (fixture de test) → normalisation échoue silencieusement, buffer brut renvoyé tel quel', async () => {
     fetchMock.mockResolvedValueOnce(CF_OK);
 
-    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
+    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
 
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.buffer.toString()).toBe('cf-image');
@@ -229,7 +230,7 @@ describe('generateCardImage — issue #<image-format> : format normalisé au rat
       jsonResponse({ success: true, result: { image: squareWithTopSubject.toString('base64') } })
     );
 
-    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
+    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -251,7 +252,7 @@ describe('generateCardImage — config', () => {
     process.env.IMAGE_PROVIDER = 'pollinations-klein';
     fetchMock.mockResolvedValueOnce(POLLINATIONS_OK);
 
-    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
+    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
 
     expect(result.ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -261,7 +262,7 @@ describe('generateCardImage — config', () => {
   it('IMAGE_GEN_DISABLE=true → court-circuit immédiat, aucun fetch', async () => {
     process.env.IMAGE_GEN_DISABLE = 'true';
 
-    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel' });
+    const result = await generateCardImage('a red birdhouse', { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
 
     expect(result.ok).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -269,7 +270,7 @@ describe('generateCardImage — config', () => {
 });
 
 const urlOf = (i: number) => String(fetchMock.mock.calls[i]?.[0]);
-const CTX: StyleContext = { stage: 'base', register: 'mignon', family: 'animal-reel' };
+const CTX: StyleContext = { stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' };
 const never = () => new Promise<never>(() => {});
 
 describe('generateCardImage — cascade #150', () => {
@@ -341,7 +342,7 @@ describe('buildStyleSuffix', () => {
   it('U-142-14 : contient le socle invariant quels que soient le stade et le registre', () => {
     for (const stage of STAGES) {
       for (const register of CREATURE_REGISTERS) {
-        const suffix = buildStyleSuffix({ stage, register, family: 'animal-reel' });
+        const suffix = buildStyleSuffix({ stage, register, family: 'animal-reel', type: 'FIRE' });
         expect(suffix).toContain('single creature, full body, three-quarter view');
         expect(suffix).toContain('two dominant colors plus one saturated accent');
         expect(suffix).toContain('generous headroom above the head');
@@ -351,8 +352,8 @@ describe('buildStyleSuffix', () => {
   });
 
   it('U-142-15 : le registre mignon décrit une tête surdimensionnée en base, plus petite en nv2', () => {
-    const base = buildStyleSuffix({ stage: 'base', register: 'mignon', family: 'animal-reel' });
-    const nv2 = buildStyleSuffix({ stage: 'nv2', register: 'mignon', family: 'animal-reel' });
+    const base = buildStyleSuffix({ stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
+    const nv2 = buildStyleSuffix({ stage: 'nv2', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
     expect(base).toContain('oversized head larger than the torso');
     expect(nv2).toContain('head much smaller than the body');
     expect(nv2).not.toContain('oversized head larger than the torso');
@@ -360,44 +361,67 @@ describe('buildStyleSuffix', () => {
 
   it('U-142-16 : le registre brut n’est mignon à aucun stade', () => {
     for (const stage of STAGES) {
-      const suffix = buildStyleSuffix({ stage, register: 'brut', family: 'mineral-elemental' });
+      const suffix = buildStyleSuffix({ stage, register: 'brut', family: 'mineral-elemental', type: 'FIRE' });
       expect(suffix).not.toContain('oversized head');
       expect(suffix).not.toContain('smiling');
     }
-    expect(buildStyleSuffix({ stage: 'base', register: 'brut', family: 'mineral-elemental' })).toContain(
+    expect(buildStyleSuffix({ stage: 'base', register: 'brut', family: 'mineral-elemental', type: 'FIRE' })).toContain(
       'small narrowed eyes under a heavy brow'
     );
   });
 
   it('U-142-17 : le registre noble remplace le visage par une géométrie symétrique', () => {
-    const suffix = buildStyleSuffix({ stage: 'base', register: 'noble', family: 'objet-mecanique' });
+    const suffix = buildStyleSuffix({ stage: 'base', register: 'noble', family: 'objet-mecanique', type: 'FIRE' });
     expect(suffix).toContain('no facial expression');
     expect(suffix).toContain('strict bilateral symmetry');
   });
 
   it('U-142-18 : la clause d’escalade dépend de la famille et n’existe pas en base', () => {
-    expect(buildStyleSuffix({ stage: 'base', register: 'mignon', family: 'objet-mecanique' })).not.toContain(
+    expect(buildStyleSuffix({ stage: 'base', register: 'mignon', family: 'objet-mecanique', type: 'FIRE' })).not.toContain(
       'additional identical modules'
     );
-    expect(buildStyleSuffix({ stage: 'nv1', register: 'mignon', family: 'objet-mecanique' })).toContain(
+    expect(buildStyleSuffix({ stage: 'nv1', register: 'mignon', family: 'objet-mecanique', type: 'FIRE' })).toContain(
       'additional identical modules fused to the body'
     );
-    expect(buildStyleSuffix({ stage: 'nv2', register: 'mignon', family: 'animal-reel' })).toContain(
+    expect(buildStyleSuffix({ stage: 'nv2', register: 'mignon', family: 'animal-reel', type: 'FIRE' })).toContain(
       'its wings, tail, horns or claws grow larger and more pronounced, breaking the outline'
     );
-    expect(buildStyleSuffix({ stage: 'nv2', register: 'mignon', family: 'mineral-elemental' })).toContain(
+    expect(buildStyleSuffix({ stage: 'nv2', register: 'mignon', family: 'mineral-elemental', type: 'FIRE' })).toContain(
       'hardened geometry, layered plates and spikes'
     );
   });
 
-  it('U-142-19 : les 36 combinaisons respectent le plafond de longueur', () => {
+  it('U-142-19 : les 36 combinaisons × 6 types respectent le plafond de longueur', () => {
+    const types: CardType[] = ['METAL', 'EARTH', 'PLANT', 'FIRE', 'WATER', 'LIGHTNING'];
     for (const stage of STAGES) {
       for (const register of CREATURE_REGISTERS) {
         for (const family of CREATURE_FAMILIES) {
-          const ctx: StyleContext = { stage, register, family };
-          expect(buildStyleSuffix(ctx).length).toBeLessThanOrEqual(STYLE_SUFFIX_MAX_CHARS);
+          for (const type of types) {
+            const ctx: StyleContext = { stage, register, family, type };
+            expect(buildStyleSuffix(ctx).length).toBeLessThanOrEqual(STYLE_SUFFIX_MAX_CHARS);
+          }
         }
       }
     }
+  });
+
+  it('#188 : fond chroma vert uni, ni sol ni ombre, à la place de l’ancien fond plat', () => {
+    const suffix = buildStyleSuffix({ stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
+    expect(suffix).toContain('chroma green (#00FF00)');
+    expect(suffix).toContain('no cast shadow');
+    expect(suffix).not.toContain('plain flat background');
+    expect(suffix).not.toContain('magenta');
+  });
+
+  it('#188 : fond magenta pour PLANT (une créature verte serait trouée par une clé verte)', () => {
+    const suffix = buildStyleSuffix({ stage: 'base', register: 'mignon', family: 'animal-reel', type: 'PLANT' });
+    expect(suffix).toContain('magenta (#FF00FF)');
+    expect(suffix).not.toContain('chroma green');
+  });
+
+  it('#188 : la clause de fond garde sa 6e position (avant « trading card creature art »)', () => {
+    const suffix = buildStyleSuffix({ stage: 'base', register: 'mignon', family: 'animal-reel', type: 'FIRE' });
+    expect(suffix.indexOf('thick uniform dark outline')).toBeLessThan(suffix.indexOf('chroma green'));
+    expect(suffix.indexOf('chroma green')).toBeLessThan(suffix.indexOf('trading card creature art'));
   });
 });

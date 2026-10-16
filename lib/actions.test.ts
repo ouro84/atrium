@@ -12,8 +12,8 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 const { generateCardImage } = vi.hoisted(() => ({ generateCardImage: vi.fn() }));
 vi.mock('@/lib/image-gen', () => ({ generateCardImage }));
 
-const { uploadCardImage } = vi.hoisted(() => ({ uploadCardImage: vi.fn() }));
-vi.mock('@/lib/image-storage', () => ({ uploadCardImage }));
+const { uploadCardImage, cutoutAndStore } = vi.hoisted(() => ({ uploadCardImage: vi.fn(), cutoutAndStore: vi.fn() }));
+vi.mock('@/lib/image-storage', () => ({ uploadCardImage, cutoutAndStore }));
 
 const { replaceCardContent } = vi.hoisted(() => ({ replaceCardContent: vi.fn() }));
 vi.mock('@/lib/card-creation', () => ({ replaceCardContent }));
@@ -561,9 +561,11 @@ describe('regenerateCardImage — retry manuel par stade (issue #25)', () => {
   beforeEach(() => {
     generateCardImage.mockReset();
     uploadCardImage.mockReset();
+    cutoutAndStore.mockReset();
+    cutoutAndStore.mockResolvedValue('https://cdn.test/card-1/base-cutout.webp');
   });
 
-  it('succès : prompt trouvé, génération + upload OK → update image_url_base, revalide', async () => {
+  it('succès : prompt trouvé, génération + upload OK → update image_url_base et cutout_url_base, revalide', async () => {
     const client = makeSupabase({
       user: USER,
       responses: [
@@ -580,10 +582,14 @@ describe('regenerateCardImage — retry manuel par stade (issue #25)', () => {
     expect(res).toEqual({});
     expect(generateCardImage).toHaveBeenCalledWith(
       'a red birdhouse',
-      expect.objectContaining({ stage: 'base' }),
+      // Le type lu en base est transmis (couleur de la clé chroma).
+      expect.objectContaining({ stage: 'base', type: 'EARTH' }),
       { startedAt: expect.any(Number) }
     );
-    expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn.test/card-1/base.png' });
+    expect(client._builder.update).toHaveBeenCalledWith({
+      image_url_base: 'https://cdn.test/card-1/base.png',
+      cutout_url_base: 'https://cdn.test/card-1/base-cutout.webp',
+    });
     expect(revalidatePath).toHaveBeenCalledWith('/exposition');
     expect(revalidatePath).toHaveBeenCalledWith('/reserve');
   });
