@@ -162,6 +162,8 @@ export function QuestSplitPanel({ cardId, questId, questTitle, inDodojo, onCance
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== 'Escape' || saving) return;
+    // Touche consommée : le Dialog parent (inspecteur) ignore un Échap déjà traité (#187).
+    event.preventDefault();
     event.stopPropagation();
     onCancel();
   }

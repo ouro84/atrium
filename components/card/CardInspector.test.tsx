@@ -1534,3 +1534,46 @@ describe('Découpage IA (RG-24, issue #162)', () => {
     expect(screen.queryByRole('region', { name: /^Découpage de/ })).not.toBeInTheDocument();
   });
 });
+
+describe('Échap imbriqués : seul l’élément ouvert se ferme, jamais l’inspecteur (#187)', () => {
+  const eligible = () => [quest({ id: 'q1', sequence_order: 1, title: 'Poser le carrelage' })];
+
+  it('menu « ⋯ » ouvert + Échap → le menu se ferme, onClose n’est pas appelé', async () => {
+    const onClose = vi.fn();
+    renderWithToast(<CardInspector card={CARD} quests={eligible()} materials={[]} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions : Poser le carrelage' }));
+    expect(screen.getByRole('menuitem', { name: SPLIT_MESSAGES.menuEntry })).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('menuitem')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('édition de quête en cours + Échap → l’édition est annulée, l’inspecteur reste', () => {
+    const onClose = vi.fn();
+    renderWithToast(<CardInspector card={CARD} quests={eligible()} materials={[]} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier les quêtes' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Ajouter une quête' }));
+    const draft = screen.getByRole('textbox', { name: 'Nouvelle quête' });
+
+    fireEvent.keyDown(draft, { key: 'Escape' });
+
+    expect(screen.queryByRole('textbox', { name: 'Nouvelle quête' })).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: /Inspecteur/ })).toBeInTheDocument();
+  });
+
+  it('panneau de découpage ouvert + Échap → le panneau se ferme, onClose n’est pas appelé', async () => {
+    const onClose = vi.fn();
+    renderWithToast(<CardInspector card={CARD} quests={eligible()} materials={[]} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions : Poser le carrelage' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: SPLIT_MESSAGES.menuEntry }));
+    const panel = await screen.findByRole('region', { name: /^Découpage de/ });
+
+    fireEvent.keyDown(within(panel).getByRole('heading'), { key: 'Escape' });
+
+    expect(screen.queryByRole('region', { name: /^Découpage de/ })).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

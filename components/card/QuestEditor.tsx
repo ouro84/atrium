@@ -83,6 +83,8 @@ function TextField(props: {
       e.preventDefault();
       props.onCommit('enter');
     } else if (e.key === 'Escape') {
+      // Touche consommée : le Dialog parent (inspecteur) ignore un Échap déjà traité (#187).
+      e.preventDefault();
       e.stopPropagation();
       props.onCancel();
     }

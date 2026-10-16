@@ -8,12 +8,28 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { updatePhotoCaption, deletePhoto } from '@/lib/journal-actions';
 import { CAPTION_MAX, formatAddedOn, normalizeCaption } from '@/lib/journal';
-import { trapTab } from '@/components/ui/focus-trap';
+import { FOCUSABLE_SELECTOR } from '@/components/ui/focus-trap';
+import { lockScroll, unlockScroll } from '@/components/ui/dialog-stack';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { JournalPhoto } from '@/types';
 
 const SWIPE_PX = 50;
+
+/** Piège de Tab de la visionneuse : cycle explicite, toujours consommé (preventDefault). */
+function cycleTab(e: KeyboardEvent, container: HTMLElement): void {
+  const focusables = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+  e.preventDefault();
+  if (focusables.length === 0) return;
+  const active = document.activeElement;
+  const current = active instanceof HTMLElement ? focusables.indexOf(active) : -1;
+  const step = e.shiftKey ? -1 : 1;
+  const next =
+    current === -1
+      ? (e.shiftKey ? focusables.length - 1 : 0)
+      : (current + step + focusables.length) % focusables.length;
+  focusables[next].focus();
+}
 
 interface PhotoViewerProps {
   cardId: string;
@@ -57,24 +73,28 @@ export function PhotoViewer({
   }, []);
 
   // aria-modal : la page derrière ne défile pas tant que la visionneuse est ouverte.
+  // Verrou à compteur partagé avec les Dialog : un démontage simultané (inspecteur
+  // fermé visionneuse ouverte) ne laisse jamais `overflow: hidden`.
   useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previous;
-    };
+    lockScroll();
+    return unlockScroll;
   }, []);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (confirming) return;
       if (e.key === 'Tab') {
-        if (dialogRef.current) trapTab(e, dialogRef.current);
+        // Tab traité ici et consommé (preventDefault), sinon le piège du Dialog
+        // parent (inspecteur, écouteur en bouillonnement) reprendrait la main.
+        if (dialogRef.current) cycleTab(e, dialogRef.current);
         return;
       }
       if (e.key === 'Escape') {
         // Légende modifiée et non enregistrée : Escape quitte seulement le champ,
         // la visionneuse (et le brouillon) reste ouverte.
+        // Dans les deux cas la touche est consommée : le Dialog parent (inspecteur)
+        // ignore un Échap dont `defaultPrevented` est vrai (#187).
+        e.preventDefault();
         if (e.target instanceof HTMLTextAreaElement && !unchanged) {
           e.target.blur();
           return;
@@ -87,9 +107,10 @@ export function PhotoViewer({
       if (e.key === 'ArrowLeft' && hasPrev) onIndexChange(index - 1);
       if (e.key === 'ArrowRight' && hasNext) onIndexChange(index + 1);
     }
-    // Phase de capture : s'exécute avant l'écouteur `document` de ConfirmDialog, tant que
-    // `confirming` est encore vrai. En bubbling, un vrai navigateur peut vider les microtâches
-    // entre les deux écouteurs : React re-rendrait avec confirming=false et Escape fermerait aussi la visionneuse.
+    // Phase de capture : s'exécute avant l'écouteur `window` (bouillonnement) du Dialog de la
+    // confirmation, tant que `confirming` est encore vrai. En bouillonnement, un vrai navigateur
+    // peut vider les microtâches entre les deux écouteurs : React re-rendrait avec confirming=false
+    // et Escape fermerait aussi la visionneuse.
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [confirming, hasPrev, hasNext, unchanged, index, onClose, onIndexChange]);

@@ -32,6 +32,8 @@ export function QuestActionsMenu({ label, items, disabled = false }: QuestAction
     itemRefs.current[0]?.focus();
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape') return;
+      // Touche consommée : le Dialog parent (inspecteur) ignore un Échap déjà traité (#187).
+      event.preventDefault();
       setOpen(false);
       triggerRef.current?.focus();
     }
