@@ -267,6 +267,7 @@ The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is ac
 - **Style:** Sticky header, `border-b border-surface-raised`, `bg-void/90` with `backdrop-blur-sm`. Horizontal link row on desktop (`md:flex`); a hamburger-triggered drawer below `md` (see `CLAUDE.md` — assert `aria-expanded`, never CSS visibility).
 - **Active state:** `bg-surface text-ink`. **Inactive:** `text-muted`, hover `text-ink`. No color-coded "active violet" — active state is a surface lift, not a hue change, keeping `primary` reserved for true CTAs.
 - **Wordmark:** Chakra Petch, `text-primary`, uppercase, `tracking-widest`.
+- **Logo / app icons:** the impossible-triangle logo is drawn in `currentColor` (`components/ui/Logo.tsx`), so it follows the surrounding text color (`text-primary` where it is standalone). Generated assets (brand SVGs, favicon, PWA icons) are imperial-purple `#7d1453` on a solid stone `#eee5d8` ground — never transparent — and the PWA manifest `theme_color`/`background_color` is that same stone. See `CLAUDE.md` ("Logo = `currentColor` généré…") for the regeneration workflow.
 - **CTA:** the "+ Créer" link uses `button-primary`, the only saturated-violet surface in the nav.
 
 ## 6. Do's and Don'ts
