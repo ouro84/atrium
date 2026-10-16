@@ -29,7 +29,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Atrium',
+  // Titre par route : chaque page exporte `metadata.title` (« Exposition »…), le template ajoute « · Atrium ».
+  title: { default: 'Atrium', template: '%s · Atrium' },
   description: 'Tes projets comme des cartes à collectionner — gamifié, évolutif, vivant.',
   appleWebApp: {
     capable: true,

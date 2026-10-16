@@ -1,4 +1,5 @@
 // app/exposition/page.tsx
+import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { ExpositionClient } from '@/components/card/ExpositionClient';
 import { dormantDaysById } from '@/lib/dormancy';
@@ -9,6 +10,8 @@ import { getRecentSyncEvents } from '@/lib/dodojo/sync-events';
 import type { SyncEvent } from '@/lib/dodojo/return';
 import type { DodojoStatus } from '@/lib/dodojo/shared';
 import type { Card, Quest, QuestStep, Material } from '@/types';
+
+export const metadata: Metadata = { title: 'Exposition' };
 
 // Les Server Actions invoquées depuis cette page (generateMissingStage,
 // regenerateCardImage, regenerateCard, et l'after() RG-20 d'addQuest)

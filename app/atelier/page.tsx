@@ -1,7 +1,10 @@
 // app/atelier/page.tsx
+import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { AtelierForm } from '@/components/atelier/AtelierForm';
 import type { Category } from '@/types';
+
+export const metadata: Metadata = { title: 'Atelier' };
 
 export default async function AtelierPage() {
   const supabase = await createClient();

@@ -1,4 +1,5 @@
 // app/pantheon/page.tsx
+import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { PantheonClient } from '@/components/card/PantheonClient';
 import { RoomTitle } from '@/components/ui/RoomTitle';
@@ -54,6 +55,8 @@ async function getPantheonData(): Promise<{ cards: CardFull[]; error: boolean; p
     })),
   };
 }
+
+export const metadata: Metadata = { title: 'Panthéon' };
 
 export default async function PantheonPage() {
   const { cards, error, photoCountById } = await getPantheonData();
