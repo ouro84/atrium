@@ -5,6 +5,7 @@ import { ReferentielsClient } from '@/components/profil/ReferentielsClient';
 import { StatsClient } from '@/components/profil/StatsClient';
 import { DodojoClient } from '@/components/profil/DodojoClient';
 import { ThemeSetting } from '@/components/profil/ThemeSetting';
+import { SessionSection } from '@/components/profil/SessionSection';
 import { THEME_COOKIE, parseTheme } from '@/lib/theme';
 import { getDodojoStatus } from '@/lib/dodojo/connection';
 import { dodojoBaseUrl } from '@/lib/dodojo/oauth';
@@ -80,6 +81,8 @@ export default async function ProfilPage({
         <h2 className="font-display mb-6 text-lg font-semibold text-ink">Dodojo</h2>
         <DodojoClient status={dodojoStatus} oauthError={dodojo === 'error'} dodojoUrl={dodojoBaseUrl()} />
       </div>
+
+      <SessionSection />
     </div>
   );
 }

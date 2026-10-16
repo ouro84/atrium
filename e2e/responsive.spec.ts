@@ -1,5 +1,5 @@
 // e2e/responsive.spec.ts
-// Vérifications multi-viewport (issue #22) : hamburger mobile, colonnes desktop,
+// Vérifications multi-viewport (issues #22, #189) : barre d'onglets mobile, colonnes desktop,
 // aucun scroll horizontal. Session = compte A (storageState).
 import { test, expect } from '@playwright/test';
 import { seedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
@@ -21,21 +21,18 @@ test.afterAll(async () => {
 test.describe('mobile (375px)', () => {
   test.use({ viewport: { width: 375, height: 800 } });
 
-  test('hamburger présent, drawer ouvre/ferme, grille 2 colonnes, pas de scroll horizontal', async ({ page }) => {
+  test("barre d'onglets présente, barre du haut cachée, grille 2 colonnes, pas de scroll horizontal", async ({ page }) => {
     await page.goto('/reserve');
 
-    const toggle = page.getByRole('button', { name: 'Ouvrir le menu' });
-    await expect(toggle).toBeVisible();
-
-    await toggle.click();
-    await expect(page.getByRole('button', { name: 'Fermer le menu' })).toBeVisible();
-    await page.getByRole('button', { name: 'Fermer le menu' }).click();
-    await expect(page.getByRole('button', { name: 'Ouvrir le menu' })).toBeVisible();
+    const tabs = page.getByRole('navigation', { name: 'Onglets' });
+    await expect(tabs).toBeVisible();
+    await expect(tabs.getByRole('link')).toHaveCount(5);
+    await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeHidden();
 
     // 2 colonnes : les cartes 0 et 1 partagent la même ligne, la carte 2 est plus bas.
-    // Scopé à <main> : AppNav a lui aussi un <ul role="list"> (liens de nav) dans <header>,
-    // que le sélecteur global matcherait sinon (caché en mobile → boundingBox() null,
-    // visible en desktop → faussement compté comme "même ligne").
+    // Scopé à <main> : AppNav a un <ul role="list"> (liens de nav) dans <header> et la barre
+    // d'onglets en a un aussi, que le sélecteur global matcherait sinon (cachés ou non selon
+    // le viewport → boundingBox() null, ou faussement comptés comme "même ligne").
     const items = page.locator('main [role="list"] > li');
     const box0 = await items.nth(0).boundingBox();
     const box1 = await items.nth(1).boundingBox();
@@ -48,16 +45,44 @@ test.describe('mobile (375px)', () => {
     );
     expect(hasHorizontalScroll).toBe(false);
   });
+
+  test("la dernière rangée de cartes reste visible au-dessus de la barre d'onglets", async ({ page }) => {
+    await page.goto('/reserve');
+    await expect(page.locator('main [role="list"] > li').first()).toBeVisible();
+
+    // Garde-fou : 6 cartes à 375px = 3 rangées, la page doit défiler, sinon le test passerait à vide.
+    const scrolls = await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight);
+    expect(scrolls).toBe(true);
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const last = await page.locator('main [role="list"] > li').last().boundingBox();
+    const bar = await page.getByRole('navigation', { name: 'Onglets' }).boundingBox();
+    expect(last).not.toBeNull();
+    expect(bar).not.toBeNull();
+    expect(last!.y + last!.height).toBeLessThanOrEqual(bar!.y);
+  });
+
+  test.describe('sans session', () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
+    test("/login : aucune barre d'onglets", async ({ page }) => {
+      await page.goto('/login');
+      await expect(page.getByLabel('Email')).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Onglets' })).toHaveCount(0);
+    });
+  });
 });
 
 test.describe('desktop large (1920px)', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('hamburger absent, container borné, au moins 4 colonnes visibles', async ({ page }) => {
+  test("barre d'onglets cachée, container borné, au moins 4 colonnes visibles", async ({ page }) => {
     await page.goto('/reserve');
 
-    await expect(page.getByRole('button', { name: 'Ouvrir le menu' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Réserve' }).first()).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Onglets' })).toBeHidden();
+    await expect(
+      page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Réserve' })
+    ).toBeVisible();
 
     // Scopé à <main> — voir commentaire équivalent dans le test mobile ci-dessus.
     const items = page.locator('main [role="list"] > li');

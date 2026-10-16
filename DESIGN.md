@@ -237,7 +237,7 @@ Atrium uses a **hybrid of soft ambient shadow and card-type glow**, not the flat
 ### Buttons
 - **Shape:** `rounded-md` (8px).
 - **Primary** (`button-primary`): `bg-primary` / `text-on-primary`, `px-3 py-1.5` (nav) to `px-4 py-2.5` (forms), `font-semibold`. Hover: `opacity-90`. Disabled: `opacity-50`, `cursor-not-allowed`.
-- **Ghost** (`button-ghost`, e.g. "Déconnexion"): transparent background, `border border-surface-raised`, `text-muted`. Hover: `text-ink`. No background change on hover — chrome stays flat per the Flat-By-Default Rule.
+- **Ghost** (`button-ghost`, e.g. "Se déconnecter" in `/profil`): transparent background, `border border-surface-raised`, `text-muted`. Hover: `text-ink`. No background change on hover — chrome stays flat per the Flat-By-Default Rule.
 
 ### Cards / Containers — CardBase (signature component)
 The core unit; every other component serves it or references it.
@@ -299,8 +299,10 @@ The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is ac
 - **Error state:** `text-danger`, with `hover:border-danger-dim hover:text-danger` on destructive-action buttons (see Colors §2). Previously raw, ungoverned `text-red-600`/`hover:border-red-300` spread across 7 files (login, reset-password, AtelierForm, ReferentielsClient, Réserve, Panthéon, Référentiels) — now a token, fixed as part of a polish pass.
 
 ### Navigation
-- **Style:** Sticky header, `border-b border-surface-raised`, `bg-void/90` with `backdrop-blur-sm`. Horizontal link row on desktop (`md:flex`); a hamburger-triggered drawer below `md` (see `CLAUDE.md` — assert `aria-expanded`, never CSS visibility).
-- **Active state:** `bg-surface text-ink`. **Inactive:** `text-muted`, hover `text-ink`. No color-coded "active violet" — active state is a surface lift, not a hue change, keeping `primary` reserved for true CTAs.
+- **Desktop (`md` and up) — top bar:** sticky header, `border-b border-surface-raised`, `bg-void/90` with `backdrop-blur-sm`, hidden below `md`. Wordmark, the three rooms (Exposition, Réserve, Panthéon), the "Atelier" CTA and the profile avatar. **No sign-out here** — it lives in `/profil` (section « Session »). Every target is ≥ 44px tall (`min-h-11`, avatar `h-11 w-11`).
+- **Mobile (below `md`) — tab bar:** no header at all. A fixed bottom bar (`nav` « Onglets »), `h-16` (4rem) plus `env(safe-area-inset-bottom)`, `border-t border-surface-raised`, `bg-void/95` with `backdrop-blur-sm`. Five columns: Exposition, Réserve, **Atelier** (centre), Panthéon, Profil. Line icons (24px, `currentColor`, `components/ui/nav-icons.tsx`) above a `text-xs` label. Atelier is a raised `bg-primary` / `text-on-primary` disc (`h-14 w-14 -mt-6`, `shadow-md` — a floating element, the one allowed shadow in the nav) with a `text-primary` bold label. The body reserves the bar's height through `--app-bottom-inset` (see `CLAUDE.md`).
+- **Active state:** top bar room link `bg-surface text-ink`; Atelier and the avatar get a `ring-2 ring-primary ring-offset-2 ring-offset-void`. Tab bar: active tab `text-primary font-semibold`, inactive `text-muted`. Never a color-coded fill on a room link — `primary` stays reserved for the CTA, the active tab label and focus.
+- **Inactive:** `text-muted`, hover `text-ink`.
 - **Wordmark:** Cinzel, `text-primary`, uppercase, `tracking-widest`.
 - **Logo / app icons:** the impossible-triangle logo is drawn in `currentColor` (`components/ui/Logo.tsx`), so it follows the surrounding text color (`text-primary` where it is standalone). Generated assets (brand SVGs, favicon, PWA icons) are imperial-purple `#7d1453` on a solid stone `#eee5d8` ground — never transparent — and the PWA manifest `theme_color`/`background_color` is that same stone. See `CLAUDE.md` ("Logo = `currentColor` généré…") for the regeneration workflow.
 - **CTA:** the "Atelier" link uses `button-primary`, the only saturated-violet surface in the nav.
