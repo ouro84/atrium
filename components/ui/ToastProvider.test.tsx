@@ -219,4 +219,9 @@ describe('ToastProvider', () => {
     const zone = region().closest('[data-dialog-exempt]') as HTMLElement;
     expect(zone.style.bottom).toContain('var(--app-bottom-inset, 0px)');
   });
+
+  it('annonce le contenu persistant dans une région permanente « Mise à jour »', () => {
+    render(<ToastProvider persistent={<p>Nouvelle version disponible</p>}><div /></ToastProvider>);
+    expect(screen.getByRole('status', { name: 'Mise à jour' })).toHaveTextContent('Nouvelle version disponible');
+  });
 });

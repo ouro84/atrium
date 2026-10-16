@@ -115,7 +115,12 @@ export function ToastProvider({ children, persistent }: { children: ReactNode; p
             style={{ bottom: 'calc(var(--app-bottom-inset, 0px) + 1rem)' }}
             className="pointer-events-none fixed inset-x-4 z-[var(--z-toast)] flex flex-col gap-2 md:inset-x-auto md:left-1/2 md:w-full md:max-w-md md:-translate-x-1/2"
           >
-            {persistent}
+            {/* Région permanente elle aussi : « Nouvelle version disponible » reste annoncé. */}
+            {persistent !== undefined && (
+              <div role="status" aria-label="Mise à jour" aria-live="polite" className="flex flex-col gap-2">
+                {persistent}
+              </div>
+            )}
             <div
               role="status"
               aria-label="Notifications"
