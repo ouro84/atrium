@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import { Cinzel, Alegreya_Sans, Geist_Mono } from 'next/font/google';
 import { AppNav } from '@/components/ui/AppNav';
+import { AtriumBackdrop } from '@/components/ui/AtriumBackdrop';
+import { IdlePause } from '@/components/ui/IdlePause';
 import { UpdateToast } from '@/components/ui/UpdateToast';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { createClient } from '@/lib/supabase/server';
@@ -69,7 +71,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body data-nav={user ? 'tabbar' : undefined}>
         <ToastProvider>
           {user && (
-            <AppNav email={user.email ?? ''} firstName={metadata.first_name} lastName={metadata.last_name} />
+            <>
+              <AtriumBackdrop />
+              <IdlePause />
+              <AppNav email={user.email ?? ''} firstName={metadata.first_name} lastName={metadata.last_name} />
+            </>
           )}
           <main>{children}</main>
           <UpdateToast />
