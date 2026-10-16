@@ -31,6 +31,15 @@ const THEME_TEXT_PAIRS: readonly Pair[] = [
   ['danger', 'surface'],
   ['on-danger', 'danger'],
   ['on-scrim', 'scrim'],
+  // Frise des salles (issue #186) : texte gravé sur la plaque de pierre.
+  ['engrave', 'stone-hi'],
+  ['engrave', 'stone-mid'],
+  // Texte posé directement sur le fond d'atrium. Le parseur ignore l'alpha : la
+  // paire mesure la couleur OPAQUE du voile, un PLANCHER seulement. La lisibilité
+  // réelle (image + voile à environ 60 %, notamment « Ton exposition est vide. »
+  // en `muted`) se contrôle sur capture, en preview.
+  ['ink', 'veil'],
+  ['muted', 'veil'],
 ];
 
 /** Éléments non textuels (bordures de champ) : 3:1 sur chaque fond de champ. */
