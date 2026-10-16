@@ -95,8 +95,9 @@ test.describe('desktop large (1920px)', () => {
     expect(sameRowCount).toBeGreaterThanOrEqual(4);
 
     const containerWidth = await page.evaluate(() => {
-      const h1 = document.querySelector('h1');
-      return h1?.closest('div')?.getBoundingClientRect().width ?? 0;
+      // Conteneur de page (`max-w-page`) : le `h1` est dans la frise (`RoomTitle`,
+      // `fit-content`), dont la largeur ne dirait rien du container.
+      return document.querySelector('main .max-w-page')?.getBoundingClientRect().width ?? 0;
     });
     expect(containerWidth).toBeLessThanOrEqual(1820);
 

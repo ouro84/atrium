@@ -6,6 +6,7 @@ import { StatsClient } from '@/components/profil/StatsClient';
 import { DodojoClient } from '@/components/profil/DodojoClient';
 import { ThemeSetting } from '@/components/profil/ThemeSetting';
 import { SessionSection } from '@/components/profil/SessionSection';
+import { RoomTitle } from '@/components/ui/RoomTitle';
 import { THEME_COOKIE, parseTheme } from '@/lib/theme';
 import { getDodojoStatus } from '@/lib/dodojo/connection';
 import { dodojoBaseUrl } from '@/lib/dodojo/oauth';
@@ -51,7 +52,7 @@ export default async function ProfilPage({
   return (
     <div className="mx-auto flex max-w-page flex-col gap-12 px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
       <div>
-        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Profil</h1>
+        <RoomTitle className="mb-8" title="Profil" />
         <IdentiteClient
           email={user.email ?? ''}
           createdAt={user.created_at}

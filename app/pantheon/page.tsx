@@ -1,6 +1,7 @@
 // app/pantheon/page.tsx
 import { createClient } from '@/lib/supabase/server';
 import { PantheonClient } from '@/components/card/PantheonClient';
+import { RoomTitle } from '@/components/ui/RoomTitle';
 import { computeCardStats } from '@/lib/stats';
 import { countPhotosByCard } from '@/lib/journal';
 import type { Card, Quest, QuestStep, Material } from '@/types';
@@ -60,7 +61,7 @@ export default async function PantheonPage() {
   if (error) {
     return (
       <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Panthéon</h1>
+        <RoomTitle className="mb-8" title="Panthéon" />
         <p role="alert" className="text-sm text-danger">Erreur de chargement. Réessaie.</p>
       </div>
     );
@@ -69,7 +70,7 @@ export default async function PantheonPage() {
   if (!cards?.length) {
     return (
       <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-        <h1 className="font-display mb-8 text-xl font-semibold text-ink">Panthéon</h1>
+        <RoomTitle className="mb-8" title="Panthéon" />
         <div className="flex flex-col items-start gap-1">
           <p className="text-sm text-muted">Aucune carte terminée pour l&apos;instant.</p>
           <p className="text-sm text-muted">Complète toutes les quêtes d&apos;une carte pour la voir ici.</p>
