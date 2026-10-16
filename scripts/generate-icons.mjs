@@ -7,16 +7,20 @@ import sharp from 'sharp';
 
 const SOURCE_SVG = 'public/brand/atrium_logo.svg';
 
-// Conversion sRGB exacte des tokens oklch() de app/globals.css (--color-primary,
-// --color-ink, --color-void) — recalculer ces hex si les tokens changent.
+// Conversion sRGB exacte des tokens oklch() JOUR de app/globals.css — recalculer ces
+// hex si les tokens changent :
+//   primary = --color-primary  oklch(0.4 0.15 350)   -> #7d1453 (pourpre impériale)
+//   ink     = --color-ink      oklch(0.25 0.02 55)   -> #291f18 (encre chaude)
+//   void    = --color-void     oklch(0.925 0.02 78)  -> #eee5d8 (pierre)
 const COLORS = {
-  primary: '#4436c5',
-  ink: '#0a0b10',
+  primary: '#7d1453',
+  ink: '#291f18',
   white: '#ffffff',
 };
 
-const VOID_BG = { r: 242, g: 243, b: 248, alpha: 1 };
-const TRANSPARENT_BG = { r: 0, g: 0, b: 0, alpha: 0 };
+// Fond plein de toutes les icônes raster = pierre jour (--color-void), soit les
+// composantes sRGB 8 bits de #eee5d8.
+const VOID_BG = { r: 238, g: 229, b: 216, alpha: 1 };
 
 function recolor(svg, hex) {
   return svg
@@ -53,8 +57,11 @@ async function main() {
   // 3. Rasterisation des icônes (depuis la variante primary)
   const primaryBuffer = Buffer.from(readFileSync('public/brand/atrium_logo-primary.svg', 'utf8'));
 
+  // Favicon : fond plein pierre aussi — un pourpre sombre sur un onglet de navigateur
+  // sombre serait illisible si le fond restait transparent.
   await sharp(primaryBuffer)
-    .resize(48, 48, { fit: 'contain', background: TRANSPARENT_BG })
+    .resize(48, 48, { fit: 'contain', background: VOID_BG })
+    .flatten({ background: VOID_BG })
     .png()
     .toFile('app/icon.png');
 
