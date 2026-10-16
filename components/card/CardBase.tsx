@@ -5,24 +5,30 @@ import type { Card, CardStage, CardType } from '@/types';
 import { getShineTier } from '@/lib/card-evolution';
 import styles from './CardBase.module.css';
 
-// Écart de hue min. 36° entre deux types voisins, EARTH éloigné de `gold` en
-// chroma (pas seulement en hue) pour ne jamais lire comme un liseré doré.
-// Toutes ≥ 4.5:1 (AA) sur void/surface. LIGHTNING repositionné en violet-magenta
-// (h330) — le premier essai en jaune-vert (h116) lisait comme un "vert bizarre"
-// (feedback) : un jaune assez sombre pour l'AA sur fond quasi-blanc dérive
-// immanquablement vers l'olive, jamais vers un vrai jaune électrique. Le violet
-// évite ce piège de contraste, tout en restant à bonne distance de `primary`
-// (h278, Δ52°) pour ne jamais lire comme le violet UI de l'app.
-export const TYPE_COLORS: Record<CardType, string> = {
-  METAL:     'oklch(0.4 0.035 250)',
-  EARTH:     'oklch(0.4 0.1 75)',
-  PLANT:     'oklch(0.38 0.165 152)',
-  FIRE:      'oklch(0.42 0.205 22)',
-  // h200 lisait trop vert/teal (feedback) — repoussé vers h235, un bleu plus
-  // franc. Chroma de METAL (h250) trop faible (0.035, quasi gris) pour qu'un
-  // écart de hue réduit avec l'eau crée une vraie confusion perceptuelle.
-  WATER:     'oklch(0.38 0.155 235)',
-  LIGHTNING: 'oklch(0.44 0.19 330)',
+// Palette de types UNIQUE, identique en jour et en nuit (issue #185) : les
+// valeurs vivent dans les jetons `--color-type-*` de app/globals.css, jamais ici.
+// On n'expose que des références `var(--…)` : la carte et l'overlay de révélation
+// lisent donc la même source, et un test de contraste (lib/__tests__/
+// design-contrast.test.ts) vérifie chaque aplat contre son texte `-ink`.
+// Un type colore un aplat, une bordure ou une lueur — jamais un texte posé sur
+// le fond de l'interface ; le texte posé SUR l'aplat prend TYPE_INK_VAR.
+export const TYPE_COLOR_VAR: Record<CardType, string> = {
+  METAL:     'var(--color-type-metal)',
+  EARTH:     'var(--color-type-earth)',
+  PLANT:     'var(--color-type-plant)',
+  FIRE:      'var(--color-type-fire)',
+  WATER:     'var(--color-type-water)',
+  LIGHTNING: 'var(--color-type-lightning)',
+};
+
+/** Jumeau `-ink` de chaque type : couleur du texte posé sur l'aplat de type. */
+export const TYPE_INK_VAR: Record<CardType, string> = {
+  METAL:     'var(--color-type-metal-ink)',
+  EARTH:     'var(--color-type-earth-ink)',
+  PLANT:     'var(--color-type-plant-ink)',
+  FIRE:      'var(--color-type-fire-ink)',
+  WATER:     'var(--color-type-water-ink)',
+  LIGHTNING: 'var(--color-type-lightning-ink)',
 };
 
 export const TYPE_LABELS: Record<CardType, string> = {
@@ -108,6 +114,7 @@ const EVOLUTION_FLASH_MS = 800;
 
 interface CardStyle extends CSSProperties {
   '--card-type-color'?: string;
+  '--card-type-ink'?: string;
   '--progress-scale'?: string;
   '--type-pattern'?: string;
   '--lr-stars-pos'?: string;
@@ -176,7 +183,7 @@ export function CardBase({
   richEffects = false,
   artPending = false,
 }: CardBaseProps) {
-  const typeColor = TYPE_COLORS[card.type];
+  const typeColor = TYPE_COLOR_VAR[card.type];
   const TypeIcon = TYPE_ICONS[card.type];
   const progressPercent = questsTotal > 0
     ? Math.min(100, Math.round((questsCompleted / questsTotal) * 100))
@@ -193,6 +200,7 @@ export function CardBase({
 
   const cardStyle: CardStyle = {
     '--card-type-color': typeColor,
+    '--card-type-ink': TYPE_INK_VAR[card.type],
     '--progress-scale': `${progressPercent / 100}`,
     // Motif tuilé du symbole de type — masque du foil SSR (reverse holo).
     // Posé pour tous, consommé uniquement par .richSatinSSR (rendu enrichi).

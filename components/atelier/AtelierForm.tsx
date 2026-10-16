@@ -116,7 +116,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
             type="text"
             required
             placeholder="ex: Monter une cuisine IKEA"
-            className="rounded-md border border-surface-raised bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
+            className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
           />
         </div>
 
@@ -128,7 +128,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
             id="category"
             name="category"
             required
-            className="rounded-md border border-surface-raised bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+            className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
           >
             <option value="">Sélectionner…</option>
             {categories.map(cat => (
@@ -150,7 +150,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
                 id="rarity"
                 name="rarity"
                     defaultValue=""
-                className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+                className="rounded-md border border-border-input bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
               >
                 <option value="">Laisser l&apos;Atelier décider</option>
                 {VALID_RARITIES.map(r => (
@@ -171,7 +171,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
                 step="0.5"
                 inputMode="decimal"
                 placeholder="Laisser vide = l'Atelier décide (10 PV = 1 h)"
-                    className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
+                    className="rounded-md border border-border-input bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
               />
             </div>
 
@@ -185,7 +185,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
                 rows={3}
                 maxLength={COMMENT_MAX}
                 placeholder="ex: J'ai déjà les outils, cuisine de 12m²…"
-                    className="resize-y rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
+                    className="resize-y rounded-md border border-border-input bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none disabled:opacity-50"
               />
             </div>
 
@@ -197,7 +197,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
                 id="creatureFamily"
                 name="creatureFamily"
                 defaultValue=""
-                className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+                className="rounded-md border border-border-input bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
               >
                 <option value="">Laisser l&apos;Atelier décider</option>
                 {CREATURE_FAMILY_OPTIONS.map(f => (
@@ -214,7 +214,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
                 id="creatureRegister"
                 name="creatureRegister"
                 defaultValue=""
-                className="rounded-md border border-surface-raised bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+                className="rounded-md border border-border-input bg-surface-raised px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
               >
                 <option value="">Laisser l&apos;Atelier décider</option>
                 {CREATURE_REGISTER_OPTIONS.map(r => (
@@ -233,7 +233,7 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
 
         <button
           type="submit"
-          className="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+          className="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
         >
           Invoquer la carte
         </button>

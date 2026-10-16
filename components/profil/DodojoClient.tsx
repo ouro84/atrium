@@ -18,7 +18,7 @@ interface DodojoClientProps {
 }
 
 const PRIMARY_BUTTON =
-  'min-h-11 w-fit rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50';
+  'min-h-11 w-fit rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50';
 const SECONDARY_BUTTON =
   'min-h-11 w-fit rounded-md border border-surface-raised bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-50';
 

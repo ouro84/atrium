@@ -27,14 +27,14 @@
 .back {
   transform: rotateY(180deg);
   border-radius: 10px;
-  border: 2px solid var(--card-type-color, oklch(0.60 0.150 278));
+  border: 2px solid var(--card-type-color, var(--color-primary-dim));
   background:
     radial-gradient(
       ellipse at 50% 40%,
-      color-mix(in oklch, var(--card-type-color, oklch(0.60 0.150 278)) 28%, transparent) 0%,
+      color-mix(in oklch, var(--card-type-color, var(--color-primary-dim)) 28%, transparent) 0%,
       transparent 70%
     ),
-    oklch(0.990 0.004 278); /* surface */
+    var(--color-surface);
   padding: 14px 12px;
   overflow-y: auto;
   display: flex;
@@ -46,7 +46,7 @@
   font-family: var(--font-body);
   font-size: 0.6875rem;
   line-height: 1.5;
-  color: oklch(0.15 0.012 278); /* ink */
+  color: var(--color-ink);
   margin: 0;
 }
 

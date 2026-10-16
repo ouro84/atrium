@@ -4,7 +4,7 @@
   position: fixed;
   inset: 0;
   z-index: 50; /* au-dessus du tiroir (aside, z-40) */
-  background: oklch(0.15 0.012 278 / 0.55);
+  background: color-mix(in oklch, var(--color-scrim) 55%, transparent);
   backdrop-filter: blur(6px);
   display: flex;
   flex-direction: column;
@@ -25,8 +25,8 @@
   gap: 6px;
   padding: 0 14px;
   border-radius: 8px;
-  background: oklch(0.990 0.004 278 / 0.9);
-  color: oklch(0.15 0.012 278);
+  background: color-mix(in oklch, var(--color-on-scrim) 90%, transparent);
+  color: var(--color-scrim);
   font-family: var(--font-display);
   font-size: 0.75rem;
   font-weight: 600;
@@ -59,14 +59,14 @@
 .back {
   transform: rotateY(180deg);
   border-radius: 10px;
-  border: 2px solid var(--card-type-color, oklch(0.60 0.150 278));
+  border: 2px solid var(--card-type-color, var(--color-primary-dim));
   background:
     radial-gradient(
       ellipse at 50% 40%,
-      color-mix(in oklch, var(--card-type-color, oklch(0.60 0.150 278)) 28%, transparent) 0%,
+      color-mix(in oklch, var(--card-type-color, var(--color-primary-dim)) 28%, transparent) 0%,
       transparent 70%
     ),
-    oklch(0.990 0.004 278);
+    var(--color-surface);
   padding: 16px 14px;
   overflow-y: auto;
   display: flex;
@@ -78,7 +78,7 @@
   font-family: var(--font-body);
   font-size: 0.8125rem;
   line-height: 1.55;
-  color: oklch(0.15 0.012 278);
+  color: var(--color-ink);
   margin: 0;
 }
 
@@ -102,7 +102,7 @@
   gap: 6px;
   min-height: 44px;
   padding: 0 12px;
-  color: oklch(0.990 0.004 278);
+  color: var(--color-on-scrim);
   font-family: var(--font-display);
   font-size: 0.75rem;
   font-weight: 500;
@@ -112,7 +112,7 @@
 
 .hint {
   margin-top: 4px;
-  color: oklch(0.990 0.004 278 / 0.6);
+  color: color-mix(in oklch, var(--color-on-scrim) 60%, transparent);
   font-size: 0.6875rem;
   text-align: center;
 }

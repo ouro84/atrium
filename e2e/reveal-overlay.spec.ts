@@ -184,14 +184,27 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     await expect(page.getByRole('button', { name: 'Continuer' })).toBeVisible({ timeout: 20_000 });
 
     const article = page.locator('article').first();
-    const { borderColor, typeColorVar, shine } = await article.evaluate(el => ({
-      borderColor: getComputedStyle(el).borderColor,
-      typeColorVar: getComputedStyle(el).getPropertyValue('--card-type-color'),
-      shine: (el as HTMLElement).dataset.shine,
-    }));
+    const { borderColor, typeColor, fallbackColor, shine } = await article.evaluate(el => {
+      // Les valeurs calculées sont substituées (var() résolu) : on compare des
+      // couleurs, pas des références.
+      const probe = document.createElement('span');
+      probe.style.color = getComputedStyle(el).getPropertyValue('--card-type-color').trim();
+      const fallback = document.createElement('span');
+      fallback.style.color = 'var(--color-card-muted)'; // repli de .card (CardBase.module.css)
+      document.body.append(probe, fallback);
+      const out = {
+        borderColor: getComputedStyle(el).borderTopColor,
+        typeColor: getComputedStyle(probe).color,
+        fallbackColor: getComputedStyle(fallback).color,
+        shine: (el as HTMLElement).dataset.shine,
+      };
+      probe.remove();
+      fallback.remove();
+      return out;
+    });
 
     expect(shine).toBe('none'); // SR forcée : pas de dressing holo qui changerait le chemin de couleur
-    expect(borderColor).toBe(typeColorVar);
-    expect(borderColor).not.toBe('oklch(0.6 0.15 278)'); // bleu par défaut de .card
+    expect(borderColor).toBe(typeColor);
+    expect(borderColor).not.toBe(fallbackColor); // repli neutre de .card
   });
 });

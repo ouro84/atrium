@@ -67,7 +67,7 @@ export function IdentiteClient({
     <div className="flex flex-col gap-8">
       <div className="flex items-center gap-4">
         <span
-          className={`flex h-16 w-16 items-center justify-center rounded-full font-display text-lg font-semibold text-white ${avatarColor}`}
+          className={`flex h-16 w-16 items-center justify-center rounded-full font-display text-lg font-semibold ${avatarColor}`}
         >
           {initials}
         </span>
@@ -97,7 +97,7 @@ export function IdentiteClient({
               name="firstName"
               defaultValue={firstName}
               disabled={isPending}
-              className="rounded-md border border-surface-raised bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+              className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -109,7 +109,7 @@ export function IdentiteClient({
               name="lastName"
               defaultValue={lastName}
               disabled={isPending}
-              className="rounded-md border border-surface-raised bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+              className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
             />
           </div>
         </div>
@@ -121,7 +121,7 @@ export function IdentiteClient({
         <button
           type="submit"
           disabled={isPending}
-          className="w-fit rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-fit rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Enregistrer
         </button>
@@ -139,7 +139,7 @@ export function IdentiteClient({
               type="password"
               autoComplete="new-password"
               disabled={isPending}
-              className="rounded-md border border-surface-raised bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+              className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -152,7 +152,7 @@ export function IdentiteClient({
               type="password"
               autoComplete="new-password"
               disabled={isPending}
-              className="rounded-md border border-surface-raised bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+              className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
             />
           </div>
         </div>
@@ -164,7 +164,7 @@ export function IdentiteClient({
         <button
           type="submit"
           disabled={isPending}
-          className="w-fit rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-fit rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Changer le mot de passe
         </button>

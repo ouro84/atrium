@@ -69,7 +69,7 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
             value={name}
             onChange={e => setName(e.target.value)}
             disabled={isPending}
-            className="rounded-md border border-surface-raised bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+            className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -81,7 +81,7 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
             value={element}
             onChange={e => setElement(e.target.value as CardType)}
             disabled={isPending}
-            className="rounded-md border border-surface-raised bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+            className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
           >
             {ELEMENTS.map(el => (
               <option key={el} value={el}>{TYPE_LABELS[el]}</option>
@@ -91,7 +91,7 @@ export function ReferentielsClient({ initialCategories }: { initialCategories: C
         <button
           type="submit"
           disabled={isPending}
-          className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Ajouter
         </button>

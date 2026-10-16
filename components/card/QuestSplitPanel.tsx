@@ -29,7 +29,7 @@ type Status = 'loading' | 'error' | 'ready';
 
 // text-base (16 px) sous md : en dessous, Safari iOS zoome au focus du champ.
 const INPUT_CLASS =
-  'min-h-11 w-full rounded-md border border-surface-raised bg-void px-2 text-base md:text-sm text-ink focus:border-primary focus:outline-none read-only:opacity-60';
+  'min-h-11 w-full rounded-md border border-border-input bg-void px-2 text-base md:text-sm text-ink focus:border-primary focus:outline-none read-only:opacity-60';
 const ICON_BUTTON_CLASS =
   'flex min-h-11 min-w-11 flex-shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:text-danger disabled:cursor-not-allowed disabled:opacity-40';
 const LINK_BUTTON_CLASS =
@@ -37,7 +37,7 @@ const LINK_BUTTON_CLASS =
 const SECONDARY_BUTTON_CLASS =
   'flex min-h-11 items-center justify-center rounded-md border border-surface-raised px-4 text-xs font-medium text-ink transition-colors hover:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-40';
 const PRIMARY_BUTTON_CLASS =
-  'flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60';
+  'flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-xs font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60';
 
 export function QuestSplitPanel({ cardId, questId, questTitle, inDodojo, onCancel, onSaved }: QuestSplitPanelProps) {
   const [attempt, setAttempt] = useState(0);

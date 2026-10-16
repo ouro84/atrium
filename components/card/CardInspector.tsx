@@ -3,7 +3,7 @@
 
 import { useEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { CardBase, TYPE_COLORS, STAGE_LABELS } from '@/components/card/CardBase';
+import { CardBase, TYPE_COLOR_VAR, STAGE_LABELS } from '@/components/card/CardBase';
 import { CardFullscreen } from '@/components/card/CardFullscreen';
 import { QuestEditor } from '@/components/card/QuestEditor';
 import { CardJournal } from '@/components/card/CardJournal';
@@ -395,13 +395,13 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
     });
   }
 
-  const flipStyle: FlipStyle = { '--card-type-color': TYPE_COLORS[card.type] };
+  const flipStyle: FlipStyle = { '--card-type-color': TYPE_COLOR_VAR[card.type] };
 
   return (
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-[30] bg-ink/20 backdrop-blur-sm"
+        className="fixed inset-0 z-[30] bg-scrim/20 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -512,7 +512,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                     className={[
                       'flex min-h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors',
                       viewStage === s
-                        ? 'border-primary bg-primary text-white'
+                        ? 'border-primary bg-primary text-on-primary'
                         : 'border-surface-raised text-muted hover:text-ink',
                       !unlocked ? 'cursor-not-allowed opacity-50' : '',
                     ].filter(Boolean).join(' ')}
@@ -623,7 +623,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
               <button
                 type="button"
                 onClick={onRemiser}
-                className="flex min-h-11 flex-shrink-0 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                className="flex min-h-11 flex-shrink-0 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
               >
                 Remiser la carte
               </button>
@@ -750,7 +750,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                               onChange={() => {
                                 if (!hasSteps) handleToggleQuest(quest.id, quest.is_completed);
                               }}
-                              className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-surface-raised accent-primary"
+                              className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-border-input accent-primary"
                               aria-label={quest.title}
                             />
                             <div className="min-w-0 flex-1">
@@ -810,7 +810,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                                           checked={stepChecked}
                                           disabled={isPending || celebration === 'complete' || readOnly}
                                           onChange={() => handleToggleStep(s.id, quest.id, s.is_completed)}
-                                          className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 rounded border-surface-raised accent-primary"
+                                          className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 rounded border-border-input accent-primary"
                                           aria-label={s.label}
                                         />
                                         <span className={['flex items-center gap-1.5 text-xs leading-snug', stepChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>

@@ -143,7 +143,7 @@ export function PhotoViewer({
   }
 
   const navButton =
-    'flex min-h-11 min-w-11 items-center justify-center rounded-full bg-white/10 text-xl text-white motion-safe:transition-colors hover:bg-white/20 disabled:opacity-30';
+    'flex min-h-11 min-w-11 items-center justify-center rounded-full bg-on-scrim/10 text-xl text-on-scrim motion-safe:transition-colors hover:bg-on-scrim/20 disabled:opacity-30';
 
   return (
     <div
@@ -151,7 +151,7 @@ export function PhotoViewer({
       role="dialog"
       aria-modal="true"
       aria-label={`Photo ${index + 1} sur ${photos.length}`}
-      className="fixed inset-0 z-[var(--z-viewer)] flex flex-col bg-ink/95 text-white"
+      className="fixed inset-0 z-[var(--z-viewer)] flex flex-col bg-scrim/95 text-on-scrim"
     >
       <div className="flex items-center justify-between px-4 py-2">
         <span className="font-mono text-xs">{index + 1} / {photos.length}</span>
@@ -189,34 +189,34 @@ export function PhotoViewer({
       </div>
 
       <div className="flex flex-col gap-2 px-4 pb-4 pt-2">
-        <p className="text-xs text-white/70">{formatAddedOn(photo.created_at)}</p>
+        <p className="text-xs text-on-scrim/70">{formatAddedOn(photo.created_at)}</p>
         {canEdit ? (
           <form onSubmit={handleSave} className="flex flex-col gap-2">
-            <label htmlFor="photo-caption" className="text-xs text-white/70">Légende</label>
+            <label htmlFor="photo-caption" className="text-xs text-on-scrim/70">Légende</label>
             <textarea
               id="photo-caption"
               value={draft}
               maxLength={CAPTION_MAX}
               rows={2}
               onChange={e => setDraft(e.target.value)}
-              className="rounded-md bg-white/10 px-3 py-2 text-base text-white placeholder:text-white/50 md:text-sm"
+              className="rounded-md bg-on-scrim/10 px-3 py-2 text-base text-on-scrim placeholder:text-on-scrim/50 md:text-sm"
             />
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-xs text-white/60">{draft.length}/{CAPTION_MAX}</span>
+              <span className="font-mono text-xs text-on-scrim/60">{draft.length}/{CAPTION_MAX}</span>
               <div className="flex gap-2">
                 <button
                   type="button"
                   aria-label="Supprimer la photo"
                   disabled={pending}
                   onClick={() => setConfirming(true)}
-                  className="flex min-h-11 min-w-11 items-center justify-center rounded-md bg-white/10 motion-safe:transition-colors hover:bg-danger disabled:opacity-50"
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-md bg-on-scrim/10 motion-safe:transition-colors hover:bg-danger disabled:opacity-50"
                 >
                   🗑
                 </button>
                 <button
                   type="submit"
                   disabled={pending || unchanged}
-                  className="flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
+                  className="flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50"
                 >
                   Enregistrer
                 </button>

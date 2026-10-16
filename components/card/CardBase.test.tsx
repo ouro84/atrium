@@ -7,7 +7,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
-import { CardBase, CardBaseSkeleton } from './CardBase';
+import { CardBase, CardBaseSkeleton, TYPE_COLOR_VAR, TYPE_INK_VAR } from './CardBase';
 import type { Card } from '@/types';
 
 function makeCard(overrides: Partial<Card> = {}): Card {
@@ -87,6 +87,24 @@ describe('CardBase — clickabilité par statut', () => {
     await userEvent.keyboard(' ');
     expect(onClick).toHaveBeenCalledTimes(2);
   });
+});
+
+describe('CardBase — couleur de type = jeton, jamais une valeur brute (issue #185)', () => {
+  afterEach(cleanup);
+
+  it.each(Object.keys(TYPE_COLOR_VAR) as (keyof typeof TYPE_COLOR_VAR)[])(
+    '%s : --card-type-color et --card-type-ink référencent les jetons --color-type-*',
+    type => {
+      const { container } = render(<CardBase card={makeCard({ type })} questsCompleted={0} questsTotal={3} stage="base" />);
+      const article = container.querySelector('article') as HTMLElement;
+      const color = article.style.getPropertyValue('--card-type-color');
+      const ink = article.style.getPropertyValue('--card-type-ink');
+      expect(color).toBe(TYPE_COLOR_VAR[type]);
+      expect(color).toMatch(/^var\(--color-type-[a-z]+\)$/);
+      expect(ink).toBe(TYPE_INK_VAR[type]);
+      expect(ink).toMatch(/^var\(--color-type-[a-z]+-ink\)$/);
+    },
+  );
 });
 
 describe('CardBase — attaque 2 conditionnelle', () => {
@@ -344,7 +362,7 @@ describe('CardBase — motif de type SSR (masque du foil reverse holo)', () => {
 });
 
 describe('CardBase — Gold Scarcity Rule sur cartes archivées', () => {
-  it('carte archivée SR/SSR/rien → jamais de classe holo (le gold reste réservé à UR/LR)', () => {
+  it("carte archivée SR/SSR/rien → jamais de classe holo (seul UR/LR porte l'habillage holo)", () => {
     render(
       <CardBase card={makeCard({ rarity: 'SR', status: 'ARCHIVED' })} questsCompleted={3} questsTotal={3} stage="base" onClick={vi.fn()} />
     );

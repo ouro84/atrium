@@ -144,7 +144,7 @@ export function CardLabClient() {
             <select
               value={status}
               onChange={e => setStatus(e.target.value as CardStatus)}
-              className="rounded-md border border-surface-raised bg-surface px-2 py-1.5 text-sm text-ink"
+              className="rounded-md border border-border-input bg-surface px-2 py-1.5 text-sm text-ink"
             >
               {STATUS_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -157,7 +157,7 @@ export function CardLabClient() {
               type="checkbox"
               checked={richEffects}
               onChange={e => setRichEffects(e.target.checked)}
-              className="h-4 w-4 rounded border-surface-raised accent-primary"
+              className="h-4 w-4 rounded border-border-input accent-primary"
             />
             Rendu enrichi (CardInspector)
           </label>

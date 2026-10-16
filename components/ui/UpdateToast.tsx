@@ -40,7 +40,7 @@ export function UpdateToast() {
           serwistRef.current?.messageSkipWaiting();
           window.location.reload();
         }}
-        className="rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+        className="rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary transition-opacity hover:opacity-90"
       >
         Rafraîchir
       </button>
