@@ -330,6 +330,12 @@ The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is ac
 - **Logo / app icons:** the impossible-triangle logo is drawn in `currentColor` (`components/ui/Logo.tsx`), so it follows the surrounding text color (`text-primary` where it is standalone). Generated assets (brand SVGs, favicon, PWA icons) are imperial-purple `#7d1453` on a solid stone `#eee5d8` ground — never transparent — and the PWA manifest `theme_color`/`background_color` is that same stone. See `CLAUDE.md` ("Logo = `currentColor` généré…") for the regeneration workflow.
 - **CTA:** the "Atelier" link uses `button-primary`, the only saturated-violet surface in the nav.
 
+### Toasts and state pages
+- **Toast region:** one permanent `role="status"` live region (`aria-label="Notifications"`, `aria-live="polite"`) mounted by `ToastProvider` in a portal on `body`, empty when there is no toast. Full width with `inset-x-4` margins on mobile, centred `max-w-md` from `md`. It sits at `bottom: calc(var(--app-bottom-inset, 0px) + 1rem)` so it clears the mobile tab bar (the variable is 0 until that bar exists), on the `--z-toast` layer.
+- **Behaviour:** the timer (3 s by default) is suspended while the toast is hovered or holds focus (e.g. its « Annuler » button) and resumes with the remaining time. The zone is exempt from the `inert` that open dialogs put on the rest of the app, so « Annuler » stays clickable and Tab-reachable with the inspector open. The update notice (`UpdateToast`) stacks at the top of the same zone, outside the live region.
+- **Card:** `rounded-md border border-surface-raised bg-surface px-4 py-2 text-sm text-ink shadow-lg` — same tokens in day and night.
+- **State pages:** `loading.tsx` (`RouteLoading`: pulsing logo in `text-primary` and « Chargement… », `motion-safe` only), `error.tsx` (`RouteError`: « Cette salle n'a pas pu s'ouvrir » and a primary « Réessayer »), `not-found.tsx` (« Salle introuvable », link back to the Exposition) and `global-error.tsx` (own `<html>`, day theme, « Atrium est indisponible »). All use the `font-display` heading + `text-muted` paragraph + one primary button pattern.
+
 ## 6. Do's and Don'ts
 
 ### Do:
