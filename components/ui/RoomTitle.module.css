@@ -20,13 +20,20 @@
     inset 0 1px 0 color-mix(in oklch, var(--color-stone-hi) 70%, white);
 }
 
-/* Texture : débordante (inset négatif) pour couvrir la plaque après rotation. */
+/* Texture : calque CARRÉ centré, de côté 3 fois la largeur de la plaque, pour la
+   couvrir après n'importe quelle rotation (un `inset` négatif en % suit les deux
+   dimensions : sur une plaque large et basse, le calque tourné ne couvrait qu'une
+   bande diagonale, visible comme un rectangle plus sombre). */
 .frieze::before {
   content: '';
   position: absolute;
-  inset: -60%;
+  left: 50%;
+  top: 50%;
+  width: 300%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
   z-index: -1;
-  background: url('/textures/stone.png') var(--tex-x) var(--tex-y) / var(--tex-scale);
+  background: url('/textures/stone.png') var(--tex-x) var(--tex-y) / calc(var(--tex-scale) / 3);
   mix-blend-mode: multiply;
   opacity: 0.3;
   rotate: var(--tex-rotate);

@@ -51,7 +51,9 @@
 .leaves {
   inset: -20%;
   opacity: var(--atrium-leaf);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='420'%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='9'/%3E%3C/filter%3E%3Cg filter='url(%23b)' fill='%23302418' fill-opacity='.8'%3E%3Cellipse cx='80' cy='60' rx='70' ry='26' transform='rotate(-25 80 60)'/%3E%3Cellipse cx='170' cy='40' rx='60' ry='20' transform='rotate(18 170 40)'/%3E%3Cellipse cx='120' cy='120' rx='80' ry='24' transform='rotate(-8 120 120)'/%3E%3Cellipse cx='420' cy='300' rx='90' ry='28' transform='rotate(30 420 300)'/%3E%3Cellipse cx='500' cy='240' rx='60' ry='18' transform='rotate(-20 500 240)'/%3E%3Cellipse cx='360' cy='370' rx='70' ry='22' transform='rotate(-35 360 370)'/%3E%3Cellipse cx='300' cy='90' rx='40' ry='14' transform='rotate(40 300 90)'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 60% auto;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='420'%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='9'/%3E%3C/filter%3E%3Cg filter='url(%23b)' fill='%23302418' fill-opacity='.8'%3E%3Cellipse cx='80' cy='60' rx='70' ry='26' transform='rotate(-25 80 60)'/%3E%3Cellipse cx='170' cy='40' rx='60' ry='20' transform='rotate(18 170 40)'/%3E%3Cellipse cx='120' cy='120' rx='80' ry='24' transform='rotate(-8 120 120)'/%3E%3Cellipse cx='420' cy='300' rx='90' ry='28' transform='rotate(30 420 300)'/%3E%3Cellipse cx='500' cy='240' rx='60' ry='18' transform='rotate(-20 500 240)'/%3E%3Cellipse cx='360' cy='370' rx='70' ry='22' transform='rotate(-35 360 370)'/%3E%3Cellipse cx='300' cy='90' rx='40' ry='14' transform='rotate(40 300 90)'/%3E%3C/g%3E%3C/svg%3E") 0 0 / max(60%, 900px) auto;
+  /* Plancher de 900px : sur mobile, 60 % d'un écran étroit réduisait les ombres
+     en taches nettes ; elles gardent ainsi leur taille et leur flou. */
   /* `translate` et `rotate` sont des propriétés distinctes : les deux animations
      se composent au lieu de s'écraser (deux animations de `transform` : la
      seconde l'emporterait). */
