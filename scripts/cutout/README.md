@@ -38,6 +38,8 @@ mv birefnet-general-lite.onnx ~/.rembg/models/birefnet-general-lite/
 
 (somme MD5 attendue : `4fab47adc4ff364be1713e97b7e66334`.)
 
+Les appels Supabase du script passent par `truststore` (dans `requirements.txt`), qui utilise le magasin de certificats du système : sans lui, le même proxy faisait échouer le lot avec `CERTIFICATE_VERIFY_FAILED`. Après une mise à jour de `requirements.txt`, relancer `pip install -r`.
+
 ## Modes
 
 Variables lues dans `.env.local` à la racine (jamais affichées) :

@@ -27,6 +27,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterable, NamedTuple
 
+import truststore
+
+# Magasin de certificats du système (Windows : Schannel) au lieu de celui de
+# certifi : derrière un proxy ou un antivirus qui réécrit les certificats, les
+# appels Supabase échouaient avec CERTIFICATE_VERIFY_FAILED (constaté le 2026-10-16).
+truststore.inject_into_ssl()
+
 import numpy as np
 
 STAGES = ("base", "nv1", "nv2")
