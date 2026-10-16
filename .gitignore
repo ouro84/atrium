@@ -65,3 +65,8 @@ next-env.d.ts
 
 # Supabase CLI (lien local du projet, recréé par `supabase link`)
 supabase/.temp/
+
+# Lot de détourage local (issue #188) : venv Python et sorties (cutouts, rapports)
+/scripts/cutout/.venv/
+/scripts/cutout/out/
+__pycache__/
