@@ -38,6 +38,8 @@ test('utilisateur connecté peut se déconnecter', async ({ browser }) => {
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await page.waitForURL('**/exposition');
 
+  // La déconnexion vit en fin de /profil (issue #189), plus dans la nav.
+  await page.goto('/profil');
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await page.waitForURL('**/login');
   await expect(page).toHaveURL(/\/login/);
