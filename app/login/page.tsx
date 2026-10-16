@@ -4,6 +4,8 @@ import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Logo } from '@/components/ui/Logo';
+import { Button } from '@/components/ui/Button';
+import { Field, Input } from '@/components/ui/Field';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -63,36 +65,25 @@ export default function LoginPage() {
       </p>
 
       <form onSubmit={forgot ? handleForgot : handleLogin} className="flex flex-col gap-5">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="email" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-            Email
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            required
-            autoComplete="email"
-            disabled={loading}
-            className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
-          />
-        </div>
+        <Field label="Email" id="email">
+          {control => (
+            <Input {...control} name="email" type="email" required autoComplete="email" disabled={loading} />
+          )}
+        </Field>
 
         {!forgot && (
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="password" className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-              Mot de passe
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              autoComplete="current-password"
-              disabled={loading}
-              className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-50"
-            />
-          </div>
+          <Field label="Mot de passe" id="password">
+            {control => (
+              <Input
+                {...control}
+                name="password"
+                type="password"
+                required
+                autoComplete="current-password"
+                disabled={loading}
+              />
+            )}
+          </Field>
         )}
 
         {error && (
@@ -106,25 +97,21 @@ export default function LoginPage() {
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <Button type="submit" disabled={loading}>
           {loading ? 'Patiente…' : forgot ? 'Envoyer le lien' : 'Se connecter'}
-        </button>
+        </Button>
 
-        <button
-          type="button"
+        <Button
+          variant="quiet"
+          className="underline"
           onClick={() => {
             setForgot((v) => !v);
             setError(null);
             setNotice(null);
           }}
-          className="text-xs text-muted underline hover:text-ink"
         >
           {forgot ? '← Retour à la connexion' : 'Mot de passe oublié ?'}
-        </button>
+        </Button>
       </form>
     </div>
   );
