@@ -281,7 +281,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
           className={[
             'flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity',
             // L'input est sr-only : l'anneau de focus clavier se dessine sur le libellé.
-            'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary has-[:focus-visible]:ring-offset-2',
+            'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-void',
             busy || full ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:opacity-90',
           ].join(' ')}
         >
