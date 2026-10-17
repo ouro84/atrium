@@ -66,7 +66,7 @@
 | Exposition / Panthéon | Fermer | Backdrop, bouton ✕ | — | — | user | ✅ | — |
 | Exposition / Panthéon | Retourner la carte | Flip recto/verso ; verso = lores verrouillés selon la progression | RG-04 | — | user | ✅ | Bloc verso dupliqué avec `CardFullscreen` (voir §3). |
 | Exposition / Panthéon | Onglets de stade | Base / Nv1 / Nv2 | RG-04 | — | user | ✅ | — |
-| Exposition / Panthéon | Plein écran | `CardFullscreen` : retour, Escape, backdrop, flip, swipe, `HoloTilt` (souris + gyroscope) pour SSR/UR/LR | RG-04a | — | user | ✅ | Absent de la spec. |
+| Exposition / Panthéon | Plein écran | `CardFullscreen` : retour, Escape, backdrop, flip, swipe, holo interactif (ressort maison `useHoloMotion`, souris et glisser au doigt, sans gyroscope ; #153) pour toutes les raretés (SR : glare doux seulement) | RG-04a | — | user | ✅ | Absent de la spec. |
 | Exposition | Cocher une quête | Optimiste, célébrations « stage » / « complete », archivage auto à 100 % | RG-04, RG-06 | `toggleQuest` (`lib/actions.ts:106`) | user | 🔧 | Ne vérifie **pas** `status = HAND` côté serveur : RG-03 n'est garantie que par l'UI. Voir §4. |
 | Exposition | Cocher une sous-étape | Recalcule `quests.is_completed` (dérivé), archivage auto | RG-07 | `toggleQuestStep` (`lib/actions.ts:133`) | user | 🔧 | Même défaut RG-03 que `toggleQuest`. RG-07 absente de la spec. |
 | Exposition | Ajouter / modifier une quête | **N'existe pas** : quêtes figées à la création *(constat #148 — **livré #158**, RG-19)* | RG-04b | — | user | 🔧 | Feature A de #149 (édition des quêtes) — livrée par #158 (`lib/quest-edit-actions.ts`, mode édition de `CardInspector`). |
