@@ -620,6 +620,51 @@ describe('CardInspector — lecture seule pour une carte archivée (issue #84)',
   });
 });
 
+describe('CardInspector — le focus reste sur la case pendant l’enregistrement (#187)', () => {
+  // Une case `disabled` pendant la transition perdait le focus (renvoyé sur <body>) :
+  // au clavier, on perdait sa place dans l'inspecteur après chaque coche.
+  it('quête : la case garde le focus et n’est pas désactivée pendant l’envoi ; un second clic est ignoré', async () => {
+    let resolve: (v: object) => void = () => {};
+    (toggleQuest as unknown as Mock).mockImplementation(() => new Promise(r => { resolve = r; }));
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Q2', is_completed: false }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const cb = screen.getByRole('checkbox', { name: 'Q1' });
+    cb.focus();
+    await userEvent.keyboard(' ');
+    expect(cb).not.toBeDisabled();
+    expect(cb).toHaveAttribute('aria-disabled', 'true');
+    expect(cb).toHaveFocus();
+    await userEvent.keyboard(' ');
+    expect(toggleQuest).toHaveBeenCalledTimes(1);
+    await act(async () => resolve({}));
+    expect(cb).not.toHaveAttribute('aria-disabled');
+    expect(cb).toHaveFocus();
+  });
+
+  it('sous-étape : la case garde le focus pendant l’envoi', async () => {
+    let resolve: (v: object) => void = () => {};
+    (toggleQuestStep as unknown as Mock).mockImplementation(() => new Promise(r => { resolve = r; }));
+    const quests = [
+      quest({
+        id: 'q1', sequence_order: 1, title: 'Composée', is_completed: false,
+        steps: [step({ id: 's1', sequence_order: 1, label: 'Sous 1' }), step({ id: 's2', sequence_order: 2, label: 'Sous 2' })],
+      }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Q2', is_completed: false }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const cb = screen.getByRole('checkbox', { name: 'Sous 1' });
+    cb.focus();
+    await userEvent.keyboard(' ');
+    expect(cb).not.toBeDisabled();
+    expect(cb).toHaveFocus();
+    await act(async () => resolve({}));
+    expect(cb).toHaveFocus();
+  });
+});
+
 describe('CardInspector — bouton "Régénérer toute la carte" (issue #107)', () => {
   it('visible si 0 quête cochée et origin_title présent', () => {
     const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1', is_completed: false })];
