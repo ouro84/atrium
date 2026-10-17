@@ -10,6 +10,7 @@ vi.mock('@/lib/profile-actions', () => ({
 }));
 
 import { IdentiteClient } from './IdentiteClient';
+import { isPrimary } from './test-helpers';
 import { updateProfile, updatePassword } from '@/lib/profile-actions';
 
 const PROPS = {
@@ -17,8 +18,6 @@ const PROPS = {
   createdAt: '2026-01-15T00:00:00.000Z',
   firstName: 'Jean',
   lastName: 'Dupont',
-  archivedCount: 3,
-  activeCategoriesCount: 10,
 };
 
 beforeEach(() => {
@@ -28,12 +27,10 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('IdentiteClient — affichage', () => {
-  it('I-01 : affiche les initiales, l’email et les stats', () => {
+  it('I-01 : affiche les initiales et l’email', () => {
     render(<IdentiteClient {...PROPS} />);
     expect(screen.getByText('JD')).toBeInTheDocument();
     expect(screen.getByText('jean.dupont@test.local')).toBeInTheDocument();
-    expect(screen.getByText(/3/)).toBeInTheDocument();
-    expect(screen.getByText(/10/)).toBeInTheDocument();
   });
 });
 
@@ -65,9 +62,10 @@ describe('IdentiteClient — formulaire mot de passe', () => {
     (updatePassword as unknown as Mock).mockResolvedValue({});
     render(<IdentiteClient {...PROPS} />);
 
+    await userEvent.click(screen.getByText('Changer le mot de passe', { selector: 'summary' }));
     await userEvent.type(screen.getByLabelText('Nouveau mot de passe'), 'nouveaumdp123');
     await userEvent.type(screen.getByLabelText('Confirmer le mot de passe'), 'nouveaumdp123');
-    await userEvent.click(screen.getByRole('button', { name: 'Changer le mot de passe' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mettre à jour le mot de passe' }));
 
     expect(updatePassword).toHaveBeenCalledWith('nouveaumdp123', 'nouveaumdp123');
   });
@@ -76,10 +74,34 @@ describe('IdentiteClient — formulaire mot de passe', () => {
     (updatePassword as unknown as Mock).mockResolvedValue({ error: 'La confirmation ne correspond pas' });
     render(<IdentiteClient {...PROPS} />);
 
+    await userEvent.click(screen.getByText('Changer le mot de passe', { selector: 'summary' }));
     await userEvent.type(screen.getByLabelText('Nouveau mot de passe'), 'a');
     await userEvent.type(screen.getByLabelText('Confirmer le mot de passe'), 'b');
-    await userEvent.click(screen.getByRole('button', { name: 'Changer le mot de passe' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mettre à jour le mot de passe' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('La confirmation ne correspond pas');
+  });
+});
+
+describe('IdentiteClient — hiérarchie des actions (#196)', () => {
+  it('un seul bouton primaire visible : « Enregistrer »', () => {
+    render(<IdentiteClient {...PROPS} />);
+    const primaries = screen.getAllByRole('button').filter(isPrimary);
+    expect(primaries.map(b => b.textContent)).toEqual(['Enregistrer']);
+  });
+
+  it('le changement de mot de passe est replié, bouton secondaire', async () => {
+    render(<IdentiteClient {...PROPS} />);
+    const summary = screen.getByText('Changer le mot de passe', { selector: 'summary' });
+    expect(summary.closest('details')).not.toHaveAttribute('open');
+    await userEvent.click(summary);
+    const submit = screen.getByRole('button', { name: 'Mettre à jour le mot de passe' });
+    expect(submit.className).not.toContain('bg-primary');
+  });
+
+  it('n’affiche plus les compteurs Panthéon / catégories (déplacés)', () => {
+    render(<IdentiteClient {...PROPS} />);
+    expect(screen.queryByText(/cartes au Panthéon/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/catégories actives/)).not.toBeInTheDocument();
   });
 });
