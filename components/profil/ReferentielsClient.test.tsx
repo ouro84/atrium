@@ -14,12 +14,13 @@ vi.mock('@/lib/referentiels-actions', () => ({
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 import { ReferentielsClient } from './ReferentielsClient';
+import { isPrimary } from './test-helpers';
 import { createCategory, toggleCategoryActive, deleteCategory } from '@/lib/referentiels-actions';
 import type { Category } from '@/types';
 
 const CATEGORIES: Category[] = [
   { id: 'cat-1', user_id: 'user-1', name: 'Bricolage', element: 'EARTH', is_active: true },
-  { id: 'cat-2', user_id: 'user-1', name: 'Menuiserie', element: 'EARTH', is_active: false },
+  { id: 'cat-2', user_id: 'user-1', name: 'Peinture', element: 'WATER', is_active: false },
 ];
 
 beforeEach(() => {
@@ -28,13 +29,68 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
-describe('ReferentielsClient — liste', () => {
-  it('affiche chaque catégorie avec son élément et son statut', () => {
+describe('ReferentielsClient — liste (#196)', () => {
+  it('liste, pas de tableau', () => {
     render(<ReferentielsClient initialCategories={CATEGORIES} />);
-    expect(screen.getByText('Bricolage')).toBeInTheDocument();
-    expect(screen.getByText('Menuiserie')).toBeInTheDocument();
-    // TYPE_LABELS.EARTH apparaît aussi comme <option> du select d'ajout : scope au tableau.
-    expect(screen.getAllByRole('cell', { name: 'Terre' }).length).toBe(2);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Catégories' })).toBeInTheDocument();
+  });
+
+  it('affiche chaque catégorie dans son propre élément', () => {
+    render(<ReferentielsClient initialCategories={CATEGORIES} />);
+    const items = within(screen.getByRole('list', { name: 'Catégories' })).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(within(items[0]).getByText('Bricolage')).toBeInTheDocument();
+    expect(within(items[1]).getByText('Peinture')).toBeInTheDocument();
+  });
+
+  it('chaque catégorie a un interrupteur « active » qui reflète is_active', () => {
+    render(<ReferentielsClient initialCategories={CATEGORIES} />);
+    expect(screen.getByRole('switch', { name: 'Bricolage active' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('switch', { name: 'Peinture active' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('cliquer l’interrupteur appelle toggleCategoryActive avec la valeur inverse', async () => {
+    (toggleCategoryActive as unknown as Mock).mockResolvedValue({});
+    render(<ReferentielsClient initialCategories={CATEGORIES} />);
+    await userEvent.click(screen.getByRole('switch', { name: 'Bricolage active' }));
+    expect(toggleCategoryActive).toHaveBeenCalledWith('cat-1', false);
+  });
+
+  it('l’interrupteur se commande au clavier (Espace et Entrée)', async () => {
+    (toggleCategoryActive as unknown as Mock).mockResolvedValue({});
+    render(<ReferentielsClient initialCategories={CATEGORIES} />);
+    const sw = screen.getByRole('switch', { name: 'Peinture active' });
+    sw.focus();
+    await userEvent.keyboard(' ');
+    await userEvent.keyboard('{Enter}');
+    expect(toggleCategoryActive).toHaveBeenCalledTimes(2);
+    expect(toggleCategoryActive).toHaveBeenCalledWith('cat-2', true);
+  });
+
+  it('pastille de type : libellé lisible, aplat + -ink', () => {
+    render(<ReferentielsClient initialCategories={CATEGORIES} />);
+    const list = screen.getByRole('list', { name: 'Catégories' });
+    const chip = within(list).getByText('Terre').closest('[data-type-chip]');
+    expect(chip?.className).toContain('bg-type-earth');
+    expect(chip?.className).toContain('text-type-earth-ink');
+  });
+
+  it('catégorie inactive : nom en texte atténué', () => {
+    render(<ReferentielsClient initialCategories={CATEGORIES} />);
+    expect(screen.getByText('Peinture').className).toContain('text-muted');
+    expect(screen.getByText('Bricolage').className).not.toContain('text-muted');
+  });
+
+  it('« Ajouter » est le seul bouton primaire de la section', () => {
+    render(<ReferentielsClient initialCategories={CATEGORIES} />);
+    const primaries = screen.getAllByRole('button').filter(isPrimary);
+    expect(primaries.map(b => b.textContent)).toEqual(['Ajouter']);
+  });
+
+  it('intro « N actives sur M »', () => {
+    render(<ReferentielsClient initialCategories={CATEGORIES} />);
+    expect(screen.getByText('1 active sur 2')).toBeInTheDocument();
   });
 });
 
@@ -62,15 +118,6 @@ describe('ReferentielsClient — ajout', () => {
 });
 
 describe('ReferentielsClient — actions par ligne', () => {
-  it('active/désactive via toggleCategoryActive', async () => {
-    (toggleCategoryActive as unknown as Mock).mockResolvedValue({});
-    render(<ReferentielsClient initialCategories={CATEGORIES} />);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Désactiver Bricolage' }));
-
-    expect(toggleCategoryActive).toHaveBeenCalledWith('cat-1', false);
-  });
-
   it('D7 (#156) : Supprimer ouvre une confirmation, rien n’est supprimé avant validation', async () => {
     render(<ReferentielsClient initialCategories={CATEGORIES} />);
 
