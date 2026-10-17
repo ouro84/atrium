@@ -118,7 +118,7 @@ The references remain Pokémon TCG Pocket (card-art as the product) and Criterio
 **Key Characteristics:**
 - Warm stone ground and imperial-purple action colour; every colour is a token
 - Cards as the chromatic event: glows, tints and border-colors come from the card's type, never from the chrome; a type colour is never text on the interface
-- Every surface, including the card's verso, follows the active theme's tokens — no surface is hardcoded dark (fixed in [issue #55](https://github.com/ouro84/atrium/issues/55); a prior draft of this file briefly miscategorized the bug as a deliberate exception)
+- Every interface surface follows the active theme's tokens — no surface is hardcoded dark (fixed in [issue #55](https://github.com/ouro84/atrium/issues/55); a prior draft of this file briefly miscategorized the bug as a deliberate exception). The card itself, recto and engraved back (§5), is a physical object and is the one exception: fixed `card-*` tokens.
 - One type palette for both themes, with an `-ink` twin per type for text on the aplat
 - Cinzel (lapidary capitals) for titles, card names and short labels; Alegreya Sans for prose
 - Two themes from one token set: day and night differ only by overriding the "theme" tokens; the card recto, scrim and type palette never change. Auto / Day / Night is remembered per device in a cookie and applied before first paint
@@ -132,7 +132,7 @@ The palette has four layers: the ground (structural), the action colours, the fi
 ### Theme tokens (these switch with the theme)
 
 - **Warm Travertine** (`oklch(0.925 0.02 78)`, token `void`): The app background, a warm stone. Used everywhere as the base surface; never per-screen.
-- **Plaster White** (`oklch(0.975 0.01 80)`, token `surface`): Panels, drawers, the CardInspector verso, input fills.
+- **Plaster White** (`oklch(0.975 0.01 80)`, token `surface`): Panels, drawers, input fills.
 - **Worn Marble** (`oklch(0.86 0.026 72)`, token `surface-raised`): Dividers, skeleton fill, inactive track backgrounds. The highest structural layer.
 - **Umber Ink** (`oklch(0.25 0.02 55)`, token `ink`): All body text. Contrast against `void` ≈ 12.9:1, against `surface` ≈ 14.9:1.
 - **Clay Gray** (`oklch(0.44 0.022 58)`, token `muted`): Metadata, secondary labels. ≈ 6.3:1 on `void`, ≈ 5.1:1 on `surface-raised` — it passes AA on every structural surface.
@@ -166,7 +166,7 @@ Metal sits at L 0.54 (not 0.56): at 0.56 white on it only reached 4.36:1, so the
 
 **The Type Is Never Text Rule.** A type colour is an aplat, a border or a glow. It is never the colour of text on `void`, `surface` or `surface-raised` (Lightning would be unreadable, and the others only borderline). Text on a type aplat uses `type-X-ink` (the type badge on a card, the avatar chip). Other chrome text is `ink` or `muted`.
 
-**The Fixed Card Rule.** The card recto depends on no token that changes with the theme: paper, text and muted are `card-*`, the veil is derived from `scrim`. The inspector verso and every interface panel, by contrast, follow `surface`/`ink`.
+**The Fixed Card Rule.** The card recto depends on no token that changes with the theme: paper, text and muted are `card-*`, the veil is derived from `scrim`. The card back (`CardBack`, §5) obeys the same rule; only the interface panels follow `surface`/`ink`.
 
 **The Token-Only Rule.** No `text-white`, `bg-white`, hex or `oklch()` literal in a component; `CardBase.module.css` itself no longer holds any (the card materials are `card-*` tokens, [issue #153](https://github.com/ouro84/atrium/issues/153), checked by `CardBase.module.css.test.ts`); the holo layers (rainbow, metallic ridges) are the fixed `card-holo-*` tokens too, with `color-mix` of `card-full-ink` / `scrim` for whites and blacks (PR b of #153). Everything is declared in an `@theme static` block so that the variables read from CSS modules (`var(--color-…)`) are emitted — a plain `@theme` lets Tailwind v4 prune variables no utility class uses.
 
@@ -179,7 +179,7 @@ The night is the same room by lamplight: the same hues, a warm umber ground inst
 | Token | Day | Night | Night role and measured contrast |
 |---|---|---|---|
 | `void` | `oklch(0.925 0.02 78)` | `oklch(0.205 0.012 60)` | App ground, `#1b1612`. `ink` on it 14.6:1 |
-| `surface` | `oklch(0.975 0.01 80)` | `oklch(0.225 0.013 60)` | Panels, drawers, inspector verso, fields. `ink` 13.9:1 |
+| `surface` | `oklch(0.975 0.01 80)` | `oklch(0.225 0.013 60)` | Panels, drawers, fields. `ink` 13.9:1 |
 | `surface-raised` | `oklch(0.86 0.026 72)` | `oklch(0.27 0.014 62)` | Dividers, skeletons. `ink` 12.3:1, `muted` 6.5:1 |
 | `ink` | `oklch(0.25 0.02 55)` | `oklch(0.93 0.015 80)` | Body text, a warm off-white (never pure white) |
 | `muted` | `oklch(0.44 0.022 58)` | `oklch(0.74 0.02 72)` | Secondary text. 7.8:1 on `void`, 7.4:1 on `surface` |
@@ -315,9 +315,11 @@ Reworked by [issue #153](https://github.com/ouro84/atrium/issues/153), PR b. The
 
 **Rejected earlier (still true).** A WebGL spike (react-three-fiber, a Fresnel-lit plane overlaid on the DOM card, driven by real device tilt) measured 53-54 fps on desktop and 32-33 fps on a 4×-throttled mobile profile, below the 45 fps bar that was the non-negotiable criterion; `three` and `@react-three/fiber` were removed. And a trap kept from that era: `getComputedStyle`, `THREE.Color` and `canvas.fillStyle` do not normalise `oklch()` to `rgb()`; to read a CSS Color 4 value as sRGB, paint a pixel and read it back.
 
-### CardInspector verso
-- **Fixed in [issue #55](https://github.com/ouro84/atrium/issues/55):** `CardInspector.module.css` `.back` previously hardcoded `oklch(0.15 0.012 278)` (dark ink) with near-white text, regardless of app theme — a residue of the pre-pivot "Aurora Reliquary" concept never updated when the rest of the app moved to light. It now follows the same theme tokens as every other surface: `surface`/`ink`. The radial `{type-color}` gradient at 28% opacity is unchanged.
-- **Flip mechanic (unaffected by the fix):** `rotateY(180deg)` on a `perspective: 1200px` scene, 500ms `cubic-bezier(0.16, 1, 0.3, 1)`. Assert on `aria-pressed`, never on visibility — `backface-visibility` is unreliable in jsdom/Playwright (see `CLAUDE.md`).
+### Card back (CardBack)
+- **One back for every card** (`components/card/CardBack.tsx`, [issue #153](https://github.com/ouro84/atrium/issues/153), PR c): polished stone (`card-stone-hi` → `card-stone-lo`, `stone.png` multiplied at 0.32, placement fixed by `texturePlacementStyle('card-back')`), a double fine rule in the fixed purple `card-back-accent` (`oklch(0.4 0.15 350)`, the day purple, frozen) with a light engraving edge, the Atrium logo engraved at the top with the word ATRIUM spaced under it (Cinzel, `letter-spacing: 0.42em`), and a hollowed cartouche (inset shadow) holding the lore. No type colour, no rarity: the back says nothing about the card. It replaces the old verso, which followed the theme (`surface`/`ink`, [issue #55](https://github.com/ouro84/atrium/issues/55)): **the back is now a physical object like the recto, identical in day and night** (`card-*` tokens only, no `data-theme` rule; `CardBack.test.tsx` reads the CSS).
+- **Lore:** Base always; Nv. 1 and Nv. 2 only when reachable (`isStageReachable`), real text when unlocked (`isStageUnlocked`), else "Verrouillé — atteins le niveau 1." / "… niveau 2." Each paragraph starts with its stage label (small caps). The lore is clamped visually (4 lines from 260 px, 3 below, 2 in compact mode under 220 px) with `-webkit-line-clamp`; the full text stays in the DOM.
+- **Composition variables** at the top of `.back` (`--back-logo-size`, `--back-logo-top`, `--back-cartouche-top`, `--back-cartouche-side`, `--back-rule`, `--back-rule-inset`, `--back-rule-gap`): iterate on the look by changing these, not the rules. First proposal, to be refined after visual review (`/dev/card-lab`, "Montrer le dos").
+- **Flip mechanic:** `rotateY(180deg)` on a `perspective: 1200px` scene, 500ms `cubic-bezier(0.16, 1, 0.3, 1)`. Assert on `aria-pressed`, never on visibility — `backface-visibility` is unreliable in jsdom/Playwright (see `CLAUDE.md`).
 
 ### Inputs / Fields
 - **One primitive set:** `components/ui/Field.tsx` — `Field` (label, hint and error wired with `aria-describedby` / `aria-invalid`, ids from `useId`), `Input`, `Select`, `Textarea` and `CheckboxField`. A field-level error is `text-danger text-sm` with `role="alert"`; form-level messages (login failure, server error) stay a separate `role="alert"` paragraph.
@@ -364,7 +366,7 @@ Reworked by [issue #153](https://github.com/ouro84/atrium/issues/153), PR b. The
 - **Do** size card text in `cqi` with a floor (no text under 10 px, 13 px for name and PV), and keep attacks whole on small cards (compact mode under 220 px, §5).
 - **Do** put text on a type aplat in its `type-X-ink` twin, and keep every colour behind a token (Token-Only Rule, §2).
 - **Do** use Cinzel for card names, screen titles, and short labels; Alegreya Sans for all prose.
-- **Do** render the CardInspector verso with the active theme's `surface`/`ink` tokens, same as every other surface — fixed in [issue #55](https://github.com/ouro84/atrium/issues/55).
+- **Do** render the card back with the fixed `card-*` tokens, like the recto: one engraved back for every card, identical in day and night (§5, [issue #153](https://github.com/ouro84/atrium/issues/153)).
 - **Do** ensure touch targets ≥ 44px — 80% of usage is mobile, one-handed (per `PRODUCT.md`).
 - **Do** respect `prefers-reduced-motion` on every animation — crossfade or instant alternative, already implemented for card hover and the skeleton pulse (the holo, PR b of #153, is frozen at its rest opacity: no demonstration, no tilt). No infinite decorative animation in a card grid: only loading indicators pulse.
 - **Do** compute card progression at render time from `quests` — never store `current_progression`.
