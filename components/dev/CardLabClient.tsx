@@ -11,13 +11,14 @@ import { useEffect, useState } from 'react';
 import { CardBase, TYPE_LABELS } from '@/components/card/CardBase';
 import { CheckboxField, Select } from '@/components/ui/Field';
 import { decorUrlFor } from '@/lib/card-decor';
+import { VALID_RARITIES } from '@/lib/rarity';
 import type { Card, CardRarity, CardStage, CardStatus, CardType } from '@/types';
 
 type Lighting = 'auto' | 'light' | 'dark';
 type Illustration = 'cutout' | 'raw' | 'none';
 
 const TYPES: CardType[] = ['METAL', 'EARTH', 'PLANT', 'FIRE', 'WATER', 'LIGHTNING'];
-const RARITIES: CardRarity[] = ['SR', 'SSR', 'UR', 'LR'];
+const RARITIES: readonly CardRarity[] = VALID_RARITIES;
 
 const LIGHTING_OPTIONS: { value: Lighting; label: string }[] = [
   { value: 'auto', label: 'Auto' },
