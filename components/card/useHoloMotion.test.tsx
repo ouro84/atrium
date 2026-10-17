@@ -97,6 +97,28 @@ describe('useHoloMotion', () => {
     expect(demoStarts(more)).toEqual([]);
   });
 
+  it('cadence lente (12 i/s) : la démonstration atteint quand même --op > 0.9 et |--rx| > 6°', () => {
+    // rAF simulé à 12 images/s : le ressort doit intégrer le temps réel, pas compter les images.
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) =>
+      setTimeout(() => cb(performance.now()), 1000 / 12) as unknown as number);
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
+    const { getByTestId } = render(<Probe mode="demo" />);
+    const el = getByTestId('card');
+    let maxOp = 0;
+    let maxRx = 0;
+    for (let t = 0; t < 5000; t += 20) {
+      act(() => {
+        vi.advanceTimersByTime(20);
+      });
+      const op = Number(el.style.getPropertyValue('--op'));
+      const rx = Math.abs(parseFloat(el.style.getPropertyValue('--rx')));
+      if (!Number.isNaN(op)) maxOp = Math.max(maxOp, op);
+      if (!Number.isNaN(rx)) maxRx = Math.max(maxRx, rx);
+    }
+    expect(maxOp).toBeGreaterThan(0.9);
+    expect(maxRx).toBeGreaterThan(6);
+  });
+
   it('demo-repeat : deux démonstrations séparées d’au moins 10 s', () => {
     const { getByTestId } = render(<Probe mode="demo-repeat" />);
     const log = run(getByTestId('card'), 30000);

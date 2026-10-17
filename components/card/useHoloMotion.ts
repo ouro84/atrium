@@ -55,6 +55,8 @@ function createController(el: () => HTMLElement | null, mode: HoloMode, initiall
   let disposed = false;
   let paused = initiallyPaused;
   let raf = 0;
+  // Date de la dernière image (null : boucle arrêtée, la première image compte pour un pas à 60 i/s).
+  let lastTick: number | null = null;
   let demoStart: number | null = null;
   let played = false;
   let demoTimer: ReturnType<typeof setTimeout> | null = null;
@@ -85,6 +87,7 @@ function createController(el: () => HTMLElement | null, mode: HoloMode, initiall
   const stopLoop = () => {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
+    lastTick = null;
   };
 
   const scheduleDemo = (delay: number) => {
@@ -106,8 +109,14 @@ function createController(el: () => HTMLElement | null, mode: HoloMode, initiall
     const target = el();
     if (!target) return;
 
+    // Le ressort intègre le temps réel écoulé (indépendant de la cadence d'affichage) ;
+    // la trajectoire de démonstration, elle, est pilotée par le temps (`t = écoulé / DEMO_MS`).
+    const now = performance.now();
+    const dt = lastTick === null ? 1000 / 60 : now - lastTick;
+    lastTick = now;
+
     if (demoStart !== null) {
-      const t = (performance.now() - demoStart) / HOLO.DEMO_MS;
+      const t = (now - demoStart) / HOLO.DEMO_MS;
       if (t >= 1) {
         endDemo();
       } else {
@@ -119,9 +128,10 @@ function createController(el: () => HTMLElement | null, mode: HoloMode, initiall
     }
 
     let moving = false;
-    for (const s of springs) if (s.step()) moving = true;
+    for (const s of springs) if (s.step(dt)) moving = true;
     writeVars(target, sx.value, sy.value, so.value);
     if (moving || demoStart !== null) raf = requestAnimationFrame(tick);
+    else lastTick = null;
   };
 
   const kick = () => {

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { HOLO, Spring, demoTarget, holoVars } from './holo-motion';
 
+const FRAME_60 = 1000 / 60;
+
 describe('holoVars', () => {
   it('au centre : pointeur 50 %, parallaxe compressée, aucun tilt', () => {
     expect(holoVars(50, 50, 0.28)).toEqual({
@@ -58,14 +60,42 @@ describe('Spring', () => {
     const s = new Spring(0, HOLO.FOLLOW.k, HOLO.FOLLOW.d);
     s.target = 100;
     let n = 0;
-    while (s.step() && n < 10000) n++;
+    while (s.step(FRAME_60) && n < 10000) n++;
     expect(s.value).toBeCloseTo(100, 2);
     expect(n).toBeLessThan(10000);
   });
 
   it('immobile quand valeur = cible : step renvoie false', () => {
     const s = new Spring(42, HOLO.FOLLOW.k, HOLO.FOLLOW.d);
-    expect(s.step()).toBe(false);
+    expect(s.step(FRAME_60)).toBe(false);
     expect(s.value).toBe(42);
+  });
+
+  it('indépendant de la cadence : 60 pas de 16,67 ms et 12 pas de 83,3 ms donnent la même valeur', () => {
+    const fast = new Spring(0, HOLO.DEMO.k, HOLO.DEMO.d);
+    const slow = new Spring(0, HOLO.DEMO.k, HOLO.DEMO.d);
+    fast.target = slow.target = 100;
+    for (let i = 0; i < 60; i++) fast.step(1000 / 60);
+    for (let i = 0; i < 12; i++) slow.step(1000 / 12);
+    expect(Math.abs(fast.value - slow.value)).toBeLessThan(1e-3);
+    expect(Math.abs(fast.velocity - slow.velocity)).toBeLessThan(1e-3);
+  });
+
+  it('un dt de 5000 ms est borné à 100 ms (onglet qui revient)', () => {
+    const big = new Spring(0, HOLO.FOLLOW.k, HOLO.FOLLOW.d);
+    const capped = new Spring(0, HOLO.FOLLOW.k, HOLO.FOLLOW.d);
+    big.target = capped.target = 100;
+    big.step(5000);
+    capped.step(100);
+    expect(big.value).toBeCloseTo(capped.value, 6);
+  });
+
+  it('un dt inférieur à un pas fixe n’avance pas mais le reste s’accumule', () => {
+    const s = new Spring(0, HOLO.FOLLOW.k, HOLO.FOLLOW.d);
+    s.target = 100;
+    expect(s.step(10)).toBe(true);
+    expect(s.value).toBe(0);
+    s.step(10);
+    expect(s.value).toBeGreaterThan(0);
   });
 });

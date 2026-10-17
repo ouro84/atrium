@@ -32,6 +32,8 @@ export const HOLO = {
 } as const;
 
 const EPSILON = 1e-4;
+const SUBSTEP_MS = 1000 / 60;
+const MAX_DT_MS = 100;
 
 /** Ressort amorti : `velocity = (velocity + (target - value) * k) * (1 - d)`. */
 export class Spring {
@@ -48,10 +50,22 @@ export class Spring {
     this.d = d;
   }
 
-  /** Avance d'une image. Renvoie `true` tant que le ressort n'est pas stable. */
-  step(): boolean {
-    this.velocity = (this.velocity + (this.target - this.value) * this.k) * (1 - this.d);
-    this.value += this.velocity;
+  private carry = 0;
+
+  /**
+   * Avance de `dtMs` millisecondes, indépendamment de la cadence d'affichage : le temps
+   * est intégré en sous-pas fixes de 1000/60 ms (`k` et `d` sont calibrés pour 60 i/s),
+   * avec `dtMs` borné à 100 ms (onglet qui revient, gros saut). Le reste d'un sous-pas
+   * s'accumule d'un appel au suivant. Renvoie `true` tant que le ressort n'est pas stable.
+   */
+  step(dtMs: number): boolean {
+    this.carry += Math.min(Math.max(dtMs, 0), MAX_DT_MS);
+    while (this.carry >= SUBSTEP_MS - 1e-6) {
+      this.carry -= SUBSTEP_MS;
+      this.velocity = (this.velocity + (this.target - this.value) * this.k) * (1 - this.d);
+      this.value += this.velocity;
+    }
+    if (this.carry < 0) this.carry = 0;
     return Math.abs(this.velocity) > EPSILON || Math.abs(this.target - this.value) > EPSILON;
   }
 }
