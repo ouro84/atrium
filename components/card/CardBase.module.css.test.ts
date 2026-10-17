@@ -102,8 +102,40 @@ describe('CardBase.module.css — statuts et contrat des calques (#153)', () => 
     expect(block?.[1]).toMatch(/\.statusArchived\s+\.lore[^{]*\{[^}]*-webkit-line-clamp:\s*1/);
   });
 
-  it('emblème LR : contour fin (stroke-width 6) pour ne pas manger les bandes or', () => {
-    expect(rulesOf('emblemPath').join('\n')).toMatch(/stroke-width:\s*6\s*;/);
+  it('emblème LR « gravé en profondeur » : bandes à 34 unités, plaque avec filet or de 14, aucune ombre portée', () => {
+    const emblemBody = css.match(/\.emblem\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(emblemBody).not.toMatch(/drop-shadow|filter/);
+    for (const cls of ['emblemLip', 'emblemGroove', 'emblemGold', 'emblemMaskBand']) {
+      expect(rulesOf(cls).join('\n')).toMatch(/stroke-width:\s*34\s*;/);
+      expect(rulesOf(cls).join('\n')).toMatch(/stroke-linejoin:\s*round/);
+    }
+    const plate = rulesOf('emblemPlate').join('\n');
+    expect(plate).toMatch(/fill:\s*var\(--color-card-lacquer-lo\)/);
+    expect(plate).toMatch(/stroke:\s*var\(--color-card-gold\)/);
+    expect(plate).toMatch(/stroke-width:\s*14\s*;/);
+    expect(plate).toMatch(/stroke-linejoin:\s*round/);
+    expect(rulesOf('emblemShade').join('\n')).toMatch(/stroke-width:\s*12\s*;/);
+  });
+
+  it('emblème LR : position -9 / -8 / 36 cqi, titre et origine à 25cqi', () => {
+    const lr = css.match(/\.rarLR\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(lr).toMatch(/--emblem-x:\s*-9cqi/);
+    expect(lr).toMatch(/--emblem-y:\s*-8cqi/);
+    expect(lr).toMatch(/--emblem-size:\s*36cqi/);
+    const body = css.match(/\.rarLR\.layoutFull\s+\.title,\s*\.rarLR\.layoutFull\s+\.origin\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(body).toMatch(/left:\s*25cqi/);
+  });
+
+  it('holo de l’emblème : mêmes fonds que le shine LR, color-dodge à 35 % de --op, même boîte que l’emblème', () => {
+    const body = rulesOf('emblemHolo').join('\n');
+    expect(body).toMatch(/stars\.png/);
+    expect(body).toMatch(/conic-gradient/);
+    expect(body).toMatch(/mix-blend-mode:\s*color-dodge/);
+    expect(body).toMatch(/opacity:\s*calc\(var\(--op\)\s*\*\s*0\.35\)/);
+    expect(body).toMatch(/var\(--emblem-x/);
+    expect(body).toMatch(/var\(--emblem-size/);
+    // Masque de FORME (le logo tracé) posé en style inline par CardBase : jamais une texture en masque.
+    expect(css).not.toMatch(/mask-image:\s*url/);
   });
 
   it('classes importées par RevealOverlay conservées', () => {

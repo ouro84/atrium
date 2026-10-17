@@ -755,26 +755,83 @@
 /* Le logo laisse la place : titre et origine décalés à droite de l'emblème. */
 .rarLR.layoutFull .title,
 .rarLR.layoutFull .origin {
-  left: 24cqi;
+  left: 25cqi;
 }
 
-/* Emblème LR : logo Atrium en or, dans un seul angle, à cheval sur cadre et
-   illustration. Isolé et piloté par trois variables : l'itération visuelle ne touche
-   qu'à ces valeurs. */
+/* Emblème LR « gravé en profondeur » : logo Atrium en or enfoncé dans une plaque de laque,
+   dans un seul angle, à cheval sur cadre et illustration. Isolé et piloté par trois
+   variables : l'itération visuelle ne touche qu'à ces valeurs. Aucune ombre portée : c'est
+   elle qui donnait l'effet « posé dessus ». Les unités des tracés sont celles du viewBox
+   du logo (bande de 34, filet de plaque de 14). */
+.rarLR {
+  --emblem-x: -9cqi;
+  --emblem-y: -8cqi;
+  --emblem-size: 36cqi;
+}
+
 .emblem {
   z-index: 8;
-  left: var(--emblem-x, -1cqi);
-  top: var(--emblem-y, -1.5cqi);
-  width: var(--emblem-size, 30cqi);
-  height: var(--emblem-size, 30cqi);
+  left: var(--emblem-x, -9cqi);
+  top: var(--emblem-y, -8cqi);
+  width: var(--emblem-size, 36cqi);
+  height: var(--emblem-size, 36cqi);
   pointer-events: none;
-  filter: drop-shadow(0 0.6cqi 0.8cqi color-mix(in oklch, var(--color-scrim) 55%, transparent));
 }
 
 .emblem svg {
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+/* Plaque : silhouette extérieure du logo, laque unie (sans brossage) et filet or. */
+.emblemPlate {
+  fill: var(--color-card-lacquer-lo);
+  stroke: var(--color-card-gold);
+  stroke-width: 14;
+  stroke-linejoin: round;
+}
+
+/* Bandes : LOGO_PATH remplie ET tracée. Lèvre claire (décalée), sillon, puis l'or. */
+.emblemLip {
+  fill: color-mix(in oklch, var(--color-card-full-ink) 45%, transparent);
+  stroke: color-mix(in oklch, var(--color-card-full-ink) 45%, transparent);
+  stroke-width: 34;
+  stroke-linejoin: round;
+}
+
+.emblemGroove {
+  fill: var(--color-scrim);
+  stroke: var(--color-scrim);
+  stroke-width: 34;
+  stroke-linejoin: round;
+}
+
+/* Or : fill et stroke sont le dégradé (attributs, l'id est dynamique). Masqué par la forme
+   des bandes pour qu'il ne déborde jamais du sillon. */
+.emblemGold {
+  stroke-width: 34;
+  stroke-linejoin: round;
+}
+
+/* Ombre douce sur l'or, le long de la paroi haute du sillon. */
+.emblemShade {
+  fill: none;
+  stroke: color-mix(in oklch, var(--color-scrim) 55%, transparent);
+  stroke-width: 12;
+  stroke-linejoin: round;
+}
+
+/* Masque SVG de l'or : fond noir, bande blanche (jetons, jamais de littéral). */
+.emblemMaskBg {
+  fill: var(--color-scrim);
+}
+
+.emblemMaskBand {
+  fill: var(--color-card-full-ink);
+  stroke: var(--color-card-full-ink);
+  stroke-width: 34;
+  stroke-linejoin: round;
 }
 
 /* `stop-color` attribut ne lit pas var() : les arrêts du dégradé passent par des classes. */
@@ -787,16 +844,49 @@
 }
 
 .emblemStop2 {
-  stop-color: color-mix(in oklch, var(--color-card-gold-hi) 70%, var(--color-card-gold));
-}
-
-.emblemStop3 {
   stop-color: var(--color-card-gold-lo);
 }
 
-.emblemPath {
-  stroke: var(--color-card-lacquer-lo);
-  stroke-width: 6;
+/* Holo LR sur l'or : même boîte que .emblem, mêmes fonds que `.rarLR .shine`. Il est découpé
+   par la FORME des bandes du logo (data-URI SVG posée en `mask-image` inline par CardBase) :
+   un masque de forme, pas une texture, donc la règle « textures en luminance, jamais en
+   masque » reste respectée. Le viewBox du masque a 20 unités de marge (EMBLEM_MARGIN) :
+   largeur 1260/1220, hauteur 1100/1220, décalage (-20/1220, 0,5 − 530/1220 − 20/1220) de
+   la taille de l'emblème, le logo étant centré (meet) dans la boîte carrée. */
+.emblemHolo {
+  z-index: 8;
+  left: var(--emblem-x, -9cqi);
+  top: var(--emblem-y, -8cqi);
+  width: var(--emblem-size, 36cqi);
+  height: var(--emblem-size, 36cqi);
+  pointer-events: none;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: calc(var(--emblem-size, 36cqi) * 1.0328) calc(var(--emblem-size, 36cqi) * 0.9016);
+  mask-size: calc(var(--emblem-size, 36cqi) * 1.0328) calc(var(--emblem-size, 36cqi) * 0.9016);
+  -webkit-mask-position: calc(var(--emblem-size, 36cqi) * -0.0164) calc(var(--emblem-size, 36cqi) * 0.0492);
+  mask-position: calc(var(--emblem-size, 36cqi) * -0.0164) calc(var(--emblem-size, 36cqi) * 0.0492);
+  background:
+    url('/textures/stars.png') var(--tex-x, 0%) var(--tex-y, 0%) / 46cqi,
+    url('/textures/stars.png') calc(var(--tex-y, 0%) + 31%) calc(var(--tex-x, 0%) + 17%) / 63cqi,
+    conic-gradient(
+      from 70deg at var(--bx) var(--by),
+      var(--color-card-holo-yellow),
+      var(--color-card-holo-green),
+      var(--color-card-holo-blue),
+      var(--color-card-holo-violet),
+      var(--color-card-holo-red),
+      var(--color-card-holo-yellow)
+    ),
+    radial-gradient(
+      farthest-corner circle at var(--px) var(--py),
+      color-mix(in oklch, var(--color-scrim) 0%, transparent) 0%,
+      color-mix(in oklch, var(--color-scrim) 50%, transparent) 90%
+    );
+  background-blend-mode: screen, screen, soft-light, normal;
+  mix-blend-mode: color-dodge;
+  filter: brightness(calc(0.5 + var(--fc) * 0.3)) contrast(1.4) saturate(1.8);
+  opacity: calc(var(--op) * 0.35);
 }
 
 /* ── Holo dynamique (issue #153, PR b) ────────────────────────────────────── */

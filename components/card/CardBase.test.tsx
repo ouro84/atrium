@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { CardBase, CardBaseSkeleton, TYPE_COLOR_VAR, TYPE_INK_VAR, TYPE_LABELS, TYPE_ICONS } from './CardBase';
 import { texturePlacement } from '@/lib/texture-placement';
+import { LOGO_PATH } from '@/components/ui/logo-path';
 import type { Card } from '@/types';
 
 function makeCard(overrides: Partial<Card> = {}): Card {
@@ -574,6 +575,54 @@ describe('CardBase — gabarit TCG (#153)', () => {
     const { container } = render(<CardBase card={makeCard({ id: 'abc' })} questsCompleted={0} questsTotal={3} stage="base" />);
     const style = container.querySelector('article')!.getAttribute('style')!;
     expect(style).toContain(`--tex-x: ${texturePlacement('abc').x}%`);
+  });
+
+  it('emblème LR gravé : plaque, lèvre, sillon, or masqué et dégradé, LR seulement, ids uniques', () => {
+    const { container } = render(
+      <>
+        <CardBase card={makeCard({ id: 'a', rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />
+        <CardBase card={makeCard({ id: 'b', rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />
+        <CardBase card={makeCard({ id: 'c', rarity: 'UR' })} questsCompleted={0} questsTotal={3} stage="base" />
+      </>
+    );
+    const [lr1, lr2, ur] = container.querySelectorAll('article');
+    const emblem = lr1.querySelector('[class*="_emblem_"]')!;
+    const pathOf = (cls: string) => emblem.querySelector(`path[class*="_${cls}_"]`);
+
+    const plate = pathOf('emblemPlate')!;
+    const outer = plate.getAttribute('d')!;
+    expect(outer.endsWith('z')).toBe(true);
+    expect(outer.length).toBeLessThan(LOGO_PATH.length);
+    expect(LOGO_PATH.startsWith(outer)).toBe(true);
+    expect(outer.slice(0, -1)).not.toMatch(/z/);
+
+    expect(pathOf('emblemGroove')!.getAttribute('d')).toBe(LOGO_PATH);
+    const lip = pathOf('emblemLip')!;
+    expect(lip.getAttribute('d')).toBe(LOGO_PATH);
+    expect(lip.getAttribute('transform')).toBe('translate(3 4)');
+
+    const mask = emblem.querySelector('mask')!;
+    expect(mask.getAttribute('maskUnits')).toBe('userSpaceOnUse');
+    expect(mask.querySelectorAll('rect, path')).toHaveLength(2);
+    const group = emblem.querySelector('g[mask]')!;
+    expect(group.getAttribute('mask')).toBe(`url(#${mask.id})`);
+    const gold = group.querySelector('path[class*="_emblemGold_"]')!;
+    expect(gold.getAttribute('transform')).toBe('translate(7.2 9)');
+    const gradient = emblem.querySelector('linearGradient')!;
+    expect(gold.getAttribute('fill')).toBe(`url(#${gradient.id})`);
+    expect(gradient.querySelectorAll('stop')).toHaveLength(3);
+    expect(group.querySelector('path[class*="_emblemShade_"]')!.getAttribute('transform')).toBe('translate(2.25 2.7)');
+
+    // Le LOGO_PATH d'origine n'est plus affiché seul (ni dégradé sur le tracé d'origine).
+    expect(emblem.querySelector('path[class*="_emblemPath_"]')).toBeNull();
+
+    const ids = [...container.querySelectorAll('[id]')].map(e => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(lr2.querySelector('mask')!.id).not.toBe(mask.id);
+
+    expect(lr1.querySelector('[class*="_emblemHolo_"]')).toHaveAttribute('aria-hidden', 'true');
+    expect(lr1.querySelector('[class*="_emblemHolo_"]')!.getAttribute('style')).toMatch(/mask-image/i);
+    expect(ur.querySelector('[class*="_emblem_"], [class*="_emblemHolo_"], mask')).toBeNull();
   });
 
   it('emblème LR seulement, décoratif', () => {

@@ -94,6 +94,24 @@ export const TYPE_ICONS: Record<CardType, () => React.JSX.Element> = {
 
 const EVOLUTION_FLASH_MS = 800;
 
+// Emblème LR « gravé en profondeur » (issue #153). Le logo est un dessin au trait : chaque
+// « bande » est LOGO_PATH remplie ET tracée à EMBLEM_BAND unités du viewBox.
+const EMBLEM_BAND = 34;
+// Silhouette extérieure du logo : le premier sous-chemin, jusqu'au premier `z`.
+const LOGO_OUTER_PATH = LOGO_PATH.slice(0, LOGO_PATH.indexOf('z') + 1);
+const [VB_X, VB_Y, VB_W, VB_H] = LOGO_VIEW_BOX.split(' ').map(Number);
+// Marge autour du viewBox pour que le trait (demi-bande 17) ne soit pas rogné par le masque
+// ; les constantes `mask-size`/`mask-position` de `.emblemHolo` (CardBase.module.css)
+// découlent de cette valeur (1260/1220, 1100/1220…) : les changer ensemble.
+const EMBLEM_MARGIN = 20;
+// Masque de FORME du holo de l'emblème (les bandes du logo), construit une fois. Ce n'est
+// pas une texture en `mask-image` : les textures holo restent en luminance dans les fusions.
+const EMBLEM_MASK_URL = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB_X - EMBLEM_MARGIN} ${VB_Y - EMBLEM_MARGIN} ${VB_W + 2 * EMBLEM_MARGIN} ${VB_H + 2 * EMBLEM_MARGIN}">` +
+    `<path d="${LOGO_PATH}" fill="black" stroke="black" stroke-width="${EMBLEM_BAND}" stroke-linejoin="round"/></svg>`,
+)}")`;
+const EMBLEM_HOLO_STYLE: CSSProperties = { maskImage: EMBLEM_MASK_URL, WebkitMaskImage: EMBLEM_MASK_URL };
+
 interface CardStyle extends CSSProperties {
   '--card-type-color'?: string;
   '--card-type-ink'?: string;
@@ -210,6 +228,7 @@ export function CardBase({
   const isClickable = isHand || isArchived;
   const stageIndex = stage === 'nv2' ? 2 : stage === 'nv1' ? 1 : 0;
   const emblemGradientId = useId();
+  const emblemMaskId = useId();
 
   const cardStyle: CardStyle = {
     '--card-type-color': typeColor,
@@ -407,19 +426,53 @@ export function CardBase({
         {card.rarity === 'UR' && <span className={styles.frameGlint} aria-hidden="true" />}
 
         {card.rarity === 'LR' && (
-          <span className={styles.emblem} aria-hidden="true">
-            <svg viewBox={LOGO_VIEW_BOX}>
-              <defs>
-                <linearGradient id={emblemGradientId} x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" className={styles.emblemStop0} />
-                  <stop offset="0.35" className={styles.emblemStop1} />
-                  <stop offset="0.6" className={styles.emblemStop2} />
-                  <stop offset="1" className={styles.emblemStop3} />
-                </linearGradient>
-              </defs>
-              <path d={LOGO_PATH} className={styles.emblemPath} fill={`url(#${emblemGradientId})`} />
-            </svg>
-          </span>
+          <>
+            <span className={styles.emblem} aria-hidden="true">
+              <svg viewBox={LOGO_VIEW_BOX}>
+                <defs>
+                  <linearGradient id={emblemGradientId} x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" className={styles.emblemStop0} />
+                    <stop offset="0.55" className={styles.emblemStop1} />
+                    <stop offset="1" className={styles.emblemStop2} />
+                  </linearGradient>
+                  <mask
+                    id={emblemMaskId}
+                    maskUnits="userSpaceOnUse"
+                    x={VB_X - EMBLEM_MARGIN}
+                    y={VB_Y - EMBLEM_MARGIN}
+                    width={VB_W + 2 * EMBLEM_MARGIN}
+                    height={VB_H + 2 * EMBLEM_MARGIN}
+                  >
+                    <rect
+                      className={styles.emblemMaskBg}
+                      x={VB_X - EMBLEM_MARGIN}
+                      y={VB_Y - EMBLEM_MARGIN}
+                      width={VB_W + 2 * EMBLEM_MARGIN}
+                      height={VB_H + 2 * EMBLEM_MARGIN}
+                    />
+                    <path d={LOGO_PATH} className={styles.emblemMaskBand} />
+                  </mask>
+                </defs>
+                {/* De bas en haut : plaque (silhouette extérieure, laque et filet or), lèvre claire,
+                    sillon, puis l'or enfoncé dans le sillon (décalé, masqué par la forme des bandes)
+                    avec l'ombre de la paroi haute. */}
+                <path d={LOGO_OUTER_PATH} className={styles.emblemPlate} />
+                <path d={LOGO_PATH} className={styles.emblemLip} transform="translate(3 4)" />
+                <path d={LOGO_PATH} className={styles.emblemGroove} />
+                <g mask={`url(#${emblemMaskId})`}>
+                  <path
+                    d={LOGO_PATH}
+                    className={styles.emblemGold}
+                    transform="translate(7.2 9)"
+                    fill={`url(#${emblemGradientId})`}
+                    stroke={`url(#${emblemGradientId})`}
+                  />
+                  <path d={LOGO_PATH} className={styles.emblemShade} transform="translate(2.25 2.7)" />
+                </g>
+              </svg>
+            </span>
+            <span className={styles.emblemHolo} style={EMBLEM_HOLO_STYLE} aria-hidden="true" />
+          </>
         )}
 
         {isDeck && <span className={styles.glass} aria-hidden="true" />}
