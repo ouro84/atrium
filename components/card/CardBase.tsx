@@ -326,6 +326,8 @@ export function CardBase({
         <div className={styles.shine} aria-hidden="true" />
 
         {isFull && <div className={styles.plaque} aria-hidden="true" />}
+        {/* Voile haut du full art : nom et PV restent lisibles sur une illustration claire. */}
+        {isFull && <span className={styles.plaqueTop} aria-hidden="true" />}
 
         <div className={styles.title}>
           <h2 className={styles.name} title={name}>{name}</h2>

@@ -351,6 +351,8 @@
   font-family: var(--font-body);
   font-weight: 500;
   font-size: max(10px, 3.9cqi);
+  /* Le corps hérite de 1.6 : une ligne de nom plus haute que le dégât gonflait chaque attaque. */
+  line-height: 1.2;
   color: var(--face-ink);
 }
 
@@ -514,6 +516,24 @@
     var(--color-card-plaque) 55%,
     color-mix(in oklch, var(--color-card-plaque) 65%, transparent) 80%,
     transparent
+  );
+}
+
+/* Voile haut systématique (~26 % de la fenêtre), sous les textes (z-index 6) : le titre
+   reste lisible même sur une illustration brute à fond blanc. Mêmes inset et rayon que
+   la fenêtre. */
+.plaqueTop {
+  z-index: 5;
+  left: 2.4cqi;
+  right: 2.4cqi;
+  top: 2.4cqi;
+  height: 35cqi;
+  border-radius: 3cqi 3cqi 0 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklch, var(--color-card-plaque) 85%, transparent) 0%,
+    transparent 100%
   );
 }
 
@@ -706,6 +726,12 @@
   inset: 2.6cqi;
 }
 
+.rarLR.layoutFull .plaqueTop {
+  left: 2.6cqi;
+  right: 2.6cqi;
+  top: 2.6cqi;
+}
+
 .rarLR.layoutFull .plaque {
   left: 2.6cqi;
   right: 2.6cqi;
@@ -756,7 +782,7 @@
 
 .emblemPath {
   stroke: var(--color-card-lacquer-lo);
-  stroke-width: 14;
+  stroke-width: 6;
 }
 
 /* ── Petites cartes ───────────────────────────────────────────────────────── */
@@ -766,6 +792,19 @@
 @container (max-width: 319.98px) {
   .lore {
     -webkit-line-clamp: 2;
+  }
+}
+
+/* Sous 300 px, pire cas (carte ARCHIVED standard : origine, deux attaques, lore, sceau) : pied resserré
+   et lore de 1 ligne, sinon le lore passe sous le sceau (marges calculées à 230, 250 et 290 px dans le
+   rapport de #153). Le pied reste aligné : seul l'écart entre blocs change. */
+@container (max-width: 299.98px) {
+  .foot {
+    gap: max(3px, 2cqi);
+  }
+
+  .statusArchived .lore {
+    -webkit-line-clamp: 1;
   }
 }
 

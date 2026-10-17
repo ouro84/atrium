@@ -85,6 +85,23 @@ describe('CardBase.module.css — statuts et contrat des calques (#153)', () => 
     expect(body).toMatch(/var\(--emblem-size/);
   });
 
+  it('full art : voile haut sous les textes (z-index 5), dégradé de la plaque vers le transparent', () => {
+    const body = rulesOf('plaqueTop').join('\n');
+    expect(body).toMatch(/z-index:\s*5\b/);
+    expect(body).toMatch(/linear-gradient\(\s*to bottom/);
+    expect(body).toMatch(/var\(--color-card-plaque\)/);
+  });
+
+  it('pas de chevauchement lore / sceau entre 220 et 320 px : pied resserré et lore ARCHIVED à 1 ligne sous 300 px', () => {
+    const block = css.match(/@container\s*\(max-width:\s*299\.98px\)\s*\{([\s\S]*?)\n\}/);
+    expect(block?.[1]).toMatch(/\.foot[^{]*\{[^}]*gap:\s*max\(3px,\s*2cqi\)/);
+    expect(block?.[1]).toMatch(/\.statusArchived\s+\.lore[^{]*\{[^}]*-webkit-line-clamp:\s*1/);
+  });
+
+  it('emblème LR : contour fin (stroke-width 6) pour ne pas manger les bandes or', () => {
+    expect(rulesOf('emblemPath').join('\n')).toMatch(/stroke-width:\s*6\s*;/);
+  });
+
   it('classes importées par RevealOverlay conservées', () => {
     for (const cls of ['skeleton', 'skeletonArt', 'skeletonContent', 'skeletonLine']) {
       expect(css).toMatch(new RegExp(`\\.${cls}\\s*\\{`));

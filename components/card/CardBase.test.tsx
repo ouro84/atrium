@@ -527,6 +527,19 @@ describe('CardBase — gabarit TCG (#153)', () => {
     expect(container.querySelector('[class*="_plaque_"]')).not.toBeNull();
   });
 
+  it('voile haut (plaqueTop) en UR et LR seulement, juste après la plaque, décoratif', () => {
+    for (const [rarity, expected] of [['SR', false], ['SSR', false], ['UR', true], ['LR', true]] as const) {
+      const { container, unmount } = render(<CardBase card={makeCard({ rarity })} questsCompleted={0} questsTotal={3} stage="base" />);
+      const top = container.querySelector('[class*="_plaqueTop_"]');
+      expect(top !== null).toBe(expected);
+      if (top) {
+        expect(top).toHaveAttribute('aria-hidden', 'true');
+        expect(top.previousElementSibling?.className).toMatch(/_plaque_/);
+      }
+      unmount();
+    }
+  });
+
   it('plaque seulement en full art', () => {
     const { container } = render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={3} stage="base" />);
     expect(container.querySelector('[class*="_plaque_"]')).toBeNull();
