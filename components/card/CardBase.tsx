@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import type { Card, CardStage, CardType } from '@/types';
 import { getShineTier } from '@/lib/card-evolution';
 import { decorUrlFor } from '@/lib/card-decor';
+import { texturePlacementStyle } from '@/lib/texture-placement';
+import { LOGO_PATH, LOGO_VIEW_BOX } from '@/components/ui/logo-path';
 import styles from './CardBase.module.css';
 
 // Palette de types UNIQUE, identique en jour et en nuit (issue #185) : les
@@ -65,29 +67,6 @@ const TYPE_ICON_PATHS: Record<Exclude<CardType, 'PLANT'>, string> = {
   LIGHTNING: 'M13 2 4 14h6l-1 8 9-12h-6l1-8Z',
 };
 
-// Chemin de silhouette pleine par type, réutilisé pour le motif tuilé SSR
-// (masque du foil, entrée « --type-pattern » ci-dessous). PLANT n'est pas dans
-// TYPE_ICON_PATHS (icône composite) — on reprend ici sa seule feuille pleine.
-const TYPE_SILHOUETTE_PATHS: Record<CardType, string> = {
-  ...TYPE_ICON_PATHS,
-  PLANT: 'M20 4C10 4 4 10 4 20c10 0 16-6 16-16Z',
-};
-
-// Motif SSR « reverse holo » : le symbole du type tuilé en maillage diamant
-// (deux instances décalées par tuile de 40 u.), en BLANC sur transparent —
-// servi comme `mask-image` du foil métallisé (CardBase.module.css). Le canal
-// alpha découpe le reflet : la brillance n'apparaît qu'À TRAVERS les symboles,
-// jamais en aplat. Data-URI encodé une fois par type (bon marché au rendu).
-function buildTypePatternUri(type: CardType): string {
-  const d = TYPE_SILHOUETTE_PATHS[type];
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">` +
-    `<path d="${d}" fill="white" transform="translate(3 3) scale(0.58)"/>` +
-    `<path d="${d}" fill="white" transform="translate(23 23) scale(0.58)"/>` +
-    `</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-}
-
 // Feuille : silhouette pleine + une nervure tracée (seule icône à mélanger
 // fill et un trait fin — la nervure seule ne se lit pas sans le contour).
 const PLANT_ICON = () => (
@@ -117,22 +96,7 @@ interface CardStyle extends CSSProperties {
   '--card-type-color'?: string;
   '--card-type-ink'?: string;
   '--progress-scale'?: string;
-  '--type-pattern'?: string;
-  '--lr-stars-pos'?: string;
   '--lore-lines'?: number;
-}
-
-// Décalage déterministe du masque d'étoiles LR, dérivé de l'id de carte : chaque
-// LR montre un arrangement d'étoiles différent (feedback : "que toutes les
-// cartes LR ne se ressemblent pas"), stable au rerender/reload (pas de random
-// runtime qui bougerait à chaque render). La tuile stars.webp fait 300px et se
-// répète : un offset 0-300px sur chaque axe change le cadrage → autre motif.
-function starsOffset(id: string): string {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  const x = h % 300;
-  const y = Math.floor(h / 300) % 300;
-  return `${x}px ${y}px`;
 }
 
 export interface CardBaseProps {
@@ -231,20 +195,19 @@ export function CardBase({
   const isHand     = card.status === 'HAND';
   const isDeck     = card.status === 'DECK';
   const isArchived = card.status === 'ARCHIVED';
-  const shineTier      = getShineTier(card.rarity);
-  const isHolo         = shineTier === 'holo';
-  const isHoloSupreme  = shineTier === 'holo-supreme';
+  const shineTier  = getShineTier(card.rarity);
+  const isFull     = card.rarity === 'UR' || card.rarity === 'LR';
   const isClickable = isHand || isArchived;
+  const stageIndex = stage === 'nv2' ? 2 : stage === 'nv1' ? 1 : 0;
+  const emblemGradientId = useId();
 
   const cardStyle: CardStyle = {
     '--card-type-color': typeColor,
     '--card-type-ink': TYPE_INK_VAR[card.type],
     '--progress-scale': `${progressPercent / 100}`,
-    // Motif tuilé du symbole de type — masque du foil SSR (reverse holo).
-    // Posé pour tous, consommé uniquement par .richSatinSSR (rendu enrichi).
-    ...(card.rarity === 'SSR' ? { '--type-pattern': buildTypePatternUri(card.type) } : {}),
-    // Décalage aléatoire (déterministe) des étoiles LR — consommé par .lrStars.
-    ...(card.rarity === 'LR' ? { '--lr-stars-pos': starsOffset(card.id) } : {}),
+    // Veinage / brossage propre à la carte (position, échelle, rotation de la
+    // texture tirées de l'id) : deux cartes de même rareté ne se ressemblent pas.
+    ...texturePlacementStyle(card.id),
     // Grille (richEffects=false) : lore 3 lignes, inchangé. Rendu enrichi
     // (CardInspector/CardFullscreen, richEffects=true) : clampé à 2 lignes —
     // le sous-titre origin_title (issue #133) fait déborder le tiroir à 3.
@@ -286,27 +249,15 @@ export function CardBase({
 
   const classNames = [
     styles.card,
-    isHand         && styles.cardHand,
-    isDeck         && styles.cardDeck,
-    isArchived     && styles.cardArchived,
-    card.rarity === 'SR'  && styles.cardMatteSR,
-    card.rarity === 'SSR' && styles.cardSatinSSR,
-    isHolo         && styles.cardHolo,
-    isHoloSupreme  && styles.cardHoloSupreme,
-    // Le sweep ambiant automatique (::after, mix-blend-mode: overlay, PAR-DESSUS
-    // tout y compris le texte) n'a de sens qu'en grille, où aucun tilt réel
-    // n'est disponible. En richEffects (CardInspector), il se cumulait avec le
-    // nouveau reflet piloté par le tilt (.richHolo/.richHoloSupreme::before) —
-    // deux calques de blend-mode colorés superposés rendaient le nom/les badges
-    // illisibles (texte teinté). Le tilt réel remplace le sweep automatique,
-    // il ne s'ajoute pas à lui.
-    (isHolo || isHoloSupreme) && !richEffects && styles.holoShimmer,
-    richEffects && isHolo               && styles.richHolo,
-    richEffects && isHoloSupreme        && styles.richHoloSupreme,
-    richEffects && card.rarity === 'SSR' && styles.richSatinSSR,
+    isFull ? styles.layoutFull : styles.layoutStd,
+    styles[`rar${card.rarity}`],
+    isHand     && styles.statusHand,
+    isDeck     && styles.statusDeck,
+    isArchived && styles.statusArchived,
     pulsing && styles.pulse,
     className,
   ].filter(Boolean).join(' ');
+
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (onClick && (e.key === 'Enter' || e.key === ' ')) {
@@ -327,6 +278,7 @@ export function CardBase({
     if (isClickable) onClick?.();
   }
 
+
   return (
     <article
       style={cardStyle}
@@ -341,92 +293,149 @@ export function CardBase({
       onKeyDown={isClickable ? handleKeyDown : undefined}
       aria-label={`${name} — ${TYPE_LABELS[card.type]}, ${card.rarity}, ${card.hp} PV`}
     >
-      {/* Art zone */}
-      <div
-        className={[
-          styles.artZone,
-          flashing ? styles.evolutionFlash : '',
-          artPending && !imageUrl ? styles.artPending : '',
-        ].filter(Boolean).join(' ')}
-      >
-        {artPending && !imageUrl && (
-          <span className="sr-only" role="status" aria-label="Illustration en cours…" />
-        )}
-        {flashing && prevArt && (
-          <ArtLayer art={prevArt.art} decorUrl={decorUrl} showCutout={prevArt.showCutout} className={styles.artImagePrev} />
-        )}
-        {imageUrl && (
-          <ArtLayer
-            art={{ imageUrl, cutoutUrl }}
-            decorUrl={decorUrl}
-            showCutout={showCutout}
-            className={flashing ? styles.artImageEntering : undefined}
-            onFail={() => setFailedCutoutUrl(cutoutUrl)}
-          />
-        )}
-        <span className={styles.stageBadge} aria-hidden="true">
-          {STAGE_LABELS[stage]}
-        </span>
-      </div>
+      {/* Calques absolus empilés (gabarit TCG, #153). Ordre = contrat avec les PR b/c. */}
+      <div className={styles.face}>
+        <div className={styles.mat} />
 
-      {/* Card content */}
-      <div className={styles.content}>
-        {/* Stat strip: PV — type — rarity */}
-        <div className={styles.statStrip}>
-          <span className={styles.hp}>{card.hp} PV</span>
-          <span className={styles.typeBadge}>
-            <TypeIcon />
-            {TYPE_LABELS[card.type]}
-          </span>
-          <span className={styles.rarityBadge}>{card.rarity}</span>
+        {/* Fenêtre d'illustration */}
+        <div
+          className={[
+            styles.win,
+            flashing ? styles.evolutionFlash : '',
+            artPending && !imageUrl ? styles.artPending : '',
+          ].filter(Boolean).join(' ')}
+        >
+          {artPending && !imageUrl && (
+            <span className="sr-only" role="status" aria-label="Illustration en cours…" />
+          )}
+          {flashing && prevArt && (
+            <ArtLayer art={prevArt.art} decorUrl={decorUrl} showCutout={prevArt.showCutout} className={styles.artImagePrev} />
+          )}
+          {imageUrl && (
+            <ArtLayer
+              art={{ imageUrl, cutoutUrl }}
+              decorUrl={decorUrl}
+              showCutout={showCutout}
+              className={flashing ? styles.artImageEntering : undefined}
+              onFail={() => setFailedCutoutUrl(cutoutUrl)}
+            />
+          )}
         </div>
 
-        {/* Name (stage-conditional) */}
-        <h2 className={styles.cardName} title={name}>{name}</h2>
+        {/* Calque holo, vide et masqué en PR a (la PR b l'active). */}
+        <div className={styles.shine} aria-hidden="true" />
+
+        {isFull && <div className={styles.plaque} aria-hidden="true" />}
+
+        <div className={styles.title}>
+          <h2 className={styles.name} title={name}>{name}</h2>
+          <span className={styles.pv}>
+            <small>PV</small>
+            {card.hp}
+          </span>
+        </div>
 
         {/* Titre du projet réel — repère pour ne pas perdre le fil entre le nom
             fantaisiste et le projet d'origine (issue #133). Absent sur les
             cartes créées avant la migration origin_title, pas de placeholder. */}
         {card.origin_title != null && (
-          <p className={styles.cardOrigin} title={card.origin_title}>{card.origin_title}</p>
+          <p className={styles.origin} title={card.origin_title}>{card.origin_title}</p>
         )}
 
-        {/* Lore (stage-conditional, 3 lines max) */}
-        <p className={styles.cardLore}>{lore}</p>
-
-        {/* Divider */}
-        <hr className={styles.divider} />
-
-        {/* Attack block */}
-        <div className={styles.attackBlock} aria-label="Attaques">
-          <div className={styles.attack}>
-            <span className={styles.attackName}>{card.attack_1_name}</span>
-            <span className={styles.attackDmg}>{card.attack_1_dmg}</span>
+        <div className={styles.foot}>
+          <div className={styles.strip}>
+            <span className={styles.typeChip}>
+              <TypeIcon />
+              {TYPE_LABELS[card.type]}
+            </span>
+            <span className={styles.stages} aria-hidden="true">
+              {[0, 1, 2].map(i => (
+                <i key={i} data-on={i <= stageIndex ? 'true' : 'false'} />
+              ))}
+            </span>
           </div>
-          {card.attack_2_name != null && card.attack_2_dmg != null && (
+
+          <div className={styles.attacks} aria-label="Attaques">
             <div className={styles.attack}>
-              <span className={styles.attackName}>{card.attack_2_name}</span>
-              <span className={styles.attackDmg}>{card.attack_2_dmg}</span>
+              <span className={styles.attackName}>{card.attack_1_name}</span>
+              <span className={styles.attackDmg}>{card.attack_1_dmg}</span>
             </div>
+            {card.attack_2_name != null && card.attack_2_dmg != null && (
+              <div className={styles.attack}>
+                <span className={styles.attackName}>{card.attack_2_name}</span>
+                <span className={styles.attackDmg}>{card.attack_2_dmg}</span>
+              </div>
+            )}
+          </div>
+
+          <p className={styles.lore}>{lore}</p>
+
+          <div
+            className={[styles.progressTrack, isArchived ? styles.srOnlyTrack : ''].filter(Boolean).join(' ')}
+            role="progressbar"
+            aria-valuenow={progressPercent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`Progression : ${questsCompleted}/${questsTotal} quêtes`}
+          >
+            <div className={styles.progressFill} />
+          </div>
+
+          {isArchived && (
+            <span className={styles.seal}>
+              <LaurelBranch />
+              <span className={styles.sealText}>Achevée</span>
+              <LaurelBranch mirrored />
+            </span>
           )}
         </div>
+
+        {card.rarity === 'UR' && <span className={styles.frameGlint} aria-hidden="true" />}
+
+        {card.rarity === 'LR' && (
+          <span className={styles.emblem} aria-hidden="true">
+            <svg viewBox={LOGO_VIEW_BOX}>
+              <defs>
+                <linearGradient id={emblemGradientId} x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" className={styles.emblemStop0} />
+                  <stop offset="0.35" className={styles.emblemStop1} />
+                  <stop offset="0.6" className={styles.emblemStop2} />
+                  <stop offset="1" className={styles.emblemStop3} />
+                </linearGradient>
+              </defs>
+              <path d={LOGO_PATH} className={styles.emblemPath} fill={`url(#${emblemGradientId})`} />
+            </svg>
+          </span>
+        )}
+
+        {isDeck && <span className={styles.glass} aria-hidden="true" />}
+
+        {/* Reflet dynamique, vide et masqué en PR a (la PR b l'active). */}
+        <div className={styles.glare} aria-hidden="true" />
       </div>
-
-      {/* Progress bar */}
-      <div className={styles.progressTrack} role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} aria-label={`Progression : ${questsCompleted}/${questsTotal} quêtes`}>
-        <div
-          className={[styles.progressFill, isHoloSupreme ? styles.progressHoloSupreme : ''].filter(Boolean).join(' ')}
-        />
-      </div>
-
-      {/* Étoiles jaunes LR (façon Shiny Vault Minccino) — en grille ET en rendu
-          enrichi (feedback : ajoutées à la grille, les anciens coins dorés
-          .lrGoldRing ayant été retirés). Dernier enfant du DOM → peint
-          par-dessus tout. Position du motif randomisée par carte
-          (--lr-stars-pos). */}
-      {isHoloSupreme && <span className={styles.lrStars} aria-hidden="true" />}
-
     </article>
+  );
+}
+
+// Deux branches de laurier encadrent le sceau « Achevée » (carte ARCHIVED).
+// Décoratives : le texte du sceau porte le sens, le progressbar reste dans le DOM.
+function LaurelBranch({ mirrored = false }: { mirrored?: boolean }) {
+  return (
+    <svg
+      className={styles.laurel}
+      viewBox="0 0 16 32"
+      fill="currentColor"
+      aria-hidden="true"
+      style={mirrored ? { transform: 'scaleX(-1)' } : undefined}
+    >
+      <path d="M12 31C5 26 2 17 3 4" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+      <ellipse cx="6.6" cy="6" rx="2" ry="4" transform="rotate(-24 6.6 6)" />
+      <ellipse cx="3" cy="12" rx="2" ry="4" transform="rotate(-62 3 12)" />
+      <ellipse cx="7" cy="14.5" rx="2" ry="4" transform="rotate(14 7 14.5)" />
+      <ellipse cx="3.8" cy="20.5" rx="2" ry="4" transform="rotate(-52 3.8 20.5)" />
+      <ellipse cx="8.4" cy="22.5" rx="2" ry="4" transform="rotate(26 8.4 22.5)" />
+      <ellipse cx="7.2" cy="28" rx="2" ry="3.6" transform="rotate(-40 7.2 28)" />
+    </svg>
   );
 }
 

@@ -756,7 +756,8 @@ describe('CardInspector — rendu holo enrichi (issue #111)', () => {
       <CardInspector card={{ ...CARD, rarity: 'UR' }} quests={quests} materials={[]} onClose={vi.fn()} />
     );
     const article = screen.getAllByRole('article', { hidden: true })[0];
-    expect(article.className).toMatch(/_richHolo_/);
+    // Depuis #153 (PR a), richEffects ne pilote plus que le clamp du lore.
+    expect(article.style.getPropertyValue('--lore-lines')).toBe('2');
   });
 });
 
