@@ -6,6 +6,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { CardLabClient } from './CardLabClient';
+import { VALID_RARITIES } from '@/lib/rarity';
 
 beforeEach(() => {
   // jsdom n'a pas matchMedia ; sous « reduced motion », CardBase n'anime pas le changement d'illustration.
@@ -137,7 +138,7 @@ describe('CardLabClient — matrice (#153)', () => {
     const { container } = render(<CardLabClient />);
     fireEvent.click(screen.getByLabelText('Montrer le dos'));
     const matrix = container.querySelector('[data-testid="lab-matrix"]')!;
-    for (const rarity of ['SR', 'SSR', 'UR', 'LR']) {
+    for (const rarity of VALID_RARITIES) {
       expect(matrix.querySelectorAll(`[class*="_rar${rarity}_"]`)).toHaveLength(6);
     }
   });

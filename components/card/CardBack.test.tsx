@@ -9,6 +9,7 @@ import '@testing-library/jest-dom/vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { CardBack } from './CardBack';
+import { VALID_RARITIES } from '@/lib/rarity';
 
 afterEach(cleanup);
 
@@ -65,17 +66,17 @@ describe('CardBack — lore des stades', () => {
 describe('CardBack — matière selon la rareté', () => {
   const plateOf = (container: HTMLElement) => container.querySelector('[class*="_plate_"]') as HTMLElement;
 
-  it.each(['SR', 'SSR', 'UR', 'LR'] as const)('%s : une classe de matière sur .plate, et elle seule', rarity => {
+  it.each(VALID_RARITIES)('%s : une classe de matière sur .plate, et elle seule', rarity => {
     const { container } = render(<CardBack card={{ ...card, rarity }} questsCompleted={0} questsTotal={3} />);
     const cls = plateOf(container).className;
     expect(cls).toMatch(new RegExp(`_rar${rarity}_`));
-    for (const other of ['SR', 'SSR', 'UR', 'LR'].filter(r => r !== rarity)) {
+    for (const other of VALID_RARITIES.filter(r => r !== rarity)) {
       expect(cls).not.toMatch(new RegExp(`_rar${other}_`));
     }
   });
 
   it('logo gravé en or seulement en LR (classe dédiée)', () => {
-    for (const rarity of ['SR', 'SSR', 'UR', 'LR'] as const) {
+    for (const rarity of VALID_RARITIES) {
       const { container, unmount } = render(<CardBack card={{ ...card, rarity }} questsCompleted={0} questsTotal={3} />);
       const svg = container.querySelector('svg')!;
       if (rarity === 'LR') {
