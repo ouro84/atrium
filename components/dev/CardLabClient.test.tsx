@@ -133,6 +133,15 @@ describe('CardLabClient — matrice (#153)', () => {
     expect(screen.getAllByText('ATRIUM')).toHaveLength(30);
   });
 
+  it('les dos suivent la rareté : une matière par colonne, 6 dos de chaque (#153)', () => {
+    const { container } = render(<CardLabClient />);
+    fireEvent.click(screen.getByLabelText('Montrer le dos'));
+    const matrix = container.querySelector('[data-testid="lab-matrix"]')!;
+    for (const rarity of ['SR', 'SSR', 'UR', 'LR']) {
+      expect(matrix.querySelectorAll(`[class*="_rar${rarity}_"]`)).toHaveLength(6);
+    }
+  });
+
   it('les dos montrent un projet de 12 quêtes dont 4 cochées : lore nv1 réel, nv2 verrouillé', () => {
     render(<CardLabClient />);
     fireEvent.click(screen.getByLabelText('Montrer le dos'));

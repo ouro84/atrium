@@ -3,6 +3,10 @@
    uniquement, jamais un jeton de thème, aucune règle de thème : identique jour et nuit
    (verrouillé par CardBack.test.tsx). Tout est en `cqi` (largeur de la carte).
 
+   Le dos prend la MATIÈRE DU RECTO selon la rareté (`rarSR|rarSSR|rarUR|rarLR` sur
+   `.plate`) : chaque matière fixe les variables `--back-*` de couleur (texte, filet,
+   logo, cartouche), le reste est commun.
+
    `.back` est le conteneur (il ne peut pas résoudre ses propres `cqi`) ; `.plate`, son
    enfant, porte l'arrondi et la matière. Itérer sur la composition = changer les
    variables de tête de `.back`, sans toucher au reste. */
@@ -13,7 +17,7 @@
   --back-logo-top: 9cqi; /* distance du logo au bord haut */
   --back-cartouche-top: 46cqi; /* haut du cartouche central */
   --back-cartouche-side: 9cqi; /* marge latérale et basse du cartouche */
-  --back-rule: max(1px, 0.5cqi); /* épaisseur des filets pourpres */
+  --back-rule: max(1px, 0.5cqi); /* épaisseur des filets */
   --back-rule-inset: 3cqi; /* retrait du filet extérieur */
   --back-rule-gap: 1.6cqi; /* écart entre les deux filets */
 
@@ -22,15 +26,41 @@
   container-type: inline-size;
 }
 
-/* ── Pierre polie : même matière que le recto SR, placement fixe ─────────── */
+/* ── Plaque : socle commun (valeurs de la pierre SR par défaut) ──────────── */
 
 .plate {
+  /* Variables de matière, redéfinies par chaque rareté. */
+  --back-ink: var(--color-card-ink); /* texte du lore */
+  --back-muted: var(--color-card-muted); /* libellés et lore verrouillé */
+  --back-accent: var(--color-card-back-accent); /* logo gravé */
+  --back-word: var(--color-card-back-accent); /* mot ATRIUM (texte : contraste testé) */
+  --back-rule-color: var(--color-card-back-accent); /* double filet */
+  --back-hi: var(--color-card-paper); /* reflet clair d'une gravure */
+  --back-shade: var(--color-card-ink); /* ombre d'un creux */
+  --back-cartouche-bg: color-mix(in oklch, var(--color-card-ink) 5%, transparent);
+
   position: absolute;
   inset: 0;
   border-radius: 4.6cqi;
   overflow: hidden;
   isolation: isolate;
-  color: var(--color-card-ink);
+  color: var(--back-ink);
+  box-shadow:
+    0 1.5cqi 4cqi color-mix(in oklch, var(--color-scrim) 35%, transparent),
+    0 0 0 0.5cqi color-mix(in oklch, var(--color-scrim) 35%, transparent);
+}
+
+/* Calque de texture, sous le contenu ; chaque matière règle image, fusion et opacité. */
+.plate::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+}
+
+/* ── SR : pierre polie, veinage propre à la carte ────────────────────────── */
+
+.rarSR {
   background: linear-gradient(160deg, var(--color-card-stone-hi), var(--color-card-stone-lo));
   box-shadow:
     0 1.5cqi 4cqi color-mix(in oklch, var(--color-scrim) 35%, transparent),
@@ -39,35 +69,131 @@
     inset -0.5cqi -0.5cqi 1.6cqi color-mix(in oklch, var(--color-scrim) 18%, transparent);
 }
 
-.plate::before {
-  content: '';
-  position: absolute;
-  inset: -40%;
-  z-index: -1;
+.rarSR::before {
   background: url('/textures/stone.png') var(--tex-x, 0%) var(--tex-y, 0%) / var(--tex-scale, 220%);
   rotate: var(--tex-rotate, 0deg);
   mix-blend-mode: multiply;
   opacity: 0.32;
 }
 
-/* ── Double filet : pourpre fixe, avec un liseré clair de gravure ────────── */
+/* ── SSR : acier brossé ──────────────────────────────────────────────────── */
+
+.rarSSR {
+  --back-ink: var(--color-card-steel-ink);
+  --back-muted: var(--color-card-steel-muted);
+  --back-word: var(--color-card-steel-ink);
+  --back-shade: var(--color-card-steel-ink);
+
+  background: linear-gradient(
+    115deg,
+    var(--color-card-steel-hi),
+    color-mix(in oklch, var(--color-card-steel-hi) 15%, var(--color-card-steel-lo)) 45%,
+    color-mix(in oklch, var(--color-card-steel-hi) 85%, var(--color-card-steel-lo)) 70%,
+    var(--color-card-steel-lo)
+  );
+  box-shadow:
+    0 1.5cqi 4cqi color-mix(in oklch, var(--color-scrim) 35%, transparent),
+    0 0 0 0.5cqi color-mix(in oklch, var(--color-scrim) 35%, transparent),
+    inset 0.5cqi 0.5cqi 1cqi color-mix(in oklch, var(--color-card-full-ink) 55%, transparent),
+    inset -0.5cqi -0.5cqi 1.4cqi color-mix(in oklch, var(--color-scrim) 25%, transparent);
+}
+
+.rarSSR::before {
+  inset: -30%;
+  background: url('/textures/brushed.png') var(--tex-x, 0%) var(--tex-y, 0%) / 180% 100%;
+  /* Stries horizontales : 0 ou 180°, tiré du placement de la carte (repli : 0). */
+  rotate: 0deg;
+  rotate: round(down, var(--tex-rotate, 0deg), 180deg);
+  mix-blend-mode: multiply;
+  opacity: 0.28;
+}
+
+/* ── UR : argent brossé, filet argent foncé, cartouche clair ─────────────── */
+
+.rarUR {
+  --back-ink: var(--color-card-steel-ink);
+  --back-muted: var(--color-card-steel-muted);
+  --back-accent: var(--color-card-steel-ink);
+  --back-word: var(--color-card-lacquer-lo);
+  --back-rule-color: color-mix(in oklch, var(--color-card-silver-lo) 55%, var(--color-card-steel-ink));
+  --back-shade: var(--color-card-steel-ink);
+  /* Le fond du cartouche garantit le contraste du texte sur toute la plaque. */
+  --back-cartouche-bg: color-mix(in oklch, var(--color-card-steel-hi) 92%, transparent);
+
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklch, var(--color-card-silver-hi) 88%, var(--color-card-silver-lo)),
+    color-mix(in oklch, var(--color-card-silver-hi) 12%, var(--color-card-silver-lo)) 40%,
+    var(--color-card-silver-hi) 60%,
+    var(--color-card-silver-lo)
+  );
+  box-shadow:
+    0 1.5cqi 4cqi color-mix(in oklch, var(--color-scrim) 35%, transparent),
+    0 0 0 0.5cqi color-mix(in oklch, var(--color-scrim) 35%, transparent),
+    inset 0.5cqi 0.5cqi 1cqi color-mix(in oklch, var(--color-card-full-ink) 55%, transparent),
+    inset -0.5cqi -0.5cqi 1.4cqi color-mix(in oklch, var(--color-scrim) 25%, transparent);
+}
+
+.rarUR::before {
+  inset: -30%;
+  background: url('/textures/brushed.png') var(--tex-x, 0%) var(--tex-y, 0%) / 200% 100%;
+  rotate: 0deg;
+  rotate: round(down, var(--tex-rotate, 0deg), 180deg);
+  mix-blend-mode: multiply;
+  opacity: 0.3;
+}
+
+/* ── LR : laque noire, filet or, logo or, cartouche foncé ────────────────── */
+
+.rarLR {
+  --back-ink: var(--color-card-full-ink);
+  --back-muted: var(--color-card-full-muted);
+  --back-accent: var(--color-card-gold);
+  --back-word: var(--color-card-gold-hi);
+  --back-rule-color: var(--color-card-gold);
+  --back-hi: var(--color-card-gold-lo);
+  --back-shade: var(--color-scrim);
+  --back-cartouche-bg: color-mix(in oklch, var(--color-card-lacquer-lo) 75%, transparent);
+
+  background: radial-gradient(
+    120% 80% at 30% 0%,
+    var(--color-card-lacquer-hi),
+    var(--color-card-lacquer-lo) 70%
+  );
+  box-shadow:
+    0 1.5cqi 4cqi color-mix(in oklch, var(--color-scrim) 35%, transparent),
+    0 0 0 0.5cqi color-mix(in oklch, var(--color-scrim) 35%, transparent),
+    inset 0.4cqi 0.4cqi 0.8cqi color-mix(in oklch, var(--color-card-full-ink) 18%, transparent),
+    inset -0.4cqi -0.4cqi 1cqi color-mix(in oklch, var(--color-scrim) 50%, transparent);
+}
+
+.rarLR::before {
+  inset: -30%;
+  background: url('/textures/brushed.png') var(--tex-x, 0%) var(--tex-y, 0%) / 200% 100%;
+  rotate: 0deg;
+  rotate: round(down, var(--tex-rotate, 0deg), 180deg);
+  mix-blend-mode: screen;
+  opacity: 0.06;
+}
+
+/* ── Double filet, avec un liseré de gravure ─────────────────────────────── */
 
 .rules {
   position: absolute;
   inset: var(--back-rule-inset);
-  border: var(--back-rule) solid var(--color-card-back-accent);
+  border: var(--back-rule) solid var(--back-rule-color);
   border-radius: 3.4cqi;
   pointer-events: none;
   box-shadow:
-    0.3cqi 0.3cqi 0 color-mix(in oklch, var(--color-card-paper) 75%, transparent),
-    inset -0.3cqi -0.3cqi 0 color-mix(in oklch, var(--color-card-paper) 75%, transparent);
+    0.3cqi 0.3cqi 0 color-mix(in oklch, var(--back-hi) 75%, transparent),
+    inset -0.3cqi -0.3cqi 0 color-mix(in oklch, var(--back-hi) 75%, transparent);
 }
 
 .rules::after {
   content: '';
   position: absolute;
   inset: var(--back-rule-gap);
-  border: var(--back-rule) solid color-mix(in oklch, var(--color-card-back-accent) 70%, transparent);
+  border: var(--back-rule) solid color-mix(in oklch, var(--back-rule-color) 70%, transparent);
   border-radius: 2cqi;
 }
 
@@ -87,10 +213,32 @@
 .logo {
   width: var(--back-logo-size);
   height: auto;
-  color: var(--color-card-back-accent);
-  /* Gravure : un reflet clair en bas, une ombre fine en haut (creux dans la pierre). */
-  filter: drop-shadow(0 0.4cqi 0 color-mix(in oklch, var(--color-card-paper) 85%, transparent))
-    drop-shadow(0 -0.2cqi 0 color-mix(in oklch, var(--color-card-ink) 35%, transparent));
+  color: var(--back-accent);
+  /* Gravure : un reflet en bas, une ombre fine en haut (creux dans la matière). */
+  filter: drop-shadow(0 0.4cqi 0 color-mix(in oklch, var(--back-hi) 85%, transparent))
+    drop-shadow(0 -0.2cqi 0 color-mix(in oklch, var(--back-shade) 35%, transparent));
+}
+
+/* LR : le logo est rempli d'un dégradé or (les arrêts passent par des classes, l'attribut
+   `stop-color` ne lit pas var()). */
+.logoGold {
+  color: var(--color-card-gold);
+}
+
+.goldStop0 {
+  stop-color: var(--color-card-gold-hi);
+}
+
+.goldStop1 {
+  stop-color: var(--color-card-gold);
+}
+
+.goldStop2 {
+  stop-color: color-mix(in oklch, var(--color-card-gold-hi) 70%, var(--color-card-gold));
+}
+
+.goldStop3 {
+  stop-color: var(--color-card-gold-lo);
 }
 
 .wordmark {
@@ -100,8 +248,8 @@
   line-height: 1;
   letter-spacing: 0.42em;
   margin-right: -0.42em; /* le dernier espacement ne décentre pas le mot */
-  color: var(--color-card-back-accent);
-  text-shadow: 0 0.3cqi 0 color-mix(in oklch, var(--color-card-paper) 85%, transparent);
+  color: var(--back-word);
+  text-shadow: 0 0.3cqi 0 color-mix(in oklch, var(--back-hi) 85%, transparent);
 }
 
 /* ── Cartouche creusé : le lore des stades ───────────────────────────────── */
@@ -119,11 +267,11 @@
   padding: 3cqi 3.4cqi;
   overflow: hidden;
   border-radius: 2cqi;
-  background: color-mix(in oklch, var(--color-card-ink) 5%, transparent);
+  background: var(--back-cartouche-bg);
   box-shadow:
-    inset 0 0.7cqi 1.6cqi color-mix(in oklch, var(--color-card-ink) 32%, transparent),
-    inset 0 -0.3cqi 0 color-mix(in oklch, var(--color-card-paper) 80%, transparent),
-    0 0.3cqi 0 color-mix(in oklch, var(--color-card-paper) 80%, transparent);
+    inset 0 0.7cqi 1.6cqi color-mix(in oklch, var(--back-shade) 32%, transparent),
+    inset 0 -0.3cqi 0 color-mix(in oklch, var(--back-hi) 80%, transparent),
+    0 0.3cqi 0 color-mix(in oklch, var(--back-hi) 80%, transparent);
 }
 
 .stage {
@@ -135,7 +283,7 @@
 
 .stage + .stage {
   padding-top: 2.4cqi;
-  border-top: 1px solid color-mix(in oklch, var(--color-card-ink) 18%, transparent);
+  border-top: 1px solid color-mix(in oklch, var(--back-muted) 35%, transparent);
 }
 
 .label {
@@ -145,7 +293,7 @@
   line-height: 1.2;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--color-card-muted);
+  color: var(--back-muted);
 }
 
 .lore {
@@ -156,7 +304,7 @@
   font-style: italic;
   font-size: max(10px, 3.6cqi);
   line-height: 1.4;
-  color: var(--color-card-ink);
+  color: var(--back-ink);
   /* Le texte complet reste dans le DOM : le clamp est purement visuel. */
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -165,7 +313,7 @@
 }
 
 .locked {
-  color: var(--color-card-muted);
+  color: var(--back-muted);
 }
 
 /* Lore plafonné selon la place : 4 lignes à 260 px et plus, 3 en dessous, 2 en mode

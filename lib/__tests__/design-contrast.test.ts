@@ -59,6 +59,16 @@ const FIXED_TEXT_PAIRS: readonly Pair[] = [
   ['card-back-accent', 'card-stone-hi'],
   ['card-ink', 'card-stone-hi'],
   ['card-muted', 'card-stone-hi'],
+  // Dos par rareté (#153, PR c) : UR (cartouche clair `steel-hi`, mot ATRIUM en
+  // `lacquer-lo` sur le pire fond d'argent), LR (textes clairs sur le côté clair de la laque).
+  // Le mot ATRIUM du SSR est en `steel-ink` : paire déjà couverte sur `steel-lo` ; le pourpre
+  // n'y sert qu'au filet et au logo (éléments graphiques, pas du texte).
+  ['card-steel-ink', 'card-steel-hi'],
+  ['card-steel-muted', 'card-steel-hi'],
+  ['card-lacquer-lo', 'card-silver-lo'],
+  ['card-full-ink', 'card-lacquer-hi'],
+  ['card-full-muted', 'card-lacquer-hi'],
+  ['card-gold-hi', 'card-lacquer-hi'],
   ['card-steel-ink', 'card-steel-lo'],
   ['card-steel-muted', 'card-steel-lo'],
   ['card-full-ink', 'card-plaque'],

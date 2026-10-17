@@ -12,7 +12,7 @@ import { CardBack } from './CardBack';
 
 afterEach(cleanup);
 
-const card = { lore_base: 'Lore base', lore_nv1: 'Lore un', lore_nv2: 'Lore deux' };
+const card = { id: 'card-1', rarity: 'SR' as const, lore_base: 'Lore base', lore_nv1: 'Lore un', lore_nv2: 'Lore deux' };
 
 describe('CardBack — lore des stades', () => {
   it('3 quêtes au total : seul le lore de base', () => {
@@ -59,6 +59,38 @@ describe('CardBack — lore des stades', () => {
   it('mot « ATRIUM » gravé, décoratif', () => {
     render(<CardBack card={card} questsCompleted={0} questsTotal={3} />);
     expect(screen.getByText('ATRIUM')).toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
+describe('CardBack — matière selon la rareté', () => {
+  const plateOf = (container: HTMLElement) => container.querySelector('[class*="_plate_"]') as HTMLElement;
+
+  it.each(['SR', 'SSR', 'UR', 'LR'] as const)('%s : une classe de matière sur .plate, et elle seule', rarity => {
+    const { container } = render(<CardBack card={{ ...card, rarity }} questsCompleted={0} questsTotal={3} />);
+    const cls = plateOf(container).className;
+    expect(cls).toMatch(new RegExp(`_rar${rarity}_`));
+    for (const other of ['SR', 'SSR', 'UR', 'LR'].filter(r => r !== rarity)) {
+      expect(cls).not.toMatch(new RegExp(`_rar${other}_`));
+    }
+  });
+
+  it('logo gravé en or seulement en LR (classe dédiée)', () => {
+    for (const rarity of ['SR', 'SSR', 'UR', 'LR'] as const) {
+      const { container, unmount } = render(<CardBack card={{ ...card, rarity }} questsCompleted={0} questsTotal={3} />);
+      const svg = container.querySelector('svg')!;
+      if (rarity === 'LR') {
+        expect(svg.getAttribute('class')).toMatch(/_logoGold_/);
+        expect(container.querySelector('linearGradient')).not.toBeNull();
+      } else {
+        expect(svg.getAttribute('class')).not.toMatch(/_logoGold_/);
+      }
+      unmount();
+    }
+  });
+
+  it('chaque rareté a sa règle de matière dans le CSS', () => {
+    const css = readFileSync(path.resolve(__dirname, './CardBack.module.css'), 'utf-8');
+    for (const r of ['rarSR', 'rarSSR', 'rarUR', 'rarLR']) expect(css).toContain(`.${r}`);
   });
 });
 

@@ -1,11 +1,12 @@
 // components/card/CardBack.tsx
-// Dos de carte gravé (issue #153, PR c) : commun à toutes les cartes, pierre polie,
-// double filet pourpre, logo Atrium gravé et cartouche creusé qui garde le lore des
-// stades (logique #89 : un stade n'apparaît que s'il est atteignable, son texte que
-// s'il est débloqué). Objet physique : jetons fixes `card-*`, identique jour et nuit.
-// Le composant remplit son parent (`position: absolute; inset: 0`) ; le retournement
-// 3D et `aria-hidden` restent portés par le wrapper de l'inspecteur / du plein écran.
-import type { CSSProperties } from 'react';
+// Dos de carte gravé (issue #153, PR c) : prend la matière du recto selon la rareté
+// (pierre SR, acier SSR, argent UR, laque LR), double filet, logo Atrium gravé et
+// cartouche creusé qui garde le lore des stades (logique #89 : un stade n'apparaît que
+// s'il est atteignable, son texte que s'il est débloqué). Objet physique : jetons
+// fixes `card-*`, identique jour et nuit. Le composant remplit son parent
+// (`position: absolute; inset: 0`) ; le retournement 3D et `aria-hidden` restent portés
+// par le wrapper de l'inspecteur / du plein écran.
+import { useId, type CSSProperties } from 'react';
 import { STAGE_LABELS } from '@/components/card/CardBase';
 import { isStageReachable, isStageUnlocked } from '@/lib/card-evolution';
 import { texturePlacementStyle } from '@/lib/texture-placement';
@@ -22,16 +23,13 @@ interface BackStyle extends CSSProperties {
   '--tex-rotate'?: string;
 }
 
-// Placement fixe : le dos est identique pour toutes les cartes.
-const BACK_STYLE: BackStyle = texturePlacementStyle('card-back');
-
 const LOCKED_TEXT: Record<'nv1' | 'nv2', string> = {
   nv1: 'Verrouillé — atteins le niveau 1.',
   nv2: 'Verrouillé — atteins le niveau 2.',
 };
 
 interface CardBackProps {
-  card: Pick<Card, 'lore_base' | 'lore_nv1' | 'lore_nv2'>;
+  card: Pick<Card, 'id' | 'rarity' | 'lore_base' | 'lore_nv1' | 'lore_nv2'>;
   questsCompleted: number;
   questsTotal: number;
 }
@@ -43,17 +41,36 @@ function loreFor(card: CardBackProps['card'], stage: CardStage): string {
 }
 
 export function CardBack({ card, questsCompleted, questsTotal }: CardBackProps) {
+  const goldGradientId = useId();
+  const isLacquer = card.rarity === 'LR';
+  // Même veinage / brossage que le recto de la carte (placement tiré de son id).
+  const backStyle: BackStyle = texturePlacementStyle(card.id);
   const stages: CardStage[] = (['base', 'nv1', 'nv2'] as const).filter(
     s => s === 'base' || isStageReachable(s, questsTotal),
   );
 
   return (
-    <div className={styles.back} data-testid="card-back" style={BACK_STYLE}>
-      <div className={styles.plate}>
+    <div className={styles.back} data-testid="card-back" style={backStyle}>
+      <div className={`${styles.plate} ${styles[`rar${card.rarity}`]}`}>
         <div className={styles.rules} aria-hidden="true" />
         <div className={styles.crest}>
-          <svg className={styles.logo} viewBox={LOGO_VIEW_BOX} aria-hidden="true" focusable="false">
-            <path d={LOGO_PATH} fill="currentColor" />
+          <svg
+            className={isLacquer ? `${styles.logo} ${styles.logoGold}` : styles.logo}
+            viewBox={LOGO_VIEW_BOX}
+            aria-hidden="true"
+            focusable="false"
+          >
+            {isLacquer && (
+              <defs>
+                <linearGradient id={goldGradientId} x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" className={styles.goldStop0} />
+                  <stop offset="0.35" className={styles.goldStop1} />
+                  <stop offset="0.6" className={styles.goldStop2} />
+                  <stop offset="1" className={styles.goldStop3} />
+                </linearGradient>
+              </defs>
+            )}
+            <path d={LOGO_PATH} fill={isLacquer ? `url(#${goldGradientId})` : 'currentColor'} />
           </svg>
           <span className={styles.wordmark} aria-hidden="true">ATRIUM</span>
         </div>
