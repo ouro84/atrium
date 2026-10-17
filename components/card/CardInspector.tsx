@@ -731,9 +731,13 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                             <input
                               type="checkbox"
                               checked={questChecked}
-                              disabled={hasSteps || isPending || celebration === 'complete' || readOnly}
+                              // Pendant l'envoi : `aria-disabled` et non `disabled`. Une case qui devient
+                              // `disabled` perd le focus (renvoyé sur <body>) : au clavier, on perdait sa
+                              // place dans l'inspecteur à chaque coche (#187). Le second clic est ignoré.
+                              disabled={hasSteps || celebration === 'complete' || readOnly}
+                              aria-disabled={isPending || undefined}
                               onChange={() => {
-                                if (!hasSteps) handleToggleQuest(quest.id, quest.is_completed);
+                                if (!hasSteps && !isPending) handleToggleQuest(quest.id, quest.is_completed);
                               }}
                               className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-border-input accent-primary"
                               aria-label={quest.title}
@@ -793,8 +797,11 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                                         <input
                                           type="checkbox"
                                           checked={stepChecked}
-                                          disabled={isPending || celebration === 'complete' || readOnly}
-                                          onChange={() => handleToggleStep(s.id, quest.id, s.is_completed)}
+                                          disabled={celebration === 'complete' || readOnly}
+                                          aria-disabled={isPending || undefined}
+                                          onChange={() => {
+                                            if (!isPending) handleToggleStep(s.id, quest.id, s.is_completed);
+                                          }}
                                           className="h-3.5 w-3.5 flex-shrink-0 rounded border-border-input accent-primary"
                                           aria-label={s.label}
                                         />
