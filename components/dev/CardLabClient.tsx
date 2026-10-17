@@ -9,10 +9,11 @@
 // (#153) dans toutes ses combinaisons, jour et nuit. Pas de CardInspector ici : les cartes
 // ont des id fictifs, une Server Action (toggleQuest, regenerateCardImage…) échouerait dessus.
 import { useEffect, useState } from 'react';
+import { CardBack } from '@/components/card/CardBack';
 import { CardBase, TYPE_LABELS } from '@/components/card/CardBase';
 import { CardFullscreen } from '@/components/card/CardFullscreen';
 import { Button } from '@/components/ui/Button';
-import { Select } from '@/components/ui/Field';
+import { CheckboxField, Select } from '@/components/ui/Field';
 import { decorUrlFor } from '@/lib/card-decor';
 import type { HoloMode } from '@/lib/holo-motion';
 import { VALID_RARITIES } from '@/lib/rarity';
@@ -196,6 +197,7 @@ export function CardLabClient() {
   const [illustration, setIllustration] = useState<Illustration>('cutout');
   const [holo, setHolo] = useState<HoloMode>('static');
   const [fullscreen, setFullscreen] = useState<{ type: CardType; rarity: CardRarity } | null>(null);
+  const [showBack, setShowBack] = useState(false);
 
   // L'éclairage pose `data-theme` sur <html> (même mécanisme que le réglage de /profil,
   // sans écrire le cookie) et restaure la valeur d'origine au changement et au démontage.
@@ -213,6 +215,16 @@ export function CardLabClient() {
   const [done, total] = progressFor(stage, status);
 
   function renderCard(type: CardType, rarity: CardRarity) {
+    if (showBack) {
+      // Dos (#153, PR c) : projet de 12 quêtes dont 4 cochées, pour voir les trois stades
+      // (Base, Nv. 1 réel, Nv. 2 verrouillé). Le dos remplit son parent : on lui donne le
+      // gabarit 5/7 du recto.
+      return (
+        <div className="relative aspect-[5/7] w-full max-w-[320px]">
+          <CardBack card={labCard(type, rarity, status, illustration)} questsCompleted={4} questsTotal={12} />
+        </div>
+      );
+    }
     return (
       <CardBase
         card={labCard(type, rarity, status, illustration)}
@@ -297,6 +309,13 @@ export function CardLabClient() {
               ))}
             </Select>
           </label>
+
+          <CheckboxField
+            label="Montrer le dos"
+            labelClassName="text-xs font-medium uppercase tracking-wider text-muted"
+            checked={showBack}
+            onChange={e => setShowBack(e.target.checked)}
+          />
         </div>
       </div>
 

@@ -123,6 +123,23 @@ describe('CardLabClient — matrice (#153)', () => {
     expect(screen.queryByRole('dialog', { name: /^Vue plein écran/ })).not.toBeInTheDocument();
   });
 
+  it('« Montrer le dos » → 24 dos dans la matrice et 6 petits dos, plus aucun recto (#153)', () => {
+    const { container } = render(<CardLabClient />);
+    expect(container.querySelectorAll('[data-testid="card-back"]')).toHaveLength(0);
+    fireEvent.click(screen.getByLabelText('Montrer le dos'));
+    expect(container.querySelectorAll('[data-testid="lab-matrix"] [data-testid="card-back"]')).toHaveLength(24);
+    expect(container.querySelectorAll('[data-testid="lab-small"] [data-testid="card-back"]')).toHaveLength(6);
+    expect(container.querySelectorAll('article')).toHaveLength(0);
+    expect(screen.getAllByText('ATRIUM')).toHaveLength(30);
+  });
+
+  it('les dos montrent un projet de 12 quêtes dont 4 cochées : lore nv1 réel, nv2 verrouillé', () => {
+    render(<CardLabClient />);
+    fireEvent.click(screen.getByLabelText('Montrer le dos'));
+    expect(screen.getAllByText('Verrouillé — atteins le niveau 2.')).toHaveLength(30);
+    expect(screen.queryByText('Verrouillé — atteins le niveau 1.')).not.toBeInTheDocument();
+  });
+
   it('une carte a un nom long et une autre 400 PV (cas limites visibles dans le lab)', () => {
     const { container } = render(<CardLabClient />);
     const names = [...container.querySelectorAll('h2')].map(h => h.textContent);
