@@ -49,6 +49,8 @@ test('Exposition : data-rarity/data-shine, gabarit et emblème cohérents par pa
   await expect(ur).toHaveAttribute('data-rarity', 'ur');
   await expect(ur).toHaveAttribute('data-shine', 'holo');
   await expect(ur).toHaveClass(/layoutFull/);
+  await expect(ur).toHaveClass(/holoStatic/); // grille : reflet figé, aucun mode vivant
+  await expect(ur).not.toHaveClass(/holoLive|holoInteractive/);
   await expect(ur.locator(EMBLEM)).toHaveCount(0);
 
   const lr = page.getByRole('button', { name: /^Carte LR — / });
