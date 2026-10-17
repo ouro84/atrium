@@ -1,18 +1,16 @@
 import { signOut } from '@/lib/auth-actions';
 import { Button } from '@/components/ui/Button';
+import { ProfilSection } from './ProfilSection';
 
-// Déconnexion, en fin de /profil (issue #189) : la nav ne la porte plus. #196 reclassera la section.
+// Déconnexion, en fin de /profil (issue #189) : la nav ne la porte plus.
 export function SessionSection() {
   return (
-    <section aria-labelledby="profil-session">
-      <h2 id="profil-session" className="font-display mb-6 text-lg font-semibold text-ink">
-        Session
-      </h2>
+    <ProfilSection id="profil-session" title="Session">
       <form action={signOut}>
         <Button type="submit" variant="secondary">
           Se déconnecter
         </Button>
       </form>
-    </section>
+    </ProfilSection>
   );
 }

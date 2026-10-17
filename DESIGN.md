@@ -341,6 +341,14 @@ The grid's ambient sweep (`.holoShimmer`) is suppressed when `richEffects` is ac
 - **Card:** `rounded-md border border-surface-raised bg-surface px-4 py-2 text-sm text-ink shadow-lg` — same tokens in day and night.
 - **State pages:** `loading.tsx` (`RouteLoading`: pulsing logo in `text-primary` and « Chargement… », `motion-safe` only), `error.tsx` (`RouteError`: « Cette salle n'a pas pu s'ouvrir » and a primary « Réessayer »), `not-found.tsx` (« Salle introuvable », link back to the Exposition) and `global-error.tsx` (own `<html>`, day theme, « Atrium est indisponible »). All use the `font-display` heading + `text-muted` paragraph + one primary button pattern.
 
+### Profil (`/profil`, issue #196)
+- **Structure:** under the `RoomTitle` plaque, one column (`max-w-3xl`) of six titled sections in a fixed order: Identité, Statistiques, Apparence, Catégories, Dodojo, Session. Each is a `ProfilSection` (`components/profil/ProfilSection.tsx`): `<section aria-labelledby>` + `h2` in Cinzel; the page layout is `ProfilLayout`. The accessible names « Statistiques », « Apparence » and « Dodojo » are exact (e2e find the regions by name).
+- **No panel:** content sits straight on the atrium veil; a thin engraved rule (`border-t border-engrave/25`) opens each section, with generous spacing (`gap-10`, `pt-8`). A translucent sheet behind the column is added only if captures show a legibility defect.
+- **One primary per section:** at most one `Button variant="primary"` visible per section and per state. Identité: « Enregistrer » is the primary, the password change is folded in a `<details>` « Changer le mot de passe » with a `secondary` button. Catégories: « Ajouter ». Dodojo: « Connecter Dodojo » or « Synchroniser maintenant ». Session: `secondary`.
+- **Avatar:** always purple (`AVATAR_CLASSES` = `bg-primary text-on-primary`, `lib/profile.ts`), on the profile and in `AppNav`; never a type colour.
+- **Statistiques:** a single view, no tabs. Three key figures in Cinzel (cartes créées, cartes archivées, h investies), then HTML horizontal bars (`StatBars`) by rarity (SR→LR) and by category. The bar is decorative (`aria-hidden`, `bg-primary` on a `bg-primary/15` track), the value is always written as text at the end of the row. No archived card: the figures show 0 and a sentence replaces the bars.
+- **Catégories:** one responsive list, mobile and desktop (no table). Row = name (`min-w-0 break-words`, `text-muted` when inactive), type chip (`bg-type-x` fill + `text-type-x-ink` + `TYPE_ICONS` icon), « active » switch, « Supprimer » (`quiet` `danger`). The switch is a `role="switch"` button, a 44 × 44 px target outside the `Button` primitive (it is a state control, not an action).
+
 ## 6. Do's and Don'ts
 
 ### Do:
