@@ -52,6 +52,13 @@ const THEME_NON_TEXT_PAIRS: readonly Pair[] = [
 const FIXED_TEXT_PAIRS: readonly Pair[] = [
   ['card-ink', 'card-paper'],
   ['card-muted', 'card-paper'],
+  // Matières des cartes (issue #153) : texte posé sur le pire fond de chaque matière.
+  ['card-ink', 'card-stone-lo'],
+  ['card-muted', 'card-stone-lo'],
+  ['card-steel-ink', 'card-steel-lo'],
+  ['card-steel-muted', 'card-steel-lo'],
+  ['card-full-ink', 'card-plaque'],
+  ['card-full-muted', 'card-plaque'],
   ...['metal', 'earth', 'plant', 'fire', 'water', 'lightning'].map(
     (t): Pair => [`type-${t}-ink`, `type-${t}`],
   ),

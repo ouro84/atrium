@@ -52,6 +52,32 @@
   --color-card-ink: oklch(0.25 0.02 55);
   --color-card-muted: oklch(0.44 0.022 58);
 
+  /* Matières des cartes par rareté (issue #153) — fixes : jamais surchargées en nuit.
+     SR : pierre polie (texte = card-ink / card-muted). */
+  --color-card-stone-hi: oklch(0.93 0.02 78);
+  --color-card-stone-lo: oklch(0.85 0.028 72);
+  /* SSR : acier brossé (texte dédié). */
+  --color-card-steel-hi: oklch(0.86 0.008 250);
+  --color-card-steel-lo: oklch(0.72 0.01 250);
+  --color-card-steel-ink: oklch(0.17 0.01 250);
+  --color-card-steel-muted: oklch(0.3 0.015 250);
+  /* UR : cadre argent. */
+  --color-card-silver-hi: oklch(0.9 0.01 250);
+  --color-card-silver-lo: oklch(0.58 0.015 250);
+  /* LR : laque noire et filet or. */
+  --color-card-lacquer-hi: oklch(0.3 0.01 60);
+  --color-card-lacquer-lo: oklch(0.13 0.008 60);
+  --color-card-gold-hi: oklch(0.95 0.08 95);
+  --color-card-gold: oklch(0.78 0.11 85);
+  --color-card-gold-lo: oklch(0.45 0.08 70);
+  /* Full art (UR, LR) : plaque basse sombre et texte clair. */
+  --color-card-plaque: oklch(0.14 0.02 60 / 0.92);
+  --color-card-full-ink: oklch(0.97 0.01 85);
+  --color-card-full-muted: oklch(0.86 0.02 80);
+  /* Reflet de verre (carte en Réserve) et fond d'une fenêtre sans illustration. */
+  --color-card-glass: oklch(1 0 0 / 0.28);
+  --color-card-window: oklch(0.5 0.02 70);
+
   /* ── Palette de types (unique, identique jour et nuit) ──
      Aplat, bordure ou lueur uniquement : jamais un texte sur le fond de
      l'interface. Le texte posé SUR l'aplat prend le jumeau `-ink`
