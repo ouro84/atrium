@@ -1,4 +1,4 @@
-/* Recto de carte (issue #153, PR a) : gabarit TCG et matières statiques.
+/* Recto de carte (issue #153) : gabarit TCG, matières (PR a) et holo dynamique (PR b).
 
    Principes :
    - Recto = objet physique, FIXE jour/nuit : aucune règle de thème ici, uniquement des
@@ -9,28 +9,28 @@
    - Tailles en `cqi` (1cqi = 1 % de la largeur de la carte) : l'article est le conteneur.
      Plancher de lisibilité à 10 px (13 px pour nom et PV). Sous 220 px de large, mode
      compact : lore et origine masqués, pastille/attaques/progression en bas.
-   - Aucune animation infinie décorative en grille ; `.shine` et `.glare` sont réservés à
-     la PR b (holo dynamique) et masqués ici. */
-
-/* --pointer-x/y enregistrées comme propriétés typées : sans @property, une
-   custom property N'EST PAS interpolable par une animation (saut brut). Le
-   reveal (RevealOverlay) anime ces deux valeurs ; il les lit jusqu'à la PR b. */
-@property --pointer-x {
-  syntax: '<length-percentage>';
-  inherits: true;
-  initial-value: 50%;
-}
-@property --pointer-y {
-  syntax: '<length-percentage>';
-  inherits: true;
-  initial-value: 50%;
-}
+   - Aucune animation CSS infinie décorative : le holo est piloté par des variables
+     (`--px --py --bx --by --fc --op --rx --ry`) qu'écrit `useHoloMotion` pendant une
+     démonstration ou un mouvement du ressort. Les calques `.shine` et `.glare` ne font
+     que lire ces variables ; `.holoStatic` (grille) fige un seul reflet à l'opacité de repos.
+   - Les textures holo (`etch`, `hatch`, `stars`) servent en luminance dans les fusions
+     (`background-blend-mode`, `mix-blend-mode`), jamais en `mask-image`. */
 
 /* ── Coque ────────────────────────────────────────────────────────────────── */
 
 .card {
   --card-type-color: var(--color-card-muted); /* repli */
   --card-type-ink: var(--color-card-paper); /* texte posé sur l'aplat de type */
+
+  /* Variables du holo : valeurs de repos (reflet figé de la grille). */
+  --px: 35%;
+  --py: 25%;
+  --bx: 45%;
+  --by: 42%;
+  --fc: 0.4;
+  --op: 0.28;
+  --rx: 0deg;
+  --ry: 0deg;
 
   position: relative;
   width: 100%;
@@ -45,7 +45,7 @@
 
 /* `cqi` n'est pas résolu par le conteneur lui-même : l'arrondi et l'ombre vivent
    sur .face. Aucun transform 3D ici : un calque GPU par carte en grille serait
-   trop cher (la PR b l'ajoute sous un état « holo actif » seulement). */
+   trop cher (le tilt n'existe que sous `.holoLive`, voir « Holo dynamique »). */
 .face {
   position: absolute;
   inset: 0;
@@ -200,9 +200,11 @@
   filter: drop-shadow(0 1.2cqi 1.2cqi color-mix(in oklch, var(--color-scrim) 35%, transparent));
 }
 
-/* Calques holo : vides et masqués en PR a (la PR b les active). */
+/* Calques holo (matières et modes : section « Holo dynamique »). Les calques d'effet
+   (.shine, .frameGlint) sont sous les textes (z-index 6) ; seul .glare passe dessus, en
+   fusion douce et à faible opacité. */
 .shine {
-  display: none;
+  z-index: 4;
   inset: 0;
   pointer-events: none;
 }
@@ -212,6 +214,14 @@
   z-index: 10;
   inset: 0;
   pointer-events: none;
+  mix-blend-mode: overlay;
+  opacity: calc(var(--op) * 0.85);
+  background: radial-gradient(
+    farthest-corner circle at var(--px) var(--py),
+    color-mix(in oklch, var(--color-card-full-ink) 75%, transparent) 8%,
+    color-mix(in oklch, var(--color-card-full-ink) 45%, transparent) 22%,
+    color-mix(in oklch, var(--color-scrim) 45%, transparent) 95%
+  );
 }
 
 /* ── Textes ───────────────────────────────────────────────────────────────── */
@@ -660,7 +670,9 @@
   background-blend-mode: multiply;
 }
 
-/* Liseré fin argent/or sur le cadre, statique (aucune animation). */
+/* Liseré holo sur le cadre : un `conic-gradient` arc-en-ciel qui suit le reflet
+   (--px/--py) et tourne avec la distance au centre (--fc). Fixe en grille (variables
+   de repos), piloté par le ressort sinon. */
 .frameGlint {
   z-index: 7;
   inset: 0;
@@ -668,14 +680,16 @@
   border-radius: 4.6cqi;
   pointer-events: none;
   background: conic-gradient(
-    from 35deg at 50% 50%,
-    var(--color-card-silver-hi),
-    var(--color-card-gold-hi),
-    var(--color-card-silver-hi),
-    var(--color-card-silver-lo),
-    var(--color-card-silver-hi)
+    from calc(var(--fc) * 180deg) at var(--px) var(--py),
+    var(--color-card-holo-red),
+    var(--color-card-holo-yellow),
+    var(--color-card-holo-green),
+    var(--color-card-holo-blue),
+    var(--color-card-holo-violet),
+    var(--color-card-holo-red)
   );
-  opacity: 0.55;
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.25 + var(--op) * 0.5);
   -webkit-mask:
     linear-gradient(var(--color-card-lacquer-lo) 0 0) content-box,
     linear-gradient(var(--color-card-lacquer-lo) 0 0);
@@ -785,6 +799,229 @@
   stroke-width: 6;
 }
 
+/* ── Holo dynamique (issue #153, PR b) ────────────────────────────────────── */
+
+/* Trois modes posés par CardBase sur l'article :
+   - .holoStatic : grille. Aucun tilt ni écoute ; au plus un reflet figé (.shine seul, à
+     l'opacité de repos), ni ::after ni glare ;
+   - .holoLive : démonstration (inspecteur, reveal) ou plein écran ; le tilt 3D et le
+     glare existent ici seulement (jamais de calque GPU par carte en grille) ;
+   - .holoInteractive (en plus de .holoLive) : plein écran, la carte suit le pointeur.
+   Les textures sont en luminance dans les fusions, jamais en masque. */
+
+.holoStatic .glare {
+  display: none;
+}
+
+.holoStatic .shine::after {
+  display: none;
+}
+
+.holoLive .glare {
+  display: block;
+}
+
+.holoLive .face {
+  transform: rotateY(var(--rx)) rotateX(var(--ry));
+  will-change: transform;
+}
+
+/* `touch-action: none` seulement ici : sans lui le navigateur reprend le glisser
+   pour défiler. Le hook n'appelle jamais `preventDefault`. */
+.holoInteractive {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.holoInteractive:active {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holoLive .face {
+    transform: none;
+    will-change: auto;
+  }
+}
+
+/* SR : pierre polie, aucun reflet coloré. Un glare doux n'existe qu'au plein écran. */
+.rarSR .shine {
+  display: none;
+}
+
+.rarSR:not(.holoInteractive) .glare {
+  display: none;
+}
+
+.rarSR .glare {
+  mix-blend-mode: soft-light;
+  opacity: calc(var(--op) * 0.35);
+}
+
+/* SSR : « reverse holo » en hachures fines sur le CADRE seulement : un masque à deux
+   couches en `exclude` retire la zone de la fenêtre d'illustration. */
+.rarSSR .shine {
+  border-radius: inherit;
+  background:
+    url('/textures/hatch.png') 0 0 / 2.4cqi,
+    radial-gradient(
+      farthest-corner circle at var(--px) var(--py),
+      var(--color-card-full-ink) 0%,
+      var(--color-scrim) 40%,
+      var(--color-card-full-muted) 100%
+    ),
+    linear-gradient(
+        -45deg,
+        var(--color-scrim) 20%,
+        var(--color-card-full-ink) 50%,
+        var(--color-scrim) 80%
+      )
+      calc(var(--bx) * 1.2) calc(var(--by) * 1.2) / 260% 260%,
+    repeating-linear-gradient(
+        110deg,
+        var(--color-card-holo-red),
+        var(--color-card-holo-yellow) 8%,
+        var(--color-card-holo-green) 16%,
+        var(--color-card-holo-blue) 24%,
+        var(--color-card-holo-red) 32%
+      )
+      var(--bx) var(--by) / 300% 300%;
+  background-blend-mode: soft-light, difference, normal, normal;
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.48) contrast(1.35) saturate(1.1);
+  opacity: clamp(0, calc(1.1 * var(--op) - var(--fc) * 0.45), 0.8);
+  -webkit-mask:
+    linear-gradient(var(--color-scrim) 0 0) 6.5cqi 14cqi / calc(100% - 13cqi) 66cqi no-repeat,
+    linear-gradient(var(--color-scrim) 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(var(--color-scrim) 0 0) 6.5cqi 14cqi / calc(100% - 13cqi) 66cqi no-repeat,
+    linear-gradient(var(--color-scrim) 0 0);
+  mask-composite: exclude;
+}
+
+/* UR : « sunpillar » (arc-en-ciel vertical + crêtes métalliques + gravure) sur
+   l'illustration, doublé d'une seconde couche en sens opposé (`::after`). */
+.rarUR .shine {
+  inset: 2.4cqi;
+  border-radius: 3cqi;
+  background:
+    url('/textures/etch.png') 50% 50% / 34% auto,
+    repeating-linear-gradient(
+        0deg,
+        var(--color-card-holo-red) 0%,
+        var(--color-card-holo-yellow) 6%,
+        var(--color-card-holo-green) 12%,
+        var(--color-card-holo-blue) 18%,
+        var(--color-card-holo-violet) 24%,
+        var(--color-card-holo-red) 30%
+      )
+      0 var(--by) / 200% 700%,
+    repeating-linear-gradient(
+        128deg,
+        var(--color-card-holo-deep) 0%,
+        var(--color-card-holo-steel) 4%,
+        var(--color-card-holo-steel-hi) 4.6%,
+        var(--color-card-holo-steel) 5.4%,
+        var(--color-card-holo-deep) 9.5%,
+        var(--color-card-holo-deep) 12%
+      )
+      var(--bx) var(--by) / 320% 320%,
+    radial-gradient(
+      farthest-corner circle at var(--px) var(--py),
+      color-mix(in oklch, var(--color-scrim) 8%, transparent) 10%,
+      color-mix(in oklch, var(--color-scrim) 22%, transparent) 110%
+    );
+  background-blend-mode: soft-light, hue, hard-light, normal;
+  mix-blend-mode: color-dodge;
+  filter: brightness(calc(0.42 + var(--fc) * 0.45)) contrast(1.45) saturate(1.9);
+  opacity: var(--op);
+}
+
+.rarUR .shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    url('/textures/etch.png') 50% 50% / 34% auto,
+    repeating-linear-gradient(
+        0deg,
+        var(--color-card-holo-red) 0%,
+        var(--color-card-holo-yellow) 6%,
+        var(--color-card-holo-green) 12%,
+        var(--color-card-holo-blue) 18%,
+        var(--color-card-holo-violet) 24%,
+        var(--color-card-holo-red) 30%
+      )
+      0 calc(100% - var(--by)) / 190% 690%,
+    repeating-linear-gradient(
+        128deg,
+        var(--color-card-holo-deep) 0%,
+        var(--color-card-holo-steel) 4%,
+        var(--color-card-holo-steel-hi) 4.6%,
+        var(--color-card-holo-steel) 5.4%,
+        var(--color-card-holo-deep) 9.5%,
+        var(--color-card-holo-deep) 12%
+      )
+      calc(100% - var(--bx)) calc(100% - var(--by)) / 310% 310%;
+  background-blend-mode: soft-light, hue, hard-light;
+  mix-blend-mode: exclusion;
+  opacity: 0.55;
+}
+
+/* LR : deux champs d'étoiles décalés (propres au LR) sur un `conic-gradient` qui suit
+   la parallaxe, plus un glare doré. */
+.rarLR .shine {
+  inset: 2.6cqi;
+  border-radius: 3cqi;
+  background:
+    url('/textures/stars.png') var(--tex-x, 0%) var(--tex-y, 0%) / 46cqi,
+    url('/textures/stars.png') calc(var(--tex-y, 0%) + 31%) calc(var(--tex-x, 0%) + 17%) / 63cqi,
+    conic-gradient(
+      from 70deg at var(--bx) var(--by),
+      var(--color-card-holo-yellow),
+      var(--color-card-holo-green),
+      var(--color-card-holo-blue),
+      var(--color-card-holo-violet),
+      var(--color-card-holo-red),
+      var(--color-card-holo-yellow)
+    ),
+    radial-gradient(
+      farthest-corner circle at var(--px) var(--py),
+      color-mix(in oklch, var(--color-scrim) 0%, transparent) 0%,
+      color-mix(in oklch, var(--color-scrim) 50%, transparent) 90%
+    );
+  background-blend-mode: screen, screen, soft-light, normal;
+  mix-blend-mode: color-dodge;
+  filter: brightness(calc(0.5 + var(--fc) * 0.3)) contrast(1.4) saturate(1.8);
+  opacity: calc(0.22 + var(--op) * 0.78);
+}
+
+.rarLR .shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: url('/textures/stars.png') calc(var(--tex-x, 0%) + var(--bx) * 0.05)
+    calc(var(--tex-y, 0%) + var(--by) * 0.05) / 46cqi;
+  mix-blend-mode: overlay;
+  opacity: 0.8;
+}
+
+.rarLR .glare {
+  mix-blend-mode: hard-light;
+  opacity: calc(var(--op) * 0.45);
+  background: radial-gradient(
+    farthest-corner circle at var(--px) var(--py),
+    color-mix(in oklch, var(--color-card-gold-hi) 80%, transparent) 6%,
+    color-mix(in oklch, var(--color-card-gold) 30%, transparent) 30%,
+    color-mix(in oklch, var(--color-card-lacquer-lo) 50%, transparent) 100%
+  );
+}
+
 /* ── Petites cartes ───────────────────────────────────────────────────────── */
 
 /* Sous 320 px (cas de presque toute la grille), 3 lignes de lore ne tiennent pas avec
@@ -821,26 +1058,18 @@
     height: 72cqi;
   }
 
+  /* Le masque du reverse holo SSR suit la fenêtre, plus haute en mode compact. */
+  .rarSSR .shine {
+    -webkit-mask:
+      linear-gradient(var(--color-scrim) 0 0) 6.5cqi 14cqi / calc(100% - 13cqi) 72cqi no-repeat,
+      linear-gradient(var(--color-scrim) 0 0);
+    mask:
+      linear-gradient(var(--color-scrim) 0 0) 6.5cqi 14cqi / calc(100% - 13cqi) 72cqi no-repeat,
+      linear-gradient(var(--color-scrim) 0 0);
+  }
+
   .layoutStd .foot {
     top: auto;
-  }
-}
-
-/* ── Pulse au clic (rendu enrichi) ────────────────────────────────────────── */
-
-.pulse {
-  animation: clickFlash 500ms ease-out;
-}
-
-@keyframes clickFlash {
-  0%   { filter: brightness(1.35) saturate(1.3); }
-  100% { filter: brightness(1) saturate(1); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pulse {
-    animation: none;
-    filter: brightness(1.15);
   }
 }
 
