@@ -6,6 +6,11 @@
 import { test, expect } from '@playwright/test';
 import { seedCard, seedArchivedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 
+// Classes CSS Modules hachées (`CardBase_emblem__x1y2` en build, `…__emblem` en dev) :
+// `[class*="emblem"]` attraperait aussi `emblemStop0`, `emblemPath`… On exclut ces dérivés.
+const EMBLEM = '[class*="emblem"]:not([class*="emblemStop"]):not([class*="emblemPath"])';
+const SEAL = '[class*="seal"]:not([class*="sealText"])';
+
 let userId: string;
 
 test.beforeAll(async () => {
@@ -32,25 +37,25 @@ test('Exposition : data-rarity/data-shine, gabarit et emblème cohérents par pa
   await expect(sr).toHaveAttribute('data-rarity', 'sr');
   await expect(sr).toHaveAttribute('data-shine', 'none');
   await expect(sr).toHaveClass(/layoutStd/);
-  await expect(sr.locator('[class*="emblem"]')).toHaveCount(0);
+  await expect(sr.locator(EMBLEM)).toHaveCount(0);
 
   const ssr = page.getByRole('button', { name: /^Carte SSR — / });
   await expect(ssr).toHaveAttribute('data-rarity', 'ssr');
   await expect(ssr).toHaveAttribute('data-shine', 'none');
   await expect(ssr).toHaveClass(/layoutStd/);
-  await expect(ssr.locator('[class*="emblem"]')).toHaveCount(0);
+  await expect(ssr.locator(EMBLEM)).toHaveCount(0);
 
   const ur = page.getByRole('button', { name: /^Carte UR — / });
   await expect(ur).toHaveAttribute('data-rarity', 'ur');
   await expect(ur).toHaveAttribute('data-shine', 'holo');
   await expect(ur).toHaveClass(/layoutFull/);
-  await expect(ur.locator('[class*="emblem"]')).toHaveCount(0);
+  await expect(ur.locator(EMBLEM)).toHaveCount(0);
 
   const lr = page.getByRole('button', { name: /^Carte LR — / });
   await expect(lr).toHaveAttribute('data-rarity', 'lr');
   await expect(lr).toHaveAttribute('data-shine', 'holo-supreme');
   await expect(lr).toHaveClass(/layoutFull/);
-  await expect(lr.locator('[class*="emblem"]')).toHaveCount(1);
+  await expect(lr.locator(EMBLEM)).toHaveCount(1);
 });
 
 test('Exposition : aucune animation infinie en grille', async ({ page }) => {
@@ -90,14 +95,14 @@ test('Panthéon : cartes archivées lisibles (sceau « Achevée »), emblème su
 
   const archivedSR = page.getByRole('button', { name: /^Archivée SR — / });
   await expect(archivedSR).toHaveClass(/statusArchived/);
-  await expect(archivedSR.locator('[class*="seal"]')).toContainText('Achevée');
-  await expect(archivedSR.locator('[class*="emblem"]')).toHaveCount(0);
+  await expect(archivedSR.locator(SEAL)).toContainText('Achevée');
+  await expect(archivedSR.locator(EMBLEM)).toHaveCount(0);
   // La barre de progression reste dans le DOM pour l'accessibilité.
   await expect(archivedSR.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
 
   const archivedLR = page.getByRole('button', { name: /^Archivée LR — / });
   await expect(archivedLR).toHaveClass(/statusArchived/);
   await expect(archivedLR).toHaveClass(/layoutFull/);
-  await expect(archivedLR.locator('[class*="seal"]')).toContainText('Achevée');
-  await expect(archivedLR.locator('[class*="emblem"]')).toHaveCount(1);
+  await expect(archivedLR.locator(SEAL)).toContainText('Achevée');
+  await expect(archivedLR.locator(EMBLEM)).toHaveCount(1);
 });
