@@ -91,6 +91,8 @@
   --color-card-holo-deep: oklch(0.2 0.04 260);
   --color-card-holo-steel: oklch(0.66 0.03 200);
   --color-card-holo-steel-hi: oklch(0.74 0.05 200);
+  /* Dos de carte (issue #153, PR c) : la pourpre du jour, figée (filet, logo, mot gravés). */
+  --color-card-back-accent: oklch(0.4 0.15 350);
 
   /* ── Palette de types (unique, identique jour et nuit) ──
      Aplat, bordure ou lueur uniquement : jamais un texte sur le fond de

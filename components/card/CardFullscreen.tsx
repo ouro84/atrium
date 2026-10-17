@@ -14,8 +14,8 @@
 // retourne la carte (touchstart/touchend ci-dessous) reste libre.
 import { useRef, useState } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
+import { CardBack } from '@/components/card/CardBack';
 import { CardBase } from '@/components/card/CardBase';
-import { isStageReachable, isStageUnlocked } from '@/lib/card-evolution';
 import type { Card, CardStage } from '@/types';
 import styles from './CardFullscreen.module.css';
 
@@ -104,17 +104,7 @@ export function CardFullscreen({ card, questsCompleted, questsTotal, stage, onCl
               />
             </div>
             <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
-              <p className={styles.backLore}>{card.lore_base}</p>
-              {isStageReachable('nv1', questsTotal) && (
-                <p className={[styles.backLore, !isStageUnlocked('nv1', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
-                  {isStageUnlocked('nv1', questsCompleted) ? (card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 1.'}
-                </p>
-              )}
-              {isStageReachable('nv2', questsTotal) && (
-                <p className={[styles.backLore, !isStageUnlocked('nv2', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
-                  {isStageUnlocked('nv2', questsCompleted) ? (card.lore_nv2 ?? card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 2.'}
-                </p>
-              )}
+              <CardBack card={card} questsCompleted={questsCompleted} questsTotal={questsTotal} />
             </div>
           </div>
         </div>

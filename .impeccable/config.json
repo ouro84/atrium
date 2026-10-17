@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "components/card/CardBase.test.tsx"
+        ],
+        "createdAt": "2026-10-17T14:19:15.883Z",
+        "reason": "Claude: '<img>' cité dans des titres de tests it(), pas de vraie balise (vérifié par le détecteur en évaluation B)"
+      }
+    ]
+  }
+}
