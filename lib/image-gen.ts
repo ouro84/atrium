@@ -120,11 +120,14 @@ export function buildStyleSuffix(ctx: StyleContext): string {
   return `, ${parts.join(', ')}`;
 }
 
-// Ratio exact de .artZone (CardBase.module.css) : carte en aspect-ratio 5/7,
-// artZone = flex 0 0 50% de la hauteur → 5 / (7 × 0.5) = 10/7 ≈ 1.4286
-// (paysage). Demander ce ratio en sortie évite le bug des bandes verticales :
+// Ratio de génération 10/7 ≈ 1.4286 (paysage), historiquement celui de l'ancienne zone
+// d'art de la carte (aspect-ratio 5/7, zone à 50 % de la hauteur → 5 / (7 × 0.5)).
+// Depuis le gabarit TCG (#153) la fenêtre d'illustration (.win, CardBase.module.css) mesure
+// environ 1.3 en standard (SR, SSR) et est portrait en full art (UR, LR) : l'image est
+// recadrée par object-fit: cover, le ratio de génération n'a volontairement pas changé.
+// Demander un paysage en sortie évite le bug des bandes verticales :
 // avec l'ancien portrait 768×1024 (3:4) demandé aux fournisseurs, object-fit:
-// cover sur artZone (paysage) ne recadrait JAMAIS horizontalement (désaccord
+// cover sur une zone paysage ne recadrait JAMAIS horizontalement (désaccord
 // d'orientation) — toute marge de fond laissée par le modèle sur les côtés
 // de son sujet centré restait donc visible telle quelle.
 // Cloudflare utilisait `flux-1-schnell` (aucun paramètre width/height, carré
@@ -278,7 +281,7 @@ const PROVIDER_FN: Record<ImageProviderName, (prompt: string, signal: AbortSigna
   'cloudflare-schnell': callCloudflareSchnell,
 };
 
-// Recadre le résultat au ratio exact de artZone (CARD_ART_WIDTH/HEIGHT),
+// Recadre le résultat au ratio de génération (CARD_ART_WIDTH/HEIGHT),
 // quel que soit le provider et quelles que soient ses dimensions natives
 // réelles. `fit: 'cover'` = même stratégie que object-fit: cover côté CSS,
 // appliquée une fois pour toutes côté serveur avant stockage, plutôt que de

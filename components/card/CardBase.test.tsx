@@ -7,7 +7,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
-import { CardBase, CardBaseSkeleton, TYPE_COLOR_VAR, TYPE_INK_VAR } from './CardBase';
+import { CardBase, CardBaseSkeleton, TYPE_COLOR_VAR, TYPE_INK_VAR, TYPE_LABELS, TYPE_ICONS } from './CardBase';
+import { texturePlacement } from '@/lib/texture-placement';
 import type { Card } from '@/types';
 
 function makeCard(overrides: Partial<Card> = {}): Card {
@@ -315,7 +316,7 @@ describe('CardBase — décor de type + créature détourée (issue #188)', () =
   });
 });
 
-describe('CardBase — habillage holo/holo-suprême par rareté (indépendant du stade)', () => {
+describe('CardBase — data-shine par rareté (indépendant du stade) et pulse au clic', () => {
   it('SR au stade Base → aucun habillage', () => {
     render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);
     expect(screen.getByRole('article', { hidden: true })).toHaveAttribute('data-shine', 'none');
@@ -351,48 +352,6 @@ describe('CardBase — habillage holo/holo-suprême par rareté (indépendant du
     expect(article).toHaveAttribute('data-shine', 'none');
   });
 
-  it("n'ajoute pas le rendu enrichi par défaut (richEffects absent)", () => {
-    render(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    const article = screen.getByRole('article', { hidden: true });
-    expect(article.className).not.toMatch(/richHolo/);
-  });
-
-  it('ajoute le rendu enrichi UR quand richEffects=true', () => {
-    render(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />);
-    const article = screen.getByRole('article', { hidden: true });
-    expect(article.className).toMatch(/_richHolo_/);
-    expect(article.className).not.toMatch(/richHoloSupreme/);
-  });
-
-  it('ajoute le rendu enrichi LR (holo-supreme) quand richEffects=true, distinct de UR', () => {
-    render(<CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />);
-    const article = screen.getByRole('article', { hidden: true });
-    expect(article.className).toMatch(/richHoloSupreme/);
-  });
-
-  it("n'ajoute aucun rendu enrichi pour une rareté sans shine (SR) même avec richEffects=true", () => {
-    render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />);
-    const article = screen.getByRole('article', { hidden: true });
-    expect(article.className).not.toMatch(/richHolo/);
-  });
-
-  it("le balayage (holoShimmer) est sur la carte entière, pas sur l'artZone seule (itération 2, issue #125)", () => {
-    const { container } = render(
-      <CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" />
-    );
-    const article = screen.getByRole('article', { hidden: true });
-    expect(article.className).toMatch(/holoShimmer/);
-
-    const artZone = container.querySelector('article > div');
-    expect(artZone?.className).not.toMatch(/holoShimmer/);
-  });
-
-  it('SR/SSR ne portent jamais le balayage holoShimmer', () => {
-    render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    const article = screen.getByRole('article', { hidden: true });
-    expect(article.className).not.toMatch(/holoShimmer/);
-  });
-
   it('clic sur une carte UR/LR en richEffects déclenche un pulse (classe temporaire)', () => {
     vi.useFakeTimers();
     render(
@@ -411,115 +370,6 @@ describe('CardBase — habillage holo/holo-suprême par rareté (indépendant du
     const article = screen.getByRole('article', { hidden: true });
     fireEvent.click(article);
     expect(article.className).not.toMatch(/pulse/);
-  });
-});
-
-describe('CardBase — matière SR/SSR (gradation à 4 paliers, issue refonte rareté)', () => {
-  it('SR porte sa classe matière propre, distincte de SSR', () => {
-    render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    const article = screen.getByRole('article', { hidden: true });
-    expect(article.className).toMatch(/cardMatteSR/);
-    expect(article.className).not.toMatch(/cardSatinSSR/);
-  });
-
-  it('SSR porte sa classe matière propre, distincte de SR', () => {
-    render(<CardBase card={makeCard({ rarity: 'SSR' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    const article = screen.getByRole('article', { hidden: true });
-    expect(article.className).toMatch(/cardSatinSSR/);
-    expect(article.className).not.toMatch(/cardMatteSR/);
-  });
-
-  it('UR/LR ne portent aucune des deux classes matière SR/SSR', () => {
-    render(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    const article = screen.getByRole('article', { hidden: true });
-    expect(article.className).not.toMatch(/cardMatteSR/);
-    expect(article.className).not.toMatch(/cardSatinSSR/);
-  });
-});
-
-describe('CardBase — étoiles jaunes LR (distingue LR de UR, grille + rich)', () => {
-  it('LR affiche les étoiles jaunes dédiées (.lrStars) en grille', () => {
-    const { container } = render(<CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    expect(container.querySelector('[class*="lrStars"]')).toBeInTheDocument();
-  });
-
-  it('les anciens coins dorés (.lrGoldRing) ont été retirés — jamais rendus', () => {
-    const { container } = render(<CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />);
-    expect(container.querySelector('[class*="lrGoldRing"]')).not.toBeInTheDocument();
-  });
-
-  it('UR n\'affiche jamais les étoiles LR', () => {
-    const { container } = render(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    expect(container.querySelector('[class*="lrStars"]')).not.toBeInTheDocument();
-  });
-
-  it('SR/SSR n\'affichent jamais les étoiles LR', () => {
-    const { container } = render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    expect(container.querySelector('[class*="lrStars"]')).not.toBeInTheDocument();
-  });
-
-  it('LR + richEffects → étoiles présentes ET reflet .richHoloSupreme', () => {
-    const { container } = render(
-      <CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />
-    );
-    expect(container.querySelector('[class*="lrStars"]')).toBeInTheDocument();
-    const article = screen.getByRole('article', { hidden: true });
-    expect(article.className).toMatch(/richHoloSupreme/);
-  });
-
-  it('LR randomise la position des étoiles par carte (--lr-stars-pos dérivé de l\'id)', () => {
-    const { unmount } = render(<CardBase card={makeCard({ id: 'card-aaaa', rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    const posA = screen.getByRole('article', { hidden: true }).style.getPropertyValue('--lr-stars-pos');
-    unmount();
-    render(<CardBase card={makeCard({ id: 'card-zzzz', rarity: 'LR' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    const posB = screen.getByRole('article', { hidden: true }).style.getPropertyValue('--lr-stars-pos');
-    expect(posA).not.toBe('');
-    expect(posA).not.toBe(posB);
-  });
-});
-
-describe('CardBase — motif de type SSR (masque du foil reverse holo)', () => {
-  it('SSR expose --type-pattern (data-URI du symbole tuilé) sur l\'article', () => {
-    render(<CardBase card={makeCard({ rarity: 'SSR', type: 'FIRE' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    const article = screen.getByRole('article', { hidden: true });
-    const pattern = article.style.getPropertyValue('--type-pattern');
-    expect(pattern).toMatch(/^url\("data:image\/svg\+xml,/);
-  });
-
-  it('les raretés hors SSR ne posent jamais --type-pattern', () => {
-    render(<CardBase card={makeCard({ rarity: 'UR', type: 'FIRE' })} questsCompleted={0} questsTotal={5} stage="base" />);
-    const article = screen.getByRole('article', { hidden: true });
-    expect(article.style.getPropertyValue('--type-pattern')).toBe('');
-  });
-});
-
-describe('CardBase — Gold Scarcity Rule sur cartes archivées', () => {
-  it("carte archivée SR/SSR/rien → jamais de classe holo (seul UR/LR porte l'habillage holo)", () => {
-    render(
-      <CardBase card={makeCard({ rarity: 'SR', status: 'ARCHIVED' })} questsCompleted={3} questsTotal={3} stage="base" onClick={vi.fn()} />
-    );
-    const article = screen.getByRole('button');
-    expect(article.className).toMatch(/cardArchived/);
-    expect(article.className).not.toMatch(/cardHolo/);
-    expect(article.className).not.toMatch(/cardHoloSupreme/);
-  });
-
-  it('carte archivée ET UR → porte à la fois cardArchived et cardHolo', () => {
-    render(
-      <CardBase card={makeCard({ rarity: 'UR', status: 'ARCHIVED' })} questsCompleted={3} questsTotal={3} stage="base" onClick={vi.fn()} />
-    );
-    const article = screen.getByRole('button');
-    expect(article.className).toMatch(/cardArchived/);
-    expect(article.className).toMatch(/_cardHolo_/);
-  });
-
-  it('carte archivée ET LR → porte à la fois cardArchived et cardHoloSupreme', () => {
-    render(
-      <CardBase card={makeCard({ rarity: 'LR', status: 'ARCHIVED' })} questsCompleted={3} questsTotal={3} stage="base" onClick={vi.fn()} />
-    );
-    const article = screen.getByRole('button');
-    expect(article.className).toMatch(/cardArchived/);
-    expect(article.className).toMatch(/cardHoloSupreme/);
   });
 });
 
@@ -573,21 +423,21 @@ describe('CardBase — titre du projet (origin_title, issue #133)', () => {
     const { container } = render(
       <CardBase card={makeCard({ origin_title: 'Monter une cuisine IKEA' })} questsCompleted={0} questsTotal={3} stage="base" />
     );
-    expect(container.querySelector('[class*="cardOrigin"]')).toHaveTextContent('Monter une cuisine IKEA');
+    expect(container.querySelector('[class*="_origin_"]')).toHaveTextContent('Monter une cuisine IKEA');
   });
 
   it('n\'affiche rien quand origin_title est null (carte pré-migration)', () => {
     const { container } = render(
       <CardBase card={makeCard({ origin_title: null })} questsCompleted={0} questsTotal={3} stage="base" />
     );
-    expect(container.querySelector('[class*="cardOrigin"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[class*="_origin_"]')).not.toBeInTheDocument();
   });
 
   it('n\'affiche rien quand origin_title est absent (undefined)', () => {
     const { container } = render(
       <CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" />
     );
-    expect(container.querySelector('[class*="cardOrigin"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[class*="_origin_"]')).not.toBeInTheDocument();
   });
 });
 
@@ -602,6 +452,132 @@ describe('CardBase — troncature du lore selon le contexte (issue #133)', () =>
     render(<CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" richEffects />);
     const article = screen.getByRole('article', { hidden: true });
     expect(article.style.getPropertyValue('--lore-lines')).toBe('2');
+  });
+});
+
+describe('CardBase — gabarit TCG (#153)', () => {
+  it('SR et SSR → gabarit standard, UR et LR → full art', () => {
+    for (const [rarity, layout] of [['SR', 'layoutStd'], ['SSR', 'layoutStd'], ['UR', 'layoutFull'], ['LR', 'layoutFull']] as const) {
+      const { container, unmount } = render(<CardBase card={makeCard({ rarity })} questsCompleted={0} questsTotal={3} stage="base" />);
+      expect(container.querySelector('article')!.className).toContain(layout);
+      unmount();
+    }
+  });
+
+  it('classe de matière par rareté (rarSR…rarLR) et classe de statut', () => {
+    for (const [rarity, mat] of [['SR', 'rarSR'], ['SSR', 'rarSSR'], ['UR', 'rarUR'], ['LR', 'rarLR']] as const) {
+      const { container, unmount } = render(<CardBase card={makeCard({ rarity })} questsCompleted={0} questsTotal={3} stage="base" />);
+      expect(container.querySelector('article')!.className).toContain(mat);
+      unmount();
+    }
+    for (const [status, cls] of [['HAND', 'statusHand'], ['DECK', 'statusDeck'], ['ARCHIVED', 'statusArchived']] as const) {
+      const { container, unmount } = render(<CardBase card={makeCard({ status })} questsCompleted={0} questsTotal={3} stage="base" />);
+      expect(container.querySelector('article')!.className).toContain(cls);
+      unmount();
+    }
+  });
+
+  it('PV en exergue : « PV » puis la valeur, jamais « HP »', () => {
+    render(<CardBase card={makeCard({ hp: 400 })} questsCompleted={0} questsTotal={3} stage="base" />);
+    const pv = document.querySelector('[class*="_pv_"]')!;
+    expect(pv.textContent).toBe('PV400');
+    expect(document.body.textContent).not.toMatch(/\bHP\b/);
+  });
+
+  it('trois losanges de stade, autant d’allumés que le stade (base=1, nv1=2, nv2=3), décoratifs', () => {
+    render(<CardBase card={makeCard({})} questsCompleted={5} questsTotal={10} stage="nv1" />);
+    const stages = document.querySelector('[class*="_stages_"]')!;
+    expect(stages).toHaveAttribute('aria-hidden', 'true');
+    expect(stages.children).toHaveLength(3);
+    expect(stages.querySelectorAll('[data-on="true"]')).toHaveLength(2);
+  });
+
+  it('plus de badge de rareté ni de badge de stade visibles', () => {
+    render(<CardBase card={makeCard({ rarity: 'UR', name_base: 'Ronceval' })} questsCompleted={0} questsTotal={3} stage="base" />);
+    expect(screen.queryByText('UR')).not.toBeInTheDocument();
+    expect(screen.queryByText('Base')).not.toBeInTheDocument();
+  });
+
+  it('l’aria-label garde le format exact (e2e)', () => {
+    render(<CardBase card={makeCard({ name_base: 'Ronceval', rarity: 'UR', hp: 160 })} questsCompleted={0} questsTotal={3} stage="base" />);
+    expect(screen.getByRole('article', { hidden: true })).toHaveAttribute('aria-label', 'Ronceval — Feu, UR, 160 PV');
+  });
+
+  it('le nom porte un title (ellipse sur les petites cartes)', () => {
+    render(<CardBase card={makeCard({ name_base: 'Chromarque Suprême du Garage' })} questsCompleted={0} questsTotal={3} stage="base" />);
+    expect(screen.getByRole('heading', { name: 'Chromarque Suprême du Garage' })).toHaveAttribute('title', 'Chromarque Suprême du Garage');
+  });
+
+  it('veinage propre à la carte : variables de placement de texture sur l’article', () => {
+    const { container } = render(<CardBase card={makeCard({ id: 'abc' })} questsCompleted={0} questsTotal={3} stage="base" />);
+    const style = container.querySelector('article')!.getAttribute('style')!;
+    expect(style).toContain(`--tex-x: ${texturePlacement('abc').x}%`);
+  });
+
+  it('emblème LR seulement, décoratif', () => {
+    const { container, rerender } = render(<CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />);
+    expect(container.querySelector('[class*="_emblem_"]')).toHaveAttribute('aria-hidden', 'true');
+    rerender(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={3} stage="base" />);
+    expect(container.querySelector('[class*="_emblem_"]')).toBeNull();
+  });
+
+  it('sans illustration, en full art : aucun <img>, plaque présente', () => {
+    const { container } = render(<CardBase card={makeCard({ rarity: 'UR', image_url_base: null })} questsCompleted={0} questsTotal={3} stage="base" />);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('[class*="_plaque_"]')).not.toBeNull();
+  });
+
+  it('voile haut (plaqueTop) en UR et LR seulement, juste après la plaque, décoratif', () => {
+    for (const [rarity, expected] of [['SR', false], ['SSR', false], ['UR', true], ['LR', true]] as const) {
+      const { container, unmount } = render(<CardBase card={makeCard({ rarity })} questsCompleted={0} questsTotal={3} stage="base" />);
+      const top = container.querySelector('[class*="_plaqueTop_"]');
+      expect(top !== null).toBe(expected);
+      if (top) {
+        expect(top).toHaveAttribute('aria-hidden', 'true');
+        expect(top.previousElementSibling?.className).toMatch(/_plaque_/);
+      }
+      unmount();
+    }
+  });
+
+  it('plaque seulement en full art', () => {
+    const { container } = render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={3} stage="base" />);
+    expect(container.querySelector('[class*="_plaque_"]')).toBeNull();
+  });
+
+  it('structure : face > mat, win, shine, title, origin, foot (strip, attacks, lore, progressbar), glare ; glass seulement en DECK', () => {
+    const { container, rerender } = render(<CardBase card={makeCard({ origin_title: 'Projet' })} questsCompleted={1} questsTotal={3} stage="base" />);
+    const face = container.querySelector('article > div[class*="_face_"]')!;
+    expect(container.querySelector('article')!.children).toHaveLength(1);
+    expect([...face.children].map(c => c.className.match(/_([a-zA-Z]+)_/)?.[1])).toEqual(
+      ['mat', 'win', 'shine', 'title', 'origin', 'foot', 'glare'],
+    );
+    const foot = face.querySelector('[class*="_foot_"]')!;
+    expect(foot.querySelector('[class*="_strip_"]')).not.toBeNull();
+    expect(foot.querySelector('[aria-label="Attaques"]')).not.toBeNull();
+    expect(foot.querySelector('[class*="_lore_"]')).not.toBeNull();
+    expect(foot.querySelector('[role="progressbar"]')).not.toBeNull();
+    expect(container.querySelector('[class*="_glass_"]')).toBeNull();
+    rerender(<CardBase card={makeCard({ status: 'DECK' })} questsCompleted={0} questsTotal={3} stage="base" />);
+    expect(container.querySelector('[class*="_glass_"]')).not.toBeNull();
+  });
+
+  it('ARCHIVED : sceau « Achevée » visible, barre de progression conservée pour l’accessibilité', () => {
+    const { container } = render(<CardBase card={makeCard({ status: 'ARCHIVED' })} questsCompleted={3} questsTotal={3} stage="base" onClick={vi.fn()} />);
+    expect(container.querySelector('[class*="_seal_"]')).toHaveTextContent('Achevée');
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
+    expect(screen.getByRole('progressbar').className).toContain('srOnlyTrack');
+  });
+
+  it('pas de sceau hors ARCHIVED', () => {
+    const { container } = render(<CardBase card={makeCard({ status: 'HAND' })} questsCompleted={3} questsTotal={3} stage="base" />);
+    expect(container.querySelector('[class*="_seal_"]')).toBeNull();
+  });
+
+  it('exports conservés pour les consommateurs (#196, reveal, inspecteur)', () => {
+    expect(TYPE_LABELS.EARTH).toBe('Terre');
+    expect(Object.keys(TYPE_ICONS)).toHaveLength(6);
+    expect(TYPE_COLOR_VAR.FIRE).toBe('var(--color-type-fire)');
   });
 });
 

@@ -20,6 +20,9 @@ export type SeedCard = {
   image_url_base: string | null;
   // RG-22 : ISO. Absent → défaut base (now()).
   last_activity_at: string;
+  // Seconde attaque (absente par défaut) : #153, mode compact des petites cartes.
+  attack_2_name: string;
+  attack_2_dmg: number;
 };
 
 export async function getUserIdByEmail(email: string): Promise<string> {
@@ -48,6 +51,7 @@ async function insertCard(userId: string, overrides: Partial<SeedCard>): Promise
       lore_base: 'Générée pour les tests e2e.',
       attack_1_name: 'Coup de test',
       attack_1_dmg: 10,
+      ...(overrides.attack_2_name ? { attack_2_name: overrides.attack_2_name, attack_2_dmg: overrides.attack_2_dmg ?? 20 } : {}),
       ...(overrides.last_activity_at ? { last_activity_at: overrides.last_activity_at } : {}),
     })
     .select()

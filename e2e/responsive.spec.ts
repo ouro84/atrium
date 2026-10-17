@@ -62,6 +62,33 @@ test.describe('mobile (375px)', () => {
     expect(last!.y + last!.height).toBeLessThanOrEqual(bar!.y);
   });
 
+  test("petite carte (mode compact) : la seconde attaque reste entière dans la carte (#153)", async ({ page }) => {
+    await seedCard(userId, {
+      name_base: 'Compacte',
+      status: 'HAND',
+      rarity: 'SSR',
+      attack_2_name: 'Seconde frappe',
+      attack_2_dmg: 40,
+    });
+    await page.goto('/exposition');
+
+    const card = page.getByRole('button', { name: /^Compacte — / });
+    await expect(card).toBeVisible();
+    // Garde-fou : à 375 px la carte tombe sous 220 px de large, donc en mode compact.
+    const cardBox = await card.boundingBox();
+    expect(cardBox).not.toBeNull();
+    expect(cardBox!.width).toBeLessThan(220);
+
+    const second = card.getByText('Seconde frappe');
+    await expect(second).toBeVisible();
+    const attackBox = await second.boundingBox();
+    expect(attackBox).not.toBeNull();
+    expect(attackBox!.y).toBeGreaterThanOrEqual(cardBox!.y);
+    expect(attackBox!.y + attackBox!.height).toBeLessThanOrEqual(cardBox!.y + cardBox!.height);
+    expect(attackBox!.x).toBeGreaterThanOrEqual(cardBox!.x);
+    expect(attackBox!.x + attackBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width);
+  });
+
   test.describe('sans session', () => {
     test.use({ storageState: { cookies: [], origins: [] } });
 

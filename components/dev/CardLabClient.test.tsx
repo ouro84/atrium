@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+// components/dev/CardLabClient.test.tsx
+// Card-lab (#153) : matrice type × rareté, petites cartes, éclairage jour/nuit sans cookie.
+
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { CardLabClient } from './CardLabClient';
+
+beforeEach(() => {
+  // jsdom n'a pas matchMedia ; sous « reduced motion », CardBase n'anime pas le changement d'illustration.
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  cleanup();
+  document.documentElement.removeAttribute('data-theme');
+});
+
+describe('CardLabClient — matrice (#153)', () => {
+  it('rend 24 cartes (6 types × 4 raretés) et 6 petites cartes', () => {
+    const { container } = render(<CardLabClient />);
+    expect(container.querySelectorAll('article')).toHaveLength(30);
+    expect(container.querySelectorAll('[data-testid="lab-matrix"] article')).toHaveLength(24);
+    expect(container.querySelectorAll('[data-testid="lab-small"] article')).toHaveLength(6);
+  });
+
+  it('chaque type est présent dans chaque rareté', () => {
+    const { container } = render(<CardLabClient />);
+    const matrix = container.querySelector('[data-testid="lab-matrix"]')!;
+    for (const rarity of ['sr', 'ssr', 'ur', 'lr']) {
+      expect(matrix.querySelectorAll(`article[data-rarity="${rarity}"]`)).toHaveLength(6);
+    }
+  });
+
+  it('choisir « Nuit » pose data-theme="dark" sur <html>, le démontage le retire', () => {
+    const { unmount } = render(<CardLabClient />);
+    expect(document.documentElement).not.toHaveAttribute('data-theme');
+    fireEvent.change(screen.getByLabelText('Éclairage'), { target: { value: 'dark' } });
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    fireEvent.change(screen.getByLabelText('Éclairage'), { target: { value: 'light' } });
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    fireEvent.change(screen.getByLabelText('Éclairage'), { target: { value: 'auto' } });
+    expect(document.documentElement).not.toHaveAttribute('data-theme');
+    fireEvent.change(screen.getByLabelText('Éclairage'), { target: { value: 'dark' } });
+    unmount();
+    expect(document.documentElement).not.toHaveAttribute('data-theme');
+  });
+
+  it('restaure la valeur initiale de data-theme au démontage et n’écrit aucun cookie', () => {
+    document.documentElement.setAttribute('data-theme', 'light');
+    const { unmount } = render(<CardLabClient />);
+    fireEvent.change(screen.getByLabelText('Éclairage'), { target: { value: 'dark' } });
+    expect(document.cookie).not.toMatch(/atrium-theme/);
+    unmount();
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    expect(document.cookie).not.toMatch(/atrium-theme/);
+  });
+
+  it('« Aucune » illustration → aucun <img> dans la matrice', () => {
+    const { container } = render(<CardLabClient />);
+    expect(container.querySelectorAll('[data-testid="lab-matrix"] img').length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText('Illustration'), { target: { value: 'none' } });
+    expect(container.querySelectorAll('[data-testid="lab-matrix"] img')).toHaveLength(0);
+  });
+
+  it('« Brute » → une seule image par carte', () => {
+    const { container } = render(<CardLabClient />);
+    fireEvent.change(screen.getByLabelText('Illustration'), { target: { value: 'raw' } });
+    for (const card of container.querySelectorAll('[data-testid="lab-matrix"] article')) {
+      expect(card.querySelectorAll('img')).toHaveLength(1);
+    }
+  });
+
+  it('« ARCHIVED » → chaque carte a data-status="archived"', () => {
+    const { container } = render(<CardLabClient />);
+    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'ARCHIVED' } });
+    const cards = container.querySelectorAll('article');
+    expect(cards).toHaveLength(30);
+    for (const card of cards) expect(card).toHaveAttribute('data-status', 'archived');
+  });
+
+  it('le stade choisi est passé à toutes les cartes', () => {
+    const { container } = render(<CardLabClient />);
+    fireEvent.change(screen.getByLabelText('Stade'), { target: { value: 'nv2' } });
+    for (const card of container.querySelectorAll('article')) expect(card).toHaveAttribute('data-stage', 'nv2');
+  });
+
+  it('une carte a un nom long et une autre 400 PV (cas limites visibles dans le lab)', () => {
+    const { container } = render(<CardLabClient />);
+    const names = [...container.querySelectorAll('h2')].map(h => h.textContent);
+    expect(names).toContain('Chromarque Suprême du Garage');
+    expect([...container.querySelectorAll('article')].some(a => a.getAttribute('aria-label')?.includes('400 PV'))).toBe(true);
+  });
+});

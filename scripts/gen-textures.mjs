@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // scripts/gen-textures.mjs
 //
-// Textures procédurales de l'atrium (issue #186) : pierre (frise des salles) et bois
-// (étagères, #191). 100 % procédural, aucune image tierce : graine fixe (mulberry32),
-// bruit périodique (tuilage parfait), PNG gris 1 canal sans perte. Deux exécutions
-// donnent des fichiers identiques octet pour octet. Les textures holo (paillettes,
-// gravure, hachures, étoiles) restent à #153 (scripts/dev-mock/generate-holo-textures.mjs).
+// Textures procédurales de l'atrium (issue #186) : pierre (frise des salles), bois
+// (étagères, #191) et métal brossé (cartes SSR/UR/LR, #153). 100 % procédural, aucune
+// image tierce : graine fixe (mulberry32), bruit périodique (tuilage parfait), PNG gris
+// 1 canal sans perte. Deux exécutions donnent des fichiers identiques octet pour octet.
+// Les textures holo (paillettes, gravure, hachures, étoiles) restent à la PR b de #153
+// (scripts/dev-mock/generate-holo-textures.mjs).
 // Ne pas éditer les PNG à la main : relancer ce script.
 //
 // Usage :
@@ -68,5 +69,15 @@ const save = async (name, W, H, fn, { ss = 1, out = W } = {}) => {
     const rings = 0.5 + 0.5 * Math.sin((v * 14 + w * 1.8) * Math.PI * 2);
     const fibers = fib(u * 512 * 0.06, v * 512);
     return 0.42 + rings * 0.16 + (fibers - 0.5) * 0.18 + (low(u, v) - 0.5) * 0.12;
+  });
+}
+
+// Métal brossé — 1024², stries anisotropes, moyenne ≈ 0.55 (cartes SSR, UR et laque LR, #153).
+{
+  const r = mulberry32(5), rows = Float32Array.from({ length: 1024 * 4 }, () => r());
+  const streak = makeNoise(77, 256), low = fbm(88, 2, 3);
+  await save('brushed.png', 1024, 1024, (u, v, x, y) => {
+    const s = streak(u * 4, v * 256) * 0.6 + rows[(y * 4 + Math.floor(u * 4)) % rows.length] * 0.15;
+    return 0.38 + s * 0.3 + (low(u, v) - 0.5) * 0.18;
   });
 }
