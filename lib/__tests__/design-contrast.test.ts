@@ -55,6 +55,10 @@ const FIXED_TEXT_PAIRS: readonly Pair[] = [
   // Matières des cartes (issue #153) : texte posé sur le pire fond de chaque matière.
   ['card-ink', 'card-stone-lo'],
   ['card-muted', 'card-stone-lo'],
+  // Dos de carte (#153, PR c) : filet pourpre, logo, texte et libellés sur la pierre claire.
+  ['card-back-accent', 'card-stone-hi'],
+  ['card-ink', 'card-stone-hi'],
+  ['card-muted', 'card-stone-hi'],
   ['card-steel-ink', 'card-steel-lo'],
   ['card-steel-muted', 'card-steel-lo'],
   ['card-full-ink', 'card-plaque'],

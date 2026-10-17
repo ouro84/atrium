@@ -1,0 +1,194 @@
+/* components/card/CardBack.module.css
+   Dos de carte gravé (issue #153, PR c). Objet physique : jetons `--color-card-*`
+   uniquement, jamais un jeton de thème, aucune règle de thème : identique jour et nuit
+   (verrouillé par CardBack.test.tsx). Tout est en `cqi` (largeur de la carte).
+
+   `.back` est le conteneur (il ne peut pas résoudre ses propres `cqi`) ; `.plate`, son
+   enfant, porte l'arrondi et la matière. Itérer sur la composition = changer les
+   variables de tête de `.back`, sans toucher au reste. */
+
+.back {
+  /* ── Composition (à ajuster après revue visuelle) ── */
+  --back-logo-size: 26cqi; /* largeur du logo gravé */
+  --back-logo-top: 9cqi; /* distance du logo au bord haut */
+  --back-cartouche-top: 46cqi; /* haut du cartouche central */
+  --back-cartouche-side: 9cqi; /* marge latérale et basse du cartouche */
+  --back-rule: max(1px, 0.5cqi); /* épaisseur des filets pourpres */
+  --back-rule-inset: 3cqi; /* retrait du filet extérieur */
+  --back-rule-gap: 1.6cqi; /* écart entre les deux filets */
+
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+}
+
+/* ── Pierre polie : même matière que le recto SR, placement fixe ─────────── */
+
+.plate {
+  position: absolute;
+  inset: 0;
+  border-radius: 4.6cqi;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--color-card-ink);
+  background: linear-gradient(160deg, var(--color-card-stone-hi), var(--color-card-stone-lo));
+  box-shadow:
+    0 1.5cqi 4cqi color-mix(in oklch, var(--color-scrim) 35%, transparent),
+    0 0 0 0.5cqi color-mix(in oklch, var(--color-scrim) 35%, transparent),
+    inset 0.5cqi 0.5cqi 1.4cqi color-mix(in oklch, var(--color-card-full-ink) 45%, transparent),
+    inset -0.5cqi -0.5cqi 1.6cqi color-mix(in oklch, var(--color-scrim) 18%, transparent);
+}
+
+.plate::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  background: url('/textures/stone.png') var(--tex-x, 0%) var(--tex-y, 0%) / var(--tex-scale, 220%);
+  rotate: var(--tex-rotate, 0deg);
+  mix-blend-mode: multiply;
+  opacity: 0.32;
+}
+
+/* ── Double filet : pourpre fixe, avec un liseré clair de gravure ────────── */
+
+.rules {
+  position: absolute;
+  inset: var(--back-rule-inset);
+  border: var(--back-rule) solid var(--color-card-back-accent);
+  border-radius: 3.4cqi;
+  pointer-events: none;
+  box-shadow:
+    0.3cqi 0.3cqi 0 color-mix(in oklch, var(--color-card-paper) 75%, transparent),
+    inset -0.3cqi -0.3cqi 0 color-mix(in oklch, var(--color-card-paper) 75%, transparent);
+}
+
+.rules::after {
+  content: '';
+  position: absolute;
+  inset: var(--back-rule-gap);
+  border: var(--back-rule) solid color-mix(in oklch, var(--color-card-back-accent) 70%, transparent);
+  border-radius: 2cqi;
+}
+
+/* ── Écusson : logo gravé et mot « ATRIUM » ──────────────────────────────── */
+
+.crest {
+  position: absolute;
+  top: var(--back-logo-top);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.6cqi;
+}
+
+.logo {
+  width: var(--back-logo-size);
+  height: auto;
+  color: var(--color-card-back-accent);
+  /* Gravure : un reflet clair en bas, une ombre fine en haut (creux dans la pierre). */
+  filter: drop-shadow(0 0.4cqi 0 color-mix(in oklch, var(--color-card-paper) 85%, transparent))
+    drop-shadow(0 -0.2cqi 0 color-mix(in oklch, var(--color-card-ink) 35%, transparent));
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-size: max(10px, 4.2cqi);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.42em;
+  margin-right: -0.42em; /* le dernier espacement ne décentre pas le mot */
+  color: var(--color-card-back-accent);
+  text-shadow: 0 0.3cqi 0 color-mix(in oklch, var(--color-card-paper) 85%, transparent);
+}
+
+/* ── Cartouche creusé : le lore des stades ───────────────────────────────── */
+
+.cartouche {
+  position: absolute;
+  top: var(--back-cartouche-top);
+  bottom: var(--back-cartouche-side);
+  left: var(--back-cartouche-side);
+  right: var(--back-cartouche-side);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2.6cqi;
+  padding: 3cqi 3.4cqi;
+  overflow: hidden;
+  border-radius: 2cqi;
+  background: color-mix(in oklch, var(--color-card-ink) 5%, transparent);
+  box-shadow:
+    inset 0 0.7cqi 1.6cqi color-mix(in oklch, var(--color-card-ink) 32%, transparent),
+    inset 0 -0.3cqi 0 color-mix(in oklch, var(--color-card-paper) 80%, transparent),
+    0 0.3cqi 0 color-mix(in oklch, var(--color-card-paper) 80%, transparent);
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8cqi;
+  min-height: 0;
+}
+
+.stage + .stage {
+  padding-top: 2.4cqi;
+  border-top: 1px solid color-mix(in oklch, var(--color-card-ink) 18%, transparent);
+}
+
+.label {
+  font-family: var(--font-display);
+  font-size: max(9px, 3cqi);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-card-muted);
+}
+
+.lore {
+  --back-lore-lines: 4;
+
+  margin: 0;
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: max(10px, 3.6cqi);
+  line-height: 1.4;
+  color: var(--color-card-ink);
+  /* Le texte complet reste dans le DOM : le clamp est purement visuel. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--back-lore-lines);
+  overflow: hidden;
+}
+
+.locked {
+  color: var(--color-card-muted);
+}
+
+/* Lore plafonné selon la place : 4 lignes à 260 px et plus, 3 en dessous, 2 en mode
+   compact (aperçu de 200 px, grille mobile) où trois stades doivent tenir. */
+@container (max-width: 259.98px) {
+  .lore {
+    --back-lore-lines: 3;
+    -webkit-line-clamp: 3;
+  }
+}
+
+@container (max-width: 219.98px) {
+  .cartouche {
+    gap: 1.8cqi;
+    padding: 2.4cqi 3cqi;
+  }
+
+  .stage + .stage {
+    padding-top: 1.8cqi;
+  }
+
+  .lore {
+    --back-lore-lines: 2;
+    -webkit-line-clamp: 2;
+  }
+}

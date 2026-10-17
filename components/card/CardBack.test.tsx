@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+// components/card/CardBack.test.tsx
+// Dos de carte gravé (#153, PR c) : lore des stades (logique #89 reprise de l'inspecteur
+// et du plein écran) et invariants CSS (jetons fixes, clamp du lore, aucun thème).
+
+import { describe, it, expect, afterEach } from 'vitest';
+import { render, screen, cleanup } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { CardBack } from './CardBack';
+
+afterEach(cleanup);
+
+const card = { lore_base: 'Lore base', lore_nv1: 'Lore un', lore_nv2: 'Lore deux' };
+
+describe('CardBack — lore des stades', () => {
+  it('3 quêtes au total : seul le lore de base', () => {
+    render(<CardBack card={card} questsCompleted={3} questsTotal={3} />);
+    expect(screen.getByText('Lore base')).toBeInTheDocument();
+    expect(screen.queryByText('Nv. 1')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Verrouillé/)).not.toBeInTheDocument();
+  });
+
+  it('6 quêtes, 0 cochée : Nv. 1 verrouillé, pas de Nv. 2', () => {
+    render(<CardBack card={card} questsCompleted={0} questsTotal={6} />);
+    expect(screen.getByText('Verrouillé — atteins le niveau 1.')).toBeInTheDocument();
+    expect(screen.queryByText('Verrouillé — atteins le niveau 2.')).not.toBeInTheDocument();
+  });
+
+  it('12 quêtes, 4 cochées : vrai lore nv1, nv2 verrouillé', () => {
+    render(<CardBack card={card} questsCompleted={4} questsTotal={12} />);
+    expect(screen.getByText('Lore un')).toBeInTheDocument();
+    expect(screen.getByText('Verrouillé — atteins le niveau 2.')).toBeInTheDocument();
+  });
+
+  it('chaque paragraphe est précédé du libellé de son stade', () => {
+    render(<CardBack card={card} questsCompleted={4} questsTotal={12} />);
+    expect(screen.getByText('Base')).toBeInTheDocument();
+    expect(screen.getByText('Nv. 1')).toBeInTheDocument();
+    expect(screen.getByText('Nv. 2')).toBeInTheDocument();
+  });
+
+  it('nv1 débloqué sans lore_nv1 : repli sur lore_base (comme aujourd’hui)', () => {
+    render(<CardBack card={{ ...card, lore_nv1: null }} questsCompleted={4} questsTotal={6} />);
+    expect(screen.getAllByText('Lore base')).toHaveLength(2);
+  });
+
+  it('nv2 débloqué sans lore_nv2 : repli sur lore_nv1', () => {
+    render(<CardBack card={{ ...card, lore_nv2: null }} questsCompleted={10} questsTotal={12} />);
+    expect(screen.getAllByText('Lore un')).toHaveLength(2);
+  });
+
+  it('logo décoratif', () => {
+    const { container } = render(<CardBack card={card} questsCompleted={0} questsTotal={3} />);
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('mot « ATRIUM » gravé, décoratif', () => {
+    render(<CardBack card={card} questsCompleted={0} questsTotal={3} />);
+    expect(screen.getByText('ATRIUM')).toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
+describe('CardBack.module.css — dos fixe, jetons uniquement (#153)', () => {
+  const raw = readFileSync(path.resolve(__dirname, './CardBack.module.css'), 'utf-8');
+  // Commentaires retirés : « #89 » ou « data-theme » cités en commentaire ne doivent pas faire échouer les regex.
+  const css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  it('aucune couleur littérale : jetons uniquement', () => {
+    // `(?!-)` : `white-space` n'est pas la couleur « white ».
+    expect(css).not.toMatch(/oklch\(|#[0-9a-f]{3,8}\b|rgba?\(|\bwhite\b(?!-)|\bblack\b(?!-)/i);
+  });
+
+  it('aucun jeton de thème (ink, muted, surface, void, primary)', () => {
+    expect(css).not.toMatch(/var\(--color-(ink|muted|surface|void|primary)\b/);
+  });
+
+  it('dos fixe : aucune règle de thème', () => {
+    expect(css).not.toMatch(/data-theme|prefers-color-scheme/);
+  });
+
+  it('lore clampé sous @container (le texte complet reste dans le DOM)', () => {
+    const blocks = [...css.matchAll(/@container[^{]*\{([\s\S]*?\n\})/g)].map(m => m[1]);
+    expect(blocks.some(b => /-webkit-line-clamp/.test(b))).toBe(true);
+  });
+
+  it('valeurs de composition en variables CSS', () => {
+    for (const v of ['--back-logo-size', '--back-logo-top', '--back-cartouche-top', '--back-rule']) {
+      expect(css).toContain(v);
+    }
+  });
+});
