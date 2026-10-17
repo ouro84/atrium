@@ -4,6 +4,7 @@
 import { useEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { CardBase, TYPE_COLOR_VAR, STAGE_LABELS } from '@/components/card/CardBase';
+import { CardBack } from '@/components/card/CardBack';
 import { CardFullscreen } from '@/components/card/CardFullscreen';
 import { QuestEditor } from '@/components/card/QuestEditor';
 import { CardJournal } from '@/components/card/CardJournal';
@@ -457,17 +458,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                   />
                 </div>
                 <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
-                  <p className={styles.backLore}>{card.lore_base}</p>
-                  {isStageReachable('nv1', questsTotal) && (
-                    <p className={[styles.backLore, !isStageUnlocked('nv1', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
-                      {isStageUnlocked('nv1', questsCompleted) ? (card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 1.'}
-                    </p>
-                  )}
-                  {isStageReachable('nv2', questsTotal) && (
-                    <p className={[styles.backLore, !isStageUnlocked('nv2', questsCompleted) ? styles.backLoreLocked : ''].filter(Boolean).join(' ')}>
-                      {isStageUnlocked('nv2', questsCompleted) ? (card.lore_nv2 ?? card.lore_nv1 ?? card.lore_base) : 'Verrouillé — atteins le niveau 2.'}
-                    </p>
-                  )}
+                  <CardBack card={card} questsCompleted={questsCompleted} questsTotal={questsTotal} />
                 </div>
               </div>
             </button>

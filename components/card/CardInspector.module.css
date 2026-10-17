@@ -24,35 +24,9 @@
   backface-visibility: hidden;
 }
 
+/* Le dos gravé (CardBack) peint tout : la face arrière ne porte que le retournement. */
 .back {
   transform: rotateY(180deg);
-  border-radius: 10px;
-  border: 2px solid var(--card-type-color, var(--color-primary-dim));
-  background:
-    radial-gradient(
-      ellipse at 50% 40%,
-      color-mix(in oklch, var(--card-type-color, var(--color-primary-dim)) 28%, transparent) 0%,
-      transparent 70%
-    ),
-    var(--color-surface);
-  padding: 14px 12px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.backLore {
-  font-family: var(--font-body);
-  font-size: 0.6875rem;
-  line-height: 1.5;
-  color: var(--color-ink);
-  margin: 0;
-}
-
-.backLoreLocked {
-  opacity: 0.35;
-  font-style: italic;
 }
 
 @media (prefers-reduced-motion: reduce) {
