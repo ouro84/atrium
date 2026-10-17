@@ -1,8 +1,8 @@
 // e2e/card-rarity-visuals.spec.ts
-// Non-régression refonte visuelle rareté/type : data-rarity/data-shine cohérents
-// par palier (SR/SSR/UR/LR) en grille réelle, et habillage holo réservé à UR/LR
-// (une carte ARCHIVED ne le porte que si elle est UR/LR) vérifié dans un vrai
-// navigateur — pas seulement en jsdom (CardBase.test.tsx).
+// Non-régression du gabarit TCG (#153) : data-rarity/data-shine, gabarit standard (SR, SSR)
+// ou full art (UR, LR), emblème sur la LR seulement, aucune animation infinie décorative
+// en grille, sceau des cartes archivées — vérifié dans un vrai navigateur, pas seulement
+// en jsdom (CardBase.test.tsx).
 import { test, expect } from '@playwright/test';
 import { seedCard, seedArchivedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 
@@ -20,7 +20,7 @@ test.afterAll(async () => {
   await cleanupUserCards(userId);
 });
 
-test('Exposition : data-rarity/data-shine et classes matière cohérents par palier', async ({ page }) => {
+test('Exposition : data-rarity/data-shine, gabarit et emblème cohérents par palier', async ({ page }) => {
   await seedCard(userId, { name_base: 'Carte SR', status: 'HAND', rarity: 'SR' });
   await seedCard(userId, { name_base: 'Carte SSR', status: 'HAND', rarity: 'SSR' });
   await seedCard(userId, { name_base: 'Carte UR', status: 'HAND', rarity: 'UR' });
@@ -31,64 +31,73 @@ test('Exposition : data-rarity/data-shine et classes matière cohérents par pal
   const sr = page.getByRole('button', { name: /^Carte SR — / });
   await expect(sr).toHaveAttribute('data-rarity', 'sr');
   await expect(sr).toHaveAttribute('data-shine', 'none');
-  await expect(sr).toHaveClass(/cardMatteSR/);
+  await expect(sr).toHaveClass(/layoutStd/);
+  await expect(sr.locator('[class*="emblem"]')).toHaveCount(0);
 
   const ssr = page.getByRole('button', { name: /^Carte SSR — / });
   await expect(ssr).toHaveAttribute('data-rarity', 'ssr');
   await expect(ssr).toHaveAttribute('data-shine', 'none');
-  await expect(ssr).toHaveClass(/cardSatinSSR/);
+  await expect(ssr).toHaveClass(/layoutStd/);
+  await expect(ssr.locator('[class*="emblem"]')).toHaveCount(0);
 
   const ur = page.getByRole('button', { name: /^Carte UR — / });
   await expect(ur).toHaveAttribute('data-rarity', 'ur');
   await expect(ur).toHaveAttribute('data-shine', 'holo');
-  await expect(ur).not.toHaveClass(/cardMatteSR|cardSatinSSR/);
+  await expect(ur).toHaveClass(/layoutFull/);
+  await expect(ur.locator('[class*="emblem"]')).toHaveCount(0);
 
   const lr = page.getByRole('button', { name: /^Carte LR — / });
   await expect(lr).toHaveAttribute('data-rarity', 'lr');
   await expect(lr).toHaveAttribute('data-shine', 'holo-supreme');
-  await expect(lr).not.toHaveClass(/cardMatteSR|cardSatinSSR/);
+  await expect(lr).toHaveClass(/layoutFull/);
+  await expect(lr.locator('[class*="emblem"]')).toHaveCount(1);
 });
 
-test('Exposition : zone couverte par palier reflète l\'inspiration nommée (SR=nom/badges, UR=art zone, LR=carte entière)', async ({ page }) => {
-  // jsdom ne calcule pas les pseudo-éléments (getComputedStyle(el, '::after')
-  // retourne toujours vide) — seul un vrai navigateur permet de vérifier le
-  // clip-path réellement appliqué. Voir CardBase.module.css : SR = bande nom/
-  // badges seulement ; SSR = plus d'effet lumière en grille (retiré, feedback)
-  // → pas de ::after (clip 'none') ; UR ("Cosmos Holo") = art zone seule ;
-  // LR ("Shiny Vault") = carte entière, aucun clip.
+test('Exposition : aucune animation infinie en grille', async ({ page }) => {
   await seedCard(userId, { name_base: 'Carte SR', status: 'HAND', rarity: 'SR' });
   await seedCard(userId, { name_base: 'Carte SSR', status: 'HAND', rarity: 'SSR' });
   await seedCard(userId, { name_base: 'Carte UR', status: 'HAND', rarity: 'UR' });
   await seedCard(userId, { name_base: 'Carte LR', status: 'HAND', rarity: 'LR' });
 
   await page.goto('/exposition');
+  await expect(page.getByRole('button', { name: /^Carte LR — / })).toBeVisible();
 
-  const clipOf = (name: RegExp) =>
-    page.getByRole('button', { name }).evaluate(el => getComputedStyle(el, '::after').clipPath);
-
-  const srClip = await clipOf(/^Carte SR — /);
-  const ssrClip = await clipOf(/^Carte SSR — /);
-  const urClip = await clipOf(/^Carte UR — /);
-  const lrClip = await clipOf(/^Carte LR — /);
-
-  expect(srClip).toBe('inset(50% 0px 38%)');
-  // SSR grille : effet lumière retiré (feedback) → plus de ::after, pas de clip.
-  expect(ssrClip).toBe('none');
-  expect(urClip).toBe('inset(0px 0px 50%)'); // art zone seule (Cosmos Holo)
-  expect(lrClip).toBe('none'); // aucun clip : LR (Shiny Vault) couvre l'illustration
+  // Seuls les indicateurs de chargement (.artPending, .skeleton) ont le droit de pulser en
+  // boucle ; leur animation s'appelle skeletonPulse (le nom des classes est haché par CSS
+  // Modules, pas celui des @keyframes). L'ancien holo (balayages, étoiles) tournait en
+  // boucle sur UR et LR.
+  const infinite = await page.evaluate(
+    () =>
+      document.getAnimations().filter(a => {
+        const target = (a.effect as KeyframeEffect | null)?.target;
+        const name = (a as CSSAnimation).animationName ?? '';
+        return (
+          target instanceof Element &&
+          target.closest('main article') !== null &&
+          a.effect?.getTiming().iterations === Infinity &&
+          !/skeletonPulse/.test(name)
+        );
+      }).length,
+  );
+  expect(infinite).toBe(0);
 });
 
-test("Panthéon : une carte archivée non-UR/LR ne porte jamais l'habillage holo", async ({ page }) => {
+test('Panthéon : cartes archivées lisibles (sceau « Achevée »), emblème sur la LR seulement', async ({ page }) => {
   await seedArchivedCard(userId, { name: 'Archivée SR', questsTotal: 2, questsCompleted: 2, rarity: 'SR' });
   await seedArchivedCard(userId, { name: 'Archivée LR', questsTotal: 2, questsCompleted: 2, rarity: 'LR' });
 
   await page.goto('/pantheon');
 
   const archivedSR = page.getByRole('button', { name: /^Archivée SR — / });
-  await expect(archivedSR).toHaveClass(/cardArchived/);
-  await expect(archivedSR).not.toHaveClass(/cardHolo/);
+  await expect(archivedSR).toHaveClass(/statusArchived/);
+  await expect(archivedSR.locator('[class*="seal"]')).toContainText('Achevée');
+  await expect(archivedSR.locator('[class*="emblem"]')).toHaveCount(0);
+  // La barre de progression reste dans le DOM pour l'accessibilité.
+  await expect(archivedSR.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
 
   const archivedLR = page.getByRole('button', { name: /^Archivée LR — / });
-  await expect(archivedLR).toHaveClass(/cardArchived/);
-  await expect(archivedLR).toHaveClass(/cardHoloSupreme/);
+  await expect(archivedLR).toHaveClass(/statusArchived/);
+  await expect(archivedLR).toHaveClass(/layoutFull/);
+  await expect(archivedLR.locator('[class*="seal"]')).toContainText('Achevée');
+  await expect(archivedLR.locator('[class*="emblem"]')).toHaveCount(1);
 });
