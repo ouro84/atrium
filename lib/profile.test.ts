@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getInitials, getAvatarColor, AVATAR_COLORS } from './profile';
+import { getInitials, AVATAR_CLASSES } from './profile';
 
 describe('getInitials', () => {
   it('P-01 : prénom + nom → initiales majuscules', () => {
@@ -23,17 +23,9 @@ describe('getInitials', () => {
   });
 });
 
-describe('getAvatarColor', () => {
-  it('P-06 : déterministe — même userId → même couleur', () => {
-    expect(getAvatarColor('user-abc')).toBe(getAvatarColor('user-abc'));
-  });
-
-  it('P-07 : retourne toujours une couleur de la palette fixe', () => {
-    expect(AVATAR_COLORS).toContain(getAvatarColor('user-xyz'));
-  });
-
-  it('P-08 : deux userId différents peuvent donner des couleurs différentes', () => {
-    const colors = new Set(['user-1', 'user-2', 'user-3', 'user-4', 'user-5', 'user-6', 'user-7'].map(getAvatarColor));
-    expect(colors.size).toBeGreaterThan(1);
+describe('AVATAR_CLASSES', () => {
+  it('avatar pourpre unique, jamais une couleur de type (#196)', () => {
+    expect(AVATAR_CLASSES).toBe('bg-primary text-on-primary');
+    expect(AVATAR_CLASSES).not.toMatch(/type-/);
   });
 });

@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useTransition, type FormEvent } from 'react';
-import { getInitials, getAvatarColor } from '@/lib/profile';
+import { getInitials, AVATAR_CLASSES } from '@/lib/profile';
 import { updateProfile, updatePassword } from '@/lib/profile-actions';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
@@ -29,7 +29,6 @@ export function IdentiteClient({
   const [isPending, startTransition] = useTransition();
 
   const initials = getInitials(firstName, lastName, email);
-  const avatarColor = getAvatarColor(email);
   const memberSince = new Date(createdAt).toLocaleDateString('fr-FR', {
     year: 'numeric',
     month: 'long',
@@ -69,7 +68,7 @@ export function IdentiteClient({
     <div className="flex flex-col gap-8">
       <div className="flex items-center gap-4">
         <span
-          className={`flex h-16 w-16 items-center justify-center rounded-full font-display text-lg font-semibold ${avatarColor}`}
+          className={`flex h-16 w-16 items-center justify-center rounded-full font-display text-lg font-semibold ${AVATAR_CLASSES}`}
         >
           {initials}
         </span>
