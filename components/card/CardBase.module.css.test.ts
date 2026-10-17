@@ -117,13 +117,13 @@ describe('CardBase.module.css — statuts et contrat des calques (#153)', () => 
     expect(rulesOf('emblemShade').join('\n')).toMatch(/stroke-width:\s*12\s*;/);
   });
 
-  it('emblème LR : position -9 / -8 / 36 cqi, titre et origine à 25cqi', () => {
+  it('emblème LR : position -8 / -7 / 28 cqi, titre et origine à 23cqi', () => {
     const lr = css.match(/\.rarLR\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(lr).toMatch(/--emblem-x:\s*-9cqi/);
-    expect(lr).toMatch(/--emblem-y:\s*-8cqi/);
-    expect(lr).toMatch(/--emblem-size:\s*36cqi/);
+    expect(lr).toMatch(/--emblem-x:\s*-8cqi/);
+    expect(lr).toMatch(/--emblem-y:\s*-7cqi/);
+    expect(lr).toMatch(/--emblem-size:\s*28cqi/);
     const body = css.match(/\.rarLR\.layoutFull\s+\.title,\s*\.rarLR\.layoutFull\s+\.origin\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(body).toMatch(/left:\s*25cqi/);
+    expect(body).toMatch(/left:\s*23cqi/);
   });
 
   it('holo de l’emblème : mêmes fonds que le shine LR, color-dodge à 35 % de --op, même boîte que l’emblème', () => {
