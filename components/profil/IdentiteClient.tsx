@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useTransition, type FormEvent } from 'react';
-import { getInitials, getAvatarColor } from '@/lib/profile';
+import { getInitials, AVATAR_CLASSES } from '@/lib/profile';
 import { updateProfile, updatePassword } from '@/lib/profile-actions';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
@@ -12,24 +12,14 @@ type IdentiteClientProps = {
   createdAt: string;
   firstName: string;
   lastName: string;
-  archivedCount: number;
-  activeCategoriesCount: number;
 };
 
-export function IdentiteClient({
-  email,
-  createdAt,
-  firstName,
-  lastName,
-  archivedCount,
-  activeCategoriesCount,
-}: IdentiteClientProps) {
+export function IdentiteClient({ email, createdAt, firstName, lastName }: IdentiteClientProps) {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const initials = getInitials(firstName, lastName, email);
-  const avatarColor = getAvatarColor(email);
   const memberSince = new Date(createdAt).toLocaleDateString('fr-FR', {
     year: 'numeric',
     month: 'long',
@@ -69,23 +59,14 @@ export function IdentiteClient({
     <div className="flex flex-col gap-8">
       <div className="flex items-center gap-4">
         <span
-          className={`flex h-16 w-16 items-center justify-center rounded-full font-display text-lg font-semibold ${avatarColor}`}
+          className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-full font-display text-lg font-semibold ${AVATAR_CLASSES}`}
         >
           {initials}
         </span>
-        <div className="flex flex-col gap-0.5">
-          <p className="text-sm text-ink">{email}</p>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="break-words text-sm text-ink">{email}</p>
           <p className="text-xs text-muted">Membre depuis {memberSince}</p>
         </div>
-      </div>
-
-      <div className="flex gap-6 text-sm">
-        <p className="text-muted">
-          <span className="font-display font-semibold text-ink">{archivedCount}</span> cartes au Panthéon
-        </p>
-        <p className="text-muted">
-          <span className="font-display font-semibold text-ink">{activeCategoriesCount}</span> catégories actives
-        </p>
       </div>
 
       <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4">
@@ -107,28 +88,33 @@ export function IdentiteClient({
         </Button>
       </form>
 
-      <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4">
-        <div className="flex flex-wrap gap-3">
-          <Field label="Nouveau mot de passe" id="password">
-            {control => (
-              <Input {...control} name="password" type="password" autoComplete="new-password" disabled={isPending} />
-            )}
-          </Field>
-          <Field label="Confirmer le mot de passe" id="confirmation">
-            {control => (
-              <Input {...control} name="confirmation" type="password" autoComplete="new-password" disabled={isPending} />
-            )}
-          </Field>
-        </div>
-        {passwordError && (
-          <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
-            {passwordError}
-          </p>
-        )}
-        <Button type="submit" disabled={isPending} className="w-fit">
+      <details>
+        <summary className="flex min-h-11 w-fit cursor-pointer items-center text-sm font-semibold text-ink">
           Changer le mot de passe
-        </Button>
-      </form>
+        </summary>
+        <form onSubmit={handlePasswordSubmit} className="mt-2 flex flex-col gap-4">
+          <div className="flex flex-wrap gap-3">
+            <Field label="Nouveau mot de passe" id="password">
+              {control => (
+                <Input {...control} name="password" type="password" autoComplete="new-password" disabled={isPending} />
+              )}
+            </Field>
+            <Field label="Confirmer le mot de passe" id="confirmation">
+              {control => (
+                <Input {...control} name="confirmation" type="password" autoComplete="new-password" disabled={isPending} />
+              )}
+            </Field>
+          </div>
+          {passwordError && (
+            <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
+              {passwordError}
+            </p>
+          )}
+          <Button type="submit" variant="secondary" disabled={isPending} className="w-fit">
+            Mettre à jour le mot de passe
+          </Button>
+        </form>
+      </details>
     </div>
   );
 }

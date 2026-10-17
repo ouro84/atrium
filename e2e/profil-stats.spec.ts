@@ -29,25 +29,20 @@ test.afterAll(async () => {
   await cleanupUserCards(userId);
 });
 
-test('Profil : section stats affiche les totaux et bascule vers le graphique (issue #112)', async ({ page }) => {
+test('Profil : statistiques en vue unique, barres par rareté et par catégorie (#196)', async ({ page }) => {
   await page.goto('/profil');
+  // Scopé à la section Statistiques : "Bricolage" existe aussi comme catégorie du
+  // référentiel plus bas sur la page, texte ambigu sans ce scope.
   const stats = page.getByRole('region', { name: 'Statistiques' });
 
-  // Onglet "Chiffres" par défaut : totaux cohérents avec les 2 cartes archivées seedées.
-  // Scopé à la section Statistiques : "Bricolage" existe aussi comme catégorie du
-  // référentiel plus bas sur la page (table Catégories), texte ambigu sans ce scope.
-  await expect(stats.getByRole('tab', { name: 'Chiffres' })).toHaveAttribute('aria-selected', 'true');
   await expect(stats.getByText('cartes archivées')).toBeVisible();
   await expect(stats.getByText('h investies')).toBeVisible();
-  await expect(stats.getByText('Bricolage')).toBeVisible();
+  await expect(stats.getByRole('tab')).toHaveCount(0);
 
-  // Bascule vers "Graphique" : le SVG apparaît, les chiffres disparaissent.
-  await stats.getByRole('tab', { name: 'Graphique' }).click();
-  await expect(stats.getByRole('tab', { name: 'Graphique' })).toHaveAttribute('aria-selected', 'true');
-  await expect(stats.getByRole('img', { name: /répartition/i })).toBeVisible();
-  await expect(stats.getByText('Bricolage')).toHaveCount(0);
+  const byRarity = stats.getByRole('list', { name: 'Cartes archivées par rareté' });
+  await expect(byRarity).toContainText('UR');
+  await expect(byRarity).toContainText('SR');
 
-  // Retour à "Chiffres" : les totaux réapparaissent.
-  await stats.getByRole('tab', { name: 'Chiffres' }).click();
-  await expect(stats.getByText('Bricolage')).toBeVisible();
+  const byCategory = stats.getByRole('list', { name: 'Cartes archivées par catégorie' });
+  await expect(byCategory).toContainText('Bricolage');
 });

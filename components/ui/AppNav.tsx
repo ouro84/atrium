@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { getInitials, getAvatarColor } from '@/lib/profile';
+import { getInitials, AVATAR_CLASSES } from '@/lib/profile';
 import { Logo } from './Logo';
 import { buttonClasses } from './Button';
 import { TabBar } from './TabBar';
@@ -22,7 +22,6 @@ export function AppNav({ email, firstName, lastName }: AppNavProps) {
   const pathname = usePathname();
 
   const initials = getInitials(firstName, lastName, email);
-  const avatarColor = getAvatarColor(email);
   const onAtelier = isActive(pathname, '/atelier');
   const onProfil = isActive(pathname, '/profil');
 
@@ -75,7 +74,7 @@ export function AppNav({ email, firstName, lastName }: AppNavProps) {
               aria-current={onProfil ? 'page' : undefined}
               className={[
                 'flex h-11 w-11 items-center justify-center rounded-full font-display text-xs font-semibold transition-opacity hover:opacity-90',
-                avatarColor,
+                AVATAR_CLASSES,
                 onProfil ? ACTIVE_RING : '',
               ].join(' ')}
             >

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { StatsClient } from './StatsClient';
 import type { CardStats } from '@/lib/stats';
@@ -15,27 +15,45 @@ const STATS: CardStats = {
   totalHours: 42.5,
 };
 
-describe('StatsClient', () => {
-  it("affiche l'onglet Chiffres par défaut avec les totaux", () => {
+const EMPTY: CardStats = {
+  totalCreated: 0,
+  totalArchived: 0,
+  totalHours: 0,
+  byRarity: { SR: 0, SSR: 0, UR: 0, LR: 0 },
+  byCategory: [],
+};
+
+describe('StatsClient (#196)', () => {
+  it('vue unique : plus d’onglets Chiffres/Graphique', () => {
     render(<StatsClient stats={STATS} />);
-    expect(screen.getByText('12')).toBeInTheDocument();
-    expect(screen.getByText('8')).toBeInTheDocument();
-    expect(screen.getByText('42.5')).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
   });
 
-  it('affiche la répartition par rareté et par catégorie', () => {
+  it('trois chiffres clés avec leur valeur', () => {
     render(<StatsClient stats={STATS} />);
-    expect(screen.getByText('Bricolage')).toBeInTheDocument();
-    expect(screen.getByText('Sans catégorie')).toBeInTheDocument();
+    expect(screen.getByText('cartes créées').parentElement).toHaveTextContent('12');
+    expect(screen.getByText('cartes archivées').parentElement).toHaveTextContent('8');
+    expect(screen.getByText('h investies').parentElement).toHaveTextContent('42.5');
   });
 
-  it("bascule vers l'onglet Graphique au clic, un seul onglet visible à la fois", () => {
+  it('barres par rareté : 4 entrées SR→LR avec leur valeur en texte', () => {
     render(<StatsClient stats={STATS} />);
-    expect(screen.queryByRole('img', { name: /répartition/i })).not.toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Cartes archivées par rareté' });
+    expect(within(list).getAllByRole('listitem').map(li => li.textContent)).toEqual(['SR4', 'SSR2', 'UR1', 'LR1']);
+  });
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Graphique' }));
+  it('barres par catégorie, « Sans catégorie » compris', () => {
+    render(<StatsClient stats={STATS} />);
+    const list = screen.getByRole('list', { name: 'Cartes archivées par catégorie' });
+    expect(within(list).getByText('Bricolage')).toBeInTheDocument();
+    expect(within(list).getByText('Sans catégorie')).toBeInTheDocument();
+  });
 
-    expect(screen.getByRole('img', { name: /répartition/i })).toBeInTheDocument();
-    expect(screen.queryByText('Bricolage')).not.toBeInTheDocument();
+  it('aucune carte archivée : phrase d’état vide, chiffres à 0, aucune liste de barres', () => {
+    render(<StatsClient stats={EMPTY} />);
+    expect(screen.getByText('Aucune carte au Panthéon pour l’instant.')).toBeInTheDocument();
+    expect(screen.getByText('cartes créées').parentElement).toHaveTextContent('0');
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 });
