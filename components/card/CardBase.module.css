@@ -379,8 +379,8 @@
   margin: 0;
   overflow: hidden;
   display: -webkit-box;
-  /* --lore-lines (issue #133) : 3 en grille, 2 en rendu enrichi (posé par CardBase
-     depuis richEffects). Voir aussi le plafond à 2 lignes sous 320 px, plus bas. */
+  /* --lore-lines (issue #133) : 3 en grille, 2 en holo vivant (posé par CardBase
+     selon la prop `holo`). Voir aussi le plafond à 2 lignes sous 320 px, plus bas. */
   -webkit-line-clamp: var(--lore-lines, 3);
   -webkit-box-orient: vertical;
   font-family: var(--font-body);

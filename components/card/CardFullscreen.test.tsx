@@ -5,11 +5,12 @@
 // afficher "Verrouillé" comme si c'était une question de temps.
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
 import { CardFullscreen } from './CardFullscreen';
+import { VALID_RARITIES } from '@/lib/rarity';
 import type { Card } from '@/types';
 
 afterEach(() => cleanup());
@@ -18,7 +19,7 @@ const CARD: Card = {
   id: 'card-1',
   status: 'HAND',
   type: 'FIRE',
-  rarity: 'SR', // pas de holo — évite HoloTilt/gyroscope dans ces tests
+  rarity: 'SR', // pas de reflet coloré : garde ces tests centrés sur le verso et le dialogue
   hp: 40,
   image_prompt_base: 'a base monster',
   name_base: 'Base',
@@ -72,6 +73,29 @@ describe('CardFullscreen — lore du verso verrouillé sur la vraie progression 
 
     expect(screen.getAllByText('Lore Nv1 déjà écrit').length).toBeGreaterThan(0);
     expect(screen.queryByText('Verrouillé — atteins le niveau 1.')).not.toBeInTheDocument();
+  });
+});
+
+describe('CardFullscreen — holo interactif (#153, PR b)', () => {
+  it.each(VALID_RARITIES)('rareté %s : la carte est en holo interactif (ressort maison)', rarity => {
+    render(<CardFullscreen card={{ ...CARD, rarity }} questsCompleted={0} questsTotal={3} stage="base" onClose={() => {}} />);
+    const article = within(screen.getByRole('dialog', { name: /^Vue plein écran/ })).getByRole('article', { hidden: true });
+    expect(article.className).toMatch(/holoInteractive/);
+    expect(article.className).toMatch(/holoLive/);
+  });
+
+  it('le flip au bouton reste possible : la carte est suspendue au verso, reprise au recto', async () => {
+    render(<CardFullscreen card={{ ...CARD, rarity: 'UR' }} questsCompleted={0} questsTotal={3} stage="base" onClose={() => {}} />);
+    const dialog = screen.getByRole('dialog', { name: /^Vue plein écran/ });
+    const article = within(dialog).getByRole('article', { hidden: true });
+    expect(article).not.toHaveAttribute('data-holo-paused');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+    expect(screen.getByRole('button', { name: 'Retourner la carte' })).toHaveAttribute('aria-pressed', 'true');
+    expect(article).toHaveAttribute('data-holo-paused', 'true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+    expect(article).not.toHaveAttribute('data-holo-paused');
   });
 });
 

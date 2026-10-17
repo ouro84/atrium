@@ -428,10 +428,12 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
         </div>
 
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
-          {/* Card preview — pas de tilt ici (tiroir étroit, malaisé au pouce) :
-              le tilt réel vit uniquement en plein écran (CardFullscreen),
-              ouvert par un clic/tap sur la carte. Le flip du tiroir reste
-              indépendant, via son propre bouton "Retourner" ci-dessous. */}
+          {/* Card preview — pas de tilt au pointeur ici (tiroir étroit, malaisé au
+              pouce) : il vit uniquement en plein écran (CardFullscreen), ouvert
+              par un clic/tap sur la carte. L'aperçu joue une démonstration du
+              holo à l'ouverture puis toutes les 10 s (`demo-repeat`), suspendue
+              quand la carte est retournée ou le plein écran ouvert. Le flip du
+              tiroir reste indépendant, via son propre bouton "Retourner". */}
           <div className="mx-auto flex w-[200px] flex-col items-center gap-2">
             <button
               type="button"
@@ -450,7 +452,8 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                     questsCompleted={questsCompleted}
                     questsTotal={questsTotal}
                     stage={viewStage}
-                    richEffects
+                    holo="demo-repeat"
+                    holoPaused={flipped || fullscreen}
                   />
                 </div>
                 <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>

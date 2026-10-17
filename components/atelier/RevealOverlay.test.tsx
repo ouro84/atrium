@@ -278,6 +278,33 @@ describe('RevealOverlay — flip et reveal final', () => {
     expect(flipCard?.className).toMatch(/flipCardRevealed/);
   });
 
+  it('la carte révélée est en holo vivant (démonstration unique), sans classe revealHolo, suspendue avant le flip (#153)', async () => {
+    const { promise, resolve } = pending<{ cardId: string; status: 'HAND' }>();
+    render(<RevealOverlay request={promise} onComplete={vi.fn()} onError={vi.fn()} onSkip={vi.fn()} />);
+
+    resolve({ cardId: 'card-1', status: 'HAND' });
+    pollState.card = makeCard('UR');
+    pollState.ready = true;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SKELETON_AT_MS);
+    });
+    // Avant le flip, la carte est montée mais la démonstration attend qu'elle soit visible.
+    expect(overlayEl().querySelector('article')).toHaveAttribute('data-holo-paused', 'true');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BANNER_AT_MS - SKELETON_AT_MS);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FLIP_MS);
+    });
+
+    const article = overlayEl().querySelector('article');
+    expect(article?.className).toMatch(/holoLive/);
+    expect(article?.className).not.toMatch(/holoInteractive|revealHolo/);
+    expect(article).not.toHaveAttribute('data-holo-paused');
+  });
+
   it('le clic sur Continuer appelle onComplete avec le bon status', async () => {
     const onComplete = vi.fn();
     const { promise, resolve } = pending<{ cardId: string; status: 'DECK' }>();

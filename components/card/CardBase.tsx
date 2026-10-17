@@ -6,6 +6,8 @@ import { getShineTier } from '@/lib/card-evolution';
 import { decorUrlFor } from '@/lib/card-decor';
 import { texturePlacementStyle } from '@/lib/texture-placement';
 import { LOGO_PATH, LOGO_VIEW_BOX } from '@/components/ui/logo-path';
+import type { HoloMode } from '@/lib/holo-motion';
+import { useHoloMotion } from './useHoloMotion';
 import styles from './CardBase.module.css';
 
 // Palette de types UNIQUE, identique en jour et en nuit (issue #185) : les
@@ -106,8 +108,15 @@ export interface CardBaseProps {
   stage: CardStage;
   onClick?: () => void;
   className?: string;
-  /** Rendu enrichi (gradient conique + particules) — réservé au contexte CardInspector, jamais en grille (perf). */
-  richEffects?: boolean;
+  /**
+   * Holo (issue #153) : `static` (défaut, grille : reflet figé, aucune écoute ni animation),
+   * `demo` (une démonstration, reveal), `demo-repeat` (aperçu de l'inspecteur : toutes les
+   * 10 s), `interactive` (plein écran : le reflet suit le pointeur). Tout mode autre que
+   * `static` clampe aussi le lore à 2 lignes (le sous-titre d'origine déborde à 3, issue #133).
+   */
+  holo?: HoloMode;
+  /** Suspend la démonstration (carte retournée, plein écran ouvert…) ; pose `data-holo-paused`. */
+  holoPaused?: boolean;
   /** Illustration attendue (poll en cours, voir PendingCardArt) : zone d'art en attente, reste de la carte intact. */
   artPending?: boolean;
 }
@@ -182,7 +191,8 @@ export function CardBase({
   stage,
   onClick,
   className,
-  richEffects = false,
+  holo = 'static',
+  holoPaused = false,
   artPending = false,
 }: CardBaseProps) {
   const typeColor = TYPE_COLOR_VAR[card.type];
@@ -208,11 +218,20 @@ export function CardBase({
     // Veinage / brossage propre à la carte (position, échelle, rotation de la
     // texture tirées de l'id) : deux cartes de même rareté ne se ressemblent pas.
     ...texturePlacementStyle(card.id),
-    // Grille (richEffects=false) : lore 3 lignes, inchangé. Rendu enrichi
-    // (CardInspector/CardFullscreen, richEffects=true) : clampé à 2 lignes —
-    // le sous-titre origin_title (issue #133) fait déborder le tiroir à 3.
-    '--lore-lines': richEffects ? 2 : 3,
+    // Grille (holo statique) : lore 3 lignes, inchangé. Holo vivant (inspecteur,
+    // plein écran, reveal) : clampé à 2 lignes — le sous-titre origin_title
+    // (issue #133) fait déborder le tiroir à 3.
+    '--lore-lines': holo === 'static' ? 3 : 2,
   };
+
+  // Le holo n'écrit que des variables CSS sur l'article. SR n'a pas de reflet coloré :
+  // seul le plein écran lui donne un glare doux. Les gestionnaires de pointeur ne
+  // sont renvoyés qu'en `interactive`.
+  const articleRef = useRef<HTMLElement>(null);
+  const holoHandlers = useHoloMotion(articleRef, holo, {
+    paused: holoPaused,
+    enabled: card.rarity !== 'SR' || holo === 'interactive',
+  });
 
   const { imageUrl, cutoutUrl } = getStageArt(card, stage);
   // Décor ou détourage en erreur (fichier absent, réseau) : repli sur
@@ -244,9 +263,6 @@ export function CardBase({
     return () => clearTimeout(t);
   }, [artKey, imageUrl, cutoutUrl, showCutout]);
 
-  const [pulsing, setPulsing] = useState(false);
-  const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const classNames = [
     styles.card,
     isFull ? styles.layoutFull : styles.layoutStd,
@@ -254,7 +270,8 @@ export function CardBase({
     isHand     && styles.statusHand,
     isDeck     && styles.statusDeck,
     isArchived && styles.statusArchived,
-    pulsing && styles.pulse,
+    holo === 'static' ? styles.holoStatic : styles.holoLive,
+    holo === 'interactive' && styles.holoInteractive,
     className,
   ].filter(Boolean).join(' ');
 
@@ -266,27 +283,22 @@ export function CardBase({
     }
   }
 
-  function handleClickPulse() {
-    if (!richEffects || shineTier === 'none') return;
-    setPulsing(true);
-    if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
-    pulseTimerRef.current = setTimeout(() => setPulsing(false), 500);
-  }
-
   function handleArticleClick() {
-    handleClickPulse();
     if (isClickable) onClick?.();
   }
 
 
   return (
     <article
+      ref={articleRef}
       style={cardStyle}
       data-status={card.status.toLowerCase()}
       data-stage={stage}
       data-rarity={card.rarity.toLowerCase()}
       data-shine={shineTier}
+      data-holo-paused={holoPaused ? 'true' : undefined}
       className={classNames}
+      {...holoHandlers}
       onClick={handleArticleClick}
       role={isClickable && onClick ? 'button' : undefined}
       tabIndex={isClickable && onClick ? 0 : undefined}
@@ -322,7 +334,7 @@ export function CardBase({
           )}
         </div>
 
-        {/* Calque holo, vide et masqué en PR a (la PR b l'active). */}
+        {/* Calque holo (UR, LR : seconde couche en ::after ; SR : masqué en CSS). */}
         <div className={styles.shine} aria-hidden="true" />
 
         {isFull && <div className={styles.plaque} aria-hidden="true" />}
@@ -412,7 +424,7 @@ export function CardBase({
 
         {isDeck && <span className={styles.glass} aria-hidden="true" />}
 
-        {/* Reflet dynamique, vide et masqué en PR a (la PR b l'active). */}
+        {/* Reflet dynamique : seul calque au-dessus des textes, en fusion douce. Absent en grille. */}
         <div className={styles.glare} aria-hidden="true" />
       </div>
     </article>

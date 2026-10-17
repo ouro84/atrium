@@ -1,19 +1,21 @@
 'use client';
 
 // components/card/CardFullscreen.tsx
-// Plein écran par-dessus le tiroir (CardInspector) — c'est ICI que vit le tilt
-// réel (HoloTilt), jamais dans l'aperçu du tiroir : sur mobile (80% de
-// l'usage), un tilt au pouce dans un tiroir de 200px de large est malaisé ;
-// un plein écran dédié donne la place et l'intention ("je regarde cette carte
-// de près") qu'un simple aperçu n'a pas. Flip indépendant du tiroir (son
-// propre état) : bouton "Retourner" + swipe gauche/droite, la rotation
+// Plein écran par-dessus le tiroir (CardInspector) — c'est ICI que la carte suit
+// le pointeur (holo `interactive`, ressort maison de useHoloMotion : souris et
+// glisser au doigt, pas de gyroscope), jamais dans l'aperçu du tiroir : sur
+// mobile (80% de l'usage), un tilt au pouce dans un tiroir de 200px de large
+// est malaisé ; un plein écran dédié donne la place et l'intention ("je regarde
+// cette carte de près") qu'un simple aperçu n'a pas. Flip indépendant du tiroir
+// (son propre état) : bouton "Retourner" + swipe gauche/droite, la rotation
 // continue (pas juste un booléen 0/180) pour que le sens du swipe se ressente
 // dans le sens de la rotation plutôt que de toujours retomber sur le même 180°.
+// Le holo n'appelle jamais `preventDefault` : le swipe horizontal rapide qui
+// retourne la carte (touchstart/touchend ci-dessous) reste libre.
 import { useRef, useState } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
 import { CardBase } from '@/components/card/CardBase';
-import { HoloTilt } from '@/components/card/HoloTilt';
-import { getShineTier, isStageReachable, isStageUnlocked } from '@/lib/card-evolution';
+import { isStageReachable, isStageUnlocked } from '@/lib/card-evolution';
 import type { Card, CardStage } from '@/types';
 import styles from './CardFullscreen.module.css';
 
@@ -31,10 +33,6 @@ export function CardFullscreen({ card, questsCompleted, questsTotal, stage, onCl
   const [rotation, setRotation] = useState(0);
   const touchStartX = useRef<number | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  // SSR (Reverse Holo) a aussi droit au tilt réel en plein écran, en plus des
-  // paliers holo (UR/LR) déjà couverts par getShineTier — SR reste statique.
-  const hasHolo = getShineTier(card.rarity) !== 'none' || card.rarity === 'SSR';
-
   // Pair/impair de 180° détermine quelle face est "devant" — indépendant du
   // signe/de l'ampleur de rotation, pour que des swipes répétés dans le même
   // sens continuent de tourner (0 → 180 → 360 → 540…) plutôt que de revenir
@@ -95,13 +93,15 @@ export function CardFullscreen({ card, questsCompleted, questsTotal, stage, onCl
             style={{ transform: `rotateY(${rotation}deg)` }}
           >
             <div className={styles.face}>
-              {hasHolo ? (
-                <HoloTilt>
-                  <CardBase card={card} questsCompleted={questsCompleted} questsTotal={questsTotal} stage={stage} richEffects />
-                </HoloTilt>
-              ) : (
-                <CardBase card={card} questsCompleted={questsCompleted} questsTotal={questsTotal} stage={stage} richEffects />
-              )}
+              {/* Toutes raretés (SR : glare doux seulement). Suspendu quand la carte est retournée. */}
+              <CardBase
+                card={card}
+                questsCompleted={questsCompleted}
+                questsTotal={questsTotal}
+                stage={stage}
+                holo="interactive"
+                holoPaused={flipped}
+              />
             </div>
             <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
               <p className={styles.backLore}>{card.lore_base}</p>

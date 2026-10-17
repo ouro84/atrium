@@ -316,7 +316,7 @@ describe('CardBase — décor de type + créature détourée (issue #188)', () =
   });
 });
 
-describe('CardBase — data-shine par rareté (indépendant du stade) et pulse au clic', () => {
+describe('CardBase — data-shine par rareté (indépendant du stade)', () => {
   it('SR au stade Base → aucun habillage', () => {
     render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);
     expect(screen.getByRole('article', { hidden: true })).toHaveAttribute('data-shine', 'none');
@@ -352,23 +352,12 @@ describe('CardBase — data-shine par rareté (indépendant du stade) et pulse a
     expect(article).toHaveAttribute('data-shine', 'none');
   });
 
-  it('clic sur une carte UR/LR en richEffects déclenche un pulse (classe temporaire)', () => {
-    vi.useFakeTimers();
-    render(
-      <CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />
-    );
+  it('plus de pulse au clic : aucune classe temporaire après un clic', () => {
+    render(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" holo="demo-repeat" />);
     const article = screen.getByRole('article', { hidden: true });
+    const before = article.className;
     fireEvent.click(article);
-    expect(article.className).toMatch(/pulse/);
-    act(() => { vi.advanceTimersByTime(500); });
-    expect(article.className).not.toMatch(/pulse/);
-    vi.useRealTimers();
-  });
-
-  it('clic sur une carte SR (pas de shine) ne déclenche jamais de pulse', () => {
-    render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />);
-    const article = screen.getByRole('article', { hidden: true });
-    fireEvent.click(article);
+    expect(article.className).toBe(before);
     expect(article.className).not.toMatch(/pulse/);
   });
 });
@@ -442,16 +431,89 @@ describe('CardBase — titre du projet (origin_title, issue #133)', () => {
 });
 
 describe('CardBase — troncature du lore selon le contexte (issue #133)', () => {
-  it('grille (richEffects absent) → lore clampé à 3 lignes, comme avant', () => {
+  it('grille (holo statique par défaut) → lore clampé à 3 lignes, comme avant', () => {
     render(<CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" />);
     const article = screen.getByRole('article', { hidden: true });
     expect(article.style.getPropertyValue('--lore-lines')).toBe('3');
   });
 
-  it('rendu enrichi (CardInspector/CardFullscreen, richEffects=true) → lore clampé à 2 lignes', () => {
-    render(<CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" richEffects />);
+  it('holo vivant (inspecteur, plein écran) → lore clampé à 2 lignes', () => {
+    render(<CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" holo="demo-repeat" />);
     const article = screen.getByRole('article', { hidden: true });
     expect(article.style.getPropertyValue('--lore-lines')).toBe('2');
+  });
+});
+
+describe('CardBase — mode holo (#153, PR b)', () => {
+  type Holo = 'static' | 'demo' | 'demo-repeat' | 'interactive';
+  const renderUr = (holo?: Holo, holoPaused?: boolean) => {
+    render(
+      <CardBase
+        card={makeCard({ rarity: 'UR' })}
+        questsCompleted={0}
+        questsTotal={5}
+        stage="base"
+        holo={holo}
+        holoPaused={holoPaused}
+      />
+    );
+    return screen.getByRole('article', { hidden: true });
+  };
+
+  it('défaut → holoStatic, ni holoLive ni holoInteractive', () => {
+    const article = renderUr();
+    expect(article.className).toMatch(/holoStatic/);
+    expect(article.className).not.toMatch(/holoLive|holoInteractive/);
+  });
+
+  it.each(['demo', 'demo-repeat'] as const)('%s → holoLive seulement', holo => {
+    const article = renderUr(holo);
+    expect(article.className).toMatch(/holoLive/);
+    expect(article.className).not.toMatch(/holoStatic|holoInteractive/);
+  });
+
+  it('interactive → holoLive + holoInteractive', () => {
+    const article = renderUr('interactive');
+    expect(article.className).toMatch(/holoLive/);
+    expect(article.className).toMatch(/holoInteractive/);
+  });
+
+  it('holoPaused → data-holo-paused="true" ; absent sinon', () => {
+    expect(renderUr('demo-repeat', true)).toHaveAttribute('data-holo-paused', 'true');
+    cleanup();
+    expect(renderUr('demo-repeat')).not.toHaveAttribute('data-holo-paused');
+  });
+
+  it('interactive : le pointeur pose --rx sur l’article ; static : aucune variable', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    try {
+      const article = renderUr('interactive');
+      vi.spyOn(article, 'getBoundingClientRect').mockReturnValue({
+        left: 0, top: 0, width: 200, height: 280, right: 200, bottom: 280, x: 0, y: 0, toJSON: () => ({}),
+      });
+      fireEvent.pointerMove(article, { clientX: 200, clientY: 0 });
+      act(() => { vi.advanceTimersByTime(3000); });
+      expect(parseFloat(article.style.getPropertyValue('--rx'))).toBeGreaterThan(10);
+      cleanup();
+
+      const grid = renderUr('static');
+      act(() => { vi.advanceTimersByTime(20000); });
+      expect(grid.style.getPropertyValue('--op')).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('SR : le hook ne tourne qu’en plein écran (interactive), pas en démonstration', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    try {
+      render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" holo="demo-repeat" />);
+      const article = screen.getByRole('article', { hidden: true });
+      act(() => { vi.advanceTimersByTime(5000); });
+      expect(article.style.getPropertyValue('--op')).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

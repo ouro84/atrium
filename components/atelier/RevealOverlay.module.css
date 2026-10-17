@@ -255,42 +255,10 @@
   transform: rotateY(180deg);
 }
 
-/* Reveal "wow" : force le foil visible (--holo-interact, sinon gaté à 0 hors
-   tilt) et fait GLISSER le reflet en animant le pointeur (aller-retour
-   diagonal) — la carte semble tournée dans la lumière, sans tilt réel. Le
-   balayage ::after du foil (holoSweep) joue par-dessus. */
-.revealHolo {
-  --holo-interact: 1;
-  animation: revealPointer 3.6s ease-in-out infinite;
-}
-
-@keyframes revealPointer {
-  0%   { --pointer-x: 12%; --pointer-y: 18%; }
-  50%  { --pointer-x: 88%; --pointer-y: 62%; }
-  100% { --pointer-x: 12%; --pointer-y: 18%; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .revealHolo {
-    animation: none;
-    --pointer-x: 40%;
-    --pointer-y: 40%;
-  }
-}
-
-/* Bordure toujours colorée par le type pendant le reveal (feedback : bord bleu
-   au lieu de la couleur du type) — CardBase (.card, CardBase.module.css) ne
-   colore la bordure que pour HAND/ARCHIVED/holo ; une carte qui atterrit en
-   DECK (Exposition déjà pleine, RG-01a) retombe sur le bleu par défaut de
-   .card, y compris hors reveal (vérifié : même bleu en Réserve pour la même
-   carte — ce n'est pas une régression du reveal, mais CardBase ne doit pas
-   dicter le rendu de CE moment de célébration). :not() exclut les cartes holo
-   (UR/LR) : elles ont déjà leur bordure or via .cardHolo/.cardHoloSupreme
-   (spécificité de classe, 0-1-0) — sans ce :not(), cette règle (0-3-1, plus
-   spécifique) écraserait l'or par la couleur de type. */
-.cardFace article:not([data-shine='holo']):not([data-shine='holo-supreme']) {
-  border-color: var(--card-type-color);
-}
+/* Le holo de la carte révélée est piloté par CardBase (holo="demo", une seule
+   démonstration, voir useHoloMotion) : plus d'animation CSS ici. La bordure de
+   type n'existe plus non plus (l'article n'a plus de bordure depuis le gabarit
+   de #153, le liseré de type est celui de la fenêtre d'illustration). */
 
 @media (prefers-reduced-motion: reduce) {
   .cardSlot { animation: none; opacity: 1; }
