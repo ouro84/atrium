@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // scripts/gen-textures.mjs
 //
-// Textures procédurales de l'atrium (issue #186) : pierre (frise des salles), bois
-// (étagères, #191) et métal brossé (cartes SSR/UR/LR, #153). 100 % procédural, aucune
-// image tierce : graine fixe (mulberry32), bruit périodique (tuilage parfait), PNG gris
-// 1 canal sans perte. Deux exécutions donnent des fichiers identiques octet pour octet.
-// Les textures holo (paillettes, gravure, hachures, étoiles) restent à la PR b de #153
-// (scripts/dev-mock/generate-holo-textures.mjs).
+// Textures procédurales de l'atrium (issue #186) et des cartes (issue #153) : pierre (frise
+// des salles), bois (étagères, #191), métal brossé (cartes SSR/UR/LR), gravure fluide (UR),
+// hachures fines (SSR) et champ d'étoiles (LR). 100 % procédural, aucune image tierce :
+// graine fixe (mulberry32), bruit périodique (tuilage parfait), PNG gris 1 canal sans perte.
+// Deux exécutions donnent des fichiers identiques octet pour octet. Les textures holo sont
+// utilisées en luminance dans les fusions CSS (`background-blend-mode`, `mix-blend-mode`),
+// jamais en masque.
 // Ne pas éditer les PNG à la main : relancer ce script.
 //
 // Usage :
@@ -80,4 +81,45 @@ const save = async (name, W, H, fn, { ss = 1, out = W } = {}) => {
     const s = streak(u * 4, v * 256) * 0.6 + rows[(y * 4 + Math.floor(u * 4)) % rows.length] * 0.15;
     return 0.38 + s * 0.3 + (low(u, v) - 0.5) * 0.18;
   });
+}
+
+// Gravure fluide (UR) — 1024² (sortie ramenée de 1536² pour le poids), isolignes de fBm
+// « warpé », quasi binaire anticrénelé : motif « sunpillar » des cartes UR.
+{
+  const base = fbm(21, 2, 2, 0.35), wx = fbm(33, 2, 2), wy = fbm(47, 2, 2);
+  await save('etch.png', 1024, 1024, (u, v) => {
+    const q = base((u + 0.25 * wx(u, v) + 1) % 1, (v + 0.25 * wy(u, v) + 1) % 1);
+    const s = Math.sin(q * Math.PI * 2 * 150);
+    return 0.5 + 0.5 * Math.tanh(s * 2.2);
+  }, { ss: 2, out: 1024 });
+}
+
+// Étoiles (LR) — 1024², gris opaque : étoiles 4 et 6 branches de tailles en loi de
+// puissance, irrégulières, avec halo, et poussière d'étoiles fine.
+{
+  const W = 1024, img = new Float32Array(W * W), r = mulberry32(1234);
+  const add = (x, y, val) => { x = ((x % W) + W) % W; y = ((y % W) + W) % W; const i = y * W + x; img[i] = 1 - (1 - img[i]) * (1 - Math.min(1, val)); };
+  for (let n = 0; n < 520; n++) {
+    const cx = r() * W, cy = r() * W, size = 2.5 / Math.pow(1 - r() * 0.97, 0.7); // ≈ 3 à 25 px
+    const arms = r() < 0.75 ? 4 : 6, rot = r() * Math.PI, bright = 0.45 + r() * 0.55;
+    const R = Math.ceil(size * 1.2);
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const d = Math.hypot(dx, dy) / size, a = Math.atan2(dy, dx) + rot;
+      const star = Math.pow(Math.abs(Math.cos(a * arms / 2)), 14) * Math.max(0, 1 - d) * 1.2;
+      const core = Math.exp(-d * d * 30), halo = Math.exp(-d * d * 4) * 0.25;
+      add(Math.round(cx + dx), Math.round(cy + dy), (star + core + halo) * bright);
+    }
+  }
+  for (let n = 0; n < 9000; n++) add(Math.floor(r() * W), Math.floor(r() * W), r() * 0.35); // poussière d'étoiles fine
+  await save('stars.png', W, W, (u, v, x, y) => img[y * W + x]);
+}
+
+// Hachures fines (SSR) — 512², lignes diagonales anticrénelées, période 6 px source, légère irrégularité.
+{
+  const jit = makeNoise(909, 64);
+  await save('hatch.png', 512, 512, (u, v, x, y) => {
+    const t = (x + y) / Math.SQRT2 + jit(u * 64, v * 64) * 1.2;
+    const s = Math.cos(t / 6 * Math.PI * 2 / Math.SQRT2);
+    return 0.5 + 0.5 * Math.tanh(s * 2.5);
+  }, { ss: 2, out: 512 });
 }

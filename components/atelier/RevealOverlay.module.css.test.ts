@@ -105,16 +105,13 @@ describe('RevealOverlay.module.css — composition des classes .cardSlot*', () =
   });
 });
 
-describe('RevealOverlay.module.css — bordure de la carte révélée toujours colorée par le type', () => {
-  // Feedback : le bord de la carte pendant le reveal restait bleu (bordure par
-  // défaut de .card, CardBase.module.css) au lieu de la couleur du type, pour
-  // toute carte DECK (Exposition déjà pleine) — CardBase ne colore la bordure
-  // que pour HAND/ARCHIVED/holo. La règle doit exclure explicitement les
-  // cartes holo (déjà correctement dorées via .cardHolo/.cardHoloSupreme),
-  // sinon elle écraserait cette couleur au lieu de ne s'appliquer qu'aux
-  // cartes "plates" (DECK non-holo).
-  it('.cardFace force border-color: var(--card-type-color) sur la carte non-holo', () => {
-    expect(css).toMatch(/\.cardFace article:not\(\[data-shine='holo'\]\):not\(\[data-shine='holo-supreme'\]\)\s*\{[^}]*border-color:\s*var\(--card-type-color\)/);
+describe('RevealOverlay.module.css — holo piloté par CardBase (#153, PR b)', () => {
+  // L'ancien reveal animait --pointer-x/y en boucle infinie (revealHolo) et forçait une
+  // bordure de type sur l'article ; l'un et l'autre ont disparu (démonstration unique du hook,
+  // article sans bordure depuis le gabarit TCG).
+  it('plus de revealHolo, de revealPointer ni de règle de bordure sur l’article', () => {
+    expect(css).not.toMatch(/revealHolo|revealPointer|--pointer-[xy]|--holo-interact/);
+    expect(css).not.toMatch(/\.cardFace article/);
   });
 });
 

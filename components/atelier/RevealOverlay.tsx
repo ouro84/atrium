@@ -230,13 +230,12 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
                     questsCompleted={0}
                     questsTotal={0}
                     stage={getStage(0, 0)}
-                    // Reveal = moment "wow" : effets enrichis (foil/paillettes/
-                    // étoiles) actifs, avec un reflet qui GLISSE automatiquement
-                    // (revealHolo : --holo-interact forcé + pointeur animé), sans
-                    // tilt réel — HoloTilt serait dans une face pré-tournée 180°
-                    // et inverserait le sens du tilt (miroir).
-                    richEffects
-                    className={styles.revealHolo}
+                    // Reveal = moment "wow" : une démonstration unique du holo
+                    // (useHoloMotion, aucune boucle infinie), lancée quand la carte
+                    // devient visible — suspendue pendant la séquence, la face est
+                    // pré-tournée et cachée jusqu'au flip.
+                    holo="demo"
+                    holoPaused={!revealed}
                   />
                 )}
               </div>

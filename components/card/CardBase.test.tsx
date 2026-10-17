@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { CardBase, CardBaseSkeleton, TYPE_COLOR_VAR, TYPE_INK_VAR, TYPE_LABELS, TYPE_ICONS } from './CardBase';
 import { texturePlacement } from '@/lib/texture-placement';
+import { LOGO_PATH } from '@/components/ui/logo-path';
 import type { Card } from '@/types';
 
 function makeCard(overrides: Partial<Card> = {}): Card {
@@ -316,7 +317,7 @@ describe('CardBase — décor de type + créature détourée (issue #188)', () =
   });
 });
 
-describe('CardBase — data-shine par rareté (indépendant du stade) et pulse au clic', () => {
+describe('CardBase — data-shine par rareté (indépendant du stade)', () => {
   it('SR au stade Base → aucun habillage', () => {
     render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" />);
     expect(screen.getByRole('article', { hidden: true })).toHaveAttribute('data-shine', 'none');
@@ -352,23 +353,12 @@ describe('CardBase — data-shine par rareté (indépendant du stade) et pulse a
     expect(article).toHaveAttribute('data-shine', 'none');
   });
 
-  it('clic sur une carte UR/LR en richEffects déclenche un pulse (classe temporaire)', () => {
-    vi.useFakeTimers();
-    render(
-      <CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />
-    );
+  it('plus de pulse au clic : aucune classe temporaire après un clic', () => {
+    render(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={5} stage="base" holo="demo-repeat" />);
     const article = screen.getByRole('article', { hidden: true });
+    const before = article.className;
     fireEvent.click(article);
-    expect(article.className).toMatch(/pulse/);
-    act(() => { vi.advanceTimersByTime(500); });
-    expect(article.className).not.toMatch(/pulse/);
-    vi.useRealTimers();
-  });
-
-  it('clic sur une carte SR (pas de shine) ne déclenche jamais de pulse', () => {
-    render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" richEffects />);
-    const article = screen.getByRole('article', { hidden: true });
-    fireEvent.click(article);
+    expect(article.className).toBe(before);
     expect(article.className).not.toMatch(/pulse/);
   });
 });
@@ -442,16 +432,89 @@ describe('CardBase — titre du projet (origin_title, issue #133)', () => {
 });
 
 describe('CardBase — troncature du lore selon le contexte (issue #133)', () => {
-  it('grille (richEffects absent) → lore clampé à 3 lignes, comme avant', () => {
+  it('grille (holo statique par défaut) → lore clampé à 3 lignes, comme avant', () => {
     render(<CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" />);
     const article = screen.getByRole('article', { hidden: true });
     expect(article.style.getPropertyValue('--lore-lines')).toBe('3');
   });
 
-  it('rendu enrichi (CardInspector/CardFullscreen, richEffects=true) → lore clampé à 2 lignes', () => {
-    render(<CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" richEffects />);
+  it('holo vivant (inspecteur, plein écran) → lore clampé à 2 lignes', () => {
+    render(<CardBase card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" holo="demo-repeat" />);
     const article = screen.getByRole('article', { hidden: true });
     expect(article.style.getPropertyValue('--lore-lines')).toBe('2');
+  });
+});
+
+describe('CardBase — mode holo (#153, PR b)', () => {
+  type Holo = 'static' | 'demo' | 'demo-repeat' | 'interactive';
+  const renderUr = (holo?: Holo, holoPaused?: boolean) => {
+    render(
+      <CardBase
+        card={makeCard({ rarity: 'UR' })}
+        questsCompleted={0}
+        questsTotal={5}
+        stage="base"
+        holo={holo}
+        holoPaused={holoPaused}
+      />
+    );
+    return screen.getByRole('article', { hidden: true });
+  };
+
+  it('défaut → holoStatic, ni holoLive ni holoInteractive', () => {
+    const article = renderUr();
+    expect(article.className).toMatch(/holoStatic/);
+    expect(article.className).not.toMatch(/holoLive|holoInteractive/);
+  });
+
+  it.each(['demo', 'demo-repeat'] as const)('%s → holoLive seulement', holo => {
+    const article = renderUr(holo);
+    expect(article.className).toMatch(/holoLive/);
+    expect(article.className).not.toMatch(/holoStatic|holoInteractive/);
+  });
+
+  it('interactive → holoLive + holoInteractive', () => {
+    const article = renderUr('interactive');
+    expect(article.className).toMatch(/holoLive/);
+    expect(article.className).toMatch(/holoInteractive/);
+  });
+
+  it('holoPaused → data-holo-paused="true" ; absent sinon', () => {
+    expect(renderUr('demo-repeat', true)).toHaveAttribute('data-holo-paused', 'true');
+    cleanup();
+    expect(renderUr('demo-repeat')).not.toHaveAttribute('data-holo-paused');
+  });
+
+  it('interactive : le pointeur pose --rx sur l’article ; static : aucune variable', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    try {
+      const article = renderUr('interactive');
+      vi.spyOn(article, 'getBoundingClientRect').mockReturnValue({
+        left: 0, top: 0, width: 200, height: 280, right: 200, bottom: 280, x: 0, y: 0, toJSON: () => ({}),
+      });
+      fireEvent.pointerMove(article, { clientX: 200, clientY: 0 });
+      act(() => { vi.advanceTimersByTime(3000); });
+      expect(parseFloat(article.style.getPropertyValue('--rx'))).toBeGreaterThan(10);
+      cleanup();
+
+      const grid = renderUr('static');
+      act(() => { vi.advanceTimersByTime(20000); });
+      expect(grid.style.getPropertyValue('--op')).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('SR : le hook ne tourne qu’en plein écran (interactive), pas en démonstration', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    try {
+      render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={5} stage="base" holo="demo-repeat" />);
+      const article = screen.getByRole('article', { hidden: true });
+      act(() => { vi.advanceTimersByTime(5000); });
+      expect(article.style.getPropertyValue('--op')).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -512,6 +575,54 @@ describe('CardBase — gabarit TCG (#153)', () => {
     const { container } = render(<CardBase card={makeCard({ id: 'abc' })} questsCompleted={0} questsTotal={3} stage="base" />);
     const style = container.querySelector('article')!.getAttribute('style')!;
     expect(style).toContain(`--tex-x: ${texturePlacement('abc').x}%`);
+  });
+
+  it('emblème LR gravé : plaque, lèvre, sillon, or masqué et dégradé, LR seulement, ids uniques', () => {
+    const { container } = render(
+      <>
+        <CardBase card={makeCard({ id: 'a', rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />
+        <CardBase card={makeCard({ id: 'b', rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />
+        <CardBase card={makeCard({ id: 'c', rarity: 'UR' })} questsCompleted={0} questsTotal={3} stage="base" />
+      </>
+    );
+    const [lr1, lr2, ur] = container.querySelectorAll('article');
+    const emblem = lr1.querySelector('[class*="_emblem_"]')!;
+    const pathOf = (cls: string) => emblem.querySelector(`path[class*="_${cls}_"]`);
+
+    const plate = pathOf('emblemPlate')!;
+    const outer = plate.getAttribute('d')!;
+    expect(outer.endsWith('z')).toBe(true);
+    expect(outer.length).toBeLessThan(LOGO_PATH.length);
+    expect(LOGO_PATH.startsWith(outer)).toBe(true);
+    expect(outer.slice(0, -1)).not.toMatch(/z/);
+
+    expect(pathOf('emblemGroove')!.getAttribute('d')).toBe(LOGO_PATH);
+    const lip = pathOf('emblemLip')!;
+    expect(lip.getAttribute('d')).toBe(LOGO_PATH);
+    expect(lip.getAttribute('transform')).toBe('translate(3 4)');
+
+    const mask = emblem.querySelector('mask')!;
+    expect(mask.getAttribute('maskUnits')).toBe('userSpaceOnUse');
+    expect(mask.querySelectorAll('rect, path')).toHaveLength(2);
+    const group = emblem.querySelector('g[mask]')!;
+    expect(group.getAttribute('mask')).toBe(`url(#${mask.id})`);
+    const gold = group.querySelector('path[class*="_emblemGold_"]')!;
+    expect(gold.getAttribute('transform')).toBe('translate(7.2 9)');
+    const gradient = emblem.querySelector('linearGradient')!;
+    expect(gold.getAttribute('fill')).toBe(`url(#${gradient.id})`);
+    expect(gradient.querySelectorAll('stop')).toHaveLength(3);
+    expect(group.querySelector('path[class*="_emblemShade_"]')!.getAttribute('transform')).toBe('translate(2.25 2.7)');
+
+    // Le LOGO_PATH d'origine n'est plus affiché seul (ni dégradé sur le tracé d'origine).
+    expect(emblem.querySelector('path[class*="_emblemPath_"]')).toBeNull();
+
+    const ids = [...container.querySelectorAll('[id]')].map(e => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(lr2.querySelector('mask')!.id).not.toBe(mask.id);
+
+    expect(lr1.querySelector('[class*="_emblemHolo_"]')).toHaveAttribute('aria-hidden', 'true');
+    expect(lr1.querySelector('[class*="_emblemHolo_"]')!.getAttribute('style')).toMatch(/mask-image/i);
+    expect(ur.querySelector('[class*="_emblem_"], [class*="_emblemHolo_"], mask')).toBeNull();
   });
 
   it('emblème LR seulement, décoratif', () => {

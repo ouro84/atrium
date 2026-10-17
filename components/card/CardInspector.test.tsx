@@ -749,15 +749,42 @@ describe('CardInspector — bouton "Régénérer toute la carte" (issue #107)', 
   });
 });
 
-describe('CardInspector — rendu holo enrichi (issue #111)', () => {
-  it('active richEffects sur la CardBase recto', () => {
+describe('CardInspector — holo de l’aperçu (issues #111 puis #153, PR b)', () => {
+  const previewArticle = () =>
+    within(screen.getByRole('dialog', { name: /^Inspecteur/ })).getAllByRole('article', { hidden: true })[0];
+
+  function renderUr() {
     const quests = [quest({ id: 'q1', sequence_order: 1, title: 'Q1' })];
     renderWithToast(
       <CardInspector card={{ ...CARD, rarity: 'UR' }} quests={quests} materials={[]} onClose={vi.fn()} />
     );
-    const article = screen.getAllByRole('article', { hidden: true })[0];
-    // Depuis #153 (PR a), richEffects ne pilote plus que le clamp du lore.
+  }
+
+  it('l’aperçu est en holo vivant (démonstration répétée) et le lore est clampé à 2 lignes', () => {
+    renderUr();
+    const article = previewArticle();
+    expect(article.className).toMatch(/holoLive/);
+    expect(article.className).not.toMatch(/holoInteractive/);
     expect(article.style.getPropertyValue('--lore-lines')).toBe('2');
+    expect(article).not.toHaveAttribute('data-holo-paused');
+  });
+
+  it('« Retourner la carte » suspend la démonstration ; « Revenir » la reprend', async () => {
+    renderUr();
+    await userEvent.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+    expect(previewArticle()).toHaveAttribute('data-holo-paused', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Retourner la carte' }));
+    expect(previewArticle()).not.toHaveAttribute('data-holo-paused');
+  });
+
+  it('le plein écran ouvert suspend la démonstration de l’aperçu', async () => {
+    renderUr();
+    await userEvent.click(screen.getByRole('button', { name: /^Agrandir/ }));
+    // Deux articles coexistent : l'aperçu (dans l'inspecteur) et celui du plein écran.
+    expect(previewArticle()).toHaveAttribute('data-holo-paused', 'true');
+    const fullscreen = within(screen.getByRole('dialog', { name: /^Vue plein écran/ })).getByRole('article', { hidden: true });
+    expect(fullscreen.className).toMatch(/holoInteractive/);
+    expect(fullscreen).not.toHaveAttribute('data-holo-paused');
   });
 });
 

@@ -1,8 +1,9 @@
 // e2e/card-fullscreen.spec.ts
-// Non-régression : le tilt réel ne vit que dans CardFullscreen (jamais dans
-// l'aperçu du tiroir CardInspector, malaisé au pouce) — ouvert par un clic sur
-// la carte, fermé par le bouton "Retour". Le flip du plein écran est
-// indépendant de celui du tiroir (deux états séparés).
+// Non-régression : le holo qui suit le pointeur (`holoInteractive`) ne vit que
+// dans CardFullscreen (l'aperçu du tiroir CardInspector n'a qu'une démonstration,
+// le tilt au pouce y est malaisé) — ouvert par un clic sur la carte, fermé par
+// le bouton "Retour". Le flip du plein écran est indépendant de celui du tiroir
+// (deux états séparés).
 import { test, expect } from '@playwright/test';
 import { seedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 
@@ -31,6 +32,8 @@ test('clic sur la carte du tiroir ouvre le plein écran, "Retour" le ferme', asy
   const dialog = page.getByRole('dialog', { name: /Vue plein écran/ });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('article')).toContainText('Carte Fullscreen');
+  await expect(dialog.locator('article')).toHaveClass(/holoInteractive/);
+  await expect(page.getByRole('dialog', { name: /Inspecteur/ }).locator('article').first()).not.toHaveClass(/holoInteractive/);
 
   await page.getByRole('button', { name: 'Fermer la vue plein écran' }).click();
   await expect(page.getByRole('dialog', { name: /Vue plein écran/ })).toHaveCount(0);

@@ -7,8 +7,9 @@ import { test, expect } from '@playwright/test';
 import { seedCard, seedArchivedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 
 // Classes CSS Modules hachées (`CardBase_emblem__x1y2` en build, `…__emblem` en dev) :
-// `[class*="emblem"]` attraperait aussi `emblemStop0`, `emblemPath`… On exclut ces dérivés.
-const EMBLEM = '[class*="emblem"]:not([class*="emblemStop"]):not([class*="emblemPath"])';
+// `[class*="emblem"]` attraperait aussi les tracés SVG (`emblemPlate`, `emblemGold`…), les arrêts
+// du dégradé et le holo (`emblemHolo`, un `span` frère). L'emblème est le seul `span` qui reste.
+const EMBLEM = 'span[class*="emblem"]:not([class*="emblemHolo"])';
 const SEAL = '[class*="seal"]:not([class*="sealText"])';
 
 let userId: string;
@@ -49,6 +50,8 @@ test('Exposition : data-rarity/data-shine, gabarit et emblème cohérents par pa
   await expect(ur).toHaveAttribute('data-rarity', 'ur');
   await expect(ur).toHaveAttribute('data-shine', 'holo');
   await expect(ur).toHaveClass(/layoutFull/);
+  await expect(ur).toHaveClass(/holoStatic/); // grille : reflet figé, aucun mode vivant
+  await expect(ur).not.toHaveClass(/holoLive|holoInteractive/);
   await expect(ur.locator(EMBLEM)).toHaveCount(0);
 
   const lr = page.getByRole('button', { name: /^Carte LR — / });

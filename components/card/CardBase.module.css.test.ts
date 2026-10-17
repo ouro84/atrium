@@ -62,9 +62,9 @@ describe('CardBase.module.css — statuts et contrat des calques (#153)', () => 
     expect(rulesOf('statusDeck').some(body => /cursor:\s*default/.test(body))).toBe(true);
   });
 
-  it('PR a : .shine et .glare masqués (la PR b les active)', () => {
-    expect(rulesOf('shine').some(body => /display:\s*none/.test(body))).toBe(true);
-    expect(rulesOf('glare').some(body => /display:\s*none/.test(body))).toBe(true);
+  it('SR : aucun reflet .shine ; le glare n’existe qu’en plein écran (holoInteractive)', () => {
+    expect(css).toMatch(/\.rarSR\s+\.shine\s*\{[^}]*display:\s*none/);
+    expect(css).toMatch(/\.rarSR:not\(\.holoInteractive\)\s+\.glare\s*\{[^}]*display:\s*none/);
   });
 
   it('ARCHIVED : piste de progression masquée visuellement mais gardée pour l’accessibilité', () => {
@@ -74,8 +74,12 @@ describe('CardBase.module.css — statuts et contrat des calques (#153)', () => 
     expect(body).not.toMatch(/display:\s*none/);
   });
 
-  it('pas de transform 3D sur .face (un calque GPU par carte en grille)', () => {
-    expect(rulesOf('face').join('\n')).not.toMatch(/transform|will-change|preserve-3d/);
+  it('pas de transform 3D sur .face hors mode vivant (un calque GPU par carte en grille)', () => {
+    const faceRules = [...css.matchAll(/([^{}]*\.face\b[^{,]*)\{([^}]*)\}/g)]
+      .filter(m => !/holoLive/.test(m[1]))
+      .map(m => m[2]);
+    expect(faceRules.length).toBeGreaterThan(0);
+    expect(faceRules.join('\n')).not.toMatch(/transform|will-change|preserve-3d/);
   });
 
   it('l’emblème LR est piloté par trois variables', () => {
@@ -98,13 +102,132 @@ describe('CardBase.module.css — statuts et contrat des calques (#153)', () => 
     expect(block?.[1]).toMatch(/\.statusArchived\s+\.lore[^{]*\{[^}]*-webkit-line-clamp:\s*1/);
   });
 
-  it('emblème LR : contour fin (stroke-width 6) pour ne pas manger les bandes or', () => {
-    expect(rulesOf('emblemPath').join('\n')).toMatch(/stroke-width:\s*6\s*;/);
+  it('emblème LR « gravé en profondeur » : bandes à 34 unités, plaque avec filet or de 14, aucune ombre portée', () => {
+    const emblemBody = css.match(/\.emblem\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(emblemBody).not.toMatch(/drop-shadow|filter/);
+    for (const cls of ['emblemLip', 'emblemGroove', 'emblemGold', 'emblemMaskBand']) {
+      expect(rulesOf(cls).join('\n')).toMatch(/stroke-width:\s*34\s*;/);
+      expect(rulesOf(cls).join('\n')).toMatch(/stroke-linejoin:\s*round/);
+    }
+    const plate = rulesOf('emblemPlate').join('\n');
+    expect(plate).toMatch(/fill:\s*var\(--color-card-lacquer-lo\)/);
+    expect(plate).toMatch(/stroke:\s*var\(--color-card-gold\)/);
+    expect(plate).toMatch(/stroke-width:\s*14\s*;/);
+    expect(plate).toMatch(/stroke-linejoin:\s*round/);
+    expect(rulesOf('emblemShade').join('\n')).toMatch(/stroke-width:\s*12\s*;/);
+  });
+
+  it('emblème LR : position -9 / -8 / 36 cqi, titre et origine à 25cqi', () => {
+    const lr = css.match(/\.rarLR\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(lr).toMatch(/--emblem-x:\s*-9cqi/);
+    expect(lr).toMatch(/--emblem-y:\s*-8cqi/);
+    expect(lr).toMatch(/--emblem-size:\s*36cqi/);
+    const body = css.match(/\.rarLR\.layoutFull\s+\.title,\s*\.rarLR\.layoutFull\s+\.origin\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(body).toMatch(/left:\s*25cqi/);
+  });
+
+  it('holo de l’emblème : mêmes fonds que le shine LR, color-dodge à 35 % de --op, même boîte que l’emblème', () => {
+    const body = rulesOf('emblemHolo').join('\n');
+    expect(body).toMatch(/stars\.png/);
+    expect(body).toMatch(/conic-gradient/);
+    expect(body).toMatch(/mix-blend-mode:\s*color-dodge/);
+    expect(body).toMatch(/opacity:\s*calc\(var\(--op\)\s*\*\s*0\.35\)/);
+    expect(body).toMatch(/var\(--emblem-x/);
+    expect(body).toMatch(/var\(--emblem-size/);
+    // Masque de FORME (le logo tracé) posé en style inline par CardBase : jamais une texture en masque.
+    expect(css).not.toMatch(/mask-image:\s*url/);
   });
 
   it('classes importées par RevealOverlay conservées', () => {
     for (const cls of ['skeleton', 'skeletonArt', 'skeletonContent', 'skeletonLine']) {
       expect(css).toMatch(new RegExp(`\\.${cls}\\s*\\{`));
     }
+  });
+});
+
+// z-index de la première règle dont le sélecteur se termine par la classe donnée.
+const zOf = (sel: string) => Number(css.match(new RegExp(`\\${sel}\\s*\\{[^}]*z-index:\\s*(\\d+)`))?.[1]);
+
+describe('CardBase.module.css — holo dynamique (#153, PR b)', () => {
+  it('textures holo en luminance dans les fusions, jamais en masque', () => {
+    expect(css).not.toMatch(/mask-image:\s*url/);
+    expect(css).not.toMatch(/mask:[^;]*url\(/);
+    expect(css).toMatch(/url\(['"]?\/textures\/etch\.png/);
+    expect(css).toMatch(/url\(['"]?\/textures\/hatch\.png/);
+    expect(css).toMatch(/url\(['"]?\/textures\/stars\.png/);
+    expect(css).not.toMatch(/textures\/holo\//);
+  });
+
+  it('grille statique : en holoStatic, ni ::after de shine ni glare', () => {
+    expect(css).toMatch(/\.holoStatic\s+\.glare\s*\{[^}]*display:\s*none/);
+    expect(css).toMatch(/\.holoStatic\s+\.shine::after\s*\{[^}]*display:\s*none/);
+  });
+
+  it('texte au-dessus des effets : z-index des textes > z-index de .shine', () => {
+    // .foot porte les attaques, le lore et la progression.
+    for (const text of ['.title', '.origin', '.foot']) {
+      expect(zOf(text)).toBeGreaterThan(zOf('.shine'));
+    }
+  });
+
+  it('seul le glare passe au-dessus des textes, en fusion douce', () => {
+    expect(zOf('.glare')).toBeGreaterThan(zOf('.foot'));
+    const blends = rulesOf('glare').filter(b => /mix-blend-mode/.test(b));
+    expect(blends.length).toBeGreaterThan(0);
+    for (const body of blends) {
+      expect(body).toMatch(/mix-blend-mode:\s*(overlay|soft-light|hard-light)/);
+    }
+  });
+
+  it('SSR : hachures sur le cadre seulement (la fenêtre est exclue par un masque)', () => {
+    const body = css.match(/\.rarSSR\s+\.shine\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(body).toMatch(/hatch\.png/);
+    expect(body).toMatch(/mask-composite:\s*exclude/);
+  });
+
+  it('UR : deux couches en sens opposés (shine et shine::after)', () => {
+    expect(css).toMatch(/\.rarUR\s+\.shine\s*\{/);
+    expect(css).toMatch(/\.rarUR\s+\.shine::after\s*\{[^}]*calc\(100%\s*-\s*var\(--by\)\)/);
+  });
+
+  it('LR : deux champs d’étoiles décalés, conic-gradient et glare doré', () => {
+    const shine = css.match(/\.rarLR\s+\.shine\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(shine.match(/stars\.png/g)?.length).toBe(2);
+    expect(shine).toMatch(/conic-gradient/);
+    expect(css).toMatch(/\.rarLR\s+\.glare\s*\{[^}]*hard-light/);
+  });
+
+  it('variables du holo : valeurs par défaut sur .card', () => {
+    const body = rulesOf('card').find(b => /--px:/.test(b)) ?? '';
+    for (const v of ['--px', '--py', '--bx', '--by', '--fc', '--op', '--rx', '--ry']) {
+      expect(body).toContain(`${v}:`);
+    }
+  });
+
+  it('tilt 3D seulement en mode vivant, jamais animé en CSS', () => {
+    expect(css).toMatch(/\.holoLive\s+\.face\s*\{[^}]*rotateY\(var\(--rx\)\)\s*rotateX\(var\(--ry\)\)/);
+    expect(css).not.toMatch(/@keyframes\s+\w*(holo|shine|glare)/i);
+  });
+
+  it('plein écran : touch-action none, curseur grab, pas de sélection', () => {
+    const body = css.match(/\.holoInteractive\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(body).toMatch(/touch-action:\s*none/);
+    expect(body).toMatch(/cursor:\s*grab/);
+    expect(body).toMatch(/user-select:\s*none/);
+  });
+
+  it('prefers-reduced-motion : pas d’inclinaison', () => {
+    const blocks = [...css.matchAll(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/g)].map(m => m[1]);
+    expect(blocks.some(b => /\.holoLive\s+\.face\s*\{[^}]*transform:\s*none/.test(b))).toBe(true);
+  });
+
+  it('plus de pulse au clic ni de @property du pointeur', () => {
+    expect(css).not.toMatch(/\.pulse|clickFlash|@property|--pointer-[xy]/);
+  });
+
+  it('jetons holo : arc-en-ciel et sombres via --color-card-holo-*', () => {
+    expect(css).toMatch(/var\(--color-card-holo-red\)/);
+    expect(css).toMatch(/var\(--color-card-holo-violet\)/);
+    expect(css).toMatch(/var\(--color-card-holo-deep\)/);
   });
 });

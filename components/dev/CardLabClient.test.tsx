@@ -87,6 +87,42 @@ describe('CardLabClient — matrice (#153)', () => {
     for (const card of container.querySelectorAll('article')) expect(card).toHaveAttribute('data-stage', 'nv2');
   });
 
+  it('le sélecteur « Holo » (Statique par défaut) change la classe des 30 cartes', () => {
+    const { container } = render(<CardLabClient />);
+    const articles = () => [...container.querySelectorAll('article')];
+    const select = screen.getByLabelText('Holo');
+    expect([...select.querySelectorAll('option')].map(o => o.textContent)).toEqual([
+      'Statique', 'Démo', 'Démo répétée', 'Interactif',
+    ]);
+    expect(articles().every(a => /holoStatic/.test(a.className))).toBe(true);
+
+    fireEvent.change(select, { target: { value: 'demo' } });
+    expect(articles().every(a => /holoLive/.test(a.className) && !/holoInteractive/.test(a.className))).toBe(true);
+
+    fireEvent.change(select, { target: { value: 'demo-repeat' } });
+    expect(articles().every(a => /holoLive/.test(a.className))).toBe(true);
+
+    fireEvent.change(select, { target: { value: 'interactive' } });
+    expect(articles().every(a => /holoInteractive/.test(a.className))).toBe(true);
+
+    fireEvent.change(select, { target: { value: 'static' } });
+    expect(articles().every(a => /holoStatic/.test(a.className))).toBe(true);
+  });
+
+  it('un bouton « Plein écran » par carte ouvre CardFullscreen (dialogue « Vue plein écran »)', () => {
+    render(<CardLabClient />);
+    const buttons = screen.getAllByRole('button', { name: /^Plein écran/ });
+    expect(buttons).toHaveLength(30);
+    expect(screen.queryByRole('dialog', { name: /^Vue plein écran/ })).not.toBeInTheDocument();
+
+    fireEvent.click(buttons[0]);
+    const dialog = screen.getByRole('dialog', { name: /^Vue plein écran/ });
+    expect(dialog).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer la vue plein écran' }));
+    expect(screen.queryByRole('dialog', { name: /^Vue plein écran/ })).not.toBeInTheDocument();
+  });
+
   it('une carte a un nom long et une autre 400 PV (cas limites visibles dans le lab)', () => {
     const { container } = render(<CardLabClient />);
     const names = [...container.querySelectorAll('h2')].map(h => h.textContent);

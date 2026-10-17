@@ -4,13 +4,17 @@
 // Matrice statique (aucun Supabase, aucun LLM) : un type par ligne (6), une rareté par
 // colonne (4) = 24 cartes, plus une rangée de « petites cartes » à 170 px (mode compact).
 // Contrôles : éclairage Auto/Jour/Nuit, stade, statut, illustration (détourée / brute /
-// aucune), rendu enrichi. Sert à juger le recto (#153) dans toutes ses combinaisons, jour
-// et nuit. Pas de CardInspector ici : les cartes ont des id fictifs, une Server Action
-// (toggleQuest, regenerateCardImage…) échouerait dessus.
+// aucune), holo (statique par défaut, démo, démo répétée, interactif). Un bouton « Plein
+// écran » par carte ouvre CardFullscreen (holo interactif, verso). Sert à juger le recto
+// (#153) dans toutes ses combinaisons, jour et nuit. Pas de CardInspector ici : les cartes
+// ont des id fictifs, une Server Action (toggleQuest, regenerateCardImage…) échouerait dessus.
 import { useEffect, useState } from 'react';
 import { CardBase, TYPE_LABELS } from '@/components/card/CardBase';
-import { CheckboxField, Select } from '@/components/ui/Field';
+import { CardFullscreen } from '@/components/card/CardFullscreen';
+import { Button } from '@/components/ui/Button';
+import { Select } from '@/components/ui/Field';
 import { decorUrlFor } from '@/lib/card-decor';
+import type { HoloMode } from '@/lib/holo-motion';
 import { VALID_RARITIES } from '@/lib/rarity';
 import type { Card, CardRarity, CardStage, CardStatus, CardType } from '@/types';
 
@@ -42,6 +46,13 @@ const ILLUSTRATION_OPTIONS: { value: Illustration; label: string }[] = [
   { value: 'cutout', label: 'Détourée' },
   { value: 'raw', label: 'Brute' },
   { value: 'none', label: 'Aucune' },
+];
+
+const HOLO_OPTIONS: { value: HoloMode; label: string }[] = [
+  { value: 'static', label: 'Statique' },
+  { value: 'demo', label: 'Démo' },
+  { value: 'demo-repeat', label: 'Démo répétée' },
+  { value: 'interactive', label: 'Interactif' },
 ];
 
 // Créatures détourées (une par type) et illustrations brutes (deux types seulement,
@@ -183,7 +194,8 @@ export function CardLabClient() {
   const [stage, setStage] = useState<CardStage>('base');
   const [status, setStatus] = useState<CardStatus>('HAND');
   const [illustration, setIllustration] = useState<Illustration>('cutout');
-  const [richEffects, setRichEffects] = useState(false);
+  const [holo, setHolo] = useState<HoloMode>('static');
+  const [fullscreen, setFullscreen] = useState<{ type: CardType; rarity: CardRarity } | null>(null);
 
   // L'éclairage pose `data-theme` sur <html> (même mécanisme que le réglage de /profil,
   // sans écrire le cookie) et restaure la valeur d'origine au changement et au démontage.
@@ -207,8 +219,21 @@ export function CardLabClient() {
         questsCompleted={done}
         questsTotal={total}
         stage={stage}
-        richEffects={richEffects}
+        holo={holo}
       />
+    );
+  }
+
+  function renderFullscreenButton(type: CardType, rarity: CardRarity) {
+    return (
+      <Button
+        variant="quiet"
+        onClick={() => setFullscreen({ type, rarity })}
+        aria-label={`Plein écran : ${TYPE_LABELS[type]} ${rarity}`}
+        className="self-center"
+      >
+        Plein écran
+      </Button>
     );
   }
 
@@ -264,12 +289,14 @@ export function CardLabClient() {
             </Select>
           </label>
 
-          <CheckboxField
-            label="Rendu enrichi (clamp du lore à 2 lignes)"
-            labelClassName="text-xs font-medium uppercase tracking-wider text-muted"
-            checked={richEffects}
-            onChange={e => setRichEffects(e.target.checked)}
-          />
+          <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted">
+            Holo
+            <Select value={holo} onChange={e => setHolo(e.target.value as HoloMode)} className="w-auto!">
+              {HOLO_OPTIONS.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </Select>
+          </label>
         </div>
       </div>
 
@@ -285,6 +312,7 @@ export function CardLabClient() {
               <span className="text-center text-xs text-muted">
                 {TYPE_LABELS[type]} · {rarity}
               </span>
+              {renderFullscreenButton(type, rarity)}
             </li>
           )),
         )}
@@ -301,9 +329,20 @@ export function CardLabClient() {
             <span className="text-center text-xs text-muted">
               {TYPE_LABELS[type]} · {RARITIES[i % RARITIES.length]}
             </span>
+            {renderFullscreenButton(type, RARITIES[i % RARITIES.length])}
           </li>
         ))}
       </ul>
+
+      {fullscreen && (
+        <CardFullscreen
+          card={labCard(fullscreen.type, fullscreen.rarity, status, illustration)}
+          questsCompleted={done}
+          questsTotal={total}
+          stage={stage}
+          onClose={() => setFullscreen(null)}
+        />
+      )}
     </div>
   );
 }
