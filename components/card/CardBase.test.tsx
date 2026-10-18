@@ -9,7 +9,6 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { CardBase, CardBaseSkeleton, TYPE_COLOR_VAR, TYPE_INK_VAR, TYPE_LABELS, TYPE_ICONS } from './CardBase';
 import { texturePlacement } from '@/lib/texture-placement';
-import { LOGO_PATH } from '@/components/ui/logo-path';
 import type { Card } from '@/types';
 
 function makeCard(overrides: Partial<Card> = {}): Card {
@@ -577,60 +576,14 @@ describe('CardBase — gabarit TCG (#153)', () => {
     expect(style).toContain(`--tex-x: ${texturePlacement('abc').x}%`);
   });
 
-  it('emblème LR gravé : plaque, lèvre, sillon, or masqué et dégradé, LR seulement, ids uniques', () => {
-    const { container } = render(
-      <>
-        <CardBase card={makeCard({ id: 'a', rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />
-        <CardBase card={makeCard({ id: 'b', rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />
-        <CardBase card={makeCard({ id: 'c', rarity: 'UR' })} questsCompleted={0} questsTotal={3} stage="base" />
-      </>
-    );
-    const [lr1, lr2, ur] = container.querySelectorAll('article');
-    const emblem = lr1.querySelector('[class*="_emblem_"]')!;
-    const pathOf = (cls: string) => emblem.querySelector(`path[class*="_${cls}_"]`);
-
-    const plate = pathOf('emblemPlate')!;
-    const outer = plate.getAttribute('d')!;
-    expect(outer.endsWith('z')).toBe(true);
-    expect(outer.length).toBeLessThan(LOGO_PATH.length);
-    expect(LOGO_PATH.startsWith(outer)).toBe(true);
-    expect(outer.slice(0, -1)).not.toMatch(/z/);
-
-    expect(pathOf('emblemGroove')!.getAttribute('d')).toBe(LOGO_PATH);
-    const lip = pathOf('emblemLip')!;
-    expect(lip.getAttribute('d')).toBe(LOGO_PATH);
-    expect(lip.getAttribute('transform')).toBe('translate(3 4)');
-
-    const mask = emblem.querySelector('mask')!;
-    expect(mask.getAttribute('maskUnits')).toBe('userSpaceOnUse');
-    expect(mask.querySelectorAll('rect, path')).toHaveLength(2);
-    const group = emblem.querySelector('g[mask]')!;
-    expect(group.getAttribute('mask')).toBe(`url(#${mask.id})`);
-    const gold = group.querySelector('path[class*="_emblemGold_"]')!;
-    expect(gold.getAttribute('transform')).toBe('translate(7.2 9)');
-    const gradient = emblem.querySelector('linearGradient')!;
-    expect(gold.getAttribute('fill')).toBe(`url(#${gradient.id})`);
-    expect(gradient.querySelectorAll('stop')).toHaveLength(3);
-    expect(group.querySelector('path[class*="_emblemShade_"]')!.getAttribute('transform')).toBe('translate(2.25 2.7)');
-
-    // Le LOGO_PATH d'origine n'est plus affiché seul (ni dégradé sur le tracé d'origine).
-    expect(emblem.querySelector('path[class*="_emblemPath_"]')).toBeNull();
-
-    const ids = [...container.querySelectorAll('[id]')].map(e => e.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(lr2.querySelector('mask')!.id).not.toBe(mask.id);
-
-    expect(lr1.querySelector('[class*="_emblemHolo_"]')).toHaveAttribute('aria-hidden', 'true');
-    expect(lr1.querySelector('[class*="_emblemHolo_"]')!.getAttribute('style')).toMatch(/mask-image/i);
-    expect(ur.querySelector('[class*="_emblem_"], [class*="_emblemHolo_"], mask')).toBeNull();
+  it('#215 : plus d’emblème de coin, de frameGlint ni de voile haut, à aucune rareté', () => {
+    for (const rarity of ['SR', 'SSR', 'UR', 'LR'] as const) {
+      const { container, unmount } = render(<CardBase card={makeCard({ rarity })} questsCompleted={0} questsTotal={3} stage="base" />);
+      expect(container.querySelector('[class*="_emblem"], [class*="_frameGlint_"], [class*="_plaqueTop_"], mask')).toBeNull();
+      unmount();
+    }
   });
 
-  it('emblème LR seulement, décoratif', () => {
-    const { container, rerender } = render(<CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />);
-    expect(container.querySelector('[class*="_emblem_"]')).toHaveAttribute('aria-hidden', 'true');
-    rerender(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={3} stage="base" />);
-    expect(container.querySelector('[class*="_emblem_"]')).toBeNull();
-  });
 
   it('sans illustration, en full art : aucun <img>, plaque présente', () => {
     const { container } = render(<CardBase card={makeCard({ rarity: 'UR', image_url_base: null })} questsCompleted={0} questsTotal={3} stage="base" />);
@@ -638,18 +591,14 @@ describe('CardBase — gabarit TCG (#153)', () => {
     expect(container.querySelector('[class*="_plaque_"]')).not.toBeNull();
   });
 
-  it('voile haut (plaqueTop) en UR et LR seulement, juste après la plaque, décoratif', () => {
-    for (const [rarity, expected] of [['SR', false], ['SSR', false], ['UR', true], ['LR', true]] as const) {
+  it('UR : aucun calque .shine (gravure arc-en-ciel retirée) ; SR, SSR, LR le gardent', () => {
+    for (const [rarity, expected] of [['SR', true], ['SSR', true], ['UR', false], ['LR', true]] as const) {
       const { container, unmount } = render(<CardBase card={makeCard({ rarity })} questsCompleted={0} questsTotal={3} stage="base" />);
-      const top = container.querySelector('[class*="_plaqueTop_"]');
-      expect(top !== null).toBe(expected);
-      if (top) {
-        expect(top).toHaveAttribute('aria-hidden', 'true');
-        expect(top.previousElementSibling?.className).toMatch(/_plaque_/);
-      }
+      expect((container.querySelector('[class*="_shine_"]') !== null)).toBe(expected);
       unmount();
     }
   });
+
 
   it('plaque seulement en full art', () => {
     const { container } = render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={3} stage="base" />);
@@ -660,7 +609,7 @@ describe('CardBase — gabarit TCG (#153)', () => {
     const { container, rerender } = render(<CardBase card={makeCard({ origin_title: 'Projet' })} questsCompleted={1} questsTotal={3} stage="base" />);
     const face = container.querySelector('article > div[class*="_face_"]')!;
     expect(container.querySelector('article')!.children).toHaveLength(1);
-    expect([...face.children].map(c => c.className.match(/_([a-zA-Z]+)_/)?.[1])).toEqual(
+    expect([...face.children].map(c => c.getAttribute('class')?.match(/_([a-zA-Z]+)_/)?.[1])).toEqual(
       ['mat', 'win', 'shine', 'title', 'origin', 'foot', 'glare'],
     );
     const foot = face.querySelector('[class*="_foot_"]')!;

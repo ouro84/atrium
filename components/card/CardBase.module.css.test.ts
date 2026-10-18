@@ -10,6 +10,64 @@ const css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
 // Corps de toutes les règles dont le sélecteur contient la classe donnée.
 const rulesOf = (cls: string) =>
   [...css.matchAll(new RegExp(`\\.${cls}[^{,]*\\{([^}]*)\\}`, 'g'))].map(m => m[1]);
+const norm = (text: string) => text.replace(/\s+/g, ' ').trim();
+// Corps des règles dont la liste de sélecteurs contient exactement `selector` (espaces normalisés).
+const bodiesOf = (selector: string, source = css): string[] => {
+  const out: string[] = [];
+  for (const m of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (m[1].split(',').map(norm).includes(selector)) out.push(m[2]);
+  }
+  return out;
+};
+// Fin (exclue) du bloc dont l'accolade ouvrante est juste avant `start` (comptage d'accolades).
+const endOfBlock = (source: string, start: number): number => {
+  let depth = 1;
+  let i = start;
+  while (i < source.length && depth > 0) {
+    const ch = source[i++];
+    if (ch === '{') depth++;
+    else if (ch === '}') depth--;
+  }
+  return i;
+};
+// Contenu d'un bloc @container/@media/@supports dont l'en-tête contient `header` (comptage d'accolades).
+const blockOf = (header: string, source = css): string => {
+  let out = '';
+  for (const m of source.matchAll(/@(?:container|media|supports)[^{]*\{/g)) {
+    if (!m[0].includes(header)) continue;
+    const start = m.index + m[0].length;
+    out += source.slice(start, endOfBlock(source, start) - 1);
+  }
+  return out;
+};
+// Arguments de chaque appel `fn(` du source (parenthèses équilibrées).
+const callsOf = (fn: string, source = css): string[] => {
+  const out: string[] = [];
+  let from = 0;
+  for (;;) {
+    const at = source.indexOf(`${fn}(`, from);
+    if (at === -1) return out;
+    const start = at + fn.length + 1;
+    let depth = 1;
+    let i = start;
+    while (i < source.length && depth > 0) {
+      const ch = source[i++];
+      if (ch === '(') depth++;
+      else if (ch === ')') depth--;
+    }
+    out.push(source.slice(start, i - 1));
+    from = i;
+  }
+};
+// Le source sans aucun bloc @container/@media/@supports (règles de premier niveau seulement).
+const topLevel: string = (() => {
+  let rest = css;
+  for (;;) {
+    const m = /@(?:container|media|supports)[^{]*\{/.exec(rest);
+    if (!m) return rest;
+    rest = rest.slice(0, m.index) + rest.slice(endOfBlock(rest, m.index + m[0].length));
+  }
+})();
 // Les indicateurs de chargement (.artPending, .skeleton) sont les seuls autorisés à pulser en boucle.
 const withoutLoaders = css.replace(/\.(artPending|skeleton)\s*\{[^}]*\}/g, '');
 
@@ -82,60 +140,10 @@ describe('CardBase.module.css — statuts et contrat des calques (#153)', () => 
     expect(faceRules.join('\n')).not.toMatch(/transform|will-change|preserve-3d/);
   });
 
-  it('l’emblème LR est piloté par trois variables', () => {
-    const body = rulesOf('emblem').join('\n');
-    expect(body).toMatch(/var\(--emblem-x/);
-    expect(body).toMatch(/var\(--emblem-y/);
-    expect(body).toMatch(/var\(--emblem-size/);
-  });
-
-  it('full art : voile haut sous les textes (z-index 5), dégradé de la plaque vers le transparent', () => {
-    const body = rulesOf('plaqueTop').join('\n');
-    expect(body).toMatch(/z-index:\s*5\b/);
-    expect(body).toMatch(/linear-gradient\(\s*to bottom/);
-    expect(body).toMatch(/var\(--color-card-plaque\)/);
-  });
-
   it('pas de chevauchement lore / sceau entre 220 et 320 px : pied resserré et lore ARCHIVED à 1 ligne sous 300 px', () => {
     const block = css.match(/@container\s*\(max-width:\s*299\.98px\)\s*\{([\s\S]*?)\n\}/);
     expect(block?.[1]).toMatch(/\.foot[^{]*\{[^}]*gap:\s*max\(3px,\s*2cqi\)/);
     expect(block?.[1]).toMatch(/\.statusArchived\s+\.lore[^{]*\{[^}]*-webkit-line-clamp:\s*1/);
-  });
-
-  it('emblème LR « gravé en profondeur » : bandes à 34 unités, plaque avec filet or de 14, aucune ombre portée', () => {
-    const emblemBody = css.match(/\.emblem\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(emblemBody).not.toMatch(/drop-shadow|filter/);
-    for (const cls of ['emblemLip', 'emblemGroove', 'emblemGold', 'emblemMaskBand']) {
-      expect(rulesOf(cls).join('\n')).toMatch(/stroke-width:\s*34\s*;/);
-      expect(rulesOf(cls).join('\n')).toMatch(/stroke-linejoin:\s*round/);
-    }
-    const plate = rulesOf('emblemPlate').join('\n');
-    expect(plate).toMatch(/fill:\s*var\(--color-card-lacquer-lo\)/);
-    expect(plate).toMatch(/stroke:\s*var\(--color-card-gold\)/);
-    expect(plate).toMatch(/stroke-width:\s*14\s*;/);
-    expect(plate).toMatch(/stroke-linejoin:\s*round/);
-    expect(rulesOf('emblemShade').join('\n')).toMatch(/stroke-width:\s*12\s*;/);
-  });
-
-  it('emblème LR : position -8 / -7 / 28 cqi, titre et origine à 23cqi', () => {
-    const lr = css.match(/\.rarLR\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(lr).toMatch(/--emblem-x:\s*-8cqi/);
-    expect(lr).toMatch(/--emblem-y:\s*-7cqi/);
-    expect(lr).toMatch(/--emblem-size:\s*28cqi/);
-    const body = css.match(/\.rarLR\.layoutFull\s+\.title,\s*\.rarLR\.layoutFull\s+\.origin\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(body).toMatch(/left:\s*23cqi/);
-  });
-
-  it('holo de l’emblème : mêmes fonds que le shine LR, color-dodge à 35 % de --op, même boîte que l’emblème', () => {
-    const body = rulesOf('emblemHolo').join('\n');
-    expect(body).toMatch(/stars\.png/);
-    expect(body).toMatch(/conic-gradient/);
-    expect(body).toMatch(/mix-blend-mode:\s*color-dodge/);
-    expect(body).toMatch(/opacity:\s*calc\(var\(--op\)\s*\*\s*0\.35\)/);
-    expect(body).toMatch(/var\(--emblem-x/);
-    expect(body).toMatch(/var\(--emblem-size/);
-    // Masque de FORME (le logo tracé) posé en style inline par CardBase : jamais une texture en masque.
-    expect(css).not.toMatch(/mask-image:\s*url/);
   });
 
   it('classes importées par RevealOverlay conservées', () => {
@@ -152,15 +160,12 @@ describe('CardBase.module.css — holo dynamique (#153, PR b)', () => {
   it('textures holo en luminance dans les fusions, jamais en masque', () => {
     expect(css).not.toMatch(/mask-image:\s*url/);
     expect(css).not.toMatch(/mask:[^;]*url\(/);
-    expect(css).toMatch(/url\(['"]?\/textures\/etch\.png/);
     expect(css).toMatch(/url\(['"]?\/textures\/hatch\.png/);
-    expect(css).toMatch(/url\(['"]?\/textures\/stars\.png/);
     expect(css).not.toMatch(/textures\/holo\//);
   });
 
-  it('grille statique : en holoStatic, ni ::after de shine ni glare', () => {
+  it('grille statique : en holoStatic, pas de glare', () => {
     expect(css).toMatch(/\.holoStatic\s+\.glare\s*\{[^}]*display:\s*none/);
-    expect(css).toMatch(/\.holoStatic\s+\.shine::after\s*\{[^}]*display:\s*none/);
   });
 
   it('texte au-dessus des effets : z-index des textes > z-index de .shine', () => {
@@ -183,18 +188,6 @@ describe('CardBase.module.css — holo dynamique (#153, PR b)', () => {
     const body = css.match(/\.rarSSR\s+\.shine\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(body).toMatch(/hatch\.png/);
     expect(body).toMatch(/mask-composite:\s*exclude/);
-  });
-
-  it('UR : deux couches en sens opposés (shine et shine::after)', () => {
-    expect(css).toMatch(/\.rarUR\s+\.shine\s*\{/);
-    expect(css).toMatch(/\.rarUR\s+\.shine::after\s*\{[^}]*calc\(100%\s*-\s*var\(--by\)\)/);
-  });
-
-  it('LR : deux champs d’étoiles décalés, conic-gradient et glare doré', () => {
-    const shine = css.match(/\.rarLR\s+\.shine\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(shine.match(/stars\.png/g)?.length).toBe(2);
-    expect(shine).toMatch(/conic-gradient/);
-    expect(css).toMatch(/\.rarLR\s+\.glare\s*\{[^}]*hard-light/);
   });
 
   it('variables du holo : valeurs par défaut sur .card', () => {
@@ -225,9 +218,31 @@ describe('CardBase.module.css — holo dynamique (#153, PR b)', () => {
     expect(css).not.toMatch(/\.pulse|clickFlash|@property|--pointer-[xy]/);
   });
 
-  it('jetons holo : arc-en-ciel et sombres via --color-card-holo-*', () => {
+  it('jetons holo : arc-en-ciel du reverse holo SSR via --color-card-holo-*', () => {
     expect(css).toMatch(/var\(--color-card-holo-red\)/);
-    expect(css).toMatch(/var\(--color-card-holo-violet\)/);
-    expect(css).toMatch(/var\(--color-card-holo-deep\)/);
+    expect(css).toMatch(/var\(--color-card-holo-blue\)/);
+  });
+});
+
+describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
+  it('dégradés radiaux en % de l’élément, jamais en cqi (taille ni position)', () => {
+    const calls = callsOf('radial-gradient');
+    expect(calls.length).toBeGreaterThan(0);
+    for (const args of calls) expect(args).not.toMatch(/cqi/);
+  });
+
+  it('emblème de coin, frameGlint, voile haut et holos UR/LR de #153 supprimés', () => {
+    expect(css).not.toMatch(/emblem|frameGlint|plaqueTop|etch\.png|stars\.png/);
+  });
+
+  it('LR : titre et origine reviennent à gauche (7cqi)', () => {
+    expect(bodiesOf('.rarLR.layoutFull .title').join()).toMatch(/left:\s*7cqi[\s\S]*top:\s*6\.5cqi/);
+    expect(bodiesOf('.rarLR.layoutFull .origin').join()).toMatch(/left:\s*7cqi[\s\S]*top:\s*14cqi/);
+  });
+
+  it('UR et LR : glare neutre en soft-light (n’éclaircit que), UR 0,5 × op, LR 0,26 × op', () => {
+    expect(bodiesOf('.rarUR .glare').join()).toMatch(/opacity:\s*calc\(var\(--op\)\s*\*\s*0\.5\)/);
+    expect(bodiesOf('.rarLR .glare').join()).toMatch(/opacity:\s*calc\(var\(--op\)\s*\*\s*0\.26\)/);
+    expect(css).not.toMatch(/\.rarLR\s+\.glare\s*\{[^}]*hard-light/);
   });
 });
