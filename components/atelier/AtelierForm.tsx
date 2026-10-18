@@ -87,129 +87,130 @@ export function AtelierForm({ categories }: { categories: Category[] }) {
     setRequest(null);
   }
 
-  if (request) {
-    return (
-      <RevealOverlay
-        request={request}
-        onComplete={handleOverlayComplete}
-        onError={handleOverlayError}
-        onSkip={handleOverlaySkip}
-      />
-    );
-  }
-
   return (
-    <div className="mx-auto max-w-lg px-6 py-12">
-      <h1 className="font-display mb-2 text-2xl font-semibold text-ink">
-        Invocation
-      </h1>
-      <p className="mb-8 text-sm text-muted">
-        Décris ton projet. Un monstre en naîtra.
-      </p>
+    <>
+      {request && (
+        <RevealOverlay
+          request={request}
+          onComplete={handleOverlayComplete}
+          onError={handleOverlayError}
+          onSkip={handleOverlaySkip}
+        />
+      )}
+      {/* Le formulaire (non contrôlé) reste monté sous l'overlay, masqué : en cas
+          d'échec de génération, toute la saisie revient telle quelle (#194). */}
+      <div className="mx-auto max-w-lg px-6 py-12" hidden={request !== null}>
+        <h1 className="font-display mb-2 text-2xl font-semibold text-ink">
+          Invocation
+        </h1>
+        <p className="mb-8 text-sm text-muted">
+          Décris ton projet. Un monstre en naîtra.
+        </p>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <Field label="Titre du projet" id="title">
-          {control => (
-            <Input
-              {...control}
-              name="title"
-              type="text"
-              required
-              placeholder="ex: Monter une cuisine IKEA"
-              className="placeholder:text-muted"
-            />
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <Field label="Titre du projet" id="title">
+            {control => (
+              <Input
+                {...control}
+                name="title"
+                type="text"
+                required
+                placeholder="ex: Monter une cuisine IKEA"
+                className="placeholder:text-muted"
+              />
+            )}
+          </Field>
+
+          <Field label="Catégorie" id="category">
+            {control => (
+              <Select {...control} name="category" required>
+                <option value="">Sélectionner…</option>
+                {categories.map(cat => (
+                  <option key={cat.id} value={cat.name}>{cat.name}</option>
+                ))}
+              </Select>
+            )}
+          </Field>
+
+          <details className="rounded-md border border-surface-raised bg-surface">
+            <summary className="cursor-pointer select-none px-3 py-2 font-display text-xs font-medium uppercase tracking-wider text-muted">
+              Options avancées
+            </summary>
+            <div className="flex flex-col gap-5 border-t border-surface-raised px-3 py-4">
+              <Field label="Rareté (forcée)" id="rarity">
+                {control => (
+                  <Select {...control} name="rarity" defaultValue="">
+                    <option value="">Laisser l&apos;Atelier décider</option>
+                    {VALID_RARITIES.map(r => (
+                      <option key={r} value={r}>{RARITY_LABELS[r]}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+
+              <Field label="Durée estimée (heures)" id="durationHours">
+                {control => (
+                  <Input
+                    {...control}
+                    name="durationHours"
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    inputMode="decimal"
+                    placeholder="Laisser vide = l'Atelier décide (10 PV = 1 h)"
+                    className="placeholder:text-muted"
+                  />
+                )}
+              </Field>
+
+              <Field label="Commentaire (contexte)" id="comment">
+                {control => (
+                  <Textarea
+                    {...control}
+                    name="comment"
+                    rows={3}
+                    maxLength={COMMENT_MAX}
+                    placeholder="ex: J'ai déjà les outils, cuisine de 12m²…"
+                    className="resize-y placeholder:text-muted"
+                  />
+                )}
+              </Field>
+
+              <Field label="Famille de créature" id="creatureFamily">
+                {control => (
+                  <Select {...control} name="creatureFamily" defaultValue="">
+                    <option value="">Laisser l&apos;Atelier décider</option>
+                    {CREATURE_FAMILY_OPTIONS.map(f => (
+                      <option key={f.value} value={f.value}>{f.label}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+
+              <Field label="Registre" id="creatureRegister">
+                {control => (
+                  <Select {...control} name="creatureRegister" defaultValue="">
+                    <option value="">Laisser l&apos;Atelier décider</option>
+                    {CREATURE_REGISTER_OPTIONS.map(r => (
+                      <option key={r.value} value={r.value}>{r.label}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
+          </details>
+
+          {error && (
+            <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
+              {error}
+            </p>
           )}
-        </Field>
 
-        <Field label="Catégorie" id="category">
-          {control => (
-            <Select {...control} name="category" required>
-              <option value="">Sélectionner…</option>
-              {categories.map(cat => (
-                <option key={cat.id} value={cat.name}>{cat.name}</option>
-              ))}
-            </Select>
-          )}
-        </Field>
-
-        <details className="rounded-md border border-surface-raised bg-surface">
-          <summary className="cursor-pointer select-none px-3 py-2 font-display text-xs font-medium uppercase tracking-wider text-muted">
-            Options avancées
-          </summary>
-          <div className="flex flex-col gap-5 border-t border-surface-raised px-3 py-4">
-            <Field label="Rareté (forcée)" id="rarity">
-              {control => (
-                <Select {...control} name="rarity" defaultValue="">
-                  <option value="">Laisser l&apos;Atelier décider</option>
-                  {VALID_RARITIES.map(r => (
-                    <option key={r} value={r}>{RARITY_LABELS[r]}</option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-
-            <Field label="Durée estimée (heures)" id="durationHours">
-              {control => (
-                <Input
-                  {...control}
-                  name="durationHours"
-                  type="number"
-                  min="0"
-                  step="0.5"
-                  inputMode="decimal"
-                  placeholder="Laisser vide = l'Atelier décide (10 PV = 1 h)"
-                  className="placeholder:text-muted"
-                />
-              )}
-            </Field>
-
-            <Field label="Commentaire (contexte)" id="comment">
-              {control => (
-                <Textarea
-                  {...control}
-                  name="comment"
-                  rows={3}
-                  maxLength={COMMENT_MAX}
-                  placeholder="ex: J'ai déjà les outils, cuisine de 12m²…"
-                  className="resize-y placeholder:text-muted"
-                />
-              )}
-            </Field>
-
-            <Field label="Famille de créature" id="creatureFamily">
-              {control => (
-                <Select {...control} name="creatureFamily" defaultValue="">
-                  <option value="">Laisser l&apos;Atelier décider</option>
-                  {CREATURE_FAMILY_OPTIONS.map(f => (
-                    <option key={f.value} value={f.value}>{f.label}</option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-
-            <Field label="Registre" id="creatureRegister">
-              {control => (
-                <Select {...control} name="creatureRegister" defaultValue="">
-                  <option value="">Laisser l&apos;Atelier décider</option>
-                  {CREATURE_REGISTER_OPTIONS.map(r => (
-                    <option key={r.value} value={r.value}>{r.label}</option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          </div>
-        </details>
-
-        {error && (
-          <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
-            {error}
-          </p>
-        )}
-
-        <Button type="submit">
-          Invoquer la carte
-        </Button>
-      </form>
-    </div>
+          <Button type="submit">
+            Invoquer la carte
+          </Button>
+        </form>
+      </div>
+    </>
   );
 }

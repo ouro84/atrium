@@ -247,6 +247,47 @@ describe('AtelierForm — délégation à RevealOverlay (issue #110)', () => {
 
     expect(screen.queryByTestId('reveal-overlay')).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Quota dépassé');
+    expect(screen.getByLabelText('Titre du projet')).toHaveValue('Etagère');
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('pendant la génération, le formulaire est masqué mais reste monté (#194)', async () => {
+    mockFetchOk();
+    const { container } = render(<AtelierForm categories={CATEGORIES} />);
+
+    await userEvent.type(screen.getByLabelText('Titre du projet'), 'Etagère');
+    await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Bricolage');
+    await userEvent.click(screen.getByRole('button', { name: 'Invoquer la carte' }));
+
+    expect(screen.getByTestId('reveal-overlay')).toBeInTheDocument();
+    const form = container.querySelector('form')!;
+    expect(form).toBeInTheDocument();
+    expect(form.closest('[hidden]')).not.toBeNull();
+  });
+
+  it('échec de génération : toute la saisie revient, options avancées comprises (#194)', async () => {
+    mockFetchOk();
+    render(<AtelierForm categories={CATEGORIES} />);
+
+    await userEvent.type(screen.getByLabelText('Titre du projet'), 'Monter une cuisine');
+    await userEvent.selectOptions(screen.getByLabelText('Catégorie'), 'Tech');
+    await userEvent.click(screen.getByText('Options avancées'));
+    await userEvent.selectOptions(screen.getByLabelText('Rareté (forcée)'), 'LR');
+    await userEvent.type(screen.getByLabelText('Durée estimée (heures)'), '3');
+    await userEvent.type(screen.getByLabelText('Commentaire (contexte)'), 'Cuisine de 12 m²');
+    await userEvent.selectOptions(screen.getByLabelText('Famille de créature'), 'objet-mecanique');
+    await userEvent.selectOptions(screen.getByLabelText('Registre'), 'noble');
+    await userEvent.click(screen.getByRole('button', { name: 'Invoquer la carte' }));
+
+    act(() => lastOverlayProps!.onError('Quota épuisé'));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Quota épuisé');
+    expect(screen.getByLabelText('Titre du projet')).toHaveValue('Monter une cuisine');
+    expect(screen.getByLabelText('Catégorie')).toHaveValue('Tech');
+    expect(screen.getByLabelText('Rareté (forcée)')).toHaveValue('LR');
+    expect(screen.getByLabelText('Durée estimée (heures)')).toHaveValue(3);
+    expect(screen.getByLabelText('Commentaire (contexte)')).toHaveValue('Cuisine de 12 m²');
+    expect(screen.getByLabelText('Famille de créature')).toHaveValue('objet-mecanique');
+    expect(screen.getByLabelText('Registre')).toHaveValue('noble');
   });
 });
