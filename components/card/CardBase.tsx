@@ -297,6 +297,8 @@ export function CardBase({
   const [prevArt, setPrevArt] = useState<PrevArt | null>(null);
   const [flashing, setFlashing] = useState(false);
   const artRef = useRef<{ key: string | null } & PrevArt>({ key: artKey, art: { imageUrl, cutoutUrl }, showCutout });
+  // LR : la statue sortante fond pendant le flash d'évolution, comme le décor (#215).
+  const prevStatueUrl = isLR && flashing && prevArt?.showCutout ? prevArt.art.cutoutUrl : null;
 
   useEffect(() => {
     const previous = artRef.current;
@@ -457,24 +459,33 @@ export function CardBase({
                 <span className={styles.lrRay} />
               </span>
             )}
-            {statueUrl && (
+            {(statueUrl || prevStatueUrl) && (
               <span className={styles.lrStatueFrame} aria-hidden="true">
-                <span className={styles.lrStatueWrap}>
-                  <img
-                    className={styles.lrStatue}
-                    src={statueUrl}
-                    alt=""
-                    onError={() => setFailedCutoutUrl(cutoutUrl)}
-                  />
-                  {live && <img className={styles.lrStatueShade} src={statueUrl} alt="" />}
-                  {live && (
-                    <span className={styles.lrLitMover}>
-                      <span className={styles.lrLitPivot}>
-                        <img className={styles.lrStatueLit} src={statueUrl} alt="" />
+                {/* Évolution : l'ancienne statue fond avec l'ancien décor (mêmes classes que la fenêtre),
+                    sans copies ni repli. */}
+                {prevStatueUrl && (
+                  <span className={`${styles.lrStatueWrap} ${styles.artImagePrev}`}>
+                    <img className={styles.lrStatue} src={prevStatueUrl} alt="" />
+                  </span>
+                )}
+                {statueUrl && (
+                  <span className={[styles.lrStatueWrap, flashing ? styles.artImageEntering : ''].filter(Boolean).join(' ')}>
+                    <img
+                      className={styles.lrStatue}
+                      src={statueUrl}
+                      alt=""
+                      onError={() => setFailedCutoutUrl(cutoutUrl)}
+                    />
+                    {live && <img className={styles.lrStatueShade} src={statueUrl} alt="" />}
+                    {live && (
+                      <span className={styles.lrLitMover}>
+                        <span className={styles.lrLitPivot}>
+                          <img className={styles.lrStatueLit} src={statueUrl} alt="" />
+                        </span>
                       </span>
-                    </span>
-                  )}
-                </span>
+                    )}
+                  </span>
+                )}
               </span>
             )}
           </>

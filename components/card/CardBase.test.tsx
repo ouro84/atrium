@@ -968,6 +968,65 @@ describe('CardBase — prise en main LR (#215, PR b)', () => {
   });
 });
 
+describe('CardBase — LR, fondu de la statue à l’évolution (#215, PR b)', () => {
+  const FAKE = ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] as const;
+  const base = { rarity: 'LR' as const, image_url_base: '/raw.webp', cutout_url_base: '/cut.webp', image_url_nv1: '/raw1.webp' };
+  const wrapOf = (img: Element) => img.parentElement!;
+  const statues = (container: HTMLElement) => [...container.querySelectorAll('img[class*="_lrStatue_"]')];
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const renderEvolution = (reduced: boolean, nv1: Partial<Card>) => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: reduced })));
+    vi.useFakeTimers({ toFake: [...FAKE] });
+    const c = makeCard({ ...base, ...nv1 });
+    const utils = render(<CardBase card={c} questsCompleted={0} questsTotal={5} stage="base" />);
+    utils.rerender(<CardBase card={c} questsCompleted={4} questsTotal={5} stage="nv1" />);
+    return utils;
+  };
+
+  it('évolution : pendant le flash, l’ancienne et la nouvelle statue coexistent', () => {
+    const { container } = renderEvolution(false, { cutout_url_nv1: '/cut1.webp' });
+    const [prev, next] = statues(container);
+    expect(statues(container)).toHaveLength(2);
+    expect(prev.getAttribute('src')).toBe('/cut.webp');
+    expect(wrapOf(prev).className).toMatch(/_artImagePrev_/);
+    expect(next.getAttribute('src')).toBe('/cut1.webp');
+    expect(wrapOf(next).className).toMatch(/_artImageEntering_/);
+
+    act(() => {
+      vi.advanceTimersByTime(800);
+    });
+    expect(statues(container)).toHaveLength(1);
+    expect(statues(container)[0].getAttribute('src')).toBe('/cut1.webp');
+    expect(container.querySelector('[class*="_artImagePrev_"]')).toBeNull();
+    expect(container.querySelector('[class*="_artImageEntering_"]')).toBeNull();
+  });
+
+  it('évolution en mouvement réduit : pas de fondu, la statue change d’un coup', () => {
+    const { container } = renderEvolution(true, { cutout_url_nv1: '/cut1.webp' });
+    expect(statues(container)).toHaveLength(1);
+    expect(statues(container)[0].getAttribute('src')).toBe('/cut1.webp');
+    expect(container.querySelector('[class*="_artImagePrev_"]')).toBeNull();
+  });
+
+  it('évolution vers un stade sans détourage : l’ancienne statue fond, puis plus de statue', () => {
+    const { container } = renderEvolution(false, {});
+    expect(statues(container)).toHaveLength(1);
+    expect(statues(container)[0].getAttribute('src')).toBe('/cut.webp');
+    expect(wrapOf(statues(container)[0]).className).toMatch(/_artImagePrev_/);
+
+    act(() => {
+      vi.advanceTimersByTime(800);
+    });
+    expect(container.querySelector('[class*="_lrStatueFrame_"]')).toBeNull();
+    expect(container.querySelector('article')!.className).not.toMatch(/lrHasStatue/);
+  });
+});
+
 describe('CardBaseSkeleton — état loading', () => {
   it('C-14 : role=status + libellé de chargement', () => {
     render(<CardBaseSkeleton />);
