@@ -250,6 +250,8 @@ export function CardBase({
   const isLR       = card.rarity === 'LR';
   const isFull     = isUR || isLR;
   const isClickable = isHand || isArchived;
+  // Carte prise en main (inspecteur, reveal, plein écran) : les calques d'effet LR ne sont montés qu'ici.
+  const live       = holo !== 'static';
   const stageIndex = stage === 'nv2' ? 2 : stage === 'nv1' ? 1 : 0;
   // Un seul dégradé de moulure par carte (UR ou LR) : id unique, sinon deux cartes d'une même page
   // se prêteraient leur dégradé.
@@ -295,6 +297,8 @@ export function CardBase({
   const [prevArt, setPrevArt] = useState<PrevArt | null>(null);
   const [flashing, setFlashing] = useState(false);
   const artRef = useRef<{ key: string | null } & PrevArt>({ key: artKey, art: { imageUrl, cutoutUrl }, showCutout });
+  // LR : la statue sortante fond pendant le flash d'évolution, comme le décor (#215).
+  const prevStatueUrl = isLR && flashing && prevArt?.showCutout ? prevArt.art.cutoutUrl : null;
 
   useEffect(() => {
     const previous = artRef.current;
@@ -446,17 +450,42 @@ export function CardBase({
               <path d={NICHE_KEY_GEM} className={styles.lrKeyGem} fill={`url(#${nicheGradientId})`} />
             </svg>
             <span className={styles.nicheLit} aria-hidden="true" />
+            {/* Prise en main seulement : halo de l'or poli, voile de la salle (avec son rai, sous la
+                statue) et copies de la statue (ombre, éclairée). Jamais en grille : une seule image. */}
+            {live && <span className={styles.lrBloom} aria-hidden="true" />}
             <span className={styles.lrKeyLit} aria-hidden="true" />
-            {statueUrl && (
+            {live && statueUrl && (
+              <span className={styles.lrHaze} aria-hidden="true">
+                <span className={styles.lrRay} />
+              </span>
+            )}
+            {(statueUrl || prevStatueUrl) && (
               <span className={styles.lrStatueFrame} aria-hidden="true">
-                <span className={styles.lrStatueWrap}>
-                  <img
-                    className={styles.lrStatue}
-                    src={statueUrl}
-                    alt=""
-                    onError={() => setFailedCutoutUrl(cutoutUrl)}
-                  />
-                </span>
+                {/* Évolution : l'ancienne statue fond avec l'ancien décor (mêmes classes que la fenêtre),
+                    sans copies ni repli. */}
+                {prevStatueUrl && (
+                  <span className={`${styles.lrStatueWrap} ${styles.artImagePrev}`}>
+                    <img className={styles.lrStatue} src={prevStatueUrl} alt="" />
+                  </span>
+                )}
+                {statueUrl && (
+                  <span className={[styles.lrStatueWrap, flashing ? styles.artImageEntering : ''].filter(Boolean).join(' ')}>
+                    <img
+                      className={styles.lrStatue}
+                      src={statueUrl}
+                      alt=""
+                      onError={() => setFailedCutoutUrl(cutoutUrl)}
+                    />
+                    {live && <img className={styles.lrStatueShade} src={statueUrl} alt="" />}
+                    {live && (
+                      <span className={styles.lrLitMover}>
+                        <span className={styles.lrLitPivot}>
+                          <img className={styles.lrStatueLit} src={statueUrl} alt="" />
+                        </span>
+                      </span>
+                    )}
+                  </span>
+                )}
               </span>
             )}
           </>

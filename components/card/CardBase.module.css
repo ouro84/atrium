@@ -739,18 +739,24 @@
    tourne (rotate) autour du centre du cintre (50, 68cqi). Au repos et en grille : -30° (arc
    haut-gauche, sous l'oculus). Toute carte qui rend .nicheLit porte --niche-mask : sans masque
    valide, le calque couvrirait toute la carte. */
+.lrBloom,
 .nicheLit {
   position: absolute;
   z-index: 3;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+}
+
+.nicheLit {
   -webkit-mask: var(--niche-mask) 0 0 / 100% 100% no-repeat;
   mask: var(--niche-mask) 0 0 / 100% 100% no-repeat;
 }
 
 /* Carré de 180cqi centré sur le centre du cintre : couvre la carte sous toute rotation. */
 .nicheLit::before,
+.rarLR .nicheLit::after,
+.lrBloom::before,
 .urSun::before,
 .urRays::before,
 .rarUR .mat::after {
@@ -777,11 +783,13 @@
 
 /* ── UR : porte d'argent soleillé ──────────────────────────────────────────── */
 
-/* Variables pilotes figées à la valeur de grille (barre du soleillé à −30°, rais à 0,35) ; la
-   PR b les remplace par les formules du pointeur (--lit-turn, --ur-e). */
+/* Variables pilotes. --ur-e : 0 en grille et au repos (op 0,28), 1 quand on prend la carte.
+   --lit-turn : barre du soleillé, BORNÉE autour de la verticale (−64° à +40°, gain 2) pour qu'elle
+   croise toujours le haut de l'arc et le mur au-dessus de la porte au lieu de fuir à l'horizontale
+   vers les marges de 6cqi. Balayage : −64 / −51 / −30 / −9 / +12°. Au repos (rx = ry = 0) : −30°. */
 .rarUR {
-  --lit-turn: -30deg;
-  --ur-e: 0;
+  --ur-e: clamp(0, calc((var(--op) - 0.28) / 0.72), 1);
+  --lit-turn: clamp(-64deg, calc(-30deg + (var(--rx) - var(--ry)) * 2), 40deg);
 }
 
 /* Mur d'argent clair en haut (titre gravé en encre d'acier), plus sourd vers le bas. */
@@ -996,19 +1004,25 @@
 
 /* ── LR : laque, or, clef (issue #215) ─────────────────────────────────────── */
 
-/* Valeurs de GRILLE (état statique) des variables pilotes ; la PR b remplace --lit-turn, --lr-e,
-   --lr-ox et --lr-a par les formules du pointeur (les dérivées ci-dessous suivent). --lr-e est
-   l'événement unique : 0 en grille et au repos, 1 quand on prend la carte. --lr-rot / --lr-sx
-   donnent l'axe et l'ouverture du rai (cône de ±8° en grille) ; --lr-floor-x son point d'impact
-   au sol de la niche (y 60 %). */
+/* Variables pilotes (valeurs de repos = valeurs de grille : --op 0,28, --rx et --ry à 0).
+   --lr-e est l'événement unique : 0 en grille et au repos, 1 quand on prend la carte. Apex de
+   l'oculus borné à 2 % ; axe du rai borné à 120-145° (jamais rasant). --lr-rot / --lr-sx donnent
+   l'axe et l'ouverture du rai (cône de ±8° en grille, ±13,5° en main) ; --lr-floor-x son point
+   d'impact au sol de la niche (y 60 %). --lit-turn : balayage de l'éclat BORNÉ à l'arc, au-dessus
+   de la statue (−58° à +55°), gain réduit à gauche (1,4 au lieu de 3,5) pour qu'il ne descende
+   jamais au pied du pilastre, dans le faisceau ni sous une corne en frame break. */
 .rarLR {
-  --lit-turn: -30deg;
-  --lr-e: 0;
-  --lr-ox: 11.5%;
-  --lr-a: 132deg;
+  --lr-ox: max(2%, calc(var(--px) * 0.9 - 20%));
+  --lr-a: clamp(120deg, calc(132deg + var(--rx) * 2.5), 145deg);
+  --lr-e: clamp(0, calc((var(--op) - 0.28) / 0.72), 1);
   --lr-rot: calc(var(--lr-a) - 165deg);
   --lr-sx: calc(1 + var(--lr-e) * 0.7);
   --lr-floor-x: clamp(18%, calc(var(--lr-ox) + 64% * 1.4 * tan(165deg - var(--lr-a))), 82%);
+  --lit-turn: clamp(
+    -58deg,
+    calc(-30deg + min(0deg, (var(--rx) - var(--ry)) * 1.4) + max(0deg, (var(--rx) - var(--ry)) * 3.5)),
+    55deg
+  );
 }
 
 /* Matière : laque noire polie, liseré clair très fin (sépare la laque d'un fond nuit). L'or n'est
@@ -1023,6 +1037,25 @@
     ),
     radial-gradient(130% 90% at 25% 0%, var(--color-card-lacquer-hi), var(--color-card-lacquer-lo) 72%);
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-card-full-ink) 14%, transparent);
+}
+
+/* Prise en main : la laque hors de l'arc tombe dans l'ombre (scrim × --lr-e), jamais sous le titre,
+   les PV ni l'origine (masque sous 19cqi). L'or allumé devient le point le plus brillant. */
+.rarLR .mat::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in oklch, var(--color-scrim) 34%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 19cqi, var(--color-scrim) 24cqi);
+  mask-image: linear-gradient(to bottom, transparent 19cqi, var(--color-scrim) 24cqi);
+  opacity: var(--lr-e);
+}
+
+/* L'or mat reste de l'or quand la salle s'éteint (0,9, plus de bronze) : c'est le scrim de la laque
+   qui fait le contraste, et l'éclat qui court en est le sommet. */
+.rarLR .lrNiche {
+  opacity: calc(1 - var(--lr-e) * 0.1);
 }
 
 /* La niche : fond d'ombre (la porte et la plaque sont celles du full art). */
@@ -1099,7 +1132,46 @@
   );
 }
 
-/* Clef de voûte polie : éteinte en grille (0,15) ; l'embrasement au pointeur est de la PR b. */
+/* Éclat de main : segment ≈ 72°, cœur blanc de 14° à bords francs (1,5° de fondu) flanqué d'or
+   clair sur 27° de chaque côté : l'or s'allume sur une longue course et l'éclat net d'un or poli en
+   est le centre, sans halo. Fondu enchaîné (opacité) avec l'éclat de grille ; tourne avec
+   --lit-turn (le carré de 180cqi est déclaré avec ::before). */
+.rarLR .nicheLit::after {
+  opacity: var(--lr-e);
+  background: conic-gradient(
+    from -36deg,
+    transparent 0deg,
+    var(--color-card-gold) 9deg,
+    var(--color-card-gold-hi) 27.5deg,
+    var(--color-card-full-ink) 29deg,
+    var(--color-card-full-ink) 43deg,
+    var(--color-card-gold-hi) 44.5deg,
+    var(--color-card-gold) 63deg,
+    transparent 72deg
+  );
+}
+
+/* Halo de l'or poli sur la laque et dans la niche, au point où court le reflet. Invisible en
+   grille (opacité = --lr-e) ; masqué au-dessus de 18,5cqi pour ne jamais passer sous l'origine. */
+.lrBloom {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 18.5cqi, var(--color-scrim) 23cqi);
+  mask-image: linear-gradient(to bottom, transparent 18.5cqi, var(--color-scrim) 23cqi);
+  opacity: var(--lr-e);
+}
+
+.lrBloom::before {
+  background: radial-gradient(
+    ellipse 7.7778% 2.5556% at 50% 25.6%,
+    color-mix(in oklch, var(--color-card-oculus) 55%, transparent),
+    color-mix(in oklch, var(--color-card-oculus) 12%, transparent) 50%,
+    transparent 100%
+  );
+}
+
+/* Clef de voûte polie : éteinte en grille (0,15). En main elle s'éveille et S'EMBRASE à mesure que
+   l'éclat qui court sur l'or approche : --lr-k = (cos − 0,6) × 2,5, soit 0,67 à −30°, 1 vers 0°,
+   0,3 à +44°, 0 au-delà de ±53° (cos() rend un nombre : l'opacité seule varie, aucun dégradé
+   repeint). Repli sans cos() (bloc @supports plus bas) : clef à mi-allumage en main. */
 .lrKeyLit {
   z-index: 3;
   inset: 0;
@@ -1115,13 +1187,20 @@
   opacity: calc(0.15 + var(--lr-e) * 0.5);
 }
 
+@supports (scale: cos(0deg)) {
+  .lrKeyLit {
+    --lr-k: clamp(0, calc((cos(var(--lit-turn)) - 0.6) * 2.5), 1);
+    opacity: calc(0.15 + var(--lr-e) * (0.25 + 0.6 * var(--lr-k)));
+  }
+}
+
 /* ── LR : l'oculus et la statue (issue #215, état grille) ──────────────────── */
 
 /* L'oculus. Trois calques partagent la même géométrie de rai (.lrRay) : un enfant FIXE (inset 0)
    qui suit l'oculus par translate, et dont le ::before (carré de 300cqi centré sur l'apex, y
    2,8cqi) dessine un cône fixe pointé vers le bas puis tourne (--lr-rot) et s'ouvre (--lr-sx).
-   Aucun dégradé ne dépend du pointeur : transform et opacité seulement. La PR b y ajoute les
-   couches vivantes (le rai s'ouvre, la salle s'éteint, la statue s'éclaire). */
+   Aucun dégradé ne dépend du pointeur : transform et opacité seulement. En main le rai s'ouvre,
+   la salle s'éteint (.lrHaze) et la statue s'éclaire (.lrStatueLit). */
 .lrRay {
   position: absolute;
   inset: 0;
@@ -1129,7 +1208,8 @@
   translate: var(--lr-ox) 0;
 }
 
-.lrRay::before {
+.lrRay::before,
+.lrRay::after {
   content: '';
   position: absolute;
   left: -150cqi;
@@ -1141,7 +1221,14 @@
   pointer-events: none;
 }
 
-/* .shine = relighting du décor en lumière douce (blend porté par .shine, frère de .win). */
+.holoLive .lrRay,
+.holoLive .lrRay::before,
+.holoLive .lrRay::after {
+  will-change: transform, opacity;
+}
+
+/* .shine = relighting du décor en lumière douce (blend porté par .shine, frère de .win).
+   ::before de son .lrRay = état grille, ::after = état en main, en fondu enchaîné. */
 .rarLR .shine {
   z-index: 2;
   inset: 0;
@@ -1162,6 +1249,18 @@
     color-mix(in oklch, var(--color-card-oculus) 70%, transparent) 13.5deg,
     color-mix(in oklch, var(--color-scrim) 30%, transparent) 16deg,
     color-mix(in oklch, var(--color-scrim) 30%, transparent) 360deg
+  );
+}
+
+.rarLR .shine .lrRay::after {
+  opacity: var(--lr-e);
+  background: conic-gradient(
+    from 172deg,
+    color-mix(in oklch, var(--color-scrim) 75%, transparent) 0deg,
+    var(--color-card-oculus) 2.5deg,
+    var(--color-card-oculus) 13.5deg,
+    color-mix(in oklch, var(--color-scrim) 75%, transparent) 16deg,
+    color-mix(in oklch, var(--color-scrim) 75%, transparent) 360deg
   );
 }
 
@@ -1225,6 +1324,10 @@
   );
 }
 
+.lrBeam .lrRay::after {
+  content: none;
+}
+
 /* Flaque au sol du faisceau : même principe que celle du relighting. */
 .lrBeam::after {
   content: '';
@@ -1249,11 +1352,11 @@
   opacity: 0.4;
 }
 
-/* Décor : parallaxe lointaine (valeur de grille ; la PR b la pilote par le pointeur). */
+/* Décor : parallaxe lointaine (en grille : −1,5 % / −1,75 %). */
 .rarLR .artDecor,
 .rarLR .artImage {
   scale: 1.14;
-  translate: -1.5% -1.75%;
+  translate: calc((var(--px) - 50%) * 0.1) calc((var(--py) - 50%) * 0.07);
 }
 
 /* La statue : créature sortie de la niche (frame break), hors de la fenêtre. Cadre fixe = fondus
@@ -1279,15 +1382,24 @@
   mask-composite: intersect, intersect;
 }
 
-/* Parallaxe proche figée à la valeur de grille (--px 35 %, --py 25 %) ; la PR b y ajoute le
-   pointeur et le pas en avant. */
+/* Parallaxe proche + pas en avant de 5 % quand on prend la carte : seul ce calque bouge. En grille
+   (--px 35 %, --py 25 %, --lr-e 0) elle vaut 0,675 % / 0,875 %. */
 .lrStatueWrap {
   position: absolute;
   inset: 0;
-  translate: 0.675% 0.875%;
+  translate: calc((50% - var(--px)) * 0.045) calc((50% - var(--py)) * 0.035);
+  scale: calc(1 + var(--lr-e) * 0.05);
+  transform-origin: 50% 74%;
 }
 
-.lrStatue {
+.holoLive .lrStatueWrap {
+  will-change: transform;
+}
+
+/* Les trois images de la statue (posée, ombre, éclairée) partagent la même boîte. */
+.lrStatue,
+.lrStatueShade,
+.lrStatueLit {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1296,8 +1408,112 @@
   padding: 0 0 37cqi 0;
   object-fit: contain;
   object-position: 50% 100%;
+}
+
+.lrStatue {
   filter: brightness(0.75) saturate(1)
     drop-shadow(1.2cqi 1.8cqi 1.4cqi color-mix(in oklch, var(--color-scrim) 70%, transparent));
+}
+
+/* Prise en main, hors du rai : la créature baisse d'un quart, pas plus (plancher du héros :
+   0,58 / 0,75 ≈ 77 % de sa luminance posée). Le fond, lui, tombe sous le voile de .lrHaze, passé
+   SOUS la statue. Filtre statique, seule l'opacité suit --lr-e. */
+.lrStatueShade {
+  filter: brightness(0.58) saturate(0.95);
+  opacity: var(--lr-e);
+}
+
+/* La statue en pleine lumière, révélée par le rai. Le cône est un masque FIXE sur .lrLitPivot ;
+   transform seul : .lrLitMover suit l'oculus (translate, parallaxe de la statue déduite),
+   .lrLitPivot tourne et s'ouvre autour de l'apex (mêmes --lr-rot / --lr-sx que le faisceau),
+   et l'image applique la transformation INVERSE pour rester calée sur la statue. Luminosité 1,4
+   et contraste 1,08 en main (le métal garde sa matière, pas de voile laiteux) ; seule l'opacité
+   monte. */
+.lrLitMover {
+  position: absolute;
+  inset: 0;
+  translate: calc(var(--lr-ox) - (50% - var(--px)) * 0.045) calc((var(--py) - 50%) * 0.035);
+}
+
+.lrLitPivot {
+  position: absolute;
+  left: -150cqi;
+  top: calc(2.8cqi - 150cqi);
+  width: 300cqi;
+  height: 300cqi;
+  rotate: var(--lr-rot);
+  scale: var(--lr-sx) 1;
+  -webkit-mask-image: conic-gradient(
+    from 172deg,
+    transparent 0deg,
+    var(--color-scrim) 2.5deg,
+    var(--color-scrim) 13.5deg,
+    transparent 16deg
+  );
+  mask-image: conic-gradient(
+    from 172deg,
+    transparent 0deg,
+    var(--color-scrim) 2.5deg,
+    var(--color-scrim) 13.5deg,
+    transparent 16deg
+  );
+}
+
+.lrStatueLit {
+  inset: auto;
+  left: 150cqi;
+  top: calc(150cqi - 2.8cqi);
+  width: 100cqi;
+  height: 140cqi;
+  transform-origin: 0 2.8cqi;
+  transform: scale(calc(1 / var(--lr-sx)), 1) rotate(calc(-1 * var(--lr-rot)))
+    translate(
+      calc((50% - var(--px)) * 0.045 - var(--lr-ox)),
+      calc((50% - var(--py)) * 0.035)
+    );
+  filter: brightness(1.4) contrast(1.08) saturate(1.1);
+  opacity: calc(0.55 + var(--lr-e) * 0.45);
+}
+
+.holoLive .lrLitMover,
+.holoLive .lrLitPivot,
+.holoLive .lrStatueLit {
+  will-change: transform;
+}
+
+/* Prise en main : la salle s'éteint. Calque SOUS la statue (la créature garde son propre
+   plancher, .lrStatueShade) : hors du cône un voile d'ombre de 60 % sur le décor, dans le cône
+   un air léger. Découpé un peu en retrait de la niche pour ne pas voiler la moulure d'or.
+   Invisible en grille (opacité = --lr-e) et jamais monté sans statue ni en grille. */
+.lrHaze {
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+  clip-path: inset(25cqi 6.9cqi 0 6.9cqi round 43cqi 43cqi 0 0);
+  /* Le voile couvre aussi le sol de la niche (hors du point d'impact, qui est dans le cône). */
+  -webkit-mask-image: linear-gradient(to bottom, var(--color-scrim) 20%, var(--color-scrim) 82%, transparent 96%);
+  mask-image: linear-gradient(to bottom, var(--color-scrim) 20%, var(--color-scrim) 82%, transparent 96%);
+  opacity: var(--lr-e);
+}
+
+.lrHaze .lrRay::before {
+  background: conic-gradient(
+    from 172deg,
+    color-mix(in oklch, var(--color-scrim) 60%, transparent) 0deg,
+    color-mix(in oklch, var(--color-card-oculus) 6%, transparent) 2.5deg,
+    color-mix(in oklch, var(--color-card-oculus) 20%, transparent) 8deg,
+    color-mix(in oklch, var(--color-card-oculus) 6%, transparent) 13.5deg,
+    color-mix(in oklch, var(--color-scrim) 60%, transparent) 16deg,
+    color-mix(in oklch, var(--color-scrim) 60%, transparent) 360deg
+  );
+}
+
+.lrHaze .lrRay::after {
+  content: none;
+}
+
+.rarLR:not(.lrHasStatue) .lrHaze {
+  display: none; /* sécurité : le JSX ne monte déjà pas le voile sans statue */
 }
 
 /* Titre et origine à gauche (l'ancien emblème de coin est retiré, #215). */
@@ -1350,10 +1566,50 @@
   cursor: grabbing;
 }
 
+/* Grille : les calques de main de la LR valent 0 (--lr-e nul) ; on évite de les peindre. */
+.holoStatic.rarLR .mat::after,
+.holoStatic.rarLR .nicheLit::after,
+.holoStatic.rarLR .shine .lrRay::after {
+  display: none;
+}
+
+/* Mouvement réduit : tout se fige à la valeur de repos de la grille. Le hook écrit alors
+   holoVars(35, 25, 0.28), donc --rx -4,29deg et --ry 7,14deg (pas 0) : sans ce bloc, --lit-turn
+   vaudrait −46° (LR) / −52,9° (UR) et --lr-a 121,3°. Ce bloc doit rester APRÈS les règles qu'il
+   surcharge (même spécificité : l'ordre du fichier décide). La copie éclairée de la statue reste
+   montée en main, à 0,55, comme dans le prototype. */
 @media (prefers-reduced-motion: reduce) {
   .holoLive .face {
     transform: none;
     will-change: auto;
+  }
+
+  .rarUR,
+  .rarLR {
+    --lit-turn: -30deg;
+    --lr-e: 0;
+    --ur-e: 0;
+    --lr-ox: 11.5%;
+    --lr-a: 132deg;
+  }
+
+  .lrStatueWrap,
+  .rarLR .artDecor,
+  .rarLR .artImage {
+    translate: none;
+  }
+
+  .lrStatueWrap {
+    scale: none;
+  }
+
+  /* La statue ne bouge plus : la copie éclairée ne compense plus sa parallaxe. */
+  .lrLitMover {
+    translate: var(--lr-ox) 0;
+  }
+
+  .lrStatueLit {
+    transform: rotate(calc(-1 * var(--lr-rot))) translate(calc(-1 * var(--lr-ox)), 0);
   }
 }
 
@@ -1509,7 +1765,9 @@
 
   /* Petit format : la créature entière tient dans la niche (boîte de 17 à 83cqi, centrée), et sa
      tête passe devant l'arche comme en grand ; elle s'arrête sous le nom (pas d'origine ici). */
-  .lrStatue {
+  .lrStatue,
+  .lrStatueShade,
+  .lrStatueLit {
     padding: 17cqi 4cqi 57cqi;
     object-position: 50% 100%;
   }

@@ -157,3 +157,51 @@ describe('CardLabClient — matrice (#153)', () => {
     expect([...container.querySelectorAll('article')].some(a => a.getAttribute('aria-label')?.includes('400 PV'))).toBe(true);
   });
 });
+
+describe('CardLabClient — planche de prise en main (#215, PR b)', () => {
+  it('planche de prise en main : absente par défaut', () => {
+    const { container } = render(<CardLabClient />);
+    expect(container.querySelector('[data-testid="lab-sweep"]')).toBeNull();
+    const select = screen.getByLabelText('Planche');
+    expect([...select.querySelectorAll('option')].map(o => o.textContent)).toEqual([
+      'Aucune', '306 px', '200 px (aperçu de l’inspecteur)',
+    ]);
+  });
+
+  it('planche de prise en main : LR puis UR, six vignettes figées aux positions de la planche validée', () => {
+    const { container } = render(<CardLabClient />);
+    fireEvent.change(screen.getByLabelText('Planche'), { target: { value: '306' } });
+    const sweep = container.querySelector('[data-testid="lab-sweep"]')!;
+    const rows = sweep.querySelectorAll('[data-testid="lab-sweep-row"]');
+    expect(rows).toHaveLength(2);
+    expect(sweep.querySelectorAll('article')).toHaveLength(12);
+    const lrRow = [...rows[0].querySelectorAll('article')];
+    const urRow = [...rows[1].querySelectorAll('article')];
+    expect(lrRow.every(a => a.getAttribute('data-rarity') === 'lr')).toBe(true);
+    expect(urRow.every(a => a.getAttribute('data-rarity') === 'ur')).toBe(true);
+    const second = lrRow[1];
+    expect(second.className).toMatch(/holoLive/);
+    expect(second.getAttribute('data-holo-paused')).toBe('true');
+    expect(second.style.getPropertyValue('--px')).toBe('18%');
+    expect(second.style.getPropertyValue('--py')).toBe('14%');
+    expect(second.style.getPropertyValue('--op')).toBe('1.000');
+    expect(lrRow[0].style.getPropertyValue('--op')).toBe('0.280');
+  });
+
+  it('planche à 200 px : vignettes de la largeur de l’aperçu de l’inspecteur', () => {
+    const { container } = render(<CardLabClient />);
+    fireEvent.change(screen.getByLabelText('Planche'), { target: { value: '200' } });
+    const thumbs = container.querySelectorAll('[data-testid="lab-sweep"] [data-sweep-index]');
+    expect(thumbs).toHaveLength(12);
+    for (const thumb of thumbs) expect((thumb as HTMLElement).style.width).toBe('200px');
+  });
+
+  it('planche : un changement de réglage réécrit les positions (la carte remontée repart du repos)', () => {
+    const { container } = render(<CardLabClient />);
+    fireEvent.change(screen.getByLabelText('Planche'), { target: { value: '306' } });
+    fireEvent.change(screen.getByLabelText('Illustration'), { target: { value: 'raw' } });
+    const second = container.querySelectorAll('[data-testid="lab-sweep-row"]')[0].querySelectorAll('article')[1];
+    expect(second.style.getPropertyValue('--px')).toBe('18%');
+    expect(second.style.getPropertyValue('--op')).toBe('1.000');
+  });
+});

@@ -71,6 +71,20 @@ const topLevel: string = (() => {
 // Les indicateurs de chargement (.artPending, .skeleton) sont les seuls autorisés à pulser en boucle.
 const withoutLoaders = css.replace(/\.(artPending|skeleton)\s*\{[^}]*\}/g, '');
 
+// Normalise une valeur : espaces repliés, pas d'espace après « ( » ni avant « ) ».
+const normValue = (s: string) => s.replace(/\s+/g, ' ').replace(/\(\s/g, '(').replace(/\s\)/g, ')').trim();
+const leafRules = (text: string) =>
+  [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ selectors: m[1].split(',').map(normValue), body: m[2] }));
+// Valeurs normalisées de `prop` dans les règles dont la liste de sélecteurs contient exactement `selector`.
+const declOf = (text: string, selector: string, prop: string) =>
+  leafRules(text)
+    .filter(r => r.selectors.includes(selector))
+    .flatMap(r => [...r.body.matchAll(new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, 'g'))].map(m => normValue(m[1])));
+// TOUS les blocs dont l'en-tête correspond (le fichier a plusieurs blocs `prefers-reduced-motion`).
+// Blocs fermés par « } » en colonne 0, convention du fichier.
+const BLOCKS = /(@(?:media|supports|container)[^{]*)\{([\s\S]*?)\n\}/g;
+const blocksOf = (head: RegExp) => [...css.matchAll(BLOCKS)].filter(m => head.test(m[1])).map(m => m[2]);
+
 describe('CardBase.module.css — recto fixe, matières en jetons (#153)', () => {
   it('aucune couleur littérale : jetons uniquement', () => {
     // `(?!-)` : `white-space` n'est pas la couleur « white ».
@@ -305,12 +319,6 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
     expect(after).toMatch(/inset 1\.2cqi 2\.2cqi 3\.6cqi/);
   });
 
-  it('UR : variables pilotes figées à la grille (la PR b les remplacera par les formules)', () => {
-    const ur = bodiesOf('.rarUR', topLevel).join();
-    expect(ur).toMatch(/--lit-turn:\s*-30deg/);
-    expect(ur).toMatch(/--ur-e:\s*0\s*;/);
-  });
-
   it('UR : mur d’argent soleillé (guilloché de 2° centré sur la porte), sans brossage', () => {
     expect(bodiesOf('.rarUR .mat::before').join()).toMatch(/repeating-conic-gradient\(\s*from 0deg at 50% 48\.6%/);
     expect(bodiesOf('.rarUR .mat').join()).not.toMatch(/brushed\.png/);
@@ -357,10 +365,9 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
     for (const sel of ['.niche', '.nicheLit', '.urNiche']) expect(zOf(sel)).toBeLessThan(zOf('.title'));
   });
 
-  it('LR : variables pilotes figées à la grille, géométrie du rai dérivée (contrat PR b)', () => {
+  it('LR : géométrie du rai dérivée des pilotes (--lr-rot, --lr-sx, --lr-floor-x)', () => {
     const lr = bodiesOf('.rarLR', topLevel).join();
-    for (const re of [/--lit-turn:\s*-30deg/, /--lr-e:\s*0\s*;/, /--lr-ox:\s*11\.5%/, /--lr-a:\s*132deg/,
-      /--lr-rot:\s*calc\(var\(--lr-a\) - 165deg\)/, /--lr-sx:\s*calc\(1 \+ var\(--lr-e\) \* 0\.7\)/, /--lr-floor-x:\s*clamp\(18%/]) {
+    for (const re of [/--lr-rot:\s*calc\(var\(--lr-a\) - 165deg\)/, /--lr-sx:\s*calc\(1 \+ var\(--lr-e\) \* 0\.7\)/, /--lr-floor-x:\s*clamp\(18%/]) {
       expect(lr).toMatch(re);
     }
   });
@@ -388,7 +395,6 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
     const key = bodiesOf('.lrKeyLit').join();
     expect(key).toMatch(/mask:\s*var\(--lr-key-mask\) 0 0 \/ 100% 100% no-repeat/);
     expect(key).toMatch(/opacity:\s*calc\(0\.15 \+ var\(--lr-e\) \* 0\.5\)/);
-    expect(css).not.toMatch(/@supports\s*\(scale:\s*cos/); // embrasement : PR b
   });
 
   it('compact : filet or à 0,7, extrados masqué', () => {
@@ -440,11 +446,259 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
     expect(blockOf('max-width: 169.98px')).not.toMatch(/lrStatue|lrNiche|nicheLit|lrKeyLit/);
   });
 
-  it('PR a : aucune couche ne lit le pointeur, sauf glare, reverse holo SSR et tilt (la PR b élargit la liste)', () => {
+  it('aucun dégradé ne lit le pointeur ; seuls les pilotes et les translate/transform le lisent', () => {
     for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (/var\(--(px|py|rx|ry|op|bx|by|fc)\)/.test(m[2])) {
-        expect(m[1]).toMatch(/\.glare|\.rarSSR \.shine|\.holoLive \.face/);
+        expect(m[1]).toMatch(/\.glare|\.rarSSR \.shine|\.holoLive \.face|^\s*\.rar(UR|LR)\s*$|\.lrStatueWrap|\.lrLitMover|\.lrStatueLit|\.rarLR \.art(Decor|Image)/);
       }
+    }
+  });
+});
+
+describe('CardBase.module.css — prise en main LR et UR (#215, PR b)', () => {
+  it('pilotes : --lr-e et --ur-e valent 0 au repos (op 0,28) et 1 en main', () => {
+    expect(declOf(topLevel, '.rarLR', '--lr-e')).toEqual(['clamp(0, calc((var(--op) - 0.28) / 0.72), 1)']);
+    expect(declOf(topLevel, '.rarUR', '--ur-e')).toEqual(['clamp(0, calc((var(--op) - 0.28) / 0.72), 1)']);
+  });
+
+  it('--lit-turn LR borné à −58° / +55°, gain 1,4 à gauche et 3,5 à droite', () => {
+    expect(declOf(topLevel, '.rarLR', '--lit-turn')).toEqual([
+      'clamp(-58deg, calc(-30deg + min(0deg, (var(--rx) - var(--ry)) * 1.4) + max(0deg, (var(--rx) - var(--ry)) * 3.5)), 55deg)',
+    ]);
+  });
+
+  it('--lit-turn UR borné à −64° / +40°, gain 2', () => {
+    expect(declOf(topLevel, '.rarUR', '--lit-turn')).toEqual(['clamp(-64deg, calc(-30deg + (var(--rx) - var(--ry)) * 2), 40deg)']);
+  });
+
+  it('aucune autre déclaration de --lit-turn hors mouvement réduit (la règle commune × 3,5 du prototype n’est pas reportée)', () => {
+    expect(topLevel.match(/--lit-turn\s*:/g)?.length).toBe(2);
+  });
+
+  it('géométrie du rai : apex et axe bornés, impact au sol, rotation et ouverture du cône', () => {
+    expect(declOf(topLevel, '.rarLR', '--lr-ox')).toEqual(['max(2%, calc(var(--px) * 0.9 - 20%))']);
+    expect(declOf(topLevel, '.rarLR', '--lr-a')).toEqual(['clamp(120deg, calc(132deg + var(--rx) * 2.5), 145deg)']);
+    expect(declOf(topLevel, '.rarLR', '--lr-floor-x')).toEqual([
+      'clamp(18%, calc(var(--lr-ox) + 64% * 1.4 * tan(165deg - var(--lr-a))), 82%)',
+    ]);
+    expect(declOf(topLevel, '.rarLR', '--lr-rot')).toEqual(['calc(var(--lr-a) - 165deg)']);
+    expect(declOf(topLevel, '.rarLR', '--lr-sx')).toEqual(['calc(1 + var(--lr-e) * 0.7)']);
+  });
+
+  it('les trois images de la statue partagent la même boîte, en grand et sous 220 px', () => {
+    const shared = (text: string) =>
+      leafRules(text).find(r => ['.lrStatue', '.lrStatueShade', '.lrStatueLit'].every(sel => r.selectors.includes(sel)));
+    expect(shared(topLevel)?.body).toMatch(/padding:\s*0 0 37cqi 0/);
+    expect(shared(blockOf('max-width: 219.98px'))?.body).toMatch(/padding:\s*17cqi 4cqi 57cqi/);
+  });
+
+  it('ombre de la statue : brightness 0,58, opacité --lr-e', () => {
+    expect(declOf(topLevel, '.lrStatueShade', 'filter')).toEqual(['brightness(0.58) saturate(0.95)']);
+    expect(declOf(topLevel, '.lrStatueShade', 'opacity')).toEqual(['var(--lr-e)']);
+  });
+
+  it('statue : parallaxe proche et pas en avant de 5 % en main', () => {
+    expect(declOf(topLevel, '.lrStatueWrap', 'translate')).toEqual([
+      'calc((50% - var(--px)) * 0.045) calc((50% - var(--py)) * 0.035)',
+    ]);
+    expect(declOf(topLevel, '.lrStatueWrap', 'scale')).toEqual(['calc(1 + var(--lr-e) * 0.05)']);
+    expect(declOf(topLevel, '.lrStatueWrap', 'transform-origin')).toEqual(['50% 74%']);
+  });
+
+  it('copie éclairée : cône fixe sur le pivot, transformation inverse exacte sur l’image', () => {
+    expect(declOf(topLevel, '.lrLitMover', 'translate')).toEqual([
+      'calc(var(--lr-ox) - (50% - var(--px)) * 0.045) calc((var(--py) - 50%) * 0.035)',
+    ]);
+    expect(declOf(topLevel, '.lrLitPivot', 'rotate')).toEqual(['var(--lr-rot)']);
+    expect(declOf(topLevel, '.lrLitPivot', 'scale')).toEqual(['var(--lr-sx) 1']);
+    const cone =
+      'conic-gradient(from 172deg, transparent 0deg, var(--color-scrim) 2.5deg, var(--color-scrim) 13.5deg, transparent 16deg)';
+    expect(declOf(topLevel, '.lrLitPivot', 'mask-image')).toEqual([cone]);
+    expect(declOf(topLevel, '.lrLitPivot', '-webkit-mask-image')).toEqual([cone]);
+    expect(declOf(topLevel, '.lrStatueLit', 'transform')).toEqual([
+      'scale(calc(1 / var(--lr-sx)), 1) rotate(calc(-1 * var(--lr-rot))) translate(calc((50% - var(--px)) * 0.045 - var(--lr-ox)), calc((50% - var(--py)) * 0.035))',
+    ]);
+    expect(declOf(topLevel, '.lrStatueLit', 'transform-origin')).toEqual(['0 2.8cqi']);
+    expect(declOf(topLevel, '.lrStatueLit', 'filter')).toEqual(['brightness(1.4) contrast(1.08) saturate(1.1)']);
+    expect(declOf(topLevel, '.lrStatueLit', 'opacity')).toEqual(['calc(0.55 + var(--lr-e) * 0.45)']);
+  });
+
+  it('voile de la salle : sous la statue, opacité --lr-e, découpé en retrait de la moulure', () => {
+    expect(declOf(topLevel, '.lrHaze', 'z-index')).toEqual(['4']);
+    expect(declOf(topLevel, '.lrHaze', 'opacity')).toEqual(['var(--lr-e)']);
+    expect(declOf(topLevel, '.lrHaze', 'clip-path')).toEqual(['inset(25cqi 6.9cqi 0 6.9cqi round 43cqi 43cqi 0 0)']);
+    expect(declOf(topLevel, '.lrHaze .lrRay::after', 'content')).toEqual(['none']);
+    expect(declOf(topLevel, '.lrHaze .lrRay::before', 'background').join()).toContain(
+      'color-mix(in oklch, var(--color-scrim) 60%, transparent)',
+    );
+    expect(declOf(topLevel, '.rarLR:not(.lrHasStatue) .lrHaze', 'display')).toEqual(['none']);
+  });
+
+  it('will-change seulement sous .holoLive pour les calques de niche', () => {
+    const rules = leafRules(css).filter(
+      r => r.selectors.some(sel => /\.(lr|ur)[A-Z]|\.nicheLit/.test(sel)) && /will-change/.test(r.body),
+    );
+    expect(rules.length).toBeGreaterThan(0);
+    for (const r of rules) for (const sel of r.selectors) expect(sel).toMatch(/^\.holoLive/);
+  });
+
+  it('aucun dégradé des calques de niche ne lit le pointeur ni un pilote', () => {
+    for (const r of leafRules(css)) {
+      if (!r.selectors.some(sel => /\.(lr|ur)[A-Z]|\.nicheLit/.test(sel))) continue;
+      expect(r.body).not.toMatch(/gradient\([^;]*var\(--(px|py|bx|by|fc|rx|ry|op|lr-|ur-e|lit-turn)/);
+    }
+  });
+
+  it('éclat LR : fondu enchaîné grille / main, segment de 72° à cœur blanc', () => {
+    expect(declOf(topLevel, '.rarLR .nicheLit::before', 'opacity')).toEqual(['calc(0.6 - var(--lr-e) * 0.6)']);
+    expect(declOf(topLevel, '.rarLR .nicheLit::after', 'opacity')).toEqual(['var(--lr-e)']);
+    expect(declOf(topLevel, '.rarLR .nicheLit::after', 'rotate')).toEqual(['var(--lit-turn)']);
+    expect(declOf(topLevel, '.rarLR .nicheLit::after', 'width')).toEqual(['180cqi']);
+    const bg = declOf(topLevel, '.rarLR .nicheLit::after', 'background').join();
+    for (const part of ['from -36deg', 'var(--color-card-full-ink) 29deg', 'var(--color-card-full-ink) 43deg', 'transparent 72deg']) {
+      expect(bg).toContain(part);
+    }
+  });
+
+  it('halo de l’or poli : opacité --lr-e, masqué au-dessus de 18,5cqi, ellipse en %', () => {
+    expect(declOf(topLevel, '.lrBloom', 'opacity')).toEqual(['var(--lr-e)']);
+    expect(declOf(topLevel, '.lrBloom', 'mask-image')).toEqual([
+      'linear-gradient(to bottom, transparent 18.5cqi, var(--color-scrim) 23cqi)',
+    ]);
+    expect(declOf(topLevel, '.lrBloom::before', 'background').join()).toContain('ellipse 7.7778% 2.5556% at 50% 25.6%');
+    const squares = leafRules(topLevel).find(r => r.selectors.includes('.nicheLit::before') && r.selectors.includes('.lrBloom::before'));
+    expect(squares?.body).toMatch(/rotate:\s*var\(--lit-turn\)/);
+  });
+
+  it('clef : 0,15 en grille, repli sans cos() à mi-feu, cos() sous @supports', () => {
+    expect(declOf(topLevel, '.lrKeyLit', 'opacity')).toEqual(['calc(0.15 + var(--lr-e) * 0.5)']);
+    const supports = blocksOf(/@supports\s*\(scale:\s*cos\(0deg\)\)/);
+    expect(supports).toHaveLength(1);
+    expect(declOf(supports[0], '.lrKeyLit', '--lr-k')).toEqual(['clamp(0, calc((cos(var(--lit-turn)) - 0.6) * 2.5), 1)']);
+    expect(declOf(supports[0], '.lrKeyLit', 'opacity')).toEqual(['calc(0.15 + var(--lr-e) * (0.25 + 0.6 * var(--lr-k)))']);
+    expect(css.indexOf('opacity: calc(0.15 + var(--lr-e) * 0.5)')).toBeLessThan(css.indexOf('@supports (scale: cos(0deg))'));
+  });
+
+  it('salle éteinte : laque hors de l’arc au scrim 34 % × --lr-e, jamais sous les textes ; or à 0,9', () => {
+    expect(declOf(topLevel, '.rarLR .mat::after', 'opacity')).toEqual(['var(--lr-e)']);
+    expect(declOf(topLevel, '.rarLR .mat::after', 'mask-image')).toEqual([
+      'linear-gradient(to bottom, transparent 19cqi, var(--color-scrim) 24cqi)',
+    ]);
+    expect(declOf(topLevel, '.rarLR .mat::after', 'background')).toEqual(['color-mix(in oklch, var(--color-scrim) 34%, transparent)']);
+    expect(declOf(topLevel, '.rarLR .lrNiche', 'opacity')).toEqual(['calc(1 - var(--lr-e) * 0.1)']);
+  });
+
+  it('aucune couleur hors des jetons déclarés', () => {
+    const globals = readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf-8');
+    const names = new Set([...css.matchAll(/var\(--color-([a-z0-9-]+)\)/g)].map(m => m[1]));
+    expect(names.size).toBeGreaterThan(0);
+    for (const name of names) expect(globals).toMatch(new RegExp(`--color-${name}\s*:`));
+  });
+
+  it('rai : cônes fixes qui tournent et s’ouvrent, faisceau de 0,6 à 1', () => {
+    const cone = leafRules(topLevel).find(r => r.selectors.includes('.lrRay::before') && r.selectors.includes('.lrRay::after'));
+    expect(cone?.body).toMatch(/rotate:\s*var\(--lr-rot\)/);
+    expect(cone?.body).toMatch(/scale:\s*var\(--lr-sx\) 1/);
+    expect(declOf(topLevel, '.lrRay', 'translate')).toEqual(['var(--lr-ox) 0']);
+    expect(declOf(topLevel, '.lrBeam .lrRay::before', 'opacity')).toEqual(['calc(0.6 + var(--lr-e) * 0.4)']);
+    expect(declOf(topLevel, '.lrBeam .lrRay::after', 'content')).toEqual(['none']);
+  });
+
+  it('relighting : fondu enchaîné grille / main sur le même cône', () => {
+    expect(declOf(topLevel, '.rarLR .shine .lrRay::before', 'opacity')).toEqual(['calc(1 - var(--lr-e))']);
+    expect(declOf(topLevel, '.rarLR .shine .lrRay::after', 'opacity')).toEqual(['var(--lr-e)']);
+    expect(declOf(topLevel, '.rarLR .shine .lrRay::after', 'background').join()).toContain(
+      'color-mix(in oklch, var(--color-scrim) 75%, transparent) 0deg',
+    );
+  });
+
+  it('flaques au sol : suivent l’impact, se resserrent en main', () => {
+    expect(declOf(topLevel, '.lrBeam::after', 'translate')).toEqual(['var(--lr-floor-x) 0']);
+    expect(declOf(topLevel, '.lrBeam::after', 'scale')).toEqual(['calc(1 - var(--lr-e) * 0.27) calc(1 - var(--lr-e) * 0.13)']);
+    expect(declOf(topLevel, '.rarLR .shine::after', 'scale')).toEqual(['calc(1 - var(--lr-e) * 0.27) calc(1 - var(--lr-e) * 0.15)']);
+  });
+
+  it('décor LR en parallaxe lointaine', () => {
+    expect(declOf(topLevel, '.rarLR .artDecor', 'scale')).toEqual(['1.14']);
+    expect(declOf(topLevel, '.rarLR .artDecor', 'translate')).toEqual([
+      'calc((var(--px) - 50%) * 0.1) calc((var(--py) - 50%) * 0.07)',
+    ]);
+    expect(declOf(topLevel, '.rarLR .artImage', 'translate')).toEqual([
+      'calc((var(--px) - 50%) * 0.1) calc((var(--py) - 50%) * 0.07)',
+    ]);
+  });
+
+  it('rais : will-change en mode vivant seulement', () => {
+    const rule = leafRules(topLevel).find(
+      r =>
+        r.selectors.length === 3 &&
+        ['.holoLive .lrRay', '.holoLive .lrRay::before', '.holoLive .lrRay::after'].every(sel => r.selectors.includes(sel)),
+    );
+    expect(rule?.body).toMatch(/will-change:\s*transform, opacity/);
+  });
+
+  it('UR : demi-jour, rayons, cœur blanc et éclat de moulure montent avec --ur-e', () => {
+    expect(declOf(topLevel, '.urSun', 'opacity')).toEqual(['calc(0.6 + var(--ur-e) * 0.4)']);
+    expect(declOf(topLevel, '.urRays', 'opacity')).toEqual(['calc(0.35 + var(--ur-e) * 0.65)']);
+    expect(declOf(topLevel, '.rarUR .mat::after', 'opacity')).toEqual(['calc(0.55 + var(--ur-e) * 0.45)']);
+    expect(declOf(topLevel, '.rarUR .nicheLit', 'opacity')).toEqual(['calc(0.55 + var(--ur-e) * 0.45)']);
+  });
+
+  it('UR : barre portée par des carrés de 180cqi qui tournent avec --lit-turn ; masques fixes', () => {
+    const squares = leafRules(topLevel).find(
+      r => ['.urSun::before', '.urRays::before', '.rarUR .mat::after'].every(sel => r.selectors.includes(sel)),
+    );
+    expect(squares?.body).toMatch(/rotate:\s*var\(--lit-turn\)/);
+    for (const sel of ['.urSun', '.urRays']) {
+      const body = bodiesOf(sel, topLevel).join();
+      expect(body).not.toMatch(/rotate/);
+      expect(body).not.toMatch(/var\(--lit-turn\)/);
+    }
+    expect(css).not.toContain('urBar');
+  });
+
+  describe('mouvement réduit', () => {
+    const reduced = blocksOf(/prefers-reduced-motion:\s*reduce/).join('\n');
+
+    it('pilotes figés aux valeurs de repos de la grille', () => {
+      const rule = leafRules(reduced).find(r => r.selectors.includes('.rarUR') && r.selectors.includes('.rarLR'));
+      expect(rule).toBeDefined();
+      for (const re of [/--lit-turn:\s*-30deg/, /--lr-e:\s*0\s*(;|$)/, /--ur-e:\s*0\s*(;|$)/, /--lr-ox:\s*11\.5%/, /--lr-a:\s*132deg/]) {
+        expect(rule!.body).toMatch(re);
+      }
+    });
+
+    it('--lr-ox figé = apex calculé avec le --px par défaut de .card', () => {
+      const px = Number(rulesOf('card').join('\n').match(/--px:\s*([\d.]+)%/)?.[1]);
+      expect(px).toBe(35);
+      const ox = Number(declOf(reduced, '.rarUR', '--lr-ox')[0]?.replace('%', ''));
+      expect(px * 0.9 - 20).toBeCloseTo(ox, 5);
+    });
+
+    it('statue et décor sans parallaxe, copie éclairée calée sans compensation', () => {
+      const still = leafRules(reduced).find(r => r.selectors.includes('.lrStatueWrap') && r.selectors.includes('.rarLR .artDecor'));
+      expect(still?.selectors).toContain('.rarLR .artImage');
+      expect(still?.body).toMatch(/translate:\s*none/);
+      expect(declOf(reduced, '.lrStatueWrap', 'scale')).toEqual(['none']);
+      expect(declOf(reduced, '.lrLitMover', 'translate')).toEqual(['var(--lr-ox) 0']);
+      expect(declOf(reduced, '.lrStatueLit', 'transform')).toEqual(['rotate(calc(-1 * var(--lr-rot))) translate(calc(-1 * var(--lr-ox)), 0)']);
+    });
+
+    it('le bloc qui fige les pilotes vient après les règles qu’il surcharge (même spécificité : l’ordre du fichier décide)', () => {
+      const block = blocksOf(/prefers-reduced-motion:\s*reduce/).find(b => b.includes('--lr-e'))!;
+      const at = css.indexOf(block);
+      expect(at).toBeGreaterThan(css.lastIndexOf('\n.lrStatueLit {'));
+      expect(at).toBeGreaterThan(css.indexOf('\n.lrStatueWrap {'));
+      expect(at).toBeGreaterThan(css.indexOf('\n.lrLitMover {'));
+      expect(at).toBeGreaterThan(css.indexOf('\n.rarLR {'));
+      expect(at).toBeGreaterThan(css.indexOf('\n.rarUR {'));
+      expect(at).toBeGreaterThan(css.indexOf('\n.rarLR .artDecor,'));
+    });
+  });
+
+  it('grille : les calques à --lr-e nul ne sont pas peints', () => {
+    for (const sel of ['.holoStatic.rarLR .mat::after', '.holoStatic.rarLR .nicheLit::after', '.holoStatic.rarLR .shine .lrRay::after']) {
+      expect(declOf(topLevel, sel, 'display')).toEqual(['none']);
     }
   });
 });
