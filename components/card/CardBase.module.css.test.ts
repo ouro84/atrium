@@ -266,4 +266,39 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
     expect(bodiesOf('.pv', small).join()).toMatch(/font-size:\s*10px/);
     expect(bodiesOf('.title', small).join()).toMatch(/gap:\s*4px/);
   });
+
+  it('SR/SSR : fenêtre cintrée, sans liseré couleur de type (le type reste lisible : puce, losanges, barre)', () => {
+    const win = bodiesOf('.layoutStd .win', topLevel).join();
+    expect(win).toMatch(/border-radius:\s*43\.5cqi 43\.5cqi 1\.2cqi 1\.2cqi \/ 43\.5cqi 43\.5cqi 1\.2cqi 1\.2cqi/);
+    expect(win).not.toMatch(/outline/);
+  });
+
+  it('niche : mêmes cotes que la fenêtre (14cqi, 6,5cqi, 66cqi), tablette en ::after', () => {
+    expect(bodiesOf('.niche', topLevel).join()).toMatch(/top:\s*14cqi[\s\S]*left:\s*6\.5cqi[\s\S]*height:\s*66cqi/);
+    expect(bodiesOf('.niche::after', topLevel).join()).toMatch(/height:\s*2\.3cqi/);
+  });
+
+  it('SSR : chambranle gravé jusqu’au pied (::before de 126cqi) et tablette filetée', () => {
+    expect(bodiesOf('.rarSSR .niche::before').join()).toMatch(/height:\s*126cqi/);
+    expect(bodiesOf('.rarSSR .niche::after').join()).toMatch(/height:\s*2\.5cqi/);
+  });
+
+  it('grille 220-320 px : alcôve à 69cqi, origine 85,4cqi, pied 91,4cqi, masque du reverse holo SSR à 69cqi', () => {
+    const b = blockOf('(min-width: 220px) and (max-width: 319.98px)');
+    expect(bodiesOf('.layoutStd .win', b).join()).toMatch(/height:\s*69cqi/);
+    expect(bodiesOf('.niche', b).join()).toMatch(/height:\s*69cqi/);
+    expect(bodiesOf('.layoutStd .origin', b).join()).toMatch(/top:\s*85\.4cqi/);
+    expect(bodiesOf('.layoutStd .foot', b).join()).toMatch(/top:\s*91\.4cqi/);
+    expect(bodiesOf('.rarSSR .shine', b).join()).toMatch(/69cqi/);
+  });
+
+  it('compact : alcôve à 72cqi comme la fenêtre', () => {
+    expect(bodiesOf('.niche', blockOf('max-width: 219.98px')).join()).toMatch(/height:\s*72cqi/);
+  });
+
+  it('ombre interne de la fenêtre portée par l’arête haut-gauche (même oculus), rayon hérité', () => {
+    const after = bodiesOf('.win::after', topLevel).join();
+    expect(after).toMatch(/border-radius:\s*inherit/);
+    expect(after).toMatch(/inset 1\.2cqi 2\.2cqi 3\.6cqi/);
+  });
 });

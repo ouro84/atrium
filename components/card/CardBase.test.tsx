@@ -600,6 +600,19 @@ describe('CardBase — gabarit TCG (#153)', () => {
   });
 
 
+  it('SR et SSR : une alcôve .niche décorative juste après la fenêtre ; jamais en UR ni LR', () => {
+    for (const [rarity, expected] of [['SR', true], ['SSR', true], ['UR', false], ['LR', false]] as const) {
+      const { container, unmount } = render(<CardBase card={makeCard({ rarity })} questsCompleted={0} questsTotal={3} stage="base" />);
+      const niche = container.querySelector('span[class*="_niche_"]');
+      expect(niche !== null).toBe(expected);
+      if (niche) {
+        expect(niche).toHaveAttribute('aria-hidden', 'true');
+        expect(niche.previousElementSibling?.getAttribute('class')).toMatch(/_win_/);
+      }
+      unmount();
+    }
+  });
+
   it('plaque seulement en full art', () => {
     const { container } = render(<CardBase card={makeCard({ rarity: 'SR' })} questsCompleted={0} questsTotal={3} stage="base" />);
     expect(container.querySelector('[class*="_plaque_"]')).toBeNull();
@@ -610,7 +623,7 @@ describe('CardBase — gabarit TCG (#153)', () => {
     const face = container.querySelector('article > div[class*="_face_"]')!;
     expect(container.querySelector('article')!.children).toHaveLength(1);
     expect([...face.children].map(c => c.getAttribute('class')?.match(/_([a-zA-Z]+)_/)?.[1])).toEqual(
-      ['mat', 'win', 'shine', 'title', 'origin', 'foot', 'glare'],
+      ['mat', 'win', 'niche', 'shine', 'title', 'origin', 'foot', 'glare'],
     );
     const foot = face.querySelector('[class*="_foot_"]')!;
     expect(foot.querySelector('[class*="_strip_"]')).not.toBeNull();

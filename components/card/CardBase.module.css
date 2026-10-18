@@ -153,14 +153,17 @@
   );
 }
 
+/* Profondeur : l'arête haut-gauche du mur porte son ombre dans l'ouverture (même oculus pour
+   SR, SSR et UR ; la LR l'écrase par sa vignette). Le rayon suit celui de la fenêtre. */
 .win::after {
   content: '';
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   box-shadow:
-    inset 0 0 0 0.6cqi color-mix(in oklch, var(--color-scrim) 25%, transparent),
-    inset 0 2cqi 4cqi color-mix(in oklch, var(--color-scrim) 18%, transparent);
+    inset 0 0 0 0.35cqi color-mix(in oklch, var(--color-scrim) 30%, transparent),
+    inset 1.2cqi 2.2cqi 3.6cqi color-mix(in oklch, var(--color-scrim) 40%, transparent);
 }
 
 .artImage {
@@ -475,10 +478,9 @@
   right: 6.5cqi;
   top: 14cqi;
   height: 66cqi;
-  border-radius: 1.6cqi;
-  /* Le type donne la couleur : liseré de fenêtre. */
-  outline: max(2px, 0.9cqi) solid var(--card-type-color);
-  outline-offset: 0;
+  /* Alcôve en plein cintre ; le type ne colore plus la fenêtre (pastille, losanges, barre et
+     décor le portent). */
+  border-radius: 43.5cqi 43.5cqi 1.2cqi 1.2cqi / 43.5cqi 43.5cqi 1.2cqi 1.2cqi;
 }
 
 .layoutStd .origin {
@@ -640,6 +642,91 @@
   box-shadow:
     0 0 0 0.3cqi color-mix(in oklch, var(--color-card-steel-ink) 40%, transparent),
     inset 0 0.25cqi 0.4cqi color-mix(in oklch, var(--color-card-full-ink) 60%, transparent);
+}
+
+/* ── Famille de niches : SR alcôve, SSR porte (issue #215) ─────────────────── */
+
+/* Moulure en CSS (ombres à étalement qui épousent le rayon) ; ::after = tablette. Mêmes cotes
+   que la fenêtre (.layoutStd .win), dont elle suit les container queries. */
+.niche {
+  z-index: 2;
+  pointer-events: none;
+  top: 14cqi;
+  left: 6.5cqi;
+  right: 6.5cqi;
+  height: 66cqi;
+  border-radius: 43.5cqi 43.5cqi 1.2cqi 1.2cqi / 43.5cqi 43.5cqi 1.2cqi 1.2cqi;
+}
+
+.niche::after {
+  content: '';
+  position: absolute;
+  left: -3.2cqi;
+  right: -3.2cqi;
+  bottom: -2cqi;
+  height: 2.3cqi;
+  border-radius: 0.4cqi;
+}
+
+.rarSR .niche {
+  box-shadow:
+    0 0 0 0.3cqi color-mix(in oklch, var(--color-card-ink) 35%, transparent),
+    -0.3cqi -0.4cqi 0 1.1cqi color-mix(in oklch, var(--color-card-full-ink) 70%, var(--color-card-stone-hi)),
+    0.3cqi 0.4cqi 0 1.1cqi color-mix(in oklch, var(--color-card-muted) 40%, var(--color-card-stone-lo)),
+    0 0 0 1.7cqi color-mix(in oklch, var(--color-card-muted) 35%, transparent);
+}
+
+.rarSR .niche::after {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklch, var(--color-card-full-ink) 70%, var(--color-card-stone-hi)) 0 25%,
+    var(--color-card-stone-lo) 25% 66%,
+    color-mix(in oklch, var(--color-card-muted) 70%, var(--color-card-stone-lo)) 66%
+  );
+  box-shadow: 0 0.6cqi 1cqi color-mix(in oklch, var(--color-card-ink) 38%, transparent);
+}
+
+.rarSSR .niche {
+  box-shadow:
+    0 0 0 0.3cqi color-mix(in oklch, var(--color-card-steel-ink) 45%, transparent),
+    -0.3cqi -0.4cqi 0 1.1cqi color-mix(in oklch, var(--color-card-full-ink) 85%, var(--color-card-steel-hi)),
+    0.3cqi 0.4cqi 0 1.1cqi color-mix(in oklch, var(--color-card-steel-muted) 55%, var(--color-card-steel-lo)),
+    0 0 0 1.7cqi color-mix(in oklch, var(--color-card-steel-ink) 35%, transparent);
+}
+
+/* SSR : la porte. Chambranle gravé du haut du filet (11,6cqi) au liseré du bord (137,6cqi) :
+   sillon d'encre d'acier, bande d'acier clair en relief, second sillon. Deux montants nets le long
+   du texte : la structure, pas seulement la teinte, sépare SSR et SR en grille. */
+.rarSSR .niche::before {
+  content: '';
+  position: absolute;
+  inset: -2.4cqi -2.4cqi auto;
+  height: 126cqi;
+  border: max(1px, 0.55cqi) solid color-mix(in oklch, var(--color-card-steel-ink) 72%, transparent);
+  border-bottom: 0;
+  border-radius: 45.9cqi 45.9cqi 0 0 / 45.9cqi 45.9cqi 0 0;
+  box-shadow:
+    0.2cqi 0.3cqi 0 color-mix(in oklch, var(--color-card-full-ink) 80%, transparent),
+    0 0 0 1.3cqi color-mix(in oklch, var(--color-card-full-ink) 55%, var(--color-card-steel-hi)),
+    0 0 0 max(1.5px, 1.75cqi) color-mix(in oklch, var(--color-card-steel-ink) 60%, transparent);
+  clip-path: inset(-3cqi -3cqi 0 -3cqi);
+}
+
+/* Tablette d'acier plus épaisse, filetée au milieu. */
+.rarSSR .niche::after {
+  height: 2.5cqi;
+  bottom: -2.1cqi;
+  left: -2.4cqi;
+  right: -2.4cqi;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklch, var(--color-card-full-ink) 85%, var(--color-card-steel-hi)) 0 20%,
+    var(--color-card-steel-lo) 20% 45%,
+    color-mix(in oklch, var(--color-card-steel-ink) 75%, transparent) 45% 58%,
+    var(--color-card-steel-lo) 58% 80%,
+    color-mix(in oklch, var(--color-card-steel-muted) 60%, var(--color-card-steel-lo)) 80%
+  );
+  box-shadow: 0 0.5cqi 0.8cqi color-mix(in oklch, var(--color-card-steel-ink) 25%, transparent);
 }
 
 /* ── UR : full art, cadre fin argent ──────────────────────────────────────── */
@@ -826,6 +913,32 @@
   }
 }
 
+/* Alcôve plus haute en grille (220-320 px, lore à 2 lignes) : le vide sous les attaques se
+   referme. Le masque du reverse holo SSR suit la hauteur de la fenêtre (69cqi). */
+@container (min-width: 220px) and (max-width: 319.98px) {
+  .layoutStd .win,
+  .niche {
+    height: 69cqi;
+  }
+
+  .layoutStd .origin {
+    top: 85.4cqi;
+  }
+
+  .layoutStd .foot {
+    top: 91.4cqi;
+  }
+
+  .rarSSR .shine {
+    -webkit-mask:
+      linear-gradient(var(--color-scrim) 0 0) 6.5cqi 14cqi / calc(100% - 13cqi) 69cqi no-repeat,
+      linear-gradient(var(--color-scrim) 0 0);
+    mask:
+      linear-gradient(var(--color-scrim) 0 0) 6.5cqi 14cqi / calc(100% - 13cqi) 69cqi no-repeat,
+      linear-gradient(var(--color-scrim) 0 0);
+  }
+}
+
 /* Sous 300 px, pire cas (carte ARCHIVED standard : origine, deux attaques, lore, sceau) : pied resserré
    et lore de 1 ligne, sinon le lore passe sous le sceau (marges calculées à 230, 250 et 290 px dans le
    rapport de #153). Le pied reste aligné : seul l'écart entre blocs change. */
@@ -848,7 +961,8 @@
     display: none;
   }
 
-  .layoutStd .win {
+  .layoutStd .win,
+  .niche {
     height: 72cqi;
   }
 

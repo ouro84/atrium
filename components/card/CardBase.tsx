@@ -334,6 +334,9 @@ export function CardBase({
           )}
         </div>
 
+        {/* Famille de niches : moulure et tablette de l'alcôve SR / SSR (CSS pur). */}
+        {!isFull && <span className={styles.niche} aria-hidden="true" />}
+
         {/* Calque holo : reverse holo SSR, relighting du décor LR ; SR : masqué en CSS ; jamais en UR. */}
         {!isUR && <div className={styles.shine} aria-hidden="true" />}
 
