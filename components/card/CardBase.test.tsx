@@ -829,12 +829,6 @@ describe('CardBase — LR, statue et rai (#215)', () => {
     expect([...shine.children].map(classOf)).toEqual(['lrRay']);
   });
 
-  it('PR a : une seule image détourée par LR, même en holo vivant (copies éclairées : PR b)', () => {
-    const { container } = renderLr(ART, 'interactive');
-    expect(container.querySelector('[class*="_lrStatueShade_"], [class*="_lrStatueLit_"], [class*="_lrHaze_"], [class*="_lrBloom_"]')).toBeNull();
-    expect(container.querySelectorAll(`img[src="${ART.cutout_url_base}"]`)).toHaveLength(1);
-  });
-
   it('statue en erreur → illustration brute, sans statue ni lrHasStatue', () => {
     const { container } = renderLr(ART);
     fireEvent.error(container.querySelector('img[class*="_lrStatue_"]')!);
@@ -865,6 +859,111 @@ describe('CardBase — LR, statue et rai (#215)', () => {
       expect(container.querySelector('[class*="_lrKeyLit_"]')).not.toBeNull();
       expect(container.querySelector('[class*="_plaque_"]')).not.toBeNull();
       unmount();
+    }
+  });
+});
+
+describe('CardBase — prise en main LR (#215, PR b)', () => {
+  const CUT = '/cut.webp';
+  const card = (extra: Partial<Card> = {}) =>
+    makeCard({ rarity: 'LR', image_url_base: '/raw.webp', cutout_url_base: CUT, ...extra });
+  const renderLr = (holo?: 'static' | 'demo' | 'demo-repeat' | 'interactive', extra: Partial<Card> = {}, holoPaused?: boolean) =>
+    render(<CardBase card={card(extra)} questsCompleted={0} questsTotal={3} stage="base" holo={holo} holoPaused={holoPaused} />);
+  const q = (c: ParentNode, name: string) => c.querySelector(`[class*="_${name}_"]`);
+  const qa = (c: ParentNode, name: string) => c.querySelectorAll(`[class*="_${name}_"]`);
+
+  it('grille (static) : une seule image de statue ; ni ombre, ni copie éclairée, ni voile, ni halo', () => {
+    const { container } = renderLr('static');
+    expect(qa(container, 'lrStatue')).toHaveLength(1);
+    for (const name of ['lrStatueShade', 'lrLitMover', 'lrStatueLit', 'lrHaze', 'lrBloom']) {
+      expect(qa(container, name)).toHaveLength(0);
+    }
+  });
+
+  it.each(['demo', 'demo-repeat', 'interactive'] as const)(
+    '%s : trois images de la même statue, posée, ombre puis éclairée dans son pivot',
+    holo => {
+      const { container } = renderLr(holo);
+      const wrap = q(container, 'lrStatueWrap')!;
+      expect([...wrap.children].map(classOf)).toEqual(['lrStatue', 'lrStatueShade', 'lrLitMover']);
+      const mover = q(container, 'lrLitMover')!;
+      expect([...mover.children].map(classOf)).toEqual(['lrLitPivot']);
+      expect([...mover.firstElementChild!.children].map(classOf)).toEqual(['lrStatueLit']);
+      for (const img of container.querySelectorAll('[class*="_lrStatueFrame_"] img')) {
+        expect(img.getAttribute('src')).toBe(CUT);
+        expect(img.getAttribute('alt')).toBe('');
+      }
+      expect(container.querySelectorAll('[class*="_lrStatueFrame_"] img')).toHaveLength(3);
+    },
+  );
+
+  it('holo vivant : voile (avec son rai) juste avant la statue, halo entre l’éclat et la clef, tous décoratifs', () => {
+    const { container } = renderLr('demo-repeat');
+    const haze = q(container, 'lrHaze')!;
+    const bloom = q(container, 'lrBloom')!;
+    expect(haze.nextElementSibling).toBe(q(container, 'lrStatueFrame'));
+    expect(haze.querySelectorAll('[class*="_lrRay_"]')).toHaveLength(1);
+    expect(bloom.previousElementSibling).toBe(q(container, 'nicheLit'));
+    expect(bloom.nextElementSibling).toBe(q(container, 'lrKeyLit'));
+    expect(haze).toHaveAttribute('aria-hidden', 'true');
+    expect(bloom).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('repli RG-10 en main (illustration brute) : halo présent ; ni statue, ni copies, ni voile', () => {
+    const { container } = renderLr('demo-repeat', { cutout_url_base: null });
+    expect(qa(container, 'lrBloom')).toHaveLength(1);
+    for (const name of ['lrStatue', 'lrStatueShade', 'lrStatueLit', 'lrHaze']) {
+      expect(qa(container, name)).toHaveLength(0);
+    }
+  });
+
+  it('détourage en erreur en main : la statue, ses copies et le voile disparaissent ensemble', () => {
+    for (const target of ['img[class*="_lrStatue_"]', 'img[class*="_artDecor_"]']) {
+      const { container, unmount } = renderLr('demo-repeat');
+      fireEvent.error(container.querySelector(target)!);
+      for (const name of ['lrStatue', 'lrStatueShade', 'lrStatueLit', 'lrHaze']) {
+        expect(qa(container, name)).toHaveLength(0);
+      }
+      expect(qa(container, 'lrBloom')).toHaveLength(1);
+      unmount();
+    }
+  });
+
+  describe('changement d’illustration', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    });
+
+    it('nouvelle illustration en main : les trois images suivent le même détourage', () => {
+      vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+      const c = card({ image_url_nv1: '/raw1.webp', cutout_url_nv1: '/cut1.webp' });
+      const { container, rerender } = render(
+        <CardBase card={c} questsCompleted={0} questsTotal={5} stage="base" holo="demo-repeat" />,
+      );
+      rerender(<CardBase card={c} questsCompleted={4} questsTotal={5} stage="nv1" holo="demo-repeat" />);
+      act(() => {
+        vi.advanceTimersByTime(800);
+      });
+      const imgs = [...container.querySelectorAll('[class*="_lrStatueFrame_"] img')];
+      expect(imgs).toHaveLength(3);
+      for (const img of imgs) expect(img.getAttribute('src')).toBe('/cut1.webp');
+    });
+  });
+
+  it('carte suspendue (holoPaused) : les copies restent montées', () => {
+    const { container } = renderLr('demo-repeat', {}, true);
+    expect(qa(container, 'lrStatueShade')).toHaveLength(1);
+    expect(qa(container, 'lrStatueLit')).toHaveLength(1);
+  });
+
+  it.each(['SR', 'SSR', 'UR'] as const)('%s en holo vivant : aucun calque de prise en main LR', rarity => {
+    const { container } = render(
+      <CardBase card={makeCard({ rarity })} questsCompleted={0} questsTotal={3} stage="base" holo="interactive" />,
+    );
+    for (const name of ['lrBloom', 'lrHaze', 'lrStatueShade', 'lrLitMover']) {
+      expect(qa(container, name)).toHaveLength(0);
     }
   });
 });
