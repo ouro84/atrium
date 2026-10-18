@@ -18,6 +18,8 @@ export type SeedCard = {
   // qui ne testent pas les illustrations ne se heurtent pas au skeleton de
   // PendingCardArt (issue #125). Passer explicitement `null` pour tester ce cas.
   image_url_base: string | null;
+  // Détourage du stade de base (#188, #215) : absent → pas de détourage (illustration brute).
+  cutout_url_base: string | null;
   // RG-22 : ISO. Absent → défaut base (now()).
   last_activity_at: string;
   // Seconde attaque (absente par défaut) : #153, mode compact des petites cartes.
@@ -51,6 +53,7 @@ async function insertCard(userId: string, overrides: Partial<SeedCard>): Promise
       lore_base: 'Générée pour les tests e2e.',
       attack_1_name: 'Coup de test',
       attack_1_dmg: 10,
+      ...(overrides.cutout_url_base !== undefined ? { cutout_url_base: overrides.cutout_url_base } : {}),
       ...(overrides.attack_2_name ? { attack_2_name: overrides.attack_2_name, attack_2_dmg: overrides.attack_2_dmg ?? 20 } : {}),
       ...(overrides.last_activity_at ? { last_activity_at: overrides.last_activity_at } : {}),
     })

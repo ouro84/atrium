@@ -122,3 +122,26 @@ test('Panthéon : cartes archivées lisibles (sceau « Achevée »), niche d’o
   await expect(archivedLR.locator(SEAL)).toContainText('Achevée');
   await expect(archivedLR.locator(LR_NICHE)).toHaveCount(1);
 });
+
+// Prise en main de la LR (#215, PR b) : la grille ne monte qu'une image de statue ; les copies
+// (ombre, éclairée) n'existent que carte en main (aperçu de l'inspecteur).
+test('LR détourée : une seule image de statue en grille, trois en main', async ({ page }) => {
+  await seedCard(userId, {
+    name_base: 'Carte LR détourée',
+    status: 'HAND',
+    rarity: 'LR',
+    image_url_base: '/dev/card-lab/lamette.webp',
+    cutout_url_base: '/dev/card-lab/lamette.webp',
+  });
+  await page.goto('/exposition');
+
+  const lr = page.getByRole('button', { name: /^Carte LR détourée — / });
+  await expect(lr.locator('img[class*="lrStatue"]:not([class*="lrStatueShade"]):not([class*="lrStatueLit"])')).toHaveCount(1);
+  await expect(lr.locator('[class*="lrStatueShade"]')).toHaveCount(0);
+  await expect(lr.locator('[class*="lrStatueLit"]')).toHaveCount(0);
+
+  await lr.click();
+  const inspector = page.getByRole('dialog', { name: /Inspecteur/ });
+  await expect(inspector.locator('[class*="lrStatueShade"]')).toHaveCount(1);
+  await expect(inspector.locator('[class*="lrStatueLit"]')).toHaveCount(1);
+});

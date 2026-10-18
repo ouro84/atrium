@@ -58,3 +58,27 @@ test('le flip du tiroir et celui du plein écran sont indépendants', async ({ p
   await expect(dialog.locator('article')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Retourner la carte' })).toHaveAttribute('aria-pressed', 'false');
 });
+
+// Mouvement réduit (#215, PR b) : le hook écrit un repos non nul (rx −4,29deg) ; seul le bloc
+// `prefers-reduced-motion` du CSS ramène l'éclat de la LR à −30° et ses pilotes à 0.
+test('mouvement réduit : l’éclat de la LR reste figé à −30°', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedCard(userId, {
+    name_base: 'Carte LR figée',
+    status: 'HAND',
+    rarity: 'LR',
+    image_url_base: '/dev/card-lab/lamette.webp',
+    cutout_url_base: '/dev/card-lab/lamette.webp',
+  });
+  await page.goto('/exposition');
+  await page.getByText('Carte LR figée').click();
+  await page.getByRole('button', { name: /^Agrandir/ }).click();
+
+  const article = page.getByRole('dialog', { name: /Vue plein écran/ }).locator('article');
+  await expect(article).toHaveClass(/holoInteractive/);
+  const vars = await article.evaluate(el => {
+    const style = getComputedStyle(el);
+    return { turn: style.getPropertyValue('--lit-turn').trim(), e: style.getPropertyValue('--lr-e').trim() };
+  });
+  expect(vars).toEqual({ turn: '-30deg', e: '0' });
+});

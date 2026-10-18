@@ -4,14 +4,17 @@
 // Matrice statique (aucun Supabase, aucun LLM) : un type par ligne (6), une rareté par
 // colonne (4) = 24 cartes, plus une rangée de « petites cartes » à 170 px (mode compact).
 // Contrôles : éclairage Auto/Jour/Nuit, stade, statut, illustration (détourée / brute /
-// aucune), holo (statique par défaut, démo, démo répétée, interactif). Un bouton « Plein
-// écran » par carte ouvre CardFullscreen (holo interactif, verso). Sert à juger le recto
-// (#153) dans toutes ses combinaisons, jour et nuit. Pas de CardInspector ici : les cartes
+// aucune), holo (statique par défaut, démo, démo répétée, interactif), planche « Prise en
+// main » (#215 : LR et UR Métal figées aux six positions de la planche validée, pour les
+// contrôles WebKit, mémoire et moiré). Un bouton « Plein écran » par carte ouvre
+// CardFullscreen (holo interactif, verso). Sert à juger le recto (#153) dans toutes ses
+// combinaisons, jour et nuit. Pas de CardInspector ici : les cartes
 // ont des id fictifs, une Server Action (toggleQuest, regenerateCardImage…) échouerait dessus.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CardBack } from '@/components/card/CardBack';
 import { CardBase, TYPE_LABELS } from '@/components/card/CardBase';
 import { CardFullscreen } from '@/components/card/CardFullscreen';
+import { HoldSweepBoard } from '@/components/dev/HoldSweepBoard';
 import { Button } from '@/components/ui/Button';
 import { CheckboxField, Select } from '@/components/ui/Field';
 import { decorUrlFor } from '@/lib/card-decor';
@@ -47,6 +50,14 @@ const ILLUSTRATION_OPTIONS: { value: Illustration; label: string }[] = [
   { value: 'cutout', label: 'Détourée' },
   { value: 'raw', label: 'Brute' },
   { value: 'none', label: 'Aucune' },
+];
+
+type Sweep = 'none' | '306' | '200';
+
+const SWEEP_OPTIONS: { value: Sweep; label: string }[] = [
+  { value: 'none', label: 'Aucune' },
+  { value: '306', label: '306 px' },
+  { value: '200', label: '200 px (aperçu de l’inspecteur)' },
 ];
 
 const HOLO_OPTIONS: { value: HoloMode; label: string }[] = [
@@ -196,6 +207,7 @@ export function CardLabClient() {
   const [status, setStatus] = useState<CardStatus>('HAND');
   const [illustration, setIllustration] = useState<Illustration>('cutout');
   const [holo, setHolo] = useState<HoloMode>('static');
+  const [sweep, setSweep] = useState<Sweep>('none');
   const [fullscreen, setFullscreen] = useState<{ type: CardType; rarity: CardRarity } | null>(null);
   const [showBack, setShowBack] = useState(false);
 
@@ -213,6 +225,16 @@ export function CardLabClient() {
   }, [lighting]);
 
   const [done, total] = progressFor(stage, status);
+
+  // Planche « Prise en main » : LR puis UR Métal avec les réglages courants (stade, statut,
+  // illustration). Mémoïsé : la planche réécrit les positions quand `rows` change seulement.
+  const sweepRows = useMemo(
+    () => [
+      { label: 'LR · Métal', card: labCard('METAL', 'LR', status, illustration) },
+      { label: 'UR · Métal', card: labCard('METAL', 'UR', status, illustration) },
+    ],
+    [status, illustration],
+  );
 
   function renderCard(type: CardType, rarity: CardRarity) {
     if (showBack) {
@@ -310,6 +332,15 @@ export function CardLabClient() {
             </Select>
           </label>
 
+          <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted">
+            Planche
+            <Select value={sweep} onChange={e => setSweep(e.target.value as Sweep)} className="w-auto!">
+              {SWEEP_OPTIONS.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </Select>
+          </label>
+
           <CheckboxField
             label="Montrer le dos"
             labelClassName="text-xs font-medium uppercase tracking-wider text-muted"
@@ -318,6 +349,23 @@ export function CardLabClient() {
           />
         </div>
       </div>
+
+      {sweep !== 'none' && (
+        <section className="mb-10">
+          <h2 className="font-display text-lg font-semibold text-ink">Prise en main</h2>
+          <p className="mt-1 text-sm text-muted">
+            Six positions figées de la planche validée : repos en main, puis cinq positions du pointeur.
+            Les autres contrôles s’appliquent (éclairage, illustration, donc le repli sans détourage).
+          </p>
+          <HoldSweepBoard
+            rows={sweepRows}
+            width={sweep === '200' ? 200 : 306}
+            stage={stage}
+            questsCompleted={done}
+            questsTotal={total}
+          />
+        </section>
+      )}
 
       <ul
         data-testid="lab-matrix"
