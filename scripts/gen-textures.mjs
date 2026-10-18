@@ -2,7 +2,7 @@
 // scripts/gen-textures.mjs
 //
 // Textures procédurales de l'atrium (issue #186) et des cartes (issue #153) : pierre (frise
-// des salles), bois (étagères, #191), métal brossé (cartes SSR) et hachures fines (SSR).
+// des salles), bois (étagères, #191), métal brossé (cartes SSR, dos de carte) et hachures fines (SSR).
 // 100 % procédural, aucune image tierce :
 // graine fixe (mulberry32), bruit périodique (tuilage parfait), PNG gris 1 canal sans perte.
 // Deux exécutions donnent des fichiers identiques octet pour octet. Les textures holo sont

@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-10-17T14:19:15.883Z",
         "reason": "Claude: '<img>' cité dans des titres de tests it(), pas de vraie balise (vérifié par le détecteur en évaluation B)"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "components/dev/CardLabClient.test.tsx"
+        ],
+        "createdAt": "2026-10-17T14:52:19.562Z",
+        "reason": "Claude: '<img>' cité dans un titre de test it(), pas de vraie balise (relevé du détecteur en évaluation B)"
       }
     ]
   }
