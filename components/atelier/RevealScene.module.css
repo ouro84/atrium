@@ -1,0 +1,54 @@
+/* Scène du reveal (issue #194, PR a) : mise en scène provisoire, un fondu
+   sobre. Couleurs héritées du conteneur (voile scrim, texte on-scrim) ; seuls
+   opacity et transform sont animés ; rien ne tourne une fois la carte posée. */
+
+.scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 1rem 5rem;
+}
+
+.waitingText {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  text-align: center;
+  max-width: 32rem;
+  opacity: 0.9;
+}
+
+/* Largeur figée (CardBase résout son 100 % contre ce conteneur). */
+.slot {
+  width: min(320px, 90vw);
+}
+
+.unveiling {
+  animation-name: unveilRise;
+  animation-duration: var(--unveil-ms, 700ms);
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+/* Mouvement réduit forcé (banc) : même règle que la media query plus bas. */
+.reduced .unveiling {
+  animation-name: unveilFade;
+}
+
+@keyframes unveilRise {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes unveilFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .unveiling {
+    animation-name: unveilFade;
+  }
+}
