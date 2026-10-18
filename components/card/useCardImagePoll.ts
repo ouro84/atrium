@@ -13,7 +13,8 @@ export interface CardImagePoll {
   skip: () => void;
 }
 
-export function useCardImagePoll(cardId: string | null): CardImagePoll {
+export function useCardImagePoll(cardId: string | null, opts?: { timeoutMs?: number }): CardImagePoll {
+  const timeoutMs = opts?.timeoutMs ?? IMAGE_POLL_TIMEOUT_MS;
   const [card, setCard] = useState<Card | null>(null);
   const [ready, setReady] = useState(false);
   const [trackedCardId, setTrackedCardId] = useState(cardId);
@@ -33,7 +34,7 @@ export function useCardImagePoll(cardId: string | null): CardImagePoll {
     skippedRef.current = false;
     let cancelled = false;
     const supabase = createClient();
-    const deadline = Date.now() + IMAGE_POLL_TIMEOUT_MS;
+    const deadline = Date.now() + timeoutMs;
 
     async function tick(): Promise<void> {
       if (cancelled || skippedRef.current) return;
@@ -62,7 +63,7 @@ export function useCardImagePoll(cardId: string | null): CardImagePoll {
     return () => {
       cancelled = true;
     };
-  }, [cardId]);
+  }, [cardId, timeoutMs]);
 
   function skip() {
     skippedRef.current = true;

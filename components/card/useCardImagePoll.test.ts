@@ -63,6 +63,21 @@ describe('useCardImagePoll', () => {
     expect(result.current.ready).toBe(true);
   });
 
+  it('respecte timeoutMs passé en option (reveal : 45 s, #194)', async () => {
+    mockSingle.mockResolvedValue({ data: makeCard() });
+    const { result } = renderHook(() => useCardImagePoll('card-1', { timeoutMs: 45_000 }));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(IMAGE_POLL_TIMEOUT_MS + IMAGE_POLL_INTERVAL_MS);
+    });
+    expect(result.current.ready).toBe(false);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(45_000 - IMAGE_POLL_TIMEOUT_MS + IMAGE_POLL_INTERVAL_MS);
+    });
+    expect(result.current.ready).toBe(true);
+  });
+
   it('skip() force ready=true immédiatement', async () => {
     mockSingle.mockResolvedValueOnce({ data: makeCard() });
     const { result } = renderHook(() => useCardImagePoll('card-1'));
