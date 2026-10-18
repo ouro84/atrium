@@ -1115,6 +1115,191 @@
   opacity: calc(0.15 + var(--lr-e) * 0.5);
 }
 
+/* ── LR : l'oculus et la statue (issue #215, état grille) ──────────────────── */
+
+/* L'oculus. Trois calques partagent la même géométrie de rai (.lrRay) : un enfant FIXE (inset 0)
+   qui suit l'oculus par translate, et dont le ::before (carré de 300cqi centré sur l'apex, y
+   2,8cqi) dessine un cône fixe pointé vers le bas puis tourne (--lr-rot) et s'ouvre (--lr-sx).
+   Aucun dégradé ne dépend du pointeur : transform et opacité seulement. La PR b y ajoute les
+   couches vivantes (le rai s'ouvre, la salle s'éteint, la statue s'éclaire). */
+.lrRay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  translate: var(--lr-ox) 0;
+}
+
+.lrRay::before {
+  content: '';
+  position: absolute;
+  left: -150cqi;
+  top: calc(2.8cqi - 150cqi);
+  width: 300cqi;
+  height: 300cqi;
+  rotate: var(--lr-rot);
+  scale: var(--lr-sx) 1;
+  pointer-events: none;
+}
+
+/* .shine = relighting du décor en lumière douce (blend porté par .shine, frère de .win). */
+.rarLR .shine {
+  z-index: 2;
+  inset: 0;
+  border-radius: 0;
+  background: none;
+  filter: none;
+  mix-blend-mode: soft-light;
+  opacity: 1;
+  clip-path: inset(24cqi 6cqi 0 6cqi round 44cqi 44cqi 0 0);
+}
+
+.rarLR .shine .lrRay::before {
+  opacity: calc(1 - var(--lr-e));
+  background: conic-gradient(
+    from 172deg,
+    color-mix(in oklch, var(--color-scrim) 30%, transparent) 0deg,
+    color-mix(in oklch, var(--color-card-oculus) 70%, transparent) 2.5deg,
+    color-mix(in oklch, var(--color-card-oculus) 70%, transparent) 13.5deg,
+    color-mix(in oklch, var(--color-scrim) 30%, transparent) 16deg,
+    color-mix(in oklch, var(--color-scrim) 30%, transparent) 360deg
+  );
+}
+
+/* Point d'impact au sol, relighting : tache fixe centrée sur x 0, déplacée par translate jusqu'à
+   --lr-floor-x, resserrée par scale en main. */
+.rarLR .shine::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -50cqi;
+  width: 100cqi;
+  height: 140cqi;
+  background: radial-gradient(
+    ellipse 30% 6.5% at 50% 66%,
+    color-mix(in oklch, var(--color-card-oculus) 50%, transparent),
+    transparent
+  );
+  transform-origin: 50% 66%;
+  translate: var(--lr-floor-x) 0;
+  scale: calc(1 - var(--lr-e) * 0.27) calc(1 - var(--lr-e) * 0.15);
+}
+
+/* Le faisceau visible (composition normale). Le cône a une âme dense près de l'oculus qui
+   DÉCROÎT vers le sol (masque radial fixe centré sur l'apex : plein jusqu'à 30cqi, 60 % à 82cqi,
+   ≈ 30 % avant le sol, nul à 116cqi) et une pénombre en trois paliers : une lumière, pas un
+   triangle. Grille : opacité 0,6 (âme ≈ 50 %). */
+.lrBeam {
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  clip-path: inset(24cqi 6cqi 0 6cqi round 44cqi 44cqi 0 0);
+}
+
+.lrBeam .lrRay::before {
+  opacity: calc(0.6 + var(--lr-e) * 0.4);
+  background: conic-gradient(
+    from 168deg,
+    transparent 0deg,
+    color-mix(in oklch, var(--color-card-oculus) 8%, transparent) 2.5deg,
+    color-mix(in oklch, var(--color-card-oculus) 30%, transparent) 6deg,
+    color-mix(in oklch, var(--color-card-oculus) 60%, transparent) 9.5deg,
+    color-mix(in oklch, var(--color-card-oculus) 85%, transparent) 12deg,
+    color-mix(in oklch, var(--color-card-oculus) 60%, transparent) 14.5deg,
+    color-mix(in oklch, var(--color-card-oculus) 30%, transparent) 18deg,
+    color-mix(in oklch, var(--color-card-oculus) 8%, transparent) 21.5deg,
+    transparent 24deg
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    var(--color-scrim) 20%,
+    color-mix(in oklch, var(--color-scrim) 60%, transparent) 54.67%,
+    color-mix(in oklch, var(--color-scrim) 30%, transparent) 66.67%,
+    transparent 77.33%
+  );
+  mask-image: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    var(--color-scrim) 20%,
+    color-mix(in oklch, var(--color-scrim) 60%, transparent) 54.67%,
+    color-mix(in oklch, var(--color-scrim) 30%, transparent) 66.67%,
+    transparent 77.33%
+  );
+}
+
+/* Flaque au sol du faisceau : même principe que celle du relighting. */
+.lrBeam::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -50cqi;
+  width: 100cqi;
+  height: 140cqi;
+  background: radial-gradient(
+    ellipse 26% 4.5714% at 50% 66%,
+    color-mix(in oklch, var(--color-card-oculus) 50%, transparent),
+    transparent
+  );
+  transform-origin: 50% 66%;
+  translate: var(--lr-floor-x) 0;
+  scale: calc(1 - var(--lr-e) * 0.27) calc(1 - var(--lr-e) * 0.13);
+}
+
+/* Repli RG-10 : sans statue, le rai reste un accent, jamais le héros. */
+.rarLR:not(.lrHasStatue) .lrBeam,
+.rarLR:not(.lrHasStatue) .shine {
+  opacity: 0.4;
+}
+
+/* Décor : parallaxe lointaine (valeur de grille ; la PR b la pilote par le pointeur). */
+.rarLR .artDecor,
+.rarLR .artImage {
+  scale: 1.14;
+  translate: -1.5% -1.75%;
+}
+
+/* La statue : créature sortie de la niche (frame break), hors de la fenêtre. Cadre fixe = fondus
+   et découpe. Dégradés RADIAUX en % de l'élément, jamais en cqi : un Chrome a résolu les cqi d'un
+   radial-gradient de masque sur la largeur de l'iframe (trou de la clef descendu au milieu de la
+   créature). */
+.lrStatueFrame {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+  clip-path: inset(15cqi 5cqi 0 5cqi);
+  /* 3e couche : la clef de voûte reste toujours DEVANT la statue. */
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 15.5cqi, var(--color-scrim) 21cqi),
+    linear-gradient(to right, transparent 5.5cqi, var(--color-scrim) 11cqi, var(--color-scrim) 89cqi, transparent 94.5cqi),
+    radial-gradient(5.4% 3.4286% at 50% 16.4286%, transparent 88%, var(--color-scrim) 100%);
+  -webkit-mask-composite: source-in, source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 15.5cqi, var(--color-scrim) 21cqi),
+    linear-gradient(to right, transparent 5.5cqi, var(--color-scrim) 11cqi, var(--color-scrim) 89cqi, transparent 94.5cqi),
+    radial-gradient(5.4% 3.4286% at 50% 16.4286%, transparent 88%, var(--color-scrim) 100%);
+  mask-composite: intersect, intersect;
+}
+
+/* Parallaxe proche figée à la valeur de grille (--px 35 %, --py 25 %) ; la PR b y ajoute le
+   pointeur et le pas en avant. */
+.lrStatueWrap {
+  position: absolute;
+  inset: 0;
+  translate: 0.675% 0.875%;
+}
+
+.lrStatue {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 0 37cqi 0;
+  object-fit: contain;
+  object-position: 50% 100%;
+  filter: brightness(0.75) saturate(1)
+    drop-shadow(1.2cqi 1.8cqi 1.4cqi color-mix(in oklch, var(--color-scrim) 70%, transparent));
+}
+
 /* Titre et origine à gauche (l'ancien emblème de coin est retiré, #215). */
 .rarLR.layoutFull .title {
   left: 7cqi;
@@ -1320,6 +1505,27 @@
 
   .plaque {
     height: 64%;
+  }
+
+  /* Petit format : la créature entière tient dans la niche (boîte de 17 à 83cqi, centrée), et sa
+     tête passe devant l'arche comme en grand ; elle s'arrête sous le nom (pas d'origine ici). */
+  .lrStatue {
+    padding: 17cqi 4cqi 57cqi;
+    object-position: 50% 100%;
+  }
+
+  .lrStatueFrame {
+    clip-path: inset(13.5cqi 5cqi 0 5cqi);
+    -webkit-mask-image:
+      linear-gradient(to bottom, transparent 13.5cqi, var(--color-scrim) 17cqi),
+      linear-gradient(to right, transparent 5.5cqi, var(--color-scrim) 11cqi, var(--color-scrim) 89cqi, transparent 94.5cqi),
+      radial-gradient(5.4% 3.4286% at 50% 16.4286%, transparent 88%, var(--color-scrim) 100%);
+    -webkit-mask-composite: source-in, source-in;
+    mask-image:
+      linear-gradient(to bottom, transparent 13.5cqi, var(--color-scrim) 17cqi),
+      linear-gradient(to right, transparent 5.5cqi, var(--color-scrim) 11cqi, var(--color-scrim) 89cqi, transparent 94.5cqi),
+      radial-gradient(5.4% 3.4286% at 50% 16.4286%, transparent 88%, var(--color-scrim) 100%);
+    mask-composite: intersect, intersect;
   }
 
   .lrFillet,

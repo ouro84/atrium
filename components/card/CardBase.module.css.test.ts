@@ -397,4 +397,51 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
   it('LR : plus de fenêtre ni de plaque propres (la porte et la plaque du full art valent pour la LR)', () => {
     expect(css).not.toMatch(/\.rarLR\.layoutFull\s+\.(win|plaque)\s*\{/);
   });
+
+  it('rai de grille : cône fixe dessiné une fois (.lrRay::before), translate/rotate/scale seulement', () => {
+    const ray = bodiesOf('.lrRay').join();
+    expect(ray).toMatch(/translate:\s*var\(--lr-ox\) 0/);
+    const cone = bodiesOf('.lrRay::before').join();
+    expect(cone).toMatch(/width:\s*300cqi[\s\S]*rotate:\s*var\(--lr-rot\)[\s\S]*scale:\s*var\(--lr-sx\) 1/);
+    expect(bodiesOf('.lrBeam .lrRay::before').join()).toMatch(/opacity:\s*calc\(0\.6 \+ var\(--lr-e\) \* 0\.4\)/);
+    expect(bodiesOf('.lrBeam').join()).toMatch(/clip-path:\s*inset\(24cqi 6cqi 0 6cqi round 44cqi 44cqi 0 0\)/);
+  });
+
+  it('relighting du décor : .shine LR en soft-light découpé à la niche, flaque au sol en ::after', () => {
+    const shine = bodiesOf('.rarLR .shine').join();
+    expect(shine).toMatch(/mix-blend-mode:\s*soft-light/);
+    expect(shine).toMatch(/clip-path:\s*inset\(24cqi 6cqi 0 6cqi round 44cqi 44cqi 0 0\)/);
+    expect(bodiesOf('.rarLR .shine .lrRay::before').join()).toMatch(/opacity:\s*calc\(1 - var\(--lr-e\)\)/);
+    expect(bodiesOf('.rarLR .shine::after').join()).toMatch(/translate:\s*var\(--lr-floor-x\) 0/);
+    expect(bodiesOf('.lrBeam::after').join()).toMatch(/translate:\s*var\(--lr-floor-x\) 0/);
+  });
+
+  it('sans statue (RG-10) : le rai reste un accent (0,4)', () => {
+    expect(bodiesOf('.rarLR:not(.lrHasStatue) .lrBeam').join()).toMatch(/opacity:\s*0\.4/);
+  });
+
+  it('statue : cadre fixe (z 4, fondus en dégradés, trou de la clef en %), plancher brightness 0,75', () => {
+    const frame = bodiesOf('.lrStatueFrame', topLevel).join();
+    expect(frame).toMatch(/z-index:\s*4/);
+    expect(frame).toMatch(/clip-path:\s*inset\(15cqi 5cqi 0 5cqi\)/);
+    expect(frame).toMatch(/radial-gradient\(5\.4% 3\.4286% at 50% 16\.4286%/);
+    expect(frame).toMatch(/mask-composite:\s*intersect, intersect/);
+    expect(bodiesOf('.lrStatue', topLevel).join()).toMatch(/padding:\s*0 0 37cqi 0[\s\S]*object-fit:\s*contain/);
+    expect(bodiesOf('.lrStatue', topLevel).join()).toMatch(/brightness\(0\.75\)/);
+  });
+
+  it('petite LR : créature entière dans une boîte de 17 à 83cqi, tête devant l’arche, clef par le trou du masque', () => {
+    const b = blockOf('max-width: 219.98px');
+    expect(bodiesOf('.lrStatue', b).join()).toMatch(/padding:\s*17cqi 4cqi 57cqi/);
+    expect(bodiesOf('.lrStatueFrame', b).join()).toMatch(/inset\(13\.5cqi 5cqi 0 5cqi\)[\s\S]*radial-gradient\(5\.4% 3\.4286% at 50% 16\.4286%/);
+    expect(blockOf('max-width: 169.98px')).not.toMatch(/lrStatue|lrNiche|nicheLit|lrKeyLit/);
+  });
+
+  it('PR a : aucune couche ne lit le pointeur, sauf glare, reverse holo SSR et tilt (la PR b élargit la liste)', () => {
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (/var\(--(px|py|rx|ry|op|bx|by|fc)\)/.test(m[2])) {
+        expect(m[1]).toMatch(/\.glare|\.rarSSR \.shine|\.holoLive \.face/);
+      }
+    }
+  });
 });

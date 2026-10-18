@@ -159,17 +159,20 @@ function getStageArt(card: Card, stage: CardStage): StageArt {
 
 // Une couche d'illustration : décor de type + créature détourée (issue #188)
 // ou, en repli, l'illustration brute. Le conteneur porte l'animation
-// d'évolution pour que décor et créature fondent ensemble.
+// d'évolution pour que décor et créature fondent ensemble. `cutoutInWindow` à `false` (LR, #215) :
+// la créature est posée hors de la fenêtre (statue en frame break), la couche ne rend que le décor.
 function ArtLayer({
   art,
   decorUrl,
   showCutout,
+  cutoutInWindow = true,
   className,
   onFail,
 }: {
   art: StageArt;
   decorUrl: string;
   showCutout: boolean;
+  cutoutInWindow?: boolean;
   className?: string;
   onFail?: () => void;
 }) {
@@ -177,7 +180,7 @@ function ArtLayer({
     return (
       <div className={[styles.artLayer, className].filter(Boolean).join(' ')}>
         <img src={decorUrl} alt="" aria-hidden="true" className={styles.artDecor} onError={onFail} />
-        <img src={art.cutoutUrl} alt="" className={styles.artCutout} onError={onFail} />
+        {cutoutInWindow && <img src={art.cutoutUrl} alt="" className={styles.artCutout} onError={onFail} />}
       </div>
     );
   }
@@ -282,6 +285,8 @@ export function CardBase({
   // tout seul à zéro quand le détourage change (nouvelle illustration).
   const [failedCutoutUrl, setFailedCutoutUrl] = useState<string | null>(null);
   const showCutout = cutoutUrl !== null && failedCutoutUrl !== cutoutUrl;
+  // LR (#215) : la créature détourée est une statue hors de la fenêtre (une seule image détourée).
+  const statueUrl = isLR && showCutout ? cutoutUrl : null;
   const decorUrl = decorUrlFor(card);
   // Clé du fondu d'évolution : ce qui est réellement affiché.
   const artKey = cutoutUrl ?? imageUrl;
@@ -315,6 +320,7 @@ export function CardBase({
     isArchived && styles.statusArchived,
     holo === 'static' ? styles.holoStatic : styles.holoLive,
     holo === 'interactive' && styles.holoInteractive,
+    statueUrl && styles.lrHasStatue,
     className,
   ].filter(Boolean).join(' ');
 
@@ -372,13 +378,20 @@ export function CardBase({
             <span className="sr-only" role="status" aria-label="Illustration en cours…" />
           )}
           {flashing && prevArt && (
-            <ArtLayer art={prevArt.art} decorUrl={decorUrl} showCutout={prevArt.showCutout} className={styles.artImagePrev} />
+            <ArtLayer
+              art={prevArt.art}
+              decorUrl={decorUrl}
+              showCutout={prevArt.showCutout}
+              cutoutInWindow={!isLR}
+              className={styles.artImagePrev}
+            />
           )}
           {imageUrl && (
             <ArtLayer
               art={{ imageUrl, cutoutUrl }}
               decorUrl={decorUrl}
               showCutout={showCutout}
+              cutoutInWindow={!isLR}
               className={flashing ? styles.artImageEntering : undefined}
               onFail={() => setFailedCutoutUrl(cutoutUrl)}
             />
@@ -410,9 +423,13 @@ export function CardBase({
           </>
         )}
 
-        {/* LR : laque et or (moulure, filet, extrados, clef de voûte), éclat de moulure et clef allumée. */}
+        {/* LR : rai de l'oculus, laque et or (moulure, filet, extrados, clef de voûte), éclat de moulure,
+            clef allumée, puis la statue hors de la fenêtre. Ordre = contrat avec la PR b. */}
         {isLR && (
           <>
+            <span className={styles.lrBeam} aria-hidden="true">
+              <span className={styles.lrRay} />
+            </span>
             <svg
               className={styles.lrNiche}
               viewBox={NICHE_VIEW_BOX}
@@ -430,11 +447,27 @@ export function CardBase({
             </svg>
             <span className={styles.nicheLit} aria-hidden="true" />
             <span className={styles.lrKeyLit} aria-hidden="true" />
+            {statueUrl && (
+              <span className={styles.lrStatueFrame} aria-hidden="true">
+                <span className={styles.lrStatueWrap}>
+                  <img
+                    className={styles.lrStatue}
+                    src={statueUrl}
+                    alt=""
+                    onError={() => setFailedCutoutUrl(cutoutUrl)}
+                  />
+                </span>
+              </span>
+            )}
           </>
         )}
 
         {/* Calque holo : reverse holo SSR, relighting du décor LR ; SR : masqué en CSS ; jamais en UR. */}
-        {!isUR && <div className={styles.shine} aria-hidden="true" />}
+        {!isUR && (
+          <div className={styles.shine} aria-hidden="true">
+            {isLR && <span className={styles.lrRay} />}
+          </div>
+        )}
 
         {isFull && <div className={styles.plaque} aria-hidden="true" />}
 

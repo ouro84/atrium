@@ -784,6 +784,90 @@ describe('CardBase — LR, laque et or (#215)', () => {
   });
 });
 
+describe('CardBase — LR, statue et rai (#215)', () => {
+  const ART = {
+    image_url_base: 'https://cdn.test/base.webp',
+    cutout_url_base: 'https://cdn.test/base-cutout.webp',
+  };
+  const renderLr = (extra: Partial<Card> = {}, holo?: 'static' | 'interactive') =>
+    render(
+      <CardBase
+        card={makeCard({ rarity: 'LR', origin_title: 'Projet', ...extra })}
+        questsCompleted={0}
+        questsTotal={3}
+        stage="base"
+        holo={holo}
+      />,
+    );
+
+  it('avec détourage : ordre des calques, lrHasStatue, statue hors de la fenêtre (une seule image détourée)', () => {
+    const { container } = renderLr(ART);
+    expect(faceOrder(container)).toEqual([
+      'mat', 'win', 'lrBeam', 'lrNiche', 'nicheLit', 'lrKeyLit', 'lrStatueFrame', 'shine', 'plaque', 'title', 'origin', 'foot', 'glare',
+    ]);
+    expect(container.querySelector('article')!.className).toMatch(/lrHasStatue/);
+    const frame = container.querySelector('[class*="_lrStatueFrame_"]')!;
+    expect(frame).toHaveAttribute('aria-hidden', 'true');
+    const wrap = frame.firstElementChild!;
+    expect(classOf(wrap)).toBe('lrStatueWrap');
+    const statue = wrap.firstElementChild as HTMLImageElement;
+    expect(classOf(statue)).toBe('lrStatue');
+    expect(statue.getAttribute('src')).toBe(ART.cutout_url_base);
+    expect(statue.getAttribute('alt')).toBe('');
+    expect(container.querySelectorAll(`img[src="${ART.cutout_url_base}"]`)).toHaveLength(1);
+    const win = container.querySelector('[class*="_win_"]')!;
+    expect([...win.querySelectorAll('img')].map(classOf)).toEqual(['artDecor']);
+    expect(win.querySelector('[class*="_artCutout_"]')).toBeNull();
+  });
+
+  it('le rai : lrBeam et .shine portent chacun un seul .lrRay', () => {
+    const { container } = renderLr(ART);
+    const beam = container.querySelector('[class*="_lrBeam_"]')!;
+    expect([...beam.children].map(classOf)).toEqual(['lrRay']);
+    const shine = container.querySelector('[class*="_shine_"]')!;
+    expect([...shine.children].map(classOf)).toEqual(['lrRay']);
+  });
+
+  it('PR a : une seule image détourée par LR, même en holo vivant (copies éclairées : PR b)', () => {
+    const { container } = renderLr(ART, 'interactive');
+    expect(container.querySelector('[class*="_lrStatueShade_"], [class*="_lrStatueLit_"], [class*="_lrHaze_"], [class*="_lrBloom_"]')).toBeNull();
+    expect(container.querySelectorAll(`img[src="${ART.cutout_url_base}"]`)).toHaveLength(1);
+  });
+
+  it('statue en erreur → illustration brute, sans statue ni lrHasStatue', () => {
+    const { container } = renderLr(ART);
+    fireEvent.error(container.querySelector('img[class*="_lrStatue_"]')!);
+    const imgs = container.querySelectorAll('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toHaveAttribute('src', ART.image_url_base);
+    expect(classOf(imgs[0])).toBe('artImage');
+    expect(container.querySelector('[class*="_lrStatueFrame_"]')).toBeNull();
+    expect(container.querySelector('article')!.className).not.toMatch(/lrHasStatue/);
+  });
+
+  it('décor en erreur → même repli : illustration brute, sans statue ni lrHasStatue', () => {
+    const { container } = renderLr(ART);
+    fireEvent.error(container.querySelector('img[class*="_artDecor_"]')!);
+    const imgs = container.querySelectorAll('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toHaveAttribute('src', ART.image_url_base);
+    expect(container.querySelector('[class*="_lrStatueFrame_"]')).toBeNull();
+    expect(container.querySelector('article')!.className).not.toMatch(/lrHasStatue/);
+  });
+
+  it('LR sans détourage (brute) ou sans illustration : pas de statue, rai et clef présents, plaque présente', () => {
+    for (const extra of [{ image_url_base: ART.image_url_base }, {}]) {
+      const { container, unmount } = renderLr(extra);
+      expect(container.querySelector('[class*="_lrStatueFrame_"]')).toBeNull();
+      expect(container.querySelector('article')!.className).not.toMatch(/lrHasStatue/);
+      expect(container.querySelector('[class*="_lrBeam_"]')).not.toBeNull();
+      expect(container.querySelector('[class*="_lrKeyLit_"]')).not.toBeNull();
+      expect(container.querySelector('[class*="_plaque_"]')).not.toBeNull();
+      unmount();
+    }
+  });
+});
+
 describe('CardBaseSkeleton — état loading', () => {
   it('C-14 : role=status + libellé de chargement', () => {
     render(<CardBaseSkeleton />);
