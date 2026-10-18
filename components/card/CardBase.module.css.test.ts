@@ -353,4 +353,48 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
   it('les calques de niche restent sous les textes', () => {
     for (const sel of ['.niche', '.nicheLit', '.urNiche']) expect(zOf(sel)).toBeLessThan(zOf('.title'));
   });
+
+  it('LR : variables pilotes figées à la grille, géométrie du rai dérivée (contrat PR b)', () => {
+    const lr = bodiesOf('.rarLR', topLevel).join();
+    for (const re of [/--lit-turn:\s*-30deg/, /--lr-e:\s*0\s*;/, /--lr-ox:\s*11\.5%/, /--lr-a:\s*132deg/,
+      /--lr-rot:\s*calc\(var\(--lr-a\) - 165deg\)/, /--lr-sx:\s*calc\(1 \+ var\(--lr-e\) \* 0\.7\)/, /--lr-floor-x:\s*clamp\(18%/]) {
+      expect(lr).toMatch(re);
+    }
+  });
+
+  it('LR : laque polie à liseré clair, plus de filet or ni de brossage', () => {
+    const mat = bodiesOf('.rarLR .mat').join();
+    expect(mat).toMatch(/radial-gradient\(130% 90% at 25% 0%/);
+    expect(mat).toMatch(/inset 0 0 0 1px/);
+    expect(bodiesOf('.rarLR .mat::before')).toHaveLength(0);
+    expect(css).not.toMatch(/\.rarLR\s+\.mat::after\s*\{[^}]*--color-card-gold/);
+  });
+
+  it('LR : niche d’ombre (card-niche), vignette et voile statiques, voile allégé sans statue (RG-10)', () => {
+    expect(bodiesOf('.rarLR .win').join()).toMatch(/background:\s*var\(--color-card-niche\)/);
+    expect(bodiesOf('.rarLR .win::after').join()).toMatch(/box-shadow:\s*none[\s\S]*var\(--lr-shade, 42%\)/);
+    expect(bodiesOf('.rarLR:not(.lrHasStatue) .win::after').join()).toMatch(/--lr-shade:\s*16%/);
+  });
+
+  it('LR : or MAT (stops gold/gold-lo), éclat de grille pâle sur l’arc haut-gauche', () => {
+    expect(bodiesOf('.lrStop0').join()).toMatch(/--color-card-gold\)\s*60%/);
+    expect(bodiesOf('.rarLR .nicheLit::before').join()).toMatch(/opacity:\s*calc\(0\.6 - var\(--lr-e\) \* 0\.6\)/);
+  });
+
+  it('clef de voûte : masquée par --lr-key-mask, éteinte en grille (0,15)', () => {
+    const key = bodiesOf('.lrKeyLit').join();
+    expect(key).toMatch(/mask:\s*var\(--lr-key-mask\) 0 0 \/ 100% 100% no-repeat/);
+    expect(key).toMatch(/opacity:\s*calc\(0\.15 \+ var\(--lr-e\) \* 0\.5\)/);
+    expect(css).not.toMatch(/@supports\s*\(scale:\s*cos/); // embrasement : PR b
+  });
+
+  it('compact : filet or à 0,7, extrados masqué', () => {
+    const b = blockOf('max-width: 219.98px');
+    expect(bodiesOf('.lrFillet', b).join()).toMatch(/stroke-width:\s*0\.7/);
+    expect(bodiesOf('.lrExtrados', b).join()).toMatch(/display:\s*none/);
+  });
+
+  it('LR : plus de fenêtre ni de plaque propres (la porte et la plaque du full art valent pour la LR)', () => {
+    expect(css).not.toMatch(/\.rarLR\.layoutFull\s+\.(win|plaque)\s*\{/);
+  });
 });

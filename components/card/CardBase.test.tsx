@@ -13,10 +13,15 @@ import {
   NICHE_ARCH,
   NICHE_EDGE_IN,
   NICHE_EDGE_OUT,
+  NICHE_EXTRADOS_LR,
   NICHE_EXTRADOS_UR,
   NICHE_FILLET,
+  NICHE_KEY,
+  NICHE_KEY_GEM,
+  NICHE_MASK_URL_LR,
   NICHE_MASK_URL_UR,
   NICHE_VIEW_BOX,
+  KEY_MASK_URL,
 } from './niche-geometry';
 import type { Card } from '@/types';
 
@@ -714,6 +719,68 @@ describe('CardBase — UR, porte d’argent (#215)', () => {
     const { container } = renderUr();
     expect(container.querySelector('[class*="_shine_"]')).toBeNull();
     expect(container.querySelector('span[class*="_niche_"]')).toBeNull();
+  });
+});
+
+describe('CardBase — LR, laque et or (#215)', () => {
+  const renderLr = (extra: Partial<Card> = {}) =>
+    render(<CardBase card={makeCard({ rarity: 'LR', ...extra })} questsCompleted={0} questsTotal={3} stage="base" />);
+
+  it('svg de l’architecture : extrados, filet, bourrelet, clef et losange, moulure et clef en dégradé', () => {
+    const { container } = renderLr();
+    const svg = container.querySelector('svg[class*="_lrNiche_"]')!;
+    expect(svg).toHaveAttribute('viewBox', NICHE_VIEW_BOX);
+    expect(svg).toHaveAttribute('preserveAspectRatio', 'none');
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    const paths = [...svg.querySelectorAll('path')];
+    expect(paths.map(classOf)).toEqual(['lrExtrados', 'lrFillet', 'lrBead', 'lrKey', 'lrKeyGem']);
+    expect(paths.map(p => p.getAttribute('d'))).toEqual([
+      NICHE_EXTRADOS_LR, NICHE_FILLET, NICHE_ARCH, NICHE_KEY, NICHE_KEY_GEM,
+    ]);
+    const gradient = svg.querySelector('linearGradient')!;
+    const url = `url(#${gradient.id})`;
+    expect(paths[1].getAttribute('stroke')).toBe(url);
+    expect(paths[2].getAttribute('stroke')).toBe(url);
+    expect(paths[3].getAttribute('stroke')).toBe(url);
+    expect(paths[4].getAttribute('fill')).toBe(url);
+    expect([...gradient.querySelectorAll('stop')].map(classOf)).toEqual(['lrStop0', 'lrStop1', 'lrStop2', 'lrStop1', 'lrStop2']);
+  });
+
+  it('éclat de moulure puis clef allumée, juste après l’architecture, décoratifs', () => {
+    const { container } = renderLr();
+    const svg = container.querySelector('svg[class*="_lrNiche_"]')!;
+    const lit = svg.nextElementSibling!;
+    const key = lit.nextElementSibling!;
+    expect(classOf(lit)).toBe('nicheLit');
+    expect(classOf(key)).toBe('lrKeyLit');
+    expect(lit).toHaveAttribute('aria-hidden', 'true');
+    expect(key).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('--niche-mask et --lr-key-mask posés sur l’article', () => {
+    const { container } = renderLr();
+    const article = container.querySelector('article')!;
+    expect(article.style.getPropertyValue('--niche-mask')).toBe(NICHE_MASK_URL_LR);
+    expect(article.style.getPropertyValue('--lr-key-mask')).toBe(KEY_MASK_URL);
+  });
+
+  it('ids de dégradé uniques : deux LR et une UR sur la même page', () => {
+    const { container } = render(
+      <>
+        <CardBase card={makeCard({ id: 'a', rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />
+        <CardBase card={makeCard({ id: 'b', rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />
+        <CardBase card={makeCard({ id: 'c', rarity: 'UR' })} questsCompleted={0} questsTotal={3} stage="base" />
+      </>,
+    );
+    const ids = [...container.querySelectorAll('[id]')].map(e => e.id);
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(3);
+    for (const article of container.querySelectorAll('article')) {
+      const own = article.querySelector('linearGradient')!.id;
+      for (const el of article.querySelectorAll('[stroke^="url("], [fill^="url("]')) {
+        expect(el.getAttribute('stroke') ?? el.getAttribute('fill')).toBe(`url(#${own})`);
+      }
+    }
   });
 });
 

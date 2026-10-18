@@ -994,18 +994,125 @@
   --face-muted: var(--color-card-full-muted);
 }
 
-/* ── LR : full art, laque noire et filet or ───────────────────────────────── */
+/* ── LR : laque, or, clef (issue #215) ─────────────────────────────────────── */
 
+/* Valeurs de GRILLE (état statique) des variables pilotes ; la PR b remplace --lit-turn, --lr-e,
+   --lr-ox et --lr-a par les formules du pointeur (les dérivées ci-dessous suivent). --lr-e est
+   l'événement unique : 0 en grille et au repos, 1 quand on prend la carte. --lr-rot / --lr-sx
+   donnent l'axe et l'ouverture du rai (cône de ±8° en grille) ; --lr-floor-x son point d'impact
+   au sol de la niche (y 60 %). */
+.rarLR {
+  --lit-turn: -30deg;
+  --lr-e: 0;
+  --lr-ox: 11.5%;
+  --lr-a: 132deg;
+  --lr-rot: calc(var(--lr-a) - 165deg);
+  --lr-sx: calc(1 + var(--lr-e) * 0.7);
+  --lr-floor-x: clamp(18%, calc(var(--lr-ox) + 64% * 1.4 * tan(165deg - var(--lr-a))), 82%);
+}
+
+/* Matière : laque noire polie, liseré clair très fin (sépare la laque d'un fond nuit). L'or n'est
+   plus un filet de cadre : il vit dans la moulure et la clef de voûte. */
 .rarLR .mat {
-  overflow: hidden;
-  background: radial-gradient(
-    120% 80% at 30% 0%,
-    var(--color-card-lacquer-hi),
-    var(--color-card-lacquer-lo) 70%
+  background:
+    linear-gradient(
+      128deg,
+      transparent 14%,
+      color-mix(in oklch, var(--color-card-full-ink) 7%, transparent) 26%,
+      transparent 40%
+    ),
+    radial-gradient(130% 90% at 25% 0%, var(--color-card-lacquer-hi), var(--color-card-lacquer-lo) 72%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-card-full-ink) 14%, transparent);
+}
+
+/* La niche : fond d'ombre (la porte et la plaque sont celles du full art). */
+.rarLR .win {
+  background: var(--color-card-niche);
+}
+
+/* Ombre de la niche : vignette + voile statique (aucun filtre sur les calques mobiles). */
+.rarLR .win::after {
+  box-shadow: none;
+  background:
+    radial-gradient(
+      120% 85% at 50% 62%,
+      transparent 30%,
+      color-mix(in oklch, var(--color-card-niche) 70%, transparent) 100%
+    ),
+    linear-gradient(color-mix(in oklch, var(--color-card-niche) var(--lr-shade, 42%), transparent) 0 0);
+}
+
+.rarLR:not(.lrHasStatue) .win::after {
+  --lr-shade: 16%; /* repli RG-10 : l'illustration brute, seule, moins voilée */
+}
+
+/* Architecture : moulure or (bourrelet + filet), extrados gravé, clef de voûte. */
+.lrBead {
+  fill: none;
+  stroke-width: 1.5;
+}
+
+.lrFillet {
+  fill: none;
+  stroke-width: 0.7; /* filet un peu plus présent : seconde étincelle de l'éclat */
+  opacity: 0.85;
+}
+
+.lrKey {
+  fill: var(--color-card-lacquer-lo);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+
+.lrKeyGem {
+  stroke: none;
+}
+
+.lrExtrados {
+  fill: none;
+  stroke: var(--color-card-lacquer-hi);
+  stroke-width: 0.5;
+}
+
+/* Or MAT partout ; le brillant n'existe que dans le reflet qui court (.nicheLit). */
+.lrStop0 {
+  stop-color: color-mix(in oklch, var(--color-card-gold) 60%, var(--color-card-gold-lo));
+}
+
+.lrStop1,
+.lrStop2 {
+  stop-color: var(--color-card-gold-lo);
+}
+
+/* Éclat de grille : segment large (≈ 64°) et pâle sur l'arc haut-gauche, sous l'oculus. Le
+   masque (--niche-mask) couvre le bourrelet ET le filet intérieur : deux étincelles parallèles. */
+.rarLR .nicheLit::before {
+  opacity: calc(0.6 - var(--lr-e) * 0.6);
+  background: conic-gradient(
+    from -32deg,
+    transparent 0deg,
+    var(--color-card-gold-hi) 24.5deg,
+    color-mix(in oklch, var(--color-card-full-ink) 20%, var(--color-card-gold-hi)) 26deg,
+    color-mix(in oklch, var(--color-card-full-ink) 20%, var(--color-card-gold-hi)) 38deg,
+    var(--color-card-gold-hi) 39.5deg,
+    transparent 64deg
   );
-  box-shadow:
-    inset 0.4cqi 0.4cqi 0.8cqi color-mix(in oklch, var(--color-card-full-ink) 18%, transparent),
-    inset -0.4cqi -0.4cqi 1cqi color-mix(in oklch, var(--color-scrim) 50%, transparent);
+}
+
+/* Clef de voûte polie : éteinte en grille (0,15) ; l'embrasement au pointeur est de la PR b. */
+.lrKeyLit {
+  z-index: 3;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask: var(--lr-key-mask) 0 0 / 100% 100% no-repeat;
+  mask: var(--lr-key-mask) 0 0 / 100% 100% no-repeat;
+  background: radial-gradient(
+    ellipse 6% 4.2% at 50% 16.4%,
+    var(--color-card-full-ink) 0%,
+    var(--color-card-gold-hi) 40%,
+    color-mix(in oklch, var(--color-card-gold-hi) 35%, transparent) 100%
+  );
+  opacity: calc(0.15 + var(--lr-e) * 0.5);
 }
 
 /* Titre et origine à gauche (l'ancien emblème de coin est retiré, #215). */
@@ -1215,10 +1322,12 @@
     height: 64%;
   }
 
+  .lrFillet,
   .urFillet {
     stroke-width: 0.7; /* ≥ 1 px */
   }
 
+  .lrExtrados,
   .urExtrados {
     display: none; /* crénellerait */
   }

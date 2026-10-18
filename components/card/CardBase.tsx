@@ -11,9 +11,14 @@ import {
   NICHE_ARCH,
   NICHE_EDGE_IN,
   NICHE_EDGE_OUT,
+  KEY_MASK_URL,
+  NICHE_EXTRADOS_LR,
   NICHE_EXTRADOS_UR,
   NICHE_FILLET,
   NICHE_GRADIENT,
+  NICHE_KEY,
+  NICHE_KEY_GEM,
+  NICHE_MASK_URL_LR,
   NICHE_MASK_URL_UR,
   NICHE_VIEW_BOX,
 } from './niche-geometry';
@@ -259,6 +264,7 @@ export function CardBase({
     // (issue #133) fait déborder le tiroir à 3.
     '--lore-lines': holo === 'static' ? 3 : 2,
     ...(isUR ? { '--niche-mask': NICHE_MASK_URL_UR } : {}),
+    ...(isLR ? { '--niche-mask': NICHE_MASK_URL_LR, '--lr-key-mask': KEY_MASK_URL } : {}),
   };
 
   // Le holo n'écrit que des variables CSS sur l'article. SR n'a pas de reflet coloré :
@@ -401,6 +407,29 @@ export function CardBase({
               <path d={NICHE_EDGE_IN} className={styles.urEdge} />
             </svg>
             <span className={styles.nicheLit} aria-hidden="true" />
+          </>
+        )}
+
+        {/* LR : laque et or (moulure, filet, extrados, clef de voûte), éclat de moulure et clef allumée. */}
+        {isLR && (
+          <>
+            <svg
+              className={styles.lrNiche}
+              viewBox={NICHE_VIEW_BOX}
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <NicheGradient id={nicheGradientId} prefix="lr" />
+              </defs>
+              <path d={NICHE_EXTRADOS_LR} className={styles.lrExtrados} />
+              <path d={NICHE_FILLET} className={styles.lrFillet} stroke={`url(#${nicheGradientId})`} />
+              <path d={NICHE_ARCH} className={styles.lrBead} stroke={`url(#${nicheGradientId})`} />
+              <path d={NICHE_KEY} className={styles.lrKey} stroke={`url(#${nicheGradientId})`} />
+              <path d={NICHE_KEY_GEM} className={styles.lrKeyGem} fill={`url(#${nicheGradientId})`} />
+            </svg>
+            <span className={styles.nicheLit} aria-hidden="true" />
+            <span className={styles.lrKeyLit} aria-hidden="true" />
           </>
         )}
 
