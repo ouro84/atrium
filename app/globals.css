@@ -77,20 +77,18 @@
   /* Reflet de verre (carte en Réserve) et fond d'une fenêtre sans illustration. */
   --color-card-glass: oklch(1 0 0 / 0.28);
   --color-card-window: oklch(0.5 0.02 70);
-  /* Holo (issue #153, PR b) : teintes des couches d'effet, fixes. Jamais un texte : elles ne
-     servent qu'en dégradés fusionnés (`mix-blend-mode`, `background-blend-mode`) sur le
-     recto. Arc-en-ciel à cinq arrêts, partagé par SSR, UR (cadre et illustration) et LR ;
-     les arrêts proches de la maquette sont regroupés (teintes 25/90/150/210/285 et
-     25/95/165/240 → rouge, jaune, vert, bleu, violet). */
+  /* Famille de niches (issue #215) : lumière de l'oculus (or chaud, saturé) et fond d'ombre de
+     la niche, fixes jour/nuit. */
+  --color-card-oculus: oklch(0.92 0.1 83);
+  --color-card-niche: oklch(0.12 0.012 55);
+  /* Holo (issue #153, PR b) : teintes du reverse holo SSR, fixes. Jamais un texte : elles ne
+     servent qu'en dégradé fusionné (`mix-blend-mode`, `background-blend-mode`) sur le recto.
+     Arc-en-ciel à quatre arrêts (rouge, jaune, vert, bleu) ; les holos UR et LR de #153 sont
+     remplacés par la famille de niches (#215). */
   --color-card-holo-red: oklch(0.8 0.12 25);
   --color-card-holo-yellow: oklch(0.86 0.11 92);
   --color-card-holo-green: oklch(0.85 0.12 155);
   --color-card-holo-blue: oklch(0.82 0.1 230);
-  --color-card-holo-violet: oklch(0.78 0.12 292);
-  /* Reflet métallique de la gravure UR (« sunpillar ») : fond sombre et deux crêtes claires. */
-  --color-card-holo-deep: oklch(0.2 0.04 260);
-  --color-card-holo-steel: oklch(0.66 0.03 200);
-  --color-card-holo-steel-hi: oklch(0.74 0.05 200);
   /* Dos de carte (issue #153, PR c) : la pourpre du jour, figée (filet, logo, mot gravés). */
   --color-card-back-accent: oklch(0.4 0.15 350);
 

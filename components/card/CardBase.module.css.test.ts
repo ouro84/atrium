@@ -10,6 +10,64 @@ const css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
 // Corps de toutes les règles dont le sélecteur contient la classe donnée.
 const rulesOf = (cls: string) =>
   [...css.matchAll(new RegExp(`\\.${cls}[^{,]*\\{([^}]*)\\}`, 'g'))].map(m => m[1]);
+const norm = (text: string) => text.replace(/\s+/g, ' ').trim();
+// Corps des règles dont la liste de sélecteurs contient exactement `selector` (espaces normalisés).
+const bodiesOf = (selector: string, source = css): string[] => {
+  const out: string[] = [];
+  for (const m of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (m[1].split(',').map(norm).includes(selector)) out.push(m[2]);
+  }
+  return out;
+};
+// Fin (exclue) du bloc dont l'accolade ouvrante est juste avant `start` (comptage d'accolades).
+const endOfBlock = (source: string, start: number): number => {
+  let depth = 1;
+  let i = start;
+  while (i < source.length && depth > 0) {
+    const ch = source[i++];
+    if (ch === '{') depth++;
+    else if (ch === '}') depth--;
+  }
+  return i;
+};
+// Contenu d'un bloc @container/@media/@supports dont l'en-tête contient `header` (comptage d'accolades).
+const blockOf = (header: string, source = css): string => {
+  let out = '';
+  for (const m of source.matchAll(/@(?:container|media|supports)[^{]*\{/g)) {
+    if (!m[0].includes(header)) continue;
+    const start = m.index + m[0].length;
+    out += source.slice(start, endOfBlock(source, start) - 1);
+  }
+  return out;
+};
+// Arguments de chaque appel `fn(` du source (parenthèses équilibrées).
+const callsOf = (fn: string, source = css): string[] => {
+  const out: string[] = [];
+  let from = 0;
+  for (;;) {
+    const at = source.indexOf(`${fn}(`, from);
+    if (at === -1) return out;
+    const start = at + fn.length + 1;
+    let depth = 1;
+    let i = start;
+    while (i < source.length && depth > 0) {
+      const ch = source[i++];
+      if (ch === '(') depth++;
+      else if (ch === ')') depth--;
+    }
+    out.push(source.slice(start, i - 1));
+    from = i;
+  }
+};
+// Le source sans aucun bloc @container/@media/@supports (règles de premier niveau seulement).
+const topLevel: string = (() => {
+  let rest = css;
+  for (;;) {
+    const m = /@(?:container|media|supports)[^{]*\{/.exec(rest);
+    if (!m) return rest;
+    rest = rest.slice(0, m.index) + rest.slice(endOfBlock(rest, m.index + m[0].length));
+  }
+})();
 // Les indicateurs de chargement (.artPending, .skeleton) sont les seuls autorisés à pulser en boucle.
 const withoutLoaders = css.replace(/\.(artPending|skeleton)\s*\{[^}]*\}/g, '');
 
@@ -82,60 +140,10 @@ describe('CardBase.module.css — statuts et contrat des calques (#153)', () => 
     expect(faceRules.join('\n')).not.toMatch(/transform|will-change|preserve-3d/);
   });
 
-  it('l’emblème LR est piloté par trois variables', () => {
-    const body = rulesOf('emblem').join('\n');
-    expect(body).toMatch(/var\(--emblem-x/);
-    expect(body).toMatch(/var\(--emblem-y/);
-    expect(body).toMatch(/var\(--emblem-size/);
-  });
-
-  it('full art : voile haut sous les textes (z-index 5), dégradé de la plaque vers le transparent', () => {
-    const body = rulesOf('plaqueTop').join('\n');
-    expect(body).toMatch(/z-index:\s*5\b/);
-    expect(body).toMatch(/linear-gradient\(\s*to bottom/);
-    expect(body).toMatch(/var\(--color-card-plaque\)/);
-  });
-
   it('pas de chevauchement lore / sceau entre 220 et 320 px : pied resserré et lore ARCHIVED à 1 ligne sous 300 px', () => {
     const block = css.match(/@container\s*\(max-width:\s*299\.98px\)\s*\{([\s\S]*?)\n\}/);
     expect(block?.[1]).toMatch(/\.foot[^{]*\{[^}]*gap:\s*max\(3px,\s*2cqi\)/);
     expect(block?.[1]).toMatch(/\.statusArchived\s+\.lore[^{]*\{[^}]*-webkit-line-clamp:\s*1/);
-  });
-
-  it('emblème LR « gravé en profondeur » : bandes à 34 unités, plaque avec filet or de 14, aucune ombre portée', () => {
-    const emblemBody = css.match(/\.emblem\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(emblemBody).not.toMatch(/drop-shadow|filter/);
-    for (const cls of ['emblemLip', 'emblemGroove', 'emblemGold', 'emblemMaskBand']) {
-      expect(rulesOf(cls).join('\n')).toMatch(/stroke-width:\s*34\s*;/);
-      expect(rulesOf(cls).join('\n')).toMatch(/stroke-linejoin:\s*round/);
-    }
-    const plate = rulesOf('emblemPlate').join('\n');
-    expect(plate).toMatch(/fill:\s*var\(--color-card-lacquer-lo\)/);
-    expect(plate).toMatch(/stroke:\s*var\(--color-card-gold\)/);
-    expect(plate).toMatch(/stroke-width:\s*14\s*;/);
-    expect(plate).toMatch(/stroke-linejoin:\s*round/);
-    expect(rulesOf('emblemShade').join('\n')).toMatch(/stroke-width:\s*12\s*;/);
-  });
-
-  it('emblème LR : position -8 / -7 / 28 cqi, titre et origine à 23cqi', () => {
-    const lr = css.match(/\.rarLR\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(lr).toMatch(/--emblem-x:\s*-8cqi/);
-    expect(lr).toMatch(/--emblem-y:\s*-7cqi/);
-    expect(lr).toMatch(/--emblem-size:\s*28cqi/);
-    const body = css.match(/\.rarLR\.layoutFull\s+\.title,\s*\.rarLR\.layoutFull\s+\.origin\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(body).toMatch(/left:\s*23cqi/);
-  });
-
-  it('holo de l’emblème : mêmes fonds que le shine LR, color-dodge à 35 % de --op, même boîte que l’emblème', () => {
-    const body = rulesOf('emblemHolo').join('\n');
-    expect(body).toMatch(/stars\.png/);
-    expect(body).toMatch(/conic-gradient/);
-    expect(body).toMatch(/mix-blend-mode:\s*color-dodge/);
-    expect(body).toMatch(/opacity:\s*calc\(var\(--op\)\s*\*\s*0\.35\)/);
-    expect(body).toMatch(/var\(--emblem-x/);
-    expect(body).toMatch(/var\(--emblem-size/);
-    // Masque de FORME (le logo tracé) posé en style inline par CardBase : jamais une texture en masque.
-    expect(css).not.toMatch(/mask-image:\s*url/);
   });
 
   it('classes importées par RevealOverlay conservées', () => {
@@ -152,15 +160,12 @@ describe('CardBase.module.css — holo dynamique (#153, PR b)', () => {
   it('textures holo en luminance dans les fusions, jamais en masque', () => {
     expect(css).not.toMatch(/mask-image:\s*url/);
     expect(css).not.toMatch(/mask:[^;]*url\(/);
-    expect(css).toMatch(/url\(['"]?\/textures\/etch\.png/);
     expect(css).toMatch(/url\(['"]?\/textures\/hatch\.png/);
-    expect(css).toMatch(/url\(['"]?\/textures\/stars\.png/);
     expect(css).not.toMatch(/textures\/holo\//);
   });
 
-  it('grille statique : en holoStatic, ni ::after de shine ni glare', () => {
+  it('grille statique : en holoStatic, pas de glare', () => {
     expect(css).toMatch(/\.holoStatic\s+\.glare\s*\{[^}]*display:\s*none/);
-    expect(css).toMatch(/\.holoStatic\s+\.shine::after\s*\{[^}]*display:\s*none/);
   });
 
   it('texte au-dessus des effets : z-index des textes > z-index de .shine', () => {
@@ -183,18 +188,6 @@ describe('CardBase.module.css — holo dynamique (#153, PR b)', () => {
     const body = css.match(/\.rarSSR\s+\.shine\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(body).toMatch(/hatch\.png/);
     expect(body).toMatch(/mask-composite:\s*exclude/);
-  });
-
-  it('UR : deux couches en sens opposés (shine et shine::after)', () => {
-    expect(css).toMatch(/\.rarUR\s+\.shine\s*\{/);
-    expect(css).toMatch(/\.rarUR\s+\.shine::after\s*\{[^}]*calc\(100%\s*-\s*var\(--by\)\)/);
-  });
-
-  it('LR : deux champs d’étoiles décalés, conic-gradient et glare doré', () => {
-    const shine = css.match(/\.rarLR\s+\.shine\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(shine.match(/stars\.png/g)?.length).toBe(2);
-    expect(shine).toMatch(/conic-gradient/);
-    expect(css).toMatch(/\.rarLR\s+\.glare\s*\{[^}]*hard-light/);
   });
 
   it('variables du holo : valeurs par défaut sur .card', () => {
@@ -225,9 +218,233 @@ describe('CardBase.module.css — holo dynamique (#153, PR b)', () => {
     expect(css).not.toMatch(/\.pulse|clickFlash|@property|--pointer-[xy]/);
   });
 
-  it('jetons holo : arc-en-ciel et sombres via --color-card-holo-*', () => {
+  it('jetons holo : arc-en-ciel du reverse holo SSR via --color-card-holo-*', () => {
     expect(css).toMatch(/var\(--color-card-holo-red\)/);
-    expect(css).toMatch(/var\(--color-card-holo-violet\)/);
-    expect(css).toMatch(/var\(--color-card-holo-deep\)/);
+    expect(css).toMatch(/var\(--color-card-holo-blue\)/);
+    // Orphelins de #153 retirés avec les holos UR/LR (#215).
+    const globals = readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf-8');
+    expect(globals).not.toMatch(/--color-card-holo-(violet|deep|steel)/);
+  });
+});
+
+describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
+  it('dégradés radiaux en % de l’élément, jamais en cqi (taille ni position)', () => {
+    const calls = callsOf('radial-gradient');
+    expect(calls.length).toBeGreaterThan(0);
+    for (const args of calls) expect(args).not.toMatch(/cqi/);
+  });
+
+  it('emblème de coin, frameGlint, voile haut et holos UR/LR de #153 supprimés', () => {
+    expect(css).not.toMatch(/emblem|frameGlint|plaqueTop|etch\.png|stars\.png/);
+  });
+
+  it('LR : titre et origine reviennent à gauche (7cqi)', () => {
+    expect(bodiesOf('.rarLR.layoutFull .title').join()).toMatch(/left:\s*7cqi[\s\S]*top:\s*6\.5cqi/);
+    expect(bodiesOf('.rarLR.layoutFull .origin').join()).toMatch(/left:\s*7cqi[\s\S]*top:\s*14cqi/);
+  });
+
+  it('UR et LR : glare neutre en soft-light (n’éclaircit que), UR 0,5 × op, LR 0,26 × op', () => {
+    expect(bodiesOf('.rarUR .glare').join()).toMatch(/opacity:\s*calc\(var\(--op\)\s*\*\s*0\.5\)/);
+    expect(bodiesOf('.rarLR .glare').join()).toMatch(/opacity:\s*calc\(var\(--op\)\s*\*\s*0\.26\)/);
+    expect(css).not.toMatch(/\.rarLR\s+\.glare\s*\{[^}]*hard-light/);
+  });
+
+  it('nom entier à 306 px : 5,7cqi, interlettrage 0,05em, interligne 1,2 sans rogner accents ni hampes', () => {
+    const name = bodiesOf('.name', topLevel).join();
+    expect(name).toMatch(/font-size:\s*max\(13px,\s*5\.7cqi\)/);
+    expect(name).toMatch(/letter-spacing:\s*0\.05em/);
+    expect(name).toMatch(/line-height:\s*1\.2/);
+    expect(name).toMatch(/padding-block:\s*0\.08em/);
+    expect(name).toMatch(/margin-block:\s*-0\.08em/);
+    expect(bodiesOf('.pv', topLevel).join()).toMatch(/font-size:\s*max\(13px,\s*5\.7cqi\)/);
+  });
+
+  it('compact (< 220 px) : nom à max(10px, 4,4cqi), interlettrage 0,01em', () => {
+    expect(bodiesOf('.name', blockOf('max-width: 219.98px')).join()).toMatch(/max\(10px,\s*4\.4cqi\)[\s\S]*0\.01em/);
+  });
+
+  it('sous 170 px : nom à 9 px sans interlettrage, PV à 10 px, écart nom/PV de 4 px', () => {
+    const small = blockOf('max-width: 169.98px');
+    expect(bodiesOf('.name', small).join()).toMatch(/font-size:\s*9px[\s\S]*letter-spacing:\s*0/);
+    expect(bodiesOf('.pv', small).join()).toMatch(/font-size:\s*10px/);
+    expect(bodiesOf('.title', small).join()).toMatch(/gap:\s*4px/);
+  });
+
+  it('SR/SSR : fenêtre cintrée, sans liseré couleur de type (le type reste lisible : puce, losanges, barre)', () => {
+    const win = bodiesOf('.layoutStd .win', topLevel).join();
+    expect(win).toMatch(/border-radius:\s*43\.5cqi 43\.5cqi 1\.2cqi 1\.2cqi \/ 43\.5cqi 43\.5cqi 1\.2cqi 1\.2cqi/);
+    expect(win).not.toMatch(/outline/);
+  });
+
+  it('niche : mêmes cotes que la fenêtre (14cqi, 6,5cqi, 66cqi), tablette en ::after', () => {
+    expect(bodiesOf('.niche', topLevel).join()).toMatch(/top:\s*14cqi[\s\S]*left:\s*6\.5cqi[\s\S]*height:\s*66cqi/);
+    expect(bodiesOf('.niche::after', topLevel).join()).toMatch(/height:\s*2\.3cqi/);
+  });
+
+  it('SSR : chambranle gravé jusqu’au pied (::before de 126cqi) et tablette filetée', () => {
+    expect(bodiesOf('.rarSSR .niche::before').join()).toMatch(/height:\s*126cqi/);
+    expect(bodiesOf('.rarSSR .niche::after').join()).toMatch(/height:\s*2\.5cqi/);
+  });
+
+  it('grille 220-320 px : alcôve à 69cqi, origine 85,4cqi, pied 91,4cqi, masque du reverse holo SSR à 69cqi', () => {
+    const b = blockOf('(min-width: 220px) and (max-width: 319.98px)');
+    expect(bodiesOf('.layoutStd .win', b).join()).toMatch(/height:\s*69cqi/);
+    expect(bodiesOf('.niche', b).join()).toMatch(/height:\s*69cqi/);
+    expect(bodiesOf('.layoutStd .origin', b).join()).toMatch(/top:\s*85\.4cqi/);
+    expect(bodiesOf('.layoutStd .foot', b).join()).toMatch(/top:\s*91\.4cqi/);
+    expect(bodiesOf('.rarSSR .shine', b).join()).toMatch(/69cqi/);
+  });
+
+  it('compact : alcôve à 72cqi comme la fenêtre', () => {
+    expect(bodiesOf('.niche', blockOf('max-width: 219.98px')).join()).toMatch(/height:\s*72cqi/);
+  });
+
+  it('ombre interne de la fenêtre portée par l’arête haut-gauche (même oculus), rayon hérité', () => {
+    const after = bodiesOf('.win::after', topLevel).join();
+    expect(after).toMatch(/border-radius:\s*inherit/);
+    expect(after).toMatch(/inset 1\.2cqi 2\.2cqi 3\.6cqi/);
+  });
+
+  it('UR : variables pilotes figées à la grille (la PR b les remplacera par les formules)', () => {
+    const ur = bodiesOf('.rarUR', topLevel).join();
+    expect(ur).toMatch(/--lit-turn:\s*-30deg/);
+    expect(ur).toMatch(/--ur-e:\s*0\s*;/);
+  });
+
+  it('UR : mur d’argent soleillé (guilloché de 2° centré sur la porte), sans brossage', () => {
+    expect(bodiesOf('.rarUR .mat::before').join()).toMatch(/repeating-conic-gradient\(\s*from 0deg at 50% 48\.6%/);
+    expect(bodiesOf('.rarUR .mat').join()).not.toMatch(/brushed\.png/);
+    expect(bodiesOf('.urRays').join()).toMatch(/mask-image:\s*repeating-conic-gradient/);
+    expect(bodiesOf('.urRays').join()).toMatch(/opacity:\s*calc\(0\.35 \+ var\(--ur-e\) \* 0\.65\)/);
+    expect(bodiesOf('.urSun').join()).toMatch(/opacity:\s*calc\(0\.6 \+ var\(--ur-e\) \* 0\.4\)/);
+  });
+
+  it('éclat de moulure : calque fixe masqué par --niche-mask, seul le carré de 180cqi tourne (--lit-turn)', () => {
+    expect(bodiesOf('.nicheLit').join()).toMatch(/mask:\s*var\(--niche-mask\) 0 0 \/ 100% 100% no-repeat/);
+    expect(bodiesOf('.nicheLit::before').join()).toMatch(/width:\s*180cqi[\s\S]*rotate:\s*var\(--lit-turn\)/);
+  });
+
+  it('full art : porte pleine hauteur (inset 24 / 6 / 0 / 6, rayon 44cqi), plaque dans la niche, pied à 10cqi', () => {
+    const win = bodiesOf('.layoutFull .win', topLevel).join();
+    expect(win).toMatch(/inset:\s*24cqi 6cqi 0 6cqi/);
+    expect(win).toMatch(/border-radius:\s*44cqi 44cqi 0 0 \/ 44cqi 44cqi 0 0/);
+    const plaque = bodiesOf('.plaque', topLevel).join();
+    expect(plaque).toMatch(/left:\s*6cqi/);
+    expect(plaque).toMatch(/bottom:\s*0\s*;/);
+    expect(plaque).toMatch(/height:\s*46%/);
+    const foot = bodiesOf('.layoutFull .foot', topLevel).join();
+    expect(foot).toMatch(/left:\s*10cqi/);
+    expect(foot).toMatch(/bottom:\s*5\.5cqi/);
+  });
+
+  it('UR : titre et origine gravés en encre d’acier ; le pied (lore compris) reste en full-ink / full-muted', () => {
+    const head = [...bodiesOf('.rarUR.layoutFull .title'), ...bodiesOf('.rarUR.layoutFull .origin')].join();
+    expect(head).toMatch(/--face-ink:\s*var\(--color-card-steel-ink\)/);
+    expect(head).toMatch(/--face-muted:\s*var\(--color-card-steel-ink\)/);
+    expect(bodiesOf('.rarUR.layoutFull .foot').join()).toMatch(/--face-muted:\s*var\(--color-card-full-muted\)/);
+    expect(bodiesOf('.lore', topLevel).join()).toMatch(/color:\s*var\(--face-muted\)/);
+    expect(css).not.toMatch(/\.rarUR\s+\.face\s+\.lore/); // règle « BANC SEULEMENT » non reportée
+  });
+
+  it('compact : filets à 0,7 (≥ 1 px), extrados masqués, plaque à 64 %', () => {
+    const b = blockOf('max-width: 219.98px');
+    expect(bodiesOf('.urFillet', b).join()).toMatch(/stroke-width:\s*0\.7/);
+    expect(bodiesOf('.urExtrados', b).join()).toMatch(/display:\s*none/);
+    expect(bodiesOf('.plaque', b).join()).toMatch(/height:\s*64%/);
+  });
+
+  it('les calques de niche restent sous les textes', () => {
+    for (const sel of ['.niche', '.nicheLit', '.urNiche']) expect(zOf(sel)).toBeLessThan(zOf('.title'));
+  });
+
+  it('LR : variables pilotes figées à la grille, géométrie du rai dérivée (contrat PR b)', () => {
+    const lr = bodiesOf('.rarLR', topLevel).join();
+    for (const re of [/--lit-turn:\s*-30deg/, /--lr-e:\s*0\s*;/, /--lr-ox:\s*11\.5%/, /--lr-a:\s*132deg/,
+      /--lr-rot:\s*calc\(var\(--lr-a\) - 165deg\)/, /--lr-sx:\s*calc\(1 \+ var\(--lr-e\) \* 0\.7\)/, /--lr-floor-x:\s*clamp\(18%/]) {
+      expect(lr).toMatch(re);
+    }
+  });
+
+  it('LR : laque polie à liseré clair, plus de filet or ni de brossage', () => {
+    const mat = bodiesOf('.rarLR .mat').join();
+    expect(mat).toMatch(/radial-gradient\(130% 90% at 25% 0%/);
+    expect(mat).toMatch(/inset 0 0 0 1px/);
+    expect(bodiesOf('.rarLR .mat::before')).toHaveLength(0);
+    expect(css).not.toMatch(/\.rarLR\s+\.mat::after\s*\{[^}]*--color-card-gold/);
+  });
+
+  it('LR : niche d’ombre (card-niche), vignette et voile statiques, voile allégé sans statue (RG-10)', () => {
+    expect(bodiesOf('.rarLR .win').join()).toMatch(/background:\s*var\(--color-card-niche\)/);
+    expect(bodiesOf('.rarLR .win::after').join()).toMatch(/box-shadow:\s*none[\s\S]*var\(--lr-shade, 42%\)/);
+    expect(bodiesOf('.rarLR:not(.lrHasStatue) .win::after').join()).toMatch(/--lr-shade:\s*16%/);
+  });
+
+  it('LR : or MAT (stops gold/gold-lo), éclat de grille pâle sur l’arc haut-gauche', () => {
+    expect(bodiesOf('.lrStop0').join()).toMatch(/--color-card-gold\)\s*60%/);
+    expect(bodiesOf('.rarLR .nicheLit::before').join()).toMatch(/opacity:\s*calc\(0\.6 - var\(--lr-e\) \* 0\.6\)/);
+  });
+
+  it('clef de voûte : masquée par --lr-key-mask, éteinte en grille (0,15)', () => {
+    const key = bodiesOf('.lrKeyLit').join();
+    expect(key).toMatch(/mask:\s*var\(--lr-key-mask\) 0 0 \/ 100% 100% no-repeat/);
+    expect(key).toMatch(/opacity:\s*calc\(0\.15 \+ var\(--lr-e\) \* 0\.5\)/);
+    expect(css).not.toMatch(/@supports\s*\(scale:\s*cos/); // embrasement : PR b
+  });
+
+  it('compact : filet or à 0,7, extrados masqué', () => {
+    const b = blockOf('max-width: 219.98px');
+    expect(bodiesOf('.lrFillet', b).join()).toMatch(/stroke-width:\s*0\.7/);
+    expect(bodiesOf('.lrExtrados', b).join()).toMatch(/display:\s*none/);
+  });
+
+  it('LR : plus de fenêtre ni de plaque propres (la porte et la plaque du full art valent pour la LR)', () => {
+    expect(css).not.toMatch(/\.rarLR\.layoutFull\s+\.(win|plaque)\s*\{/);
+  });
+
+  it('rai de grille : cône fixe dessiné une fois (.lrRay::before), translate/rotate/scale seulement', () => {
+    const ray = bodiesOf('.lrRay').join();
+    expect(ray).toMatch(/translate:\s*var\(--lr-ox\) 0/);
+    const cone = bodiesOf('.lrRay::before').join();
+    expect(cone).toMatch(/width:\s*300cqi[\s\S]*rotate:\s*var\(--lr-rot\)[\s\S]*scale:\s*var\(--lr-sx\) 1/);
+    expect(bodiesOf('.lrBeam .lrRay::before').join()).toMatch(/opacity:\s*calc\(0\.6 \+ var\(--lr-e\) \* 0\.4\)/);
+    expect(bodiesOf('.lrBeam').join()).toMatch(/clip-path:\s*inset\(24cqi 6cqi 0 6cqi round 44cqi 44cqi 0 0\)/);
+  });
+
+  it('relighting du décor : .shine LR en soft-light découpé à la niche, flaque au sol en ::after', () => {
+    const shine = bodiesOf('.rarLR .shine').join();
+    expect(shine).toMatch(/mix-blend-mode:\s*soft-light/);
+    expect(shine).toMatch(/clip-path:\s*inset\(24cqi 6cqi 0 6cqi round 44cqi 44cqi 0 0\)/);
+    expect(bodiesOf('.rarLR .shine .lrRay::before').join()).toMatch(/opacity:\s*calc\(1 - var\(--lr-e\)\)/);
+    expect(bodiesOf('.rarLR .shine::after').join()).toMatch(/translate:\s*var\(--lr-floor-x\) 0/);
+    expect(bodiesOf('.lrBeam::after').join()).toMatch(/translate:\s*var\(--lr-floor-x\) 0/);
+  });
+
+  it('sans statue (RG-10) : le rai reste un accent (0,4)', () => {
+    expect(bodiesOf('.rarLR:not(.lrHasStatue) .lrBeam').join()).toMatch(/opacity:\s*0\.4/);
+  });
+
+  it('statue : cadre fixe (z 4, fondus en dégradés, trou de la clef en %), plancher brightness 0,75', () => {
+    const frame = bodiesOf('.lrStatueFrame', topLevel).join();
+    expect(frame).toMatch(/z-index:\s*4/);
+    expect(frame).toMatch(/clip-path:\s*inset\(15cqi 5cqi 0 5cqi\)/);
+    expect(frame).toMatch(/radial-gradient\(5\.4% 3\.4286% at 50% 16\.4286%/);
+    expect(frame).toMatch(/mask-composite:\s*intersect, intersect/);
+    expect(bodiesOf('.lrStatue', topLevel).join()).toMatch(/padding:\s*0 0 37cqi 0[\s\S]*object-fit:\s*contain/);
+    expect(bodiesOf('.lrStatue', topLevel).join()).toMatch(/brightness\(0\.75\)/);
+  });
+
+  it('petite LR : créature entière dans une boîte de 17 à 83cqi, tête devant l’arche, clef par le trou du masque', () => {
+    const b = blockOf('max-width: 219.98px');
+    expect(bodiesOf('.lrStatue', b).join()).toMatch(/padding:\s*17cqi 4cqi 57cqi/);
+    expect(bodiesOf('.lrStatueFrame', b).join()).toMatch(/inset\(13\.5cqi 5cqi 0 5cqi\)[\s\S]*radial-gradient\(5\.4% 3\.4286% at 50% 16\.4286%/);
+    expect(blockOf('max-width: 169.98px')).not.toMatch(/lrStatue|lrNiche|nicheLit|lrKeyLit/);
+  });
+
+  it('PR a : aucune couche ne lit le pointeur, sauf glare, reverse holo SSR et tilt (la PR b élargit la liste)', () => {
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (/var\(--(px|py|rx|ry|op|bx|by|fc)\)/.test(m[2])) {
+        expect(m[1]).toMatch(/\.glare|\.rarSSR \.shine|\.holoLive \.face/);
+      }
+    }
   });
 });

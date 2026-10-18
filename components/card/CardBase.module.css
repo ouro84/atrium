@@ -3,9 +3,9 @@
    Principes :
    - Recto = objet physique, FIXE jour/nuit : aucune règle de thème ici, uniquement des
      jetons `--color-card-*`, `--color-type-*` (via `--card-type-*`) et `--color-scrim`.
-   - Le type donne la couleur (liseré de fenêtre, pastille, losanges, décor), la rareté
-     la matière : SR pierre, SSR acier brossé, UR full art + cadre argent, LR full art +
-     laque noire + filet or.
+   - Le type donne la couleur (pastille, losanges, barre, décor), la rareté la matière :
+     SR pierre, SSR acier brossé, UR full art argent, LR full art laque noire et or
+     (famille de niches, #215).
    - Tailles en `cqi` (1cqi = 1 % de la largeur de la carte) : l'article est le conteneur.
      Plancher de lisibilité à 10 px (13 px pour nom et PV). Sous 220 px de large, mode
      compact : lore et origine masqués, pastille/attaques/progression en bas.
@@ -13,7 +13,7 @@
      (`--px --py --bx --by --fc --op --rx --ry`) qu'écrit `useHoloMotion` pendant une
      démonstration ou un mouvement du ressort. Les calques `.shine` et `.glare` ne font
      que lire ces variables ; `.holoStatic` (grille) fige un seul reflet à l'opacité de repos.
-   - Les textures holo (`etch`, `hatch`, `stars`) servent en luminance dans les fusions
+   - La texture holo `hatch` (SSR) sert en luminance dans les fusions
      (`background-blend-mode`, `mix-blend-mode`), jamais en `mask-image`. */
 
 /* ── Coque ────────────────────────────────────────────────────────────────── */
@@ -153,14 +153,17 @@
   );
 }
 
+/* Profondeur : l'arête haut-gauche du mur porte son ombre dans l'ouverture (même oculus pour
+   SR, SSR et UR ; la LR l'écrase par sa vignette). Le rayon suit celui de la fenêtre. */
 .win::after {
   content: '';
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   box-shadow:
-    inset 0 0 0 0.6cqi color-mix(in oklch, var(--color-scrim) 25%, transparent),
-    inset 0 2cqi 4cqi color-mix(in oklch, var(--color-scrim) 18%, transparent);
+    inset 0 0 0 0.35cqi color-mix(in oklch, var(--color-scrim) 30%, transparent),
+    inset 1.2cqi 2.2cqi 3.6cqi color-mix(in oklch, var(--color-scrim) 40%, transparent);
 }
 
 .artImage {
@@ -201,7 +204,7 @@
 }
 
 /* Calques holo (matières et modes : section « Holo dynamique »). Les calques d'effet
-   (.shine, .frameGlint) sont sous les textes (z-index 6) ; seul .glare passe dessus, en
+   (.shine) sont sous les textes (z-index 6) ; seul .glare passe dessus, en
    fusion douce et à faible opacité. */
 .shine {
   z-index: 4;
@@ -243,9 +246,13 @@
   white-space: nowrap;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: max(13px, 6.6cqi);
-  letter-spacing: 0.04em;
-  line-height: 1;
+  /* Même corps aux quatre raretés : « Coupefer Impérial » tient en entier. Interligne ouvert,
+     compensé par une marge négative, pour ne rogner ni les accents ni les hampes. */
+  font-size: max(13px, 5.7cqi);
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+  padding-block: 0.08em;
+  margin-block: -0.08em;
   color: var(--face-ink);
 }
 
@@ -254,7 +261,7 @@
   white-space: nowrap;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: max(13px, 6.2cqi);
+  font-size: max(13px, 5.7cqi);
   line-height: 1;
   color: var(--face-ink);
 }
@@ -471,10 +478,9 @@
   right: 6.5cqi;
   top: 14cqi;
   height: 66cqi;
-  border-radius: 1.6cqi;
-  /* Le type donne la couleur : liseré de fenêtre. */
-  outline: max(2px, 0.9cqi) solid var(--card-type-color);
-  outline-offset: 0;
+  /* Alcôve en plein cintre ; le type ne colore plus la fenêtre (pastille, losanges, barre et
+     décor le portent). */
+  border-radius: 43.5cqi 43.5cqi 1.2cqi 1.2cqi / 43.5cqi 43.5cqi 1.2cqi 1.2cqi;
 }
 
 .layoutStd .origin {
@@ -502,50 +508,35 @@
   --face-rule: color-mix(in oklch, var(--color-card-full-ink) 22%, transparent);
 }
 
+/* La porte : plein cintre pleine hauteur, ouvert jusqu'au bord bas (#215). */
 .layoutFull .win {
-  inset: 2.4cqi;
-  border-radius: 3cqi;
+  inset: 24cqi 6cqi 0 6cqi;
+  border-radius: 44cqi 44cqi 0 0 / 44cqi 44cqi 0 0;
 }
 
+/* La créature reste DANS l'arc (UR) ; la LR la pose hors de la fenêtre (statue, voir plus bas). */
 .layoutFull .artCutout {
   width: 96%;
-  height: 70%;
-  bottom: 31%;
+  height: 64%;
+  bottom: 30%;
 }
 
+/* Plaque basse dans la niche, opaque sous le pied. Présente même sans illustration : les
+   textes restent lisibles. */
 .plaque {
   z-index: 5;
-  left: 2.4cqi;
-  right: 2.4cqi;
-  bottom: 2.4cqi;
+  left: 6cqi;
+  right: 6cqi;
+  bottom: 0;
   height: 46%;
-  border-radius: 0 0 3cqi 3cqi;
-  /* Présente même sans illustration : les textes restent lisibles. */
   background: linear-gradient(
     to top,
-    var(--color-card-plaque) 55%,
-    color-mix(in oklch, var(--color-card-plaque) 65%, transparent) 80%,
-    transparent
+    var(--color-card-plaque) 50%,
+    color-mix(in oklch, var(--color-card-plaque) 60%, transparent) 60%,
+    transparent 71%
   );
 }
 
-/* Voile haut systématique (~26 % de la fenêtre), sous les textes (z-index 6) : le titre
-   reste lisible même sur une illustration brute à fond blanc. Mêmes inset et rayon que
-   la fenêtre. */
-.plaqueTop {
-  z-index: 5;
-  left: 2.4cqi;
-  right: 2.4cqi;
-  top: 2.4cqi;
-  height: 35cqi;
-  border-radius: 3cqi 3cqi 0 0;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in oklch, var(--color-card-plaque) 85%, transparent) 0%,
-    transparent 100%
-  );
-}
 
 .layoutFull .title {
   left: 7cqi;
@@ -553,9 +544,10 @@
   top: 7cqi;
 }
 
-.layoutFull .name,
-.layoutFull .pv,
-.layoutFull .origin {
+/* LR : texte clair sur laque, ombre sombre de lisibilité (l'UR reçoit son relief clair, plus bas). */
+.rarLR .name,
+.rarLR .pv,
+.rarLR .origin {
   text-shadow: 0 0.3cqi 1.4cqi color-mix(in oklch, var(--color-scrim) 70%, transparent);
 }
 
@@ -566,9 +558,9 @@
 }
 
 .layoutFull .foot {
-  left: 7cqi;
-  right: 7cqi;
-  bottom: 4.6cqi;
+  left: 10cqi;
+  right: 10cqi;
+  bottom: 5.5cqi;
 }
 
 /* ── SR : pierre polie, veinage propre à chaque carte ─────────────────────── */
@@ -655,238 +647,670 @@
     inset 0 0.25cqi 0.4cqi color-mix(in oklch, var(--color-card-full-ink) 60%, transparent);
 }
 
-/* ── UR : full art, cadre fin argent ──────────────────────────────────────── */
+/* ── Famille de niches : SR alcôve, SSR porte (issue #215) ─────────────────── */
 
-.rarUR .mat {
-  background:
-    linear-gradient(
-      135deg,
-      color-mix(in oklch, var(--color-card-silver-hi) 88%, var(--color-card-silver-lo)),
-      color-mix(in oklch, var(--color-card-silver-hi) 12%, var(--color-card-silver-lo)) 40%,
-      var(--color-card-silver-hi) 60%,
-      var(--color-card-silver-lo)
-    ),
-    url('/textures/brushed.png') var(--tex-x, 0%) var(--tex-y, 0%) / 200% 100%;
-  background-blend-mode: multiply;
+/* Moulure en CSS (ombres à étalement qui épousent le rayon) ; ::after = tablette. Mêmes cotes
+   que la fenêtre (.layoutStd .win), dont elle suit les container queries. */
+.niche {
+  z-index: 2;
+  pointer-events: none;
+  top: 14cqi;
+  left: 6.5cqi;
+  right: 6.5cqi;
+  height: 66cqi;
+  border-radius: 43.5cqi 43.5cqi 1.2cqi 1.2cqi / 43.5cqi 43.5cqi 1.2cqi 1.2cqi;
 }
 
-/* Liseré holo sur le cadre : un `conic-gradient` arc-en-ciel qui suit le reflet
-   (--px/--py) et tourne avec la distance au centre (--fc). Fixe en grille (variables
-   de repos), piloté par le ressort sinon. */
-.frameGlint {
-  z-index: 7;
+.niche::after {
+  content: '';
+  position: absolute;
+  left: -3.2cqi;
+  right: -3.2cqi;
+  bottom: -2cqi;
+  height: 2.3cqi;
+  border-radius: 0.4cqi;
+}
+
+.rarSR .niche {
+  box-shadow:
+    0 0 0 0.3cqi color-mix(in oklch, var(--color-card-ink) 35%, transparent),
+    -0.3cqi -0.4cqi 0 1.1cqi color-mix(in oklch, var(--color-card-full-ink) 70%, var(--color-card-stone-hi)),
+    0.3cqi 0.4cqi 0 1.1cqi color-mix(in oklch, var(--color-card-muted) 40%, var(--color-card-stone-lo)),
+    0 0 0 1.7cqi color-mix(in oklch, var(--color-card-muted) 35%, transparent);
+}
+
+.rarSR .niche::after {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklch, var(--color-card-full-ink) 70%, var(--color-card-stone-hi)) 0 25%,
+    var(--color-card-stone-lo) 25% 66%,
+    color-mix(in oklch, var(--color-card-muted) 70%, var(--color-card-stone-lo)) 66%
+  );
+  box-shadow: 0 0.6cqi 1cqi color-mix(in oklch, var(--color-card-ink) 38%, transparent);
+}
+
+.rarSSR .niche {
+  box-shadow:
+    0 0 0 0.3cqi color-mix(in oklch, var(--color-card-steel-ink) 45%, transparent),
+    -0.3cqi -0.4cqi 0 1.1cqi color-mix(in oklch, var(--color-card-full-ink) 85%, var(--color-card-steel-hi)),
+    0.3cqi 0.4cqi 0 1.1cqi color-mix(in oklch, var(--color-card-steel-muted) 55%, var(--color-card-steel-lo)),
+    0 0 0 1.7cqi color-mix(in oklch, var(--color-card-steel-ink) 35%, transparent);
+}
+
+/* SSR : la porte. Chambranle gravé du haut du filet (11,6cqi) au liseré du bord (137,6cqi) :
+   sillon d'encre d'acier, bande d'acier clair en relief, second sillon. Deux montants nets le long
+   du texte : la structure, pas seulement la teinte, sépare SSR et SR en grille. */
+.rarSSR .niche::before {
+  content: '';
+  position: absolute;
+  inset: -2.4cqi -2.4cqi auto;
+  height: 126cqi;
+  border: max(1px, 0.55cqi) solid color-mix(in oklch, var(--color-card-steel-ink) 72%, transparent);
+  border-bottom: 0;
+  border-radius: 45.9cqi 45.9cqi 0 0 / 45.9cqi 45.9cqi 0 0;
+  box-shadow:
+    0.2cqi 0.3cqi 0 color-mix(in oklch, var(--color-card-full-ink) 80%, transparent),
+    0 0 0 1.3cqi color-mix(in oklch, var(--color-card-full-ink) 55%, var(--color-card-steel-hi)),
+    0 0 0 max(1.5px, 1.75cqi) color-mix(in oklch, var(--color-card-steel-ink) 60%, transparent);
+  clip-path: inset(-3cqi -3cqi 0 -3cqi);
+}
+
+/* Tablette d'acier plus épaisse, filetée au milieu. */
+.rarSSR .niche::after {
+  height: 2.5cqi;
+  bottom: -2.1cqi;
+  left: -2.4cqi;
+  right: -2.4cqi;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklch, var(--color-card-full-ink) 85%, var(--color-card-steel-hi)) 0 20%,
+    var(--color-card-steel-lo) 20% 45%,
+    color-mix(in oklch, var(--color-card-steel-ink) 75%, transparent) 45% 58%,
+    var(--color-card-steel-lo) 58% 80%,
+    color-mix(in oklch, var(--color-card-steel-muted) 60%, var(--color-card-steel-lo)) 80%
+  );
+  box-shadow: 0 0.5cqi 0.8cqi color-mix(in oklch, var(--color-card-steel-ink) 25%, transparent);
+}
+
+/* ── Éclat de moulure et architecture (UR et LR, issue #215) ───────────────── */
+
+/* Un reflet spéculaire court le long de la moulure quand on incline la carte (comme sur un cadre
+   doré réel). Calque fixe masqué par la forme de la moulure (--niche-mask) ; seul son ::before
+   tourne (rotate) autour du centre du cintre (50, 68cqi). Au repos et en grille : -30° (arc
+   haut-gauche, sous l'oculus). Toute carte qui rend .nicheLit porte --niche-mask : sans masque
+   valide, le calque couvrirait toute la carte. */
+.nicheLit {
+  position: absolute;
+  z-index: 3;
   inset: 0;
-  padding: 2.4cqi;
-  border-radius: 4.6cqi;
-  pointer-events: none;
-  background: conic-gradient(
-    from calc(var(--fc) * 180deg) at var(--px) var(--py),
-    var(--color-card-holo-red),
-    var(--color-card-holo-yellow),
-    var(--color-card-holo-green),
-    var(--color-card-holo-blue),
-    var(--color-card-holo-violet),
-    var(--color-card-holo-red)
-  );
-  mix-blend-mode: color-dodge;
-  opacity: calc(0.25 + var(--op) * 0.5);
-  -webkit-mask:
-    linear-gradient(var(--color-card-lacquer-lo) 0 0) content-box,
-    linear-gradient(var(--color-card-lacquer-lo) 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(var(--color-card-lacquer-lo) 0 0) content-box exclude,
-    linear-gradient(var(--color-card-lacquer-lo) 0 0);
-  mask-composite: exclude;
-}
-
-/* ── LR : full art, laque noire et filet or ───────────────────────────────── */
-
-.rarLR .mat {
   overflow: hidden;
-  background: radial-gradient(
-    120% 80% at 30% 0%,
-    var(--color-card-lacquer-hi),
-    var(--color-card-lacquer-lo) 70%
-  );
-  box-shadow:
-    inset 0.4cqi 0.4cqi 0.8cqi color-mix(in oklch, var(--color-card-full-ink) 18%, transparent),
-    inset -0.4cqi -0.4cqi 1cqi color-mix(in oklch, var(--color-scrim) 50%, transparent);
-}
-
-.rarLR .mat::before {
-  content: '';
-  position: absolute;
-  inset: -30%;
-  background: url('/textures/brushed.png') var(--tex-x, 0%) var(--tex-y, 0%) / 200% 100%;
-  rotate: 0deg;
-  rotate: round(down, var(--tex-rotate, 0deg), 180deg);
-  mix-blend-mode: screen;
-  opacity: 0.06;
-}
-
-.rarLR .mat::after {
-  content: '';
-  position: absolute;
-  inset: 1.9cqi;
-  border-radius: 3.4cqi;
   pointer-events: none;
-  box-shadow:
-    0 0 0 0.45cqi var(--color-card-gold),
-    0 0 0 0.7cqi color-mix(in oklch, var(--color-card-gold-lo) 80%, transparent);
+  -webkit-mask: var(--niche-mask) 0 0 / 100% 100% no-repeat;
+  mask: var(--niche-mask) 0 0 / 100% 100% no-repeat;
 }
 
-.rarLR.layoutFull .win {
-  inset: 2.6cqi;
-}
-
-.rarLR.layoutFull .plaqueTop {
-  left: 2.6cqi;
-  right: 2.6cqi;
-  top: 2.6cqi;
-}
-
-.rarLR.layoutFull .plaque {
-  left: 2.6cqi;
-  right: 2.6cqi;
-  bottom: 2.6cqi;
-}
-
-/* Le logo laisse la place : titre et origine décalés à droite de l'emblème. */
-.rarLR.layoutFull .title,
-.rarLR.layoutFull .origin {
-  left: 23cqi;
-}
-
-/* Emblème LR « gravé en profondeur » : logo Atrium en or enfoncé dans une plaque de laque,
-   dans un seul angle, à cheval sur cadre et illustration. Isolé et piloté par trois
-   variables : l'itération visuelle ne touche qu'à ces valeurs. Aucune ombre portée : c'est
-   elle qui donnait l'effet « posé dessus ». Les unités des tracés sont celles du viewBox
-   du logo (bande de 34, filet de plaque de 14). */
-.rarLR {
-  --emblem-x: -8cqi;
-  --emblem-y: -7cqi;
-  --emblem-size: 28cqi;
-}
-
-.emblem {
-  z-index: 8;
-  left: var(--emblem-x, -8cqi);
-  top: var(--emblem-y, -7cqi);
-  width: var(--emblem-size, 28cqi);
-  height: var(--emblem-size, 28cqi);
+/* Carré de 180cqi centré sur le centre du cintre : couvre la carte sous toute rotation. */
+.nicheLit::before,
+.urSun::before,
+.urRays::before,
+.rarUR .mat::after {
+  content: '';
+  position: absolute;
+  left: -40cqi;
+  top: -22cqi;
+  width: 180cqi;
+  height: 180cqi;
+  rotate: var(--lit-turn);
   pointer-events: none;
 }
 
-.emblem svg {
+/* Moulure vectorielle (viewBox 100 × 140 = cqi, niche-geometry.ts) : or, argent. */
+.lrNiche,
+.urNiche {
+  z-index: 3;
+  inset: 0;
   width: 100%;
   height: 100%;
+  pointer-events: none;
   overflow: visible;
 }
 
-/* Plaque : silhouette extérieure du logo, laque unie (sans brossage) et filet or. */
-.emblemPlate {
-  fill: var(--color-card-lacquer-lo);
-  stroke: var(--color-card-gold);
-  stroke-width: 14;
-  stroke-linejoin: round;
+/* ── UR : porte d'argent soleillé ──────────────────────────────────────────── */
+
+/* Variables pilotes figées à la valeur de grille (barre du soleillé à −30°, rais à 0,35) ; la
+   PR b les remplace par les formules du pointeur (--lit-turn, --ur-e). */
+.rarUR {
+  --lit-turn: -30deg;
+  --ur-e: 0;
 }
 
-/* Bandes : LOGO_PATH remplie ET tracée. Lèvre claire (décalée), sillon, puis l'or. */
-.emblemLip {
-  fill: color-mix(in oklch, var(--color-card-full-ink) 45%, transparent);
-  stroke: color-mix(in oklch, var(--color-card-full-ink) 45%, transparent);
-  stroke-width: 34;
-  stroke-linejoin: round;
+/* Mur d'argent clair en haut (titre gravé en encre d'acier), plus sourd vers le bas. */
+.rarUR .mat {
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(
+    165deg,
+    var(--color-card-silver-hi) 0%,
+    color-mix(in oklch, var(--color-card-silver-hi) 72%, var(--color-card-silver-lo)) 50%,
+    color-mix(in oklch, var(--color-card-silver-hi) 42%, var(--color-card-silver-lo)) 100%
+  );
+  box-shadow:
+    inset 0.5cqi 0.5cqi 1cqi color-mix(in oklch, var(--color-card-full-ink) 55%, transparent),
+    inset -0.4cqi -0.4cqi 1cqi color-mix(in oklch, var(--color-scrim) 25%, transparent);
 }
 
-.emblemGroove {
-  fill: var(--color-scrim);
-  stroke: var(--color-scrim);
-  stroke-width: 34;
-  stroke-linejoin: round;
+/* Le signe UR : argent SOLEILLÉ. Guilloché rayonnant centré sur la porte (rais de 2°, en onde
+   douce : pas de crénelage ni moiré). Statique. */
+.rarUR .mat::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(
+    from 0deg at 50% 48.6%,
+    color-mix(in oklch, var(--color-card-steel-ink) 10%, transparent) 0deg,
+    transparent 1deg,
+    color-mix(in oklch, var(--color-card-steel-ink) 10%, transparent) 2deg
+  );
 }
 
-/* Or : fill et stroke sont le dégradé (attributs, l'id est dynamique). Masqué par la forme
-   des bandes pour qu'il ne déborde jamais du sillon. */
-.emblemGold {
-  stroke-width: 34;
-  stroke-linejoin: round;
+/* Barre de lumière du soleillé, comme sur un cadran soleillé réel. Contraste INVERSÉ : le
+   guilloché tombe dans un demi-jour d'acier (48 %) sur presque tout le tour ; dans la barre (deux
+   lobes opposés, ±6° puis rampe courte jusqu'à ±14°) il ne tombe qu'à 30 %, pour que les rais
+   allumés par .urRays s'y détachent sur un argent moyen et non sur un blanc. Grille : demi-jour à
+   0,6 (l'argent reste clair). .urSun = conteneur FIXE ; au-dessus de 18cqi (bande du titre et de
+   l'origine) le demi-jour ne passe qu'à 40 % de sa force : la barre traverse toute la carte et le
+   nom garde son contraste ; son ::before tourne. Le cœur blanc des lobes est porté par
+   .mat::after (tourne aussi, non masqué). Une seule rotation pour les deux : --lit-turn. */
+.urSun {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, color-mix(in oklch, var(--color-scrim) 40%, transparent) 18cqi, var(--color-scrim) 23.5cqi);
+  mask-image: linear-gradient(to bottom, color-mix(in oklch, var(--color-scrim) 40%, transparent) 18cqi, var(--color-scrim) 23.5cqi);
+  opacity: calc(0.6 + var(--ur-e) * 0.4);
 }
 
-/* Ombre douce sur l'or, le long de la paroi haute du sillon. */
-.emblemShade {
+.urSun::before {
+  background: conic-gradient(
+    color-mix(in oklch, var(--color-card-steel-ink) 30%, transparent) 0deg,
+    color-mix(in oklch, var(--color-card-steel-ink) 30%, transparent) 6deg,
+    color-mix(in oklch, var(--color-card-steel-ink) 48%, transparent) 14deg,
+    color-mix(in oklch, var(--color-card-steel-ink) 48%, transparent) 166deg,
+    color-mix(in oklch, var(--color-card-steel-ink) 30%, transparent) 174deg,
+    color-mix(in oklch, var(--color-card-steel-ink) 30%, transparent) 186deg,
+    color-mix(in oklch, var(--color-card-steel-ink) 48%, transparent) 194deg,
+    color-mix(in oklch, var(--color-card-steel-ink) 48%, transparent) 346deg,
+    color-mix(in oklch, var(--color-card-steel-ink) 30%, transparent) 354deg
+  );
+}
+
+.rarUR .mat::after {
+  background: conic-gradient(
+    color-mix(in oklch, var(--color-card-full-ink) 30%, transparent) 0deg,
+    color-mix(in oklch, var(--color-card-full-ink) 14%, transparent) 4deg,
+    transparent 8deg,
+    transparent 172deg,
+    color-mix(in oklch, var(--color-card-full-ink) 14%, transparent) 176deg,
+    color-mix(in oklch, var(--color-card-full-ink) 30%, transparent) 180deg,
+    color-mix(in oklch, var(--color-card-full-ink) 14%, transparent) 184deg,
+    transparent 188deg,
+    transparent 352deg,
+    color-mix(in oklch, var(--color-card-full-ink) 14%, transparent) 356deg,
+    color-mix(in oklch, var(--color-card-full-ink) 30%, transparent) 360deg
+  );
+  opacity: calc(0.55 + var(--ur-e) * 0.45);
+}
+
+/* LE SIGNE UR : les rayons du cadran s'allument dans la barre (reflet anisotrope d'un soleillé
+   réel). .urRays = conteneur FIXE masqué par la texture rayonnante ELLE-MÊME (mêmes rais de 2°,
+   même centre que .mat::before, calés sur les crêtes claires du guilloché), jusqu'au bord haut ;
+   son ::before (deux lobes blancs opposés, cœur ±4,5°, fondu à ±12°) tourne avec --lit-turn. Dans
+   la barre, ce ne sont pas un aplat mais les rais qui s'allument un à un, nets. Seuls rotate et
+   opacité varient ; aucune couleur nouvelle. La porte, elle, est sous verre : pas de guilloché,
+   pas de barre sur l'illustration. */
+.urRays {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image:
+    repeating-conic-gradient(
+      from 0deg at 50% 48.6%,
+      transparent 0deg 0.45deg,
+      var(--color-scrim) 0.75deg 1.25deg,
+      transparent 1.55deg 2deg
+    );
+  mask-image:
+    repeating-conic-gradient(
+      from 0deg at 50% 48.6%,
+      transparent 0deg 0.45deg,
+      var(--color-scrim) 0.75deg 1.25deg,
+      transparent 1.55deg 2deg
+    );
+  opacity: calc(0.35 + var(--ur-e) * 0.65);
+}
+
+.urRays::before {
+  background: conic-gradient(
+    var(--color-card-full-ink) 0deg,
+    var(--color-card-full-ink) 4.5deg,
+    color-mix(in oklch, var(--color-card-full-ink) 45%, transparent) 8deg,
+    transparent 12deg,
+    transparent 168deg,
+    color-mix(in oklch, var(--color-card-full-ink) 45%, transparent) 172deg,
+    var(--color-card-full-ink) 175.5deg,
+    var(--color-card-full-ink) 184.5deg,
+    color-mix(in oklch, var(--color-card-full-ink) 45%, transparent) 188deg,
+    transparent 192deg,
+    transparent 348deg,
+    color-mix(in oklch, var(--color-card-full-ink) 45%, transparent) 352deg,
+    var(--color-card-full-ink) 355.5deg,
+    var(--color-card-full-ink) 360deg
+  );
+}
+
+/* Éclat sur la moulure, exactement là où la barre la croise : lobe net (cœur blanc 13°, bords de
+   2,5°), même angle que la barre. */
+.rarUR .nicheLit {
+  opacity: calc(0.55 + var(--ur-e) * 0.45);
+}
+
+.rarUR .nicheLit::before {
+  background: conic-gradient(
+    from -9deg,
+    transparent 0deg,
+    var(--color-card-full-ink) 2.5deg,
+    var(--color-card-full-ink) 15.5deg,
+    transparent 18deg,
+    transparent 180deg,
+    color-mix(in oklch, var(--color-card-full-ink) 80%, transparent) 182.5deg,
+    color-mix(in oklch, var(--color-card-full-ink) 80%, transparent) 195.5deg,
+    transparent 198deg
+  );
+}
+
+.urBead {
   fill: none;
-  stroke: color-mix(in oklch, var(--color-scrim) 55%, transparent);
-  stroke-width: 12;
-  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 
-/* Masque SVG de l'or : fond noir, bande blanche (jetons, jamais de littéral). */
-.emblemMaskBg {
-  fill: var(--color-scrim);
+.urFillet {
+  fill: none;
+  stroke-width: 0.6;
 }
 
-.emblemMaskBand {
-  fill: var(--color-card-full-ink);
-  stroke: var(--color-card-full-ink);
-  stroke-width: 34;
-  stroke-linejoin: round;
+.urExtrados {
+  fill: none;
+  stroke: color-mix(in oklch, var(--color-card-silver-lo) 45%, var(--color-card-steel-ink));
+  stroke-width: 0.45;
+}
+
+/* Arêtes de la moulure : deux traits d'encre d'acier détachent l'argent du mur d'argent. */
+.urEdge {
+  fill: none;
+  stroke: color-mix(in oklch, var(--color-card-steel-ink) 70%, transparent);
+  stroke-width: 0.32;
 }
 
 /* `stop-color` attribut ne lit pas var() : les arrêts du dégradé passent par des classes. */
-.emblemStop0 {
-  stop-color: var(--color-card-gold-hi);
+.urStop0 {
+  stop-color: color-mix(in oklch, var(--color-card-silver-hi) 55%, var(--color-card-silver-lo));
 }
 
-.emblemStop1 {
-  stop-color: var(--color-card-gold);
+.urStop1 {
+  stop-color: color-mix(in oklch, var(--color-card-silver-lo) 80%, var(--color-card-steel-ink));
 }
 
-.emblemStop2 {
+.urStop2 {
+  stop-color: color-mix(in oklch, var(--color-card-silver-lo) 50%, var(--color-card-steel-ink));
+}
+
+/* Titre gravé dans l'argent : encre d'acier, relief clair. Origine en encre d'acier pleine (pas
+   steel-muted) : elle reste ≥ 4,5:1 quand le demi-jour du soleillé passe derrière elle. */
+.rarUR.layoutFull .title,
+.rarUR.layoutFull .origin {
+  --face-ink: var(--color-card-steel-ink);
+  --face-muted: var(--color-card-steel-ink);
+}
+
+.rarUR.layoutFull .name,
+.rarUR.layoutFull .pv,
+.rarUR.layoutFull .origin {
+  text-shadow: 0 0.25cqi 0 color-mix(in oklch, var(--color-card-full-ink) 55%, transparent);
+}
+
+.rarUR.layoutFull .title {
+  top: 5.6cqi;
+}
+
+.rarUR.layoutFull .origin {
+  top: 12.8cqi;
+}
+
+/* Le pied (lore compris) est posé sur la plaque sombre : encre claire. */
+.rarUR.layoutFull .foot {
+  --face-ink: var(--color-card-full-ink);
+  --face-muted: var(--color-card-full-muted);
+}
+
+/* ── LR : laque, or, clef (issue #215) ─────────────────────────────────────── */
+
+/* Valeurs de GRILLE (état statique) des variables pilotes ; la PR b remplace --lit-turn, --lr-e,
+   --lr-ox et --lr-a par les formules du pointeur (les dérivées ci-dessous suivent). --lr-e est
+   l'événement unique : 0 en grille et au repos, 1 quand on prend la carte. --lr-rot / --lr-sx
+   donnent l'axe et l'ouverture du rai (cône de ±8° en grille) ; --lr-floor-x son point d'impact
+   au sol de la niche (y 60 %). */
+.rarLR {
+  --lit-turn: -30deg;
+  --lr-e: 0;
+  --lr-ox: 11.5%;
+  --lr-a: 132deg;
+  --lr-rot: calc(var(--lr-a) - 165deg);
+  --lr-sx: calc(1 + var(--lr-e) * 0.7);
+  --lr-floor-x: clamp(18%, calc(var(--lr-ox) + 64% * 1.4 * tan(165deg - var(--lr-a))), 82%);
+}
+
+/* Matière : laque noire polie, liseré clair très fin (sépare la laque d'un fond nuit). L'or n'est
+   plus un filet de cadre : il vit dans la moulure et la clef de voûte. */
+.rarLR .mat {
+  background:
+    linear-gradient(
+      128deg,
+      transparent 14%,
+      color-mix(in oklch, var(--color-card-full-ink) 7%, transparent) 26%,
+      transparent 40%
+    ),
+    radial-gradient(130% 90% at 25% 0%, var(--color-card-lacquer-hi), var(--color-card-lacquer-lo) 72%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-card-full-ink) 14%, transparent);
+}
+
+/* La niche : fond d'ombre (la porte et la plaque sont celles du full art). */
+.rarLR .win {
+  background: var(--color-card-niche);
+}
+
+/* Ombre de la niche : vignette + voile statique (aucun filtre sur les calques mobiles). */
+.rarLR .win::after {
+  box-shadow: none;
+  background:
+    radial-gradient(
+      120% 85% at 50% 62%,
+      transparent 30%,
+      color-mix(in oklch, var(--color-card-niche) 70%, transparent) 100%
+    ),
+    linear-gradient(color-mix(in oklch, var(--color-card-niche) var(--lr-shade, 42%), transparent) 0 0);
+}
+
+.rarLR:not(.lrHasStatue) .win::after {
+  --lr-shade: 16%; /* repli RG-10 : l'illustration brute, seule, moins voilée */
+}
+
+/* Architecture : moulure or (bourrelet + filet), extrados gravé, clef de voûte. */
+.lrBead {
+  fill: none;
+  stroke-width: 1.5;
+}
+
+.lrFillet {
+  fill: none;
+  stroke-width: 0.7; /* filet un peu plus présent : seconde étincelle de l'éclat */
+  opacity: 0.85;
+}
+
+.lrKey {
+  fill: var(--color-card-lacquer-lo);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+
+.lrKeyGem {
+  stroke: none;
+}
+
+.lrExtrados {
+  fill: none;
+  stroke: var(--color-card-lacquer-hi);
+  stroke-width: 0.5;
+}
+
+/* Or MAT partout ; le brillant n'existe que dans le reflet qui court (.nicheLit). */
+.lrStop0 {
+  stop-color: color-mix(in oklch, var(--color-card-gold) 60%, var(--color-card-gold-lo));
+}
+
+.lrStop1,
+.lrStop2 {
   stop-color: var(--color-card-gold-lo);
 }
 
-/* Holo LR sur l'or : même boîte que .emblem, mêmes fonds que `.rarLR .shine`. Il est découpé
-   par la FORME des bandes du logo (data-URI SVG posée en `mask-image` inline par CardBase) :
-   un masque de forme, pas une texture, donc la règle « textures en luminance, jamais en
-   masque » reste respectée. Le viewBox du masque a 20 unités de marge (EMBLEM_MARGIN) :
-   largeur 1260/1220, hauteur 1100/1220, décalage (-20/1220, 0,5 − 530/1220 − 20/1220) de
-   la taille de l'emblème, le logo étant centré (meet) dans la boîte carrée. */
-.emblemHolo {
-  z-index: 8;
-  left: var(--emblem-x, -8cqi);
-  top: var(--emblem-y, -7cqi);
-  width: var(--emblem-size, 28cqi);
-  height: var(--emblem-size, 28cqi);
+/* Éclat de grille : segment large (≈ 64°) et pâle sur l'arc haut-gauche, sous l'oculus. Le
+   masque (--niche-mask) couvre le bourrelet ET le filet intérieur : deux étincelles parallèles. */
+.rarLR .nicheLit::before {
+  opacity: calc(0.6 - var(--lr-e) * 0.6);
+  background: conic-gradient(
+    from -32deg,
+    transparent 0deg,
+    var(--color-card-gold-hi) 24.5deg,
+    color-mix(in oklch, var(--color-card-full-ink) 20%, var(--color-card-gold-hi)) 26deg,
+    color-mix(in oklch, var(--color-card-full-ink) 20%, var(--color-card-gold-hi)) 38deg,
+    var(--color-card-gold-hi) 39.5deg,
+    transparent 64deg
+  );
+}
+
+/* Clef de voûte polie : éteinte en grille (0,15) ; l'embrasement au pointeur est de la PR b. */
+.lrKeyLit {
+  z-index: 3;
+  inset: 0;
   pointer-events: none;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-size: calc(var(--emblem-size, 28cqi) * 1.0328) calc(var(--emblem-size, 28cqi) * 0.9016);
-  mask-size: calc(var(--emblem-size, 28cqi) * 1.0328) calc(var(--emblem-size, 28cqi) * 0.9016);
-  -webkit-mask-position: calc(var(--emblem-size, 28cqi) * -0.0164) calc(var(--emblem-size, 28cqi) * 0.0492);
-  mask-position: calc(var(--emblem-size, 28cqi) * -0.0164) calc(var(--emblem-size, 28cqi) * 0.0492);
-  background:
-    url('/textures/stars.png') var(--tex-x, 0%) var(--tex-y, 0%) / 46cqi,
-    url('/textures/stars.png') calc(var(--tex-y, 0%) + 31%) calc(var(--tex-x, 0%) + 17%) / 63cqi,
-    conic-gradient(
-      from 70deg at var(--bx) var(--by),
-      var(--color-card-holo-yellow),
-      var(--color-card-holo-green),
-      var(--color-card-holo-blue),
-      var(--color-card-holo-violet),
-      var(--color-card-holo-red),
-      var(--color-card-holo-yellow)
-    ),
-    radial-gradient(
-      farthest-corner circle at var(--px) var(--py),
-      color-mix(in oklch, var(--color-scrim) 0%, transparent) 0%,
-      color-mix(in oklch, var(--color-scrim) 50%, transparent) 90%
-    );
-  background-blend-mode: screen, screen, soft-light, normal;
-  mix-blend-mode: color-dodge;
-  filter: brightness(calc(0.5 + var(--fc) * 0.3)) contrast(1.4) saturate(1.8);
-  opacity: calc(var(--op) * 0.35);
+  -webkit-mask: var(--lr-key-mask) 0 0 / 100% 100% no-repeat;
+  mask: var(--lr-key-mask) 0 0 / 100% 100% no-repeat;
+  background: radial-gradient(
+    ellipse 6% 4.2% at 50% 16.4%,
+    var(--color-card-full-ink) 0%,
+    var(--color-card-gold-hi) 40%,
+    color-mix(in oklch, var(--color-card-gold-hi) 35%, transparent) 100%
+  );
+  opacity: calc(0.15 + var(--lr-e) * 0.5);
+}
+
+/* ── LR : l'oculus et la statue (issue #215, état grille) ──────────────────── */
+
+/* L'oculus. Trois calques partagent la même géométrie de rai (.lrRay) : un enfant FIXE (inset 0)
+   qui suit l'oculus par translate, et dont le ::before (carré de 300cqi centré sur l'apex, y
+   2,8cqi) dessine un cône fixe pointé vers le bas puis tourne (--lr-rot) et s'ouvre (--lr-sx).
+   Aucun dégradé ne dépend du pointeur : transform et opacité seulement. La PR b y ajoute les
+   couches vivantes (le rai s'ouvre, la salle s'éteint, la statue s'éclaire). */
+.lrRay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  translate: var(--lr-ox) 0;
+}
+
+.lrRay::before {
+  content: '';
+  position: absolute;
+  left: -150cqi;
+  top: calc(2.8cqi - 150cqi);
+  width: 300cqi;
+  height: 300cqi;
+  rotate: var(--lr-rot);
+  scale: var(--lr-sx) 1;
+  pointer-events: none;
+}
+
+/* .shine = relighting du décor en lumière douce (blend porté par .shine, frère de .win). */
+.rarLR .shine {
+  z-index: 2;
+  inset: 0;
+  border-radius: 0;
+  background: none;
+  filter: none;
+  mix-blend-mode: soft-light;
+  opacity: 1;
+  clip-path: inset(24cqi 6cqi 0 6cqi round 44cqi 44cqi 0 0);
+}
+
+.rarLR .shine .lrRay::before {
+  opacity: calc(1 - var(--lr-e));
+  background: conic-gradient(
+    from 172deg,
+    color-mix(in oklch, var(--color-scrim) 30%, transparent) 0deg,
+    color-mix(in oklch, var(--color-card-oculus) 70%, transparent) 2.5deg,
+    color-mix(in oklch, var(--color-card-oculus) 70%, transparent) 13.5deg,
+    color-mix(in oklch, var(--color-scrim) 30%, transparent) 16deg,
+    color-mix(in oklch, var(--color-scrim) 30%, transparent) 360deg
+  );
+}
+
+/* Point d'impact au sol, relighting : tache fixe centrée sur x 0, déplacée par translate jusqu'à
+   --lr-floor-x, resserrée par scale en main. */
+.rarLR .shine::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -50cqi;
+  width: 100cqi;
+  height: 140cqi;
+  background: radial-gradient(
+    ellipse 30% 6.5% at 50% 66%,
+    color-mix(in oklch, var(--color-card-oculus) 50%, transparent),
+    transparent
+  );
+  transform-origin: 50% 66%;
+  translate: var(--lr-floor-x) 0;
+  scale: calc(1 - var(--lr-e) * 0.27) calc(1 - var(--lr-e) * 0.15);
+}
+
+/* Le faisceau visible (composition normale). Le cône a une âme dense près de l'oculus qui
+   DÉCROÎT vers le sol (masque radial fixe centré sur l'apex : plein jusqu'à 30cqi, 60 % à 82cqi,
+   ≈ 30 % avant le sol, nul à 116cqi) et une pénombre en trois paliers : une lumière, pas un
+   triangle. Grille : opacité 0,6 (âme ≈ 50 %). */
+.lrBeam {
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  clip-path: inset(24cqi 6cqi 0 6cqi round 44cqi 44cqi 0 0);
+}
+
+.lrBeam .lrRay::before {
+  opacity: calc(0.6 + var(--lr-e) * 0.4);
+  background: conic-gradient(
+    from 168deg,
+    transparent 0deg,
+    color-mix(in oklch, var(--color-card-oculus) 8%, transparent) 2.5deg,
+    color-mix(in oklch, var(--color-card-oculus) 30%, transparent) 6deg,
+    color-mix(in oklch, var(--color-card-oculus) 60%, transparent) 9.5deg,
+    color-mix(in oklch, var(--color-card-oculus) 85%, transparent) 12deg,
+    color-mix(in oklch, var(--color-card-oculus) 60%, transparent) 14.5deg,
+    color-mix(in oklch, var(--color-card-oculus) 30%, transparent) 18deg,
+    color-mix(in oklch, var(--color-card-oculus) 8%, transparent) 21.5deg,
+    transparent 24deg
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    var(--color-scrim) 20%,
+    color-mix(in oklch, var(--color-scrim) 60%, transparent) 54.67%,
+    color-mix(in oklch, var(--color-scrim) 30%, transparent) 66.67%,
+    transparent 77.33%
+  );
+  mask-image: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    var(--color-scrim) 20%,
+    color-mix(in oklch, var(--color-scrim) 60%, transparent) 54.67%,
+    color-mix(in oklch, var(--color-scrim) 30%, transparent) 66.67%,
+    transparent 77.33%
+  );
+}
+
+/* Flaque au sol du faisceau : même principe que celle du relighting. */
+.lrBeam::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -50cqi;
+  width: 100cqi;
+  height: 140cqi;
+  background: radial-gradient(
+    ellipse 26% 4.5714% at 50% 66%,
+    color-mix(in oklch, var(--color-card-oculus) 50%, transparent),
+    transparent
+  );
+  transform-origin: 50% 66%;
+  translate: var(--lr-floor-x) 0;
+  scale: calc(1 - var(--lr-e) * 0.27) calc(1 - var(--lr-e) * 0.13);
+}
+
+/* Repli RG-10 : sans statue, le rai reste un accent, jamais le héros. */
+.rarLR:not(.lrHasStatue) .lrBeam,
+.rarLR:not(.lrHasStatue) .shine {
+  opacity: 0.4;
+}
+
+/* Décor : parallaxe lointaine (valeur de grille ; la PR b la pilote par le pointeur). */
+.rarLR .artDecor,
+.rarLR .artImage {
+  scale: 1.14;
+  translate: -1.5% -1.75%;
+}
+
+/* La statue : créature sortie de la niche (frame break), hors de la fenêtre. Cadre fixe = fondus
+   et découpe. Dégradés RADIAUX en % de l'élément, jamais en cqi : un Chrome a résolu les cqi d'un
+   radial-gradient de masque sur la largeur de l'iframe (trou de la clef descendu au milieu de la
+   créature). */
+.lrStatueFrame {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+  clip-path: inset(15cqi 5cqi 0 5cqi);
+  /* 3e couche : la clef de voûte reste toujours DEVANT la statue. */
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 15.5cqi, var(--color-scrim) 21cqi),
+    linear-gradient(to right, transparent 5.5cqi, var(--color-scrim) 11cqi, var(--color-scrim) 89cqi, transparent 94.5cqi),
+    radial-gradient(5.4% 3.4286% at 50% 16.4286%, transparent 88%, var(--color-scrim) 100%);
+  -webkit-mask-composite: source-in, source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 15.5cqi, var(--color-scrim) 21cqi),
+    linear-gradient(to right, transparent 5.5cqi, var(--color-scrim) 11cqi, var(--color-scrim) 89cqi, transparent 94.5cqi),
+    radial-gradient(5.4% 3.4286% at 50% 16.4286%, transparent 88%, var(--color-scrim) 100%);
+  mask-composite: intersect, intersect;
+}
+
+/* Parallaxe proche figée à la valeur de grille (--px 35 %, --py 25 %) ; la PR b y ajoute le
+   pointeur et le pas en avant. */
+.lrStatueWrap {
+  position: absolute;
+  inset: 0;
+  translate: 0.675% 0.875%;
+}
+
+.lrStatue {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 0 37cqi 0;
+  object-fit: contain;
+  object-position: 50% 100%;
+  filter: brightness(0.75) saturate(1)
+    drop-shadow(1.2cqi 1.8cqi 1.4cqi color-mix(in oklch, var(--color-scrim) 70%, transparent));
+}
+
+/* Titre et origine à gauche (l'ancien emblème de coin est retiré, #215). */
+.rarLR.layoutFull .title {
+  left: 7cqi;
+  right: 7cqi;
+  top: 6.5cqi;
+}
+
+.rarLR.layoutFull .origin {
+  left: 7cqi;
+  right: 7cqi;
+  top: 14cqi;
 }
 
 /* ── Holo dynamique (issue #153, PR b) ────────────────────────────────────── */
@@ -903,9 +1327,6 @@
   display: none;
 }
 
-.holoStatic .shine::after {
-  display: none;
-}
 
 .holoLive .glare {
   display: block;
@@ -992,124 +1413,26 @@
   mask-composite: exclude;
 }
 
-/* UR : « sunpillar » (arc-en-ciel vertical + crêtes métalliques + gravure) sur
-   l'illustration, doublé d'une seconde couche en sens opposé (`::after`). */
-.rarUR .shine {
-  inset: 2.4cqi;
-  border-radius: 3cqi;
-  background:
-    url('/textures/etch.png') 50% 50% / 34% auto,
-    repeating-linear-gradient(
-        0deg,
-        var(--color-card-holo-red) 0%,
-        var(--color-card-holo-yellow) 6%,
-        var(--color-card-holo-green) 12%,
-        var(--color-card-holo-blue) 18%,
-        var(--color-card-holo-violet) 24%,
-        var(--color-card-holo-red) 30%
-      )
-      0 var(--by) / 200% 700%,
-    repeating-linear-gradient(
-        128deg,
-        var(--color-card-holo-deep) 0%,
-        var(--color-card-holo-steel) 4%,
-        var(--color-card-holo-steel-hi) 4.6%,
-        var(--color-card-holo-steel) 5.4%,
-        var(--color-card-holo-deep) 9.5%,
-        var(--color-card-holo-deep) 12%
-      )
-      var(--bx) var(--by) / 320% 320%,
-    radial-gradient(
-      farthest-corner circle at var(--px) var(--py),
-      color-mix(in oklch, var(--color-scrim) 8%, transparent) 10%,
-      color-mix(in oklch, var(--color-scrim) 22%, transparent) 110%
-    );
-  background-blend-mode: soft-light, hue, hard-light, normal;
-  mix-blend-mode: color-dodge;
-  filter: brightness(calc(0.42 + var(--fc) * 0.45)) contrast(1.45) saturate(1.9);
-  opacity: var(--op);
-}
-
-.rarUR .shine::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background:
-    url('/textures/etch.png') 50% 50% / 34% auto,
-    repeating-linear-gradient(
-        0deg,
-        var(--color-card-holo-red) 0%,
-        var(--color-card-holo-yellow) 6%,
-        var(--color-card-holo-green) 12%,
-        var(--color-card-holo-blue) 18%,
-        var(--color-card-holo-violet) 24%,
-        var(--color-card-holo-red) 30%
-      )
-      0 calc(100% - var(--by)) / 190% 690%,
-    repeating-linear-gradient(
-        128deg,
-        var(--color-card-holo-deep) 0%,
-        var(--color-card-holo-steel) 4%,
-        var(--color-card-holo-steel-hi) 4.6%,
-        var(--color-card-holo-steel) 5.4%,
-        var(--color-card-holo-deep) 9.5%,
-        var(--color-card-holo-deep) 12%
-      )
-      calc(100% - var(--bx)) calc(100% - var(--by)) / 310% 310%;
-  background-blend-mode: soft-light, hue, hard-light;
-  mix-blend-mode: exclusion;
-  opacity: 0.55;
-}
-
-/* LR : deux champs d'étoiles décalés (propres au LR) sur un `conic-gradient` qui suit
-   la parallaxe, plus un glare doré. */
-.rarLR .shine {
-  inset: 2.6cqi;
-  border-radius: 3cqi;
-  background:
-    url('/textures/stars.png') var(--tex-x, 0%) var(--tex-y, 0%) / 46cqi,
-    url('/textures/stars.png') calc(var(--tex-y, 0%) + 31%) calc(var(--tex-x, 0%) + 17%) / 63cqi,
-    conic-gradient(
-      from 70deg at var(--bx) var(--by),
-      var(--color-card-holo-yellow),
-      var(--color-card-holo-green),
-      var(--color-card-holo-blue),
-      var(--color-card-holo-violet),
-      var(--color-card-holo-red),
-      var(--color-card-holo-yellow)
-    ),
-    radial-gradient(
-      farthest-corner circle at var(--px) var(--py),
-      color-mix(in oklch, var(--color-scrim) 0%, transparent) 0%,
-      color-mix(in oklch, var(--color-scrim) 50%, transparent) 90%
-    );
-  background-blend-mode: screen, screen, soft-light, normal;
-  mix-blend-mode: color-dodge;
-  filter: brightness(calc(0.5 + var(--fc) * 0.3)) contrast(1.4) saturate(1.8);
-  opacity: calc(0.22 + var(--op) * 0.78);
-}
-
-.rarLR .shine::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: url('/textures/stars.png') calc(var(--tex-x, 0%) + var(--bx) * 0.05)
-    calc(var(--tex-y, 0%) + var(--by) * 0.05) / 46cqi;
-  mix-blend-mode: overlay;
-  opacity: 0.8;
-}
-
+/* Reflet de surface UR et LR : neutre, une tache de lumière qui ne fait QUE éclaircir (le glare de
+   base, en overlay avec un bord sombre, assombrissait le mur derrière un titre en encre d'acier :
+   sous 4,5:1). Seul calque de la PR a qui lit le pointeur en plus du reverse holo SSR. */
+.rarUR .glare,
 .rarLR .glare {
-  mix-blend-mode: hard-light;
-  opacity: calc(var(--op) * 0.45);
+  mix-blend-mode: soft-light;
   background: radial-gradient(
     farthest-corner circle at var(--px) var(--py),
-    color-mix(in oklch, var(--color-card-gold-hi) 80%, transparent) 6%,
-    color-mix(in oklch, var(--color-card-gold) 30%, transparent) 30%,
-    color-mix(in oklch, var(--color-card-lacquer-lo) 50%, transparent) 100%
+    color-mix(in oklch, var(--color-card-full-ink) 70%, transparent) 4%,
+    transparent 40%
   );
+}
+
+.rarUR .glare {
+  opacity: calc(var(--op) * 0.5);
+}
+
+/* LR : reflet de surface tenu bas, pour que la salle reste éteinte autour du rai. */
+.rarLR .glare {
+  opacity: calc(var(--op) * 0.26);
 }
 
 /* ── Petites cartes ───────────────────────────────────────────────────────── */
@@ -1119,6 +1442,32 @@
 @container (max-width: 319.98px) {
   .lore {
     -webkit-line-clamp: 2;
+  }
+}
+
+/* Alcôve plus haute en grille (220-320 px, lore à 2 lignes) : le vide sous les attaques se
+   referme. Le masque du reverse holo SSR suit la hauteur de la fenêtre (69cqi). */
+@container (min-width: 220px) and (max-width: 319.98px) {
+  .layoutStd .win,
+  .niche {
+    height: 69cqi;
+  }
+
+  .layoutStd .origin {
+    top: 85.4cqi;
+  }
+
+  .layoutStd .foot {
+    top: 91.4cqi;
+  }
+
+  .rarSSR .shine {
+    -webkit-mask:
+      linear-gradient(var(--color-scrim) 0 0) 6.5cqi 14cqi / calc(100% - 13cqi) 69cqi no-repeat,
+      linear-gradient(var(--color-scrim) 0 0);
+    mask:
+      linear-gradient(var(--color-scrim) 0 0) 6.5cqi 14cqi / calc(100% - 13cqi) 69cqi no-repeat,
+      linear-gradient(var(--color-scrim) 0 0);
   }
 }
 
@@ -1144,8 +1493,49 @@
     display: none;
   }
 
-  .layoutStd .win {
+  .layoutStd .win,
+  .niche {
     height: 72cqi;
+  }
+
+  .name {
+    font-size: max(10px, 4.4cqi);
+    letter-spacing: 0.01em;
+  }
+
+  .plaque {
+    height: 64%;
+  }
+
+  /* Petit format : la créature entière tient dans la niche (boîte de 17 à 83cqi, centrée), et sa
+     tête passe devant l'arche comme en grand ; elle s'arrête sous le nom (pas d'origine ici). */
+  .lrStatue {
+    padding: 17cqi 4cqi 57cqi;
+    object-position: 50% 100%;
+  }
+
+  .lrStatueFrame {
+    clip-path: inset(13.5cqi 5cqi 0 5cqi);
+    -webkit-mask-image:
+      linear-gradient(to bottom, transparent 13.5cqi, var(--color-scrim) 17cqi),
+      linear-gradient(to right, transparent 5.5cqi, var(--color-scrim) 11cqi, var(--color-scrim) 89cqi, transparent 94.5cqi),
+      radial-gradient(5.4% 3.4286% at 50% 16.4286%, transparent 88%, var(--color-scrim) 100%);
+    -webkit-mask-composite: source-in, source-in;
+    mask-image:
+      linear-gradient(to bottom, transparent 13.5cqi, var(--color-scrim) 17cqi),
+      linear-gradient(to right, transparent 5.5cqi, var(--color-scrim) 11cqi, var(--color-scrim) 89cqi, transparent 94.5cqi),
+      radial-gradient(5.4% 3.4286% at 50% 16.4286%, transparent 88%, var(--color-scrim) 100%);
+    mask-composite: intersect, intersect;
+  }
+
+  .lrFillet,
+  .urFillet {
+    stroke-width: 0.7; /* ≥ 1 px */
+  }
+
+  .lrExtrados,
+  .urExtrados {
+    display: none; /* crénellerait */
   }
 
   /* Le masque du reverse holo SSR suit la fenêtre, plus haute en mode compact. */
@@ -1160,6 +1550,24 @@
 
   .layoutStd .foot {
     top: auto;
+  }
+}
+
+/* Sous 170 px : le nom entier prime. Nom à 9 px sans interlettrage (exception documentée à la
+   règle « pas de texte sous 10 px », limitée au nom), PV à 10 px, écart nom / PV minimal :
+   « Coupefer Impérial » et « Fourneau Solaire » tiennent à 154 px, PV 400 compris. */
+@container (max-width: 169.98px) {
+  .name {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+
+  .pv {
+    font-size: 10px;
+  }
+
+  .title {
+    gap: 4px;
   }
 }
 

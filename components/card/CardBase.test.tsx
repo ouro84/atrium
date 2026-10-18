@@ -9,7 +9,21 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { CardBase, CardBaseSkeleton, TYPE_COLOR_VAR, TYPE_INK_VAR, TYPE_LABELS, TYPE_ICONS } from './CardBase';
 import { texturePlacement } from '@/lib/texture-placement';
-import { LOGO_PATH } from '@/components/ui/logo-path';
+import { VALID_RARITIES } from '@/lib/rarity';
+import {
+  NICHE_ARCH,
+  NICHE_EDGE_IN,
+  NICHE_EDGE_OUT,
+  NICHE_EXTRADOS_LR,
+  NICHE_EXTRADOS_UR,
+  NICHE_FILLET,
+  NICHE_KEY,
+  NICHE_KEY_GEM,
+  NICHE_MASK_URL_LR,
+  NICHE_MASK_URL_UR,
+  NICHE_VIEW_BOX,
+  KEY_MASK_URL,
+} from './niche-geometry';
 import type { Card } from '@/types';
 
 function makeCard(overrides: Partial<Card> = {}): Card {
@@ -577,60 +591,14 @@ describe('CardBase — gabarit TCG (#153)', () => {
     expect(style).toContain(`--tex-x: ${texturePlacement('abc').x}%`);
   });
 
-  it('emblème LR gravé : plaque, lèvre, sillon, or masqué et dégradé, LR seulement, ids uniques', () => {
-    const { container } = render(
-      <>
-        <CardBase card={makeCard({ id: 'a', rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />
-        <CardBase card={makeCard({ id: 'b', rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />
-        <CardBase card={makeCard({ id: 'c', rarity: 'UR' })} questsCompleted={0} questsTotal={3} stage="base" />
-      </>
-    );
-    const [lr1, lr2, ur] = container.querySelectorAll('article');
-    const emblem = lr1.querySelector('[class*="_emblem_"]')!;
-    const pathOf = (cls: string) => emblem.querySelector(`path[class*="_${cls}_"]`);
-
-    const plate = pathOf('emblemPlate')!;
-    const outer = plate.getAttribute('d')!;
-    expect(outer.endsWith('z')).toBe(true);
-    expect(outer.length).toBeLessThan(LOGO_PATH.length);
-    expect(LOGO_PATH.startsWith(outer)).toBe(true);
-    expect(outer.slice(0, -1)).not.toMatch(/z/);
-
-    expect(pathOf('emblemGroove')!.getAttribute('d')).toBe(LOGO_PATH);
-    const lip = pathOf('emblemLip')!;
-    expect(lip.getAttribute('d')).toBe(LOGO_PATH);
-    expect(lip.getAttribute('transform')).toBe('translate(3 4)');
-
-    const mask = emblem.querySelector('mask')!;
-    expect(mask.getAttribute('maskUnits')).toBe('userSpaceOnUse');
-    expect(mask.querySelectorAll('rect, path')).toHaveLength(2);
-    const group = emblem.querySelector('g[mask]')!;
-    expect(group.getAttribute('mask')).toBe(`url(#${mask.id})`);
-    const gold = group.querySelector('path[class*="_emblemGold_"]')!;
-    expect(gold.getAttribute('transform')).toBe('translate(7.2 9)');
-    const gradient = emblem.querySelector('linearGradient')!;
-    expect(gold.getAttribute('fill')).toBe(`url(#${gradient.id})`);
-    expect(gradient.querySelectorAll('stop')).toHaveLength(3);
-    expect(group.querySelector('path[class*="_emblemShade_"]')!.getAttribute('transform')).toBe('translate(2.25 2.7)');
-
-    // Le LOGO_PATH d'origine n'est plus affiché seul (ni dégradé sur le tracé d'origine).
-    expect(emblem.querySelector('path[class*="_emblemPath_"]')).toBeNull();
-
-    const ids = [...container.querySelectorAll('[id]')].map(e => e.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(lr2.querySelector('mask')!.id).not.toBe(mask.id);
-
-    expect(lr1.querySelector('[class*="_emblemHolo_"]')).toHaveAttribute('aria-hidden', 'true');
-    expect(lr1.querySelector('[class*="_emblemHolo_"]')!.getAttribute('style')).toMatch(/mask-image/i);
-    expect(ur.querySelector('[class*="_emblem_"], [class*="_emblemHolo_"], mask')).toBeNull();
+  it('#215 : plus d’emblème de coin, de frameGlint ni de voile haut, à aucune rareté', () => {
+    for (const rarity of VALID_RARITIES) {
+      const { container, unmount } = render(<CardBase card={makeCard({ rarity })} questsCompleted={0} questsTotal={3} stage="base" />);
+      expect(container.querySelector('[class*="_emblem"], [class*="_frameGlint_"], [class*="_plaqueTop_"], mask')).toBeNull();
+      unmount();
+    }
   });
 
-  it('emblème LR seulement, décoratif', () => {
-    const { container, rerender } = render(<CardBase card={makeCard({ rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />);
-    expect(container.querySelector('[class*="_emblem_"]')).toHaveAttribute('aria-hidden', 'true');
-    rerender(<CardBase card={makeCard({ rarity: 'UR' })} questsCompleted={0} questsTotal={3} stage="base" />);
-    expect(container.querySelector('[class*="_emblem_"]')).toBeNull();
-  });
 
   it('sans illustration, en full art : aucun <img>, plaque présente', () => {
     const { container } = render(<CardBase card={makeCard({ rarity: 'UR', image_url_base: null })} questsCompleted={0} questsTotal={3} stage="base" />);
@@ -638,14 +606,23 @@ describe('CardBase — gabarit TCG (#153)', () => {
     expect(container.querySelector('[class*="_plaque_"]')).not.toBeNull();
   });
 
-  it('voile haut (plaqueTop) en UR et LR seulement, juste après la plaque, décoratif', () => {
-    for (const [rarity, expected] of [['SR', false], ['SSR', false], ['UR', true], ['LR', true]] as const) {
+  it('UR : aucun calque .shine (gravure arc-en-ciel retirée) ; SR, SSR, LR le gardent', () => {
+    for (const [rarity, expected] of [['SR', true], ['SSR', true], ['UR', false], ['LR', true]] as const) {
       const { container, unmount } = render(<CardBase card={makeCard({ rarity })} questsCompleted={0} questsTotal={3} stage="base" />);
-      const top = container.querySelector('[class*="_plaqueTop_"]');
-      expect(top !== null).toBe(expected);
-      if (top) {
-        expect(top).toHaveAttribute('aria-hidden', 'true');
-        expect(top.previousElementSibling?.className).toMatch(/_plaque_/);
+      expect((container.querySelector('[class*="_shine_"]') !== null)).toBe(expected);
+      unmount();
+    }
+  });
+
+
+  it('SR et SSR : une alcôve .niche décorative juste après la fenêtre ; jamais en UR ni LR', () => {
+    for (const [rarity, expected] of [['SR', true], ['SSR', true], ['UR', false], ['LR', false]] as const) {
+      const { container, unmount } = render(<CardBase card={makeCard({ rarity })} questsCompleted={0} questsTotal={3} stage="base" />);
+      const niche = container.querySelector('span[class*="_niche_"]');
+      expect(niche !== null).toBe(expected);
+      if (niche) {
+        expect(niche).toHaveAttribute('aria-hidden', 'true');
+        expect(niche.previousElementSibling?.getAttribute('class')).toMatch(/_win_/);
       }
       unmount();
     }
@@ -660,8 +637,8 @@ describe('CardBase — gabarit TCG (#153)', () => {
     const { container, rerender } = render(<CardBase card={makeCard({ origin_title: 'Projet' })} questsCompleted={1} questsTotal={3} stage="base" />);
     const face = container.querySelector('article > div[class*="_face_"]')!;
     expect(container.querySelector('article')!.children).toHaveLength(1);
-    expect([...face.children].map(c => c.className.match(/_([a-zA-Z]+)_/)?.[1])).toEqual(
-      ['mat', 'win', 'shine', 'title', 'origin', 'foot', 'glare'],
+    expect([...face.children].map(c => c.getAttribute('class')?.match(/_([a-zA-Z]+)_/)?.[1])).toEqual(
+      ['mat', 'win', 'niche', 'shine', 'title', 'origin', 'foot', 'glare'],
     );
     const foot = face.querySelector('[class*="_foot_"]')!;
     expect(foot.querySelector('[class*="_strip_"]')).not.toBeNull();
@@ -689,6 +666,206 @@ describe('CardBase — gabarit TCG (#153)', () => {
     expect(TYPE_LABELS.EARTH).toBe('Terre');
     expect(Object.keys(TYPE_ICONS)).toHaveLength(6);
     expect(TYPE_COLOR_VAR.FIRE).toBe('var(--color-type-fire)');
+  });
+});
+
+// Nom de classe « logique » d'un élément (CSS Modules rend `_<nom>_<hash>` ; sur un SVG, `className`
+// est un SVGAnimatedString : lire l'attribut).
+const classOf = (el: Element) => el.getAttribute('class')?.match(/_([a-zA-Z0-9]+)_/)?.[1];
+const faceOrder = (container: HTMLElement) => [...container.querySelector('article > div')!.children].map(classOf);
+
+describe('CardBase — UR, porte d’argent (#215)', () => {
+  const renderUr = (extra: Partial<Card> = {}) =>
+    render(<CardBase card={makeCard({ rarity: 'UR', origin_title: 'Projet', ...extra })} questsCompleted={0} questsTotal={3} stage="base" />);
+
+  it('.mat contient la barre du soleillé puis les rayons, décoratifs', () => {
+    const { container } = renderUr();
+    const mat = container.querySelector('[class*="_mat_"]')!;
+    expect([...mat.children].map(classOf)).toEqual(['urSun', 'urRays']);
+    for (const child of mat.children) expect(child).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('ordre des calques de la face UR', () => {
+    const { container } = renderUr();
+    expect(faceOrder(container)).toEqual(['mat', 'win', 'urNiche', 'nicheLit', 'plaque', 'title', 'origin', 'foot', 'glare']);
+  });
+
+  it('svg de la porte : viewBox 100 × 140, chemins dans l’ordre, moulure et filet en dégradé', () => {
+    const { container } = renderUr();
+    const svg = container.querySelector('svg[class*="_urNiche_"]')!;
+    expect(svg).toHaveAttribute('viewBox', NICHE_VIEW_BOX);
+    expect(svg).toHaveAttribute('preserveAspectRatio', 'none');
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    const paths = [...svg.querySelectorAll('path')];
+    expect(paths.map(classOf)).toEqual(['urExtrados', 'urFillet', 'urBead', 'urEdge', 'urEdge']);
+    expect(paths.map(p => p.getAttribute('d'))).toEqual([
+      NICHE_EXTRADOS_UR, NICHE_FILLET, NICHE_ARCH, NICHE_EDGE_OUT, NICHE_EDGE_IN,
+    ]);
+    const gradient = svg.querySelector('linearGradient')!;
+    expect(paths[1].getAttribute('stroke')).toBe(`url(#${gradient.id})`);
+    expect(paths[2].getAttribute('stroke')).toBe(`url(#${gradient.id})`);
+    const stops = [...gradient.querySelectorAll('stop')];
+    expect(stops.map(s => s.getAttribute('offset'))).toEqual(['0', '0.28', '0.6', '0.82', '1']);
+    expect(stops.map(classOf)).toEqual(['urStop0', 'urStop1', 'urStop2', 'urStop1', 'urStop2']);
+  });
+
+  it('--niche-mask posé sur l’article (masque de forme UR), pas de --lr-key-mask', () => {
+    const { container } = renderUr();
+    const article = container.querySelector('article')!;
+    expect(article.style.getPropertyValue('--niche-mask')).toBe(NICHE_MASK_URL_UR);
+    expect(article.style.getPropertyValue('--lr-key-mask')).toBe('');
+  });
+
+  it('ni .shine ni .niche (SR/SSR) en UR', () => {
+    const { container } = renderUr();
+    expect(container.querySelector('[class*="_shine_"]')).toBeNull();
+    expect(container.querySelector('span[class*="_niche_"]')).toBeNull();
+  });
+});
+
+describe('CardBase — LR, laque et or (#215)', () => {
+  const renderLr = (extra: Partial<Card> = {}) =>
+    render(<CardBase card={makeCard({ rarity: 'LR', ...extra })} questsCompleted={0} questsTotal={3} stage="base" />);
+
+  it('svg de l’architecture : extrados, filet, bourrelet, clef et losange, moulure et clef en dégradé', () => {
+    const { container } = renderLr();
+    const svg = container.querySelector('svg[class*="_lrNiche_"]')!;
+    expect(svg).toHaveAttribute('viewBox', NICHE_VIEW_BOX);
+    expect(svg).toHaveAttribute('preserveAspectRatio', 'none');
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    const paths = [...svg.querySelectorAll('path')];
+    expect(paths.map(classOf)).toEqual(['lrExtrados', 'lrFillet', 'lrBead', 'lrKey', 'lrKeyGem']);
+    expect(paths.map(p => p.getAttribute('d'))).toEqual([
+      NICHE_EXTRADOS_LR, NICHE_FILLET, NICHE_ARCH, NICHE_KEY, NICHE_KEY_GEM,
+    ]);
+    const gradient = svg.querySelector('linearGradient')!;
+    const url = `url(#${gradient.id})`;
+    expect(paths[1].getAttribute('stroke')).toBe(url);
+    expect(paths[2].getAttribute('stroke')).toBe(url);
+    expect(paths[3].getAttribute('stroke')).toBe(url);
+    expect(paths[4].getAttribute('fill')).toBe(url);
+    expect([...gradient.querySelectorAll('stop')].map(classOf)).toEqual(['lrStop0', 'lrStop1', 'lrStop2', 'lrStop1', 'lrStop2']);
+  });
+
+  it('éclat de moulure puis clef allumée, juste après l’architecture, décoratifs', () => {
+    const { container } = renderLr();
+    const svg = container.querySelector('svg[class*="_lrNiche_"]')!;
+    const lit = svg.nextElementSibling!;
+    const key = lit.nextElementSibling!;
+    expect(classOf(lit)).toBe('nicheLit');
+    expect(classOf(key)).toBe('lrKeyLit');
+    expect(lit).toHaveAttribute('aria-hidden', 'true');
+    expect(key).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('--niche-mask et --lr-key-mask posés sur l’article', () => {
+    const { container } = renderLr();
+    const article = container.querySelector('article')!;
+    expect(article.style.getPropertyValue('--niche-mask')).toBe(NICHE_MASK_URL_LR);
+    expect(article.style.getPropertyValue('--lr-key-mask')).toBe(KEY_MASK_URL);
+  });
+
+  it('ids de dégradé uniques : deux LR et une UR sur la même page', () => {
+    const { container } = render(
+      <>
+        <CardBase card={makeCard({ id: 'a', rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />
+        <CardBase card={makeCard({ id: 'b', rarity: 'LR' })} questsCompleted={0} questsTotal={3} stage="base" />
+        <CardBase card={makeCard({ id: 'c', rarity: 'UR' })} questsCompleted={0} questsTotal={3} stage="base" />
+      </>,
+    );
+    const ids = [...container.querySelectorAll('[id]')].map(e => e.id);
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(3);
+    for (const article of container.querySelectorAll('article')) {
+      const own = article.querySelector('linearGradient')!.id;
+      for (const el of article.querySelectorAll('[stroke^="url("], [fill^="url("]')) {
+        expect(el.getAttribute('stroke') ?? el.getAttribute('fill')).toBe(`url(#${own})`);
+      }
+    }
+  });
+});
+
+describe('CardBase — LR, statue et rai (#215)', () => {
+  const ART = {
+    image_url_base: 'https://cdn.test/base.webp',
+    cutout_url_base: 'https://cdn.test/base-cutout.webp',
+  };
+  const renderLr = (extra: Partial<Card> = {}, holo?: 'static' | 'interactive') =>
+    render(
+      <CardBase
+        card={makeCard({ rarity: 'LR', origin_title: 'Projet', ...extra })}
+        questsCompleted={0}
+        questsTotal={3}
+        stage="base"
+        holo={holo}
+      />,
+    );
+
+  it('avec détourage : ordre des calques, lrHasStatue, statue hors de la fenêtre (une seule image détourée)', () => {
+    const { container } = renderLr(ART);
+    expect(faceOrder(container)).toEqual([
+      'mat', 'win', 'lrBeam', 'lrNiche', 'nicheLit', 'lrKeyLit', 'lrStatueFrame', 'shine', 'plaque', 'title', 'origin', 'foot', 'glare',
+    ]);
+    expect(container.querySelector('article')!.className).toMatch(/lrHasStatue/);
+    const frame = container.querySelector('[class*="_lrStatueFrame_"]')!;
+    expect(frame).toHaveAttribute('aria-hidden', 'true');
+    const wrap = frame.firstElementChild!;
+    expect(classOf(wrap)).toBe('lrStatueWrap');
+    const statue = wrap.firstElementChild as HTMLImageElement;
+    expect(classOf(statue)).toBe('lrStatue');
+    expect(statue.getAttribute('src')).toBe(ART.cutout_url_base);
+    expect(statue.getAttribute('alt')).toBe('');
+    expect(container.querySelectorAll(`img[src="${ART.cutout_url_base}"]`)).toHaveLength(1);
+    const win = container.querySelector('[class*="_win_"]')!;
+    expect([...win.querySelectorAll('img')].map(classOf)).toEqual(['artDecor']);
+    expect(win.querySelector('[class*="_artCutout_"]')).toBeNull();
+  });
+
+  it('le rai : lrBeam et .shine portent chacun un seul .lrRay', () => {
+    const { container } = renderLr(ART);
+    const beam = container.querySelector('[class*="_lrBeam_"]')!;
+    expect([...beam.children].map(classOf)).toEqual(['lrRay']);
+    const shine = container.querySelector('[class*="_shine_"]')!;
+    expect([...shine.children].map(classOf)).toEqual(['lrRay']);
+  });
+
+  it('PR a : une seule image détourée par LR, même en holo vivant (copies éclairées : PR b)', () => {
+    const { container } = renderLr(ART, 'interactive');
+    expect(container.querySelector('[class*="_lrStatueShade_"], [class*="_lrStatueLit_"], [class*="_lrHaze_"], [class*="_lrBloom_"]')).toBeNull();
+    expect(container.querySelectorAll(`img[src="${ART.cutout_url_base}"]`)).toHaveLength(1);
+  });
+
+  it('statue en erreur → illustration brute, sans statue ni lrHasStatue', () => {
+    const { container } = renderLr(ART);
+    fireEvent.error(container.querySelector('img[class*="_lrStatue_"]')!);
+    const imgs = container.querySelectorAll('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toHaveAttribute('src', ART.image_url_base);
+    expect(classOf(imgs[0])).toBe('artImage');
+    expect(container.querySelector('[class*="_lrStatueFrame_"]')).toBeNull();
+    expect(container.querySelector('article')!.className).not.toMatch(/lrHasStatue/);
+  });
+
+  it('décor en erreur → même repli : illustration brute, sans statue ni lrHasStatue', () => {
+    const { container } = renderLr(ART);
+    fireEvent.error(container.querySelector('img[class*="_artDecor_"]')!);
+    const imgs = container.querySelectorAll('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toHaveAttribute('src', ART.image_url_base);
+    expect(container.querySelector('[class*="_lrStatueFrame_"]')).toBeNull();
+    expect(container.querySelector('article')!.className).not.toMatch(/lrHasStatue/);
+  });
+
+  it('LR sans détourage (brute) ou sans illustration : pas de statue, rai et clef présents, plaque présente', () => {
+    for (const extra of [{ image_url_base: ART.image_url_base }, {}]) {
+      const { container, unmount } = renderLr(extra);
+      expect(container.querySelector('[class*="_lrStatueFrame_"]')).toBeNull();
+      expect(container.querySelector('article')!.className).not.toMatch(/lrHasStatue/);
+      expect(container.querySelector('[class*="_lrBeam_"]')).not.toBeNull();
+      expect(container.querySelector('[class*="_lrKeyLit_"]')).not.toBeNull();
+      expect(container.querySelector('[class*="_plaque_"]')).not.toBeNull();
+      unmount();
+    }
   });
 });
 

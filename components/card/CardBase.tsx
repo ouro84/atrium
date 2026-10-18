@@ -5,9 +5,23 @@ import type { Card, CardStage, CardType } from '@/types';
 import { getShineTier } from '@/lib/card-evolution';
 import { decorUrlFor } from '@/lib/card-decor';
 import { texturePlacementStyle } from '@/lib/texture-placement';
-import { LOGO_PATH, LOGO_VIEW_BOX } from '@/components/ui/logo-path';
 import type { HoloMode } from '@/lib/holo-motion';
 import { useHoloMotion } from './useHoloMotion';
+import {
+  NICHE_ARCH,
+  NICHE_EDGE_IN,
+  NICHE_EDGE_OUT,
+  KEY_MASK_URL,
+  NICHE_EXTRADOS_LR,
+  NICHE_EXTRADOS_UR,
+  NICHE_FILLET,
+  NICHE_GRADIENT,
+  NICHE_KEY,
+  NICHE_KEY_GEM,
+  NICHE_MASK_URL_LR,
+  NICHE_MASK_URL_UR,
+  NICHE_VIEW_BOX,
+} from './niche-geometry';
 import styles from './CardBase.module.css';
 
 // Palette de types UNIQUE, identique en jour et en nuit (issue #185) : les
@@ -94,29 +108,15 @@ export const TYPE_ICONS: Record<CardType, () => React.JSX.Element> = {
 
 const EVOLUTION_FLASH_MS = 800;
 
-// Emblème LR « gravé en profondeur » (issue #153). Le logo est un dessin au trait : chaque
-// « bande » est LOGO_PATH remplie ET tracée à EMBLEM_BAND unités du viewBox.
-const EMBLEM_BAND = 34;
-// Silhouette extérieure du logo : le premier sous-chemin, jusqu'au premier `z`.
-const LOGO_OUTER_PATH = LOGO_PATH.slice(0, LOGO_PATH.indexOf('z') + 1);
-const [VB_X, VB_Y, VB_W, VB_H] = LOGO_VIEW_BOX.split(' ').map(Number);
-// Marge autour du viewBox pour que le trait (demi-bande 17) ne soit pas rogné par le masque
-// ; les constantes `mask-size`/`mask-position` de `.emblemHolo` (CardBase.module.css)
-// découlent de cette valeur (1260/1220, 1100/1220…) : les changer ensemble.
-const EMBLEM_MARGIN = 20;
-// Masque de FORME du holo de l'emblème (les bandes du logo), construit une fois. Ce n'est
-// pas une texture en `mask-image` : les textures holo restent en luminance dans les fusions.
-const EMBLEM_MASK_URL = `url("data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB_X - EMBLEM_MARGIN} ${VB_Y - EMBLEM_MARGIN} ${VB_W + 2 * EMBLEM_MARGIN} ${VB_H + 2 * EMBLEM_MARGIN}">` +
-    `<path d="${LOGO_PATH}" fill="black" stroke="black" stroke-width="${EMBLEM_BAND}" stroke-linejoin="round"/></svg>`,
-)}")`;
-const EMBLEM_HOLO_STYLE: CSSProperties = { maskImage: EMBLEM_MASK_URL, WebkitMaskImage: EMBLEM_MASK_URL };
-
 interface CardStyle extends CSSProperties {
   '--card-type-color'?: string;
   '--card-type-ink'?: string;
   '--progress-scale'?: string;
   '--lore-lines'?: number;
+  /** Masque de FORME de la moulure (famille de niches, #215) : découpe le calque `.nicheLit`. */
+  '--niche-mask'?: string;
+  /** Masque de FORME de la clef de voûte LR : découpe `.lrKeyLit`. */
+  '--lr-key-mask'?: string;
 }
 
 export interface CardBaseProps {
@@ -159,17 +159,20 @@ function getStageArt(card: Card, stage: CardStage): StageArt {
 
 // Une couche d'illustration : décor de type + créature détourée (issue #188)
 // ou, en repli, l'illustration brute. Le conteneur porte l'animation
-// d'évolution pour que décor et créature fondent ensemble.
+// d'évolution pour que décor et créature fondent ensemble. `cutoutInWindow` à `false` (LR, #215) :
+// la créature est posée hors de la fenêtre (statue en frame break), la couche ne rend que le décor.
 function ArtLayer({
   art,
   decorUrl,
   showCutout,
+  cutoutInWindow = true,
   className,
   onFail,
 }: {
   art: StageArt;
   decorUrl: string;
   showCutout: boolean;
+  cutoutInWindow?: boolean;
   className?: string;
   onFail?: () => void;
 }) {
@@ -177,12 +180,31 @@ function ArtLayer({
     return (
       <div className={[styles.artLayer, className].filter(Boolean).join(' ')}>
         <img src={decorUrl} alt="" aria-hidden="true" className={styles.artDecor} onError={onFail} />
-        <img src={art.cutoutUrl} alt="" className={styles.artCutout} onError={onFail} />
+        {cutoutInWindow && <img src={art.cutoutUrl} alt="" className={styles.artCutout} onError={onFail} />}
       </div>
     );
   }
   if (!art.imageUrl) return null;
   return <img src={art.imageUrl} alt="" className={[styles.artImage, className].filter(Boolean).join(' ')} />;
+}
+
+// Dégradé de la moulure (lumière en haut à gauche, ombre en bas à droite). `stop-color` en attribut
+// ne lit pas `var()` : les arrêts passent par des classes `<prefix>Stop0|1|2`.
+function NicheGradient({ id, prefix }: { id: string; prefix: 'ur' | 'lr' }) {
+  return (
+    <linearGradient
+      id={id}
+      gradientUnits="userSpaceOnUse"
+      x1={NICHE_GRADIENT.x1}
+      y1={NICHE_GRADIENT.y1}
+      x2={NICHE_GRADIENT.x2}
+      y2={NICHE_GRADIENT.y2}
+    >
+      {NICHE_GRADIENT.stops.map(([offset, stop], i) => (
+        <stop key={i} offset={offset} className={styles[`${prefix}Stop${stop}`]} />
+      ))}
+    </linearGradient>
+  );
 }
 
 function getStageContent(card: Card, stage: CardStage): { name: string; lore: string } {
@@ -224,11 +246,14 @@ export function CardBase({
   const isDeck     = card.status === 'DECK';
   const isArchived = card.status === 'ARCHIVED';
   const shineTier  = getShineTier(card.rarity);
-  const isFull     = card.rarity === 'UR' || card.rarity === 'LR';
+  const isUR       = card.rarity === 'UR';
+  const isLR       = card.rarity === 'LR';
+  const isFull     = isUR || isLR;
   const isClickable = isHand || isArchived;
   const stageIndex = stage === 'nv2' ? 2 : stage === 'nv1' ? 1 : 0;
-  const emblemGradientId = useId();
-  const emblemMaskId = useId();
+  // Un seul dégradé de moulure par carte (UR ou LR) : id unique, sinon deux cartes d'une même page
+  // se prêteraient leur dégradé.
+  const nicheGradientId = useId();
 
   const cardStyle: CardStyle = {
     '--card-type-color': typeColor,
@@ -241,6 +266,8 @@ export function CardBase({
     // plein écran, reveal) : clampé à 2 lignes — le sous-titre origin_title
     // (issue #133) fait déborder le tiroir à 3.
     '--lore-lines': holo === 'static' ? 3 : 2,
+    ...(isUR ? { '--niche-mask': NICHE_MASK_URL_UR } : {}),
+    ...(isLR ? { '--niche-mask': NICHE_MASK_URL_LR, '--lr-key-mask': KEY_MASK_URL } : {}),
   };
 
   // Le holo n'écrit que des variables CSS sur l'article. SR n'a pas de reflet coloré :
@@ -258,6 +285,8 @@ export function CardBase({
   // tout seul à zéro quand le détourage change (nouvelle illustration).
   const [failedCutoutUrl, setFailedCutoutUrl] = useState<string | null>(null);
   const showCutout = cutoutUrl !== null && failedCutoutUrl !== cutoutUrl;
+  // LR (#215) : la créature détourée est une statue hors de la fenêtre (une seule image détourée).
+  const statueUrl = isLR && showCutout ? cutoutUrl : null;
   const decorUrl = decorUrlFor(card);
   // Clé du fondu d'évolution : ce qui est réellement affiché.
   const artKey = cutoutUrl ?? imageUrl;
@@ -291,6 +320,7 @@ export function CardBase({
     isArchived && styles.statusArchived,
     holo === 'static' ? styles.holoStatic : styles.holoLive,
     holo === 'interactive' && styles.holoInteractive,
+    statueUrl && styles.lrHasStatue,
     className,
   ].filter(Boolean).join(' ');
 
@@ -326,7 +356,15 @@ export function CardBase({
     >
       {/* Calques absolus empilés (gabarit TCG, #153). Ordre = contrat avec les PR b/c. */}
       <div className={styles.face}>
-        <div className={styles.mat} />
+        <div className={styles.mat}>
+          {/* UR : barre de lumière du soleillé, puis rayons qui s'allument dedans (décor). */}
+          {isUR && (
+            <>
+              <span className={styles.urSun} aria-hidden="true" />
+              <span className={styles.urRays} aria-hidden="true" />
+            </>
+          )}
+        </div>
 
         {/* Fenêtre d'illustration */}
         <div
@@ -340,25 +378,98 @@ export function CardBase({
             <span className="sr-only" role="status" aria-label="Illustration en cours…" />
           )}
           {flashing && prevArt && (
-            <ArtLayer art={prevArt.art} decorUrl={decorUrl} showCutout={prevArt.showCutout} className={styles.artImagePrev} />
+            <ArtLayer
+              art={prevArt.art}
+              decorUrl={decorUrl}
+              showCutout={prevArt.showCutout}
+              cutoutInWindow={!isLR}
+              className={styles.artImagePrev}
+            />
           )}
           {imageUrl && (
             <ArtLayer
               art={{ imageUrl, cutoutUrl }}
               decorUrl={decorUrl}
               showCutout={showCutout}
+              cutoutInWindow={!isLR}
               className={flashing ? styles.artImageEntering : undefined}
               onFail={() => setFailedCutoutUrl(cutoutUrl)}
             />
           )}
         </div>
 
-        {/* Calque holo (UR, LR : seconde couche en ::after ; SR : masqué en CSS). */}
-        <div className={styles.shine} aria-hidden="true" />
+        {/* Famille de niches : moulure et tablette de l'alcôve SR / SSR (CSS pur). */}
+        {!isFull && <span className={styles.niche} aria-hidden="true" />}
+
+        {/* UR : porte d'argent (moulure, filet, extrados, arêtes) et éclat de moulure. */}
+        {isUR && (
+          <>
+            <svg
+              className={styles.urNiche}
+              viewBox={NICHE_VIEW_BOX}
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <NicheGradient id={nicheGradientId} prefix="ur" />
+              </defs>
+              <path d={NICHE_EXTRADOS_UR} className={styles.urExtrados} />
+              <path d={NICHE_FILLET} className={styles.urFillet} stroke={`url(#${nicheGradientId})`} />
+              <path d={NICHE_ARCH} className={styles.urBead} stroke={`url(#${nicheGradientId})`} />
+              <path d={NICHE_EDGE_OUT} className={styles.urEdge} />
+              <path d={NICHE_EDGE_IN} className={styles.urEdge} />
+            </svg>
+            <span className={styles.nicheLit} aria-hidden="true" />
+          </>
+        )}
+
+        {/* LR : rai de l'oculus, laque et or (moulure, filet, extrados, clef de voûte), éclat de moulure,
+            clef allumée, puis la statue hors de la fenêtre. Ordre = contrat avec la PR b. */}
+        {isLR && (
+          <>
+            <span className={styles.lrBeam} aria-hidden="true">
+              <span className={styles.lrRay} />
+            </span>
+            <svg
+              className={styles.lrNiche}
+              viewBox={NICHE_VIEW_BOX}
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <NicheGradient id={nicheGradientId} prefix="lr" />
+              </defs>
+              <path d={NICHE_EXTRADOS_LR} className={styles.lrExtrados} />
+              <path d={NICHE_FILLET} className={styles.lrFillet} stroke={`url(#${nicheGradientId})`} />
+              <path d={NICHE_ARCH} className={styles.lrBead} stroke={`url(#${nicheGradientId})`} />
+              <path d={NICHE_KEY} className={styles.lrKey} stroke={`url(#${nicheGradientId})`} />
+              <path d={NICHE_KEY_GEM} className={styles.lrKeyGem} fill={`url(#${nicheGradientId})`} />
+            </svg>
+            <span className={styles.nicheLit} aria-hidden="true" />
+            <span className={styles.lrKeyLit} aria-hidden="true" />
+            {statueUrl && (
+              <span className={styles.lrStatueFrame} aria-hidden="true">
+                <span className={styles.lrStatueWrap}>
+                  <img
+                    className={styles.lrStatue}
+                    src={statueUrl}
+                    alt=""
+                    onError={() => setFailedCutoutUrl(cutoutUrl)}
+                  />
+                </span>
+              </span>
+            )}
+          </>
+        )}
+
+        {/* Calque holo : reverse holo SSR, relighting du décor LR ; SR : masqué en CSS ; jamais en UR. */}
+        {!isUR && (
+          <div className={styles.shine} aria-hidden="true">
+            {isLR && <span className={styles.lrRay} />}
+          </div>
+        )}
 
         {isFull && <div className={styles.plaque} aria-hidden="true" />}
-        {/* Voile haut du full art : nom et PV restent lisibles sur une illustration claire. */}
-        {isFull && <span className={styles.plaqueTop} aria-hidden="true" />}
 
         <div className={styles.title}>
           <h2 className={styles.name} title={name}>{name}</h2>
@@ -422,58 +533,6 @@ export function CardBase({
             </span>
           )}
         </div>
-
-        {card.rarity === 'UR' && <span className={styles.frameGlint} aria-hidden="true" />}
-
-        {card.rarity === 'LR' && (
-          <>
-            <span className={styles.emblem} aria-hidden="true">
-              <svg viewBox={LOGO_VIEW_BOX}>
-                <defs>
-                  <linearGradient id={emblemGradientId} x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" className={styles.emblemStop0} />
-                    <stop offset="0.55" className={styles.emblemStop1} />
-                    <stop offset="1" className={styles.emblemStop2} />
-                  </linearGradient>
-                  <mask
-                    id={emblemMaskId}
-                    maskUnits="userSpaceOnUse"
-                    x={VB_X - EMBLEM_MARGIN}
-                    y={VB_Y - EMBLEM_MARGIN}
-                    width={VB_W + 2 * EMBLEM_MARGIN}
-                    height={VB_H + 2 * EMBLEM_MARGIN}
-                  >
-                    <rect
-                      className={styles.emblemMaskBg}
-                      x={VB_X - EMBLEM_MARGIN}
-                      y={VB_Y - EMBLEM_MARGIN}
-                      width={VB_W + 2 * EMBLEM_MARGIN}
-                      height={VB_H + 2 * EMBLEM_MARGIN}
-                    />
-                    <path d={LOGO_PATH} className={styles.emblemMaskBand} />
-                  </mask>
-                </defs>
-                {/* De bas en haut : plaque (silhouette extérieure, laque et filet or), lèvre claire,
-                    sillon, puis l'or enfoncé dans le sillon (décalé, masqué par la forme des bandes)
-                    avec l'ombre de la paroi haute. */}
-                <path d={LOGO_OUTER_PATH} className={styles.emblemPlate} />
-                <path d={LOGO_PATH} className={styles.emblemLip} transform="translate(3 4)" />
-                <path d={LOGO_PATH} className={styles.emblemGroove} />
-                <g mask={`url(#${emblemMaskId})`}>
-                  <path
-                    d={LOGO_PATH}
-                    className={styles.emblemGold}
-                    transform="translate(7.2 9)"
-                    fill={`url(#${emblemGradientId})`}
-                    stroke={`url(#${emblemGradientId})`}
-                  />
-                  <path d={LOGO_PATH} className={styles.emblemShade} transform="translate(2.25 2.7)" />
-                </g>
-              </svg>
-            </span>
-            <span className={styles.emblemHolo} style={EMBLEM_HOLO_STYLE} aria-hidden="true" />
-          </>
-        )}
 
         {isDeck && <span className={styles.glass} aria-hidden="true" />}
 
