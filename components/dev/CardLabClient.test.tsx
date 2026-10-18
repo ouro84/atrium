@@ -5,7 +5,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { CardLabClient } from './CardLabClient';
+import { BACK_STRESS_LORES, CardLabClient } from './CardLabClient';
 import { VALID_RARITIES } from '@/lib/rarity';
 
 beforeEach(() => {
@@ -148,6 +148,19 @@ describe('CardLabClient — matrice (#153)', () => {
     fireEvent.click(screen.getByLabelText('Montrer le dos'));
     expect(screen.getAllByText('Verrouillé — atteins le niveau 2.')).toHaveLength(30);
     expect(screen.queryByText('Verrouillé — atteins le niveau 1.')).not.toBeInTheDocument();
+  });
+
+  it('« Dos : pire cas » : trois stades déverrouillés et lores de trois lignes sur les 30 dos', () => {
+    const { container } = render(<CardLabClient />);
+    fireEvent.click(screen.getByLabelText('Montrer le dos'));
+    fireEvent.click(screen.getByLabelText('Dos : pire cas'));
+    expect(container.querySelectorAll('[data-testid="card-back"]')).toHaveLength(30);
+    expect(screen.queryByText(/Verrouillé/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(BACK_STRESS_LORES[2])).toHaveLength(30);
+  });
+
+  it('les lores du pire cas dépassent 140 caractères', () => {
+    for (const lore of BACK_STRESS_LORES) expect(lore.length).toBeGreaterThanOrEqual(140);
   });
 
   it('une carte a un nom long et une autre 400 PV (cas limites visibles dans le lab)', () => {
