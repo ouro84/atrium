@@ -43,6 +43,12 @@ describe('renderAndStoreStageImage', () => {
     expect(c._builder.eq).toHaveBeenCalledWith('id', 'c1');
   });
 
+  it('sans startedAt (images de la création, #194) : le délai d’images part de l’appel', async () => {
+    const { sb } = client([{ error: null }]);
+    expect(await renderAndStoreStageImage(sb, 'c1', 'base', 'p', DESIGN)).toEqual({ ok: true });
+    expect(generateCardImage).toHaveBeenCalledWith('p', expect.objectContaining({ stage: 'base' }), { startedAt: undefined });
+  });
+
   it('clé chroma en échec → cutout_url_nv1: null écrit avec la nouvelle illustration (invalide un ancien détourage)', async () => {
     (cutoutAndStore as Mock).mockResolvedValue(null);
     const { c, sb } = client([{ error: null }]);

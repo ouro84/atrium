@@ -5,10 +5,8 @@
 // mock de supabase.storage dans le helper partagé lib/__tests__/supabase-mock.ts.
 
 import type { createClient } from '@/lib/supabase/server';
-import { generateCardImage, type ImageStage } from '@/lib/image-gen';
+import type { ImageStage } from '@/lib/image-gen';
 import { cutoutFromChroma } from '@/lib/chroma-key';
-import type { CreatureFamily, CreatureRegister } from '@/lib/creature-design';
-import type { CardType } from '@/types';
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -79,62 +77,4 @@ export async function cutoutAndStore(
   const url = await uploadCardCutout(supabase, cardId, stage, cut.buffer);
   if (!url) console.warn(`[image-storage] détourage ${stage} : upload`);
   return url;
-}
-
-// Invariant (issue #188) : image_url_<stade> et cutout_url_<stade> s'écrivent
-// TOUJOURS ensemble (URL ou null pour le détourage), sinon un ancien détourage
-// survivrait à une illustration régénérée.
-type ImageUrlUpdates = Partial<{
-  image_url_base: string;
-  image_url_nv1: string;
-  image_url_nv2: string;
-  cutout_url_base: string | null;
-  cutout_url_nv1: string | null;
-  cutout_url_nv2: string | null;
-}>;
-
-// Génère et stocke les 3 illustrations en parallèle (Promise.allSettled : la
-// latence ne s'additionne pas, et un échec sur un stade n'affecte pas les
-// autres). Retourne uniquement les colonnes à écrire (stades réussis) — un
-// stade absent du retour reste `null` en base, sans update séparé par stade.
-export async function generateAndStoreCardImages(
-  supabase: SupabaseClient,
-  cardId: string,
-  prompts: { base: string; nv1?: string | null; nv2?: string | null },
-  design: { family: CreatureFamily; register: CreatureRegister; type: CardType },
-  run: { startedAt?: number } = {}
-): Promise<ImageUrlUpdates> {
-  const stages: Array<[ImageStage, string | null | undefined]> = [
-    ['base', prompts.base],
-    ['nv1', prompts.nv1],
-    ['nv2', prompts.nv2],
-  ];
-
-  const settled = await Promise.allSettled(
-    stages.map(async ([stage, prompt]) => {
-      if (!prompt) return null;
-      const result = await generateCardImage(
-        prompt,
-        { stage, family: design.family, register: design.register, type: design.type },
-        run
-      );
-      if (!result.ok) {
-        console.warn(`[image-storage] génération ${stage} échouée: ${result.error}`);
-        return null;
-      }
-      const url = await uploadCardImage(supabase, cardId, stage, result.buffer, result.contentType);
-      if (!url) return null;
-      const cutoutUrl = await cutoutAndStore(supabase, cardId, stage, result.buffer);
-      return { stage, url, cutoutUrl };
-    })
-  );
-
-  const updates: ImageUrlUpdates = {};
-  for (const s of settled) {
-    if (s.status === 'fulfilled' && s.value) {
-      updates[`image_url_${s.value.stage}`] = s.value.url;
-      updates[`cutout_url_${s.value.stage}`] = s.value.cutoutUrl;
-    }
-  }
-  return updates;
 }

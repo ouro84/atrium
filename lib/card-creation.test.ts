@@ -13,7 +13,7 @@ vi.mock('@/lib/llm', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/llm')>();
   return { ...actual, generateCard: vi.fn() };
 });
-vi.mock('@/lib/image-storage', () => ({ generateAndStoreCardImages: vi.fn() }));
+vi.mock('@/lib/stage-image', () => ({ renderAndStoreStageImage: vi.fn() }));
 vi.mock('next/server', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next/server')>();
   return { ...actual, after: vi.fn() };
@@ -21,7 +21,7 @@ vi.mock('next/server', async (importOriginal) => {
 
 import { createCardRecord, fuseCreatureIdentity, replaceCardContent } from './card-creation';
 import { generateCard } from '@/lib/llm';
-import { generateAndStoreCardImages } from '@/lib/image-storage';
+import { renderAndStoreStageImage } from '@/lib/stage-image';
 import { after } from 'next/server';
 import { resolveCreatureDesign } from '@/lib/creature-design';
 
@@ -56,7 +56,7 @@ const GENERATED = {
 beforeEach(() => {
   vi.clearAllMocks();
   (generateCard as unknown as Mock).mockResolvedValue(GENERATED);
-  (generateAndStoreCardImages as unknown as Mock).mockResolvedValue({});
+  (renderAndStoreStageImage as unknown as Mock).mockResolvedValue({ ok: true });
 });
 
 describe('createCardRecord', () => {
@@ -259,38 +259,83 @@ describe('createCardRecord', () => {
     expect(generateCard).toHaveBeenCalledWith('Etagère', 'Bricolage', 'FIRE', design, {}, run);
   });
 
-  it('images générées avec succès (différé après la réponse) → update appelé', async () => {
-    (generateAndStoreCardImages as unknown as Mock).mockResolvedValue({ image_url_base: 'https://cdn/x.png' });
+  it('images écrites stade par stade, différées après la réponse (#194)', async () => {
     const client = makeSupabase({
       responses: [
         { count: 0 },
         { data: { id: 'card-1' }, error: null },
         { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
         { error: null },
-        { error: null }, // update cards (image_url_*)
       ],
     });
 
     const res = await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
-    expect(generateAndStoreCardImages).not.toHaveBeenCalled(); // différé (issue #94)
+    expect(renderAndStoreStageImage).not.toHaveBeenCalled(); // différé (issue #94)
 
     await runDeferredAfterTask();
 
     expect(res).toEqual({ cardId: 'card-1', status: 'HAND' });
     const design = resolveCreatureDesign({ title: 'Etagère', element: 'FIRE' });
-    expect(generateAndStoreCardImages).toHaveBeenCalledWith(
-      client,
-      'card-1',
-      { base: 'stocky slate-grey creature, img', nv1: 'stocky slate-grey creature, larger', nv2: 'stocky slate-grey creature, huge' },
-      // Le type de la carte est transmis (couleur de la clé chroma, issue #188).
-      { family: design.family, register: design.register, type: 'FIRE' },
-      { startedAt: undefined }
-    );
-    expect(client._builder.update).toHaveBeenCalledWith({ image_url_base: 'https://cdn/x.png' });
+    // Le type de la carte est transmis (couleur de la clé chroma, issue #188).
+    const stageDesign = { family: design.family, register: design.register, type: 'FIRE' };
+    expect(renderAndStoreStageImage).toHaveBeenCalledTimes(3);
+    expect(renderAndStoreStageImage).toHaveBeenCalledWith(client, 'card-1', 'base', 'stocky slate-grey creature, img', expect.objectContaining(stageDesign), undefined);
+    expect(renderAndStoreStageImage).toHaveBeenCalledWith(client, 'card-1', 'nv1', 'stocky slate-grey creature, larger', expect.objectContaining(stageDesign), undefined);
+    expect(renderAndStoreStageImage).toHaveBeenCalledWith(client, 'card-1', 'nv2', 'stocky slate-grey creature, huge', expect.objectContaining(stageDesign), undefined);
+    // Chaque stade écrit lui-même ses colonnes (renderAndStoreStageImage) : aucun update groupé ici.
+    expect(client._builder.update).not.toHaveBeenCalled();
+  });
+
+  it('un stade en échec ou qui throw n’empêche pas les autres (#194)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    (renderAndStoreStageImage as unknown as Mock).mockImplementation(async (_c: unknown, _id: string, stage: string) => {
+      if (stage === 'base') return { ok: false, reason: 'generation' };
+      if (stage === 'nv1') throw new Error('réseau');
+      return { ok: true };
+    });
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: null },
+      ],
+    });
+
+    await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    await expect(runDeferredAfterTask()).resolves.toBeUndefined();
+
+    expect(renderAndStoreStageImage).toHaveBeenCalledTimes(3);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('base'));
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('nv1'), expect.any(Error));
+    warn.mockRestore();
+    error.mockRestore();
+  });
+
+  it('un stade sans prompt n’est pas généré', async () => {
+    (generateCard as unknown as Mock).mockResolvedValue({
+      ...GENERATED,
+      card: { ...GENERATED.card, creature_identity: '', image_prompt_nv1: '' },
+    });
+    const client = makeSupabase({
+      responses: [
+        { count: 0 },
+        { data: { id: 'card-1' }, error: null },
+        { data: [{ id: 'quest-1', sequence_order: 1 }], error: null },
+        { error: null },
+      ],
+    });
+
+    await createCardRecord(client as unknown as Parameters<typeof createCardRecord>[0], 'user-1', 'Etagère', 'Bricolage', 'FIRE', {});
+    await runDeferredAfterTask();
+
+    const stages = (renderAndStoreStageImage as unknown as Mock).mock.calls.map(c => c[2]);
+    expect(stages).not.toContain('nv1');
   });
 
   it('génération d’images throw → PAS de rollback (delete)', async () => {
-    (generateAndStoreCardImages as unknown as Mock).mockRejectedValue(new Error('tous providers down'));
+    (renderAndStoreStageImage as unknown as Mock).mockRejectedValue(new Error('tous providers down'));
     const client = makeSupabase({
       responses: [
         { count: 0 },
@@ -438,28 +483,23 @@ describe('replaceCardContent — régénération sans delete/insert de carte (D5
         { error: null, count: 1 },
         { error: null },
         { error: null },
-        { error: null }, // update cards (image_url_* + cutout_url_*)
       ],
-    });
-    (generateAndStoreCardImages as unknown as Mock).mockResolvedValue({
-      image_url_base: 'https://cdn/x.png',
-      cutout_url_base: null,
     });
 
     await replaceCardContent(client as unknown as Client, 'card-1', 'Etagère', 'Bricolage', 'PLANT', {});
     await runDeferredAfterTask();
 
-    expect(generateAndStoreCardImages).toHaveBeenCalledWith(
-      client,
-      'card-1',
-      expect.any(Object),
-      expect.objectContaining({ type: 'PLANT' }),
-      expect.any(Object)
-    );
-    expect(client._builder.update).toHaveBeenLastCalledWith({
-      image_url_base: 'https://cdn/x.png',
-      cutout_url_base: null,
-    });
+    expect(renderAndStoreStageImage).toHaveBeenCalledTimes(3);
+    for (const stage of ['base', 'nv1', 'nv2']) {
+      expect(renderAndStoreStageImage).toHaveBeenCalledWith(
+        client,
+        'card-1',
+        stage,
+        expect.any(String),
+        expect.objectContaining({ type: 'PLANT' }),
+        undefined
+      );
+    }
   });
 
   it('insert des nouvelles quêtes en échec → erreur, carte et ancien contenu intacts', async () => {

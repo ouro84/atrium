@@ -9,7 +9,8 @@
 import { after } from 'next/server';
 import { generateCard, type GenerationRun } from '@/lib/llm';
 import type { GenerateOptions } from '@/lib/llm-card';
-import { generateAndStoreCardImages } from '@/lib/image-storage';
+import { renderAndStoreStageImage } from '@/lib/stage-image';
+import type { ImageStage } from '@/lib/image-gen';
 import { resolveCreatureDesign, type CreatureDesign } from '@/lib/creature-design';
 import type { createClient } from '@/lib/supabase/server';
 import type { CardType } from '@/types';
@@ -140,7 +141,9 @@ async function insertQuestsAndSteps(
 
 // Génération d'images best-effort, différée via after() (issue #94) — la
 // réponse n'attend jamais ce bloc, un échec ici ne déclenche jamais de
-// rollback (le texte est déjà écrit à ce stade).
+// rollback (le texte est déjà écrit à ce stade). Les 3 stades tournent en
+// parallèle et chacun écrit son illustration (et son détourage) dès qu'il est
+// prêt (issue #194) : le reveal attend le seul stade de base, pas le plus lent.
 function scheduleCardImages(
   supabase: SupabaseClient,
   cardId: string,
@@ -149,28 +152,30 @@ function scheduleCardImages(
   element: CardType,
   startedAt?: number
 ): void {
+  const stages: Array<[ImageStage, string | null | undefined]> = [
+    ['base', fusedPrompts.image_prompt_base],
+    ['nv1', fusedPrompts.image_prompt_nv1],
+    ['nv2', fusedPrompts.image_prompt_nv2],
+  ];
   after(async () => {
-    try {
-      const imageUpdates = await generateAndStoreCardImages(
-        supabase,
-        cardId,
-        {
-          base: fusedPrompts.image_prompt_base,
-          nv1: fusedPrompts.image_prompt_nv1,
-          nv2: fusedPrompts.image_prompt_nv2,
-        },
-        { family: design.family, register: design.register, type: element },
-        { startedAt }
-      );
-      if (Object.keys(imageUpdates).length > 0) {
-        const { error: imageUpdateError } = await supabase.from('cards').update(imageUpdates).eq('id', cardId);
-        if (imageUpdateError) {
-          console.error('[card-creation] image url update error:', imageUpdateError);
+    await Promise.allSettled(
+      stages.map(async ([stage, prompt]) => {
+        if (!prompt) return;
+        try {
+          const result = await renderAndStoreStageImage(
+            supabase,
+            cardId,
+            stage,
+            prompt,
+            { ...design, type: element },
+            startedAt
+          );
+          if (!result.ok) console.warn(`[card-creation] illustration ${stage} : ${result.reason} (best-effort, carte conservée)`);
+        } catch (err) {
+          console.error(`[card-creation] illustration ${stage} : erreur (best-effort, carte conservée)`, err);
         }
-      }
-    } catch (err) {
-      console.error('[card-creation] image generation error (best-effort, carte conservée):', err);
-    }
+      })
+    );
   });
 }
 

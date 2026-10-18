@@ -25,7 +25,7 @@ import { VALID_RARITIES } from '@/lib/rarity';
 import type { Card, CardRarity, CardStage, CardStatus, CardType } from '@/types';
 
 type Lighting = 'auto' | 'light' | 'dark';
-type Illustration = 'cutout' | 'raw' | 'none';
+export type Illustration = 'cutout' | 'raw' | 'none';
 
 const TYPES: CardType[] = ['METAL', 'EARTH', 'PLANT', 'FIRE', 'WATER', 'LIGHTNING'];
 const RARITIES: readonly CardRarity[] = VALID_RARITIES;
@@ -166,7 +166,7 @@ export const BACK_STRESS_LORES = [
   'Accompli, il veille sur l’ouvrage achevé avec une fierté tranquille et raconte à qui veut l’entendre les nuits de doute et les matins où tout a fini par tenir.',
 ] as const;
 
-function labCard(
+export function labCard(
   type: CardType,
   rarity: CardRarity,
   status: CardStatus,

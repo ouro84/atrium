@@ -20,7 +20,7 @@ export async function renderAndStoreStageImage(
   stage: ImageStage,
   prompt: string,
   design: CreatureDesign & { type: CardType },
-  startedAt: number
+  startedAt?: number
 ): Promise<StageImageResult> {
   const result = await generateCardImage(
     prompt,

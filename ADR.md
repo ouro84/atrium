@@ -178,7 +178,7 @@ Deux migrations, **déjà appliquées en prod** (2026-10-13/14) : `2026101318000
 
 ## Prérequis de déploiement — issue #188 (détourage et décors)
 
-1. **Migration `20261016120000_card_cutouts.sql`** (colonnes `cards.cutout_url_base`, `cutout_url_nv1`, `cutout_url_nv2`, nullables) appliquée en prod **avant de pousser la branche**, pas seulement avant le merge : la base est partagée entre previews et prod, et dès que la preview tourne, `generateAndStoreCardImages` et `renderAndStoreStageImage` écrivent `cutout_url_*` dans le même `update` que `image_url_*`. Sans la colonne, cet update échoue et l'illustration elle-même n'est plus enregistrée. Additive, sans effet sur le code de `main` : `npx supabase db push --linked`.
+1. **Migration `20261016120000_card_cutouts.sql`** (colonnes `cards.cutout_url_base`, `cutout_url_nv1`, `cutout_url_nv2`, nullables) appliquée en prod **avant de pousser la branche**, pas seulement avant le merge : la base est partagée entre previews et prod, et dès que la preview tourne, `renderAndStoreStageImage` écrit `cutout_url_*` dans le même `update` que `image_url_*`. Sans la colonne, cet update échoue et l'illustration elle-même n'est plus enregistrée. Additive, sans effet sur le code de `main` : `npx supabase db push --linked`.
 2. **Décors `-2` à `-5`** : `node --env-file=.env.local scripts/gen-decors.mjs` (24 appels Cloudflare), contrôle visuel puis commit avant le merge. Un décor absent n'est pas bloquant (`CardBase` retombe sur l'illustration brute), mais la carte perd son habillage.
 3. **Stock existant** : après le déploiement, `python scripts/cutout/cutout.py --dry-run`, puis `--preview`, contrôle visuel en taille réelle sur fond magenta, puis le lot réel (`scripts/cutout/README.md`). Local uniquement.
 
