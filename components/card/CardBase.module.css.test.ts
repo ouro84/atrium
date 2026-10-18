@@ -160,7 +160,7 @@ describe('CardBase.module.css — statuts et contrat des calques (#153)', () => 
     expect(block?.[1]).toMatch(/\.statusArchived\s+\.lore[^{]*\{[^}]*-webkit-line-clamp:\s*1/);
   });
 
-  it('classes importées par RevealOverlay conservées', () => {
+  it('classes du squelette (CardBaseSkeleton) conservées', () => {
     for (const cls of ['skeleton', 'skeletonArt', 'skeletonContent', 'skeletonLine']) {
       expect(css).toMatch(new RegExp(`\\.${cls}\\s*\\{`));
     }
