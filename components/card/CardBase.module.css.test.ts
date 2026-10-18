@@ -221,6 +221,9 @@ describe('CardBase.module.css — holo dynamique (#153, PR b)', () => {
   it('jetons holo : arc-en-ciel du reverse holo SSR via --color-card-holo-*', () => {
     expect(css).toMatch(/var\(--color-card-holo-red\)/);
     expect(css).toMatch(/var\(--color-card-holo-blue\)/);
+    // Orphelins de #153 retirés avec les holos UR/LR (#215).
+    const globals = readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf-8');
+    expect(globals).not.toMatch(/--color-card-holo-(violet|deep|steel)/);
   });
 });
 
