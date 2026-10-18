@@ -10,6 +10,13 @@
   color: var(--color-on-scrim);
 }
 
+/* Conteneur de la scène, focalisé pendant le dévoilement (tabIndex -1). */
+.stage {
+  position: absolute;
+  inset: 0;
+  outline: none;
+}
+
 /* Posé sur le voile, hors primitives Button (CLAUDE.md, « Primitives »). */
 .actionButton {
   position: absolute;

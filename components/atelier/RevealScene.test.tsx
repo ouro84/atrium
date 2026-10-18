@@ -52,7 +52,14 @@ describe('RevealScene', () => {
     const article = container.querySelector('article')!;
     expect(article).toHaveAttribute('aria-label', expect.stringContaining('Braisille'));
     expect(article).toHaveAttribute('data-holo-paused');
-    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('annonce la carte dévoilée dans la même région live que l’attente (spec §4.4)', () => {
+    const { rerender, onUnveilEnd, onSkipToEnd } = renderScene('waiting');
+    const status = screen.getByRole('status');
+    rerender(<RevealScene card={CARD} phase="unveiling" onUnveilEnd={onUnveilEnd} onSkipToEnd={onSkipToEnd} />);
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('Carte dévoilée : Braisille');
   });
 
   it('appelle onUnveilEnd après UNVEIL_MS', () => {

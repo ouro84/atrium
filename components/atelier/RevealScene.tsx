@@ -60,11 +60,11 @@ export function RevealScene({ card, phase, reducedMotion, onUnveilEnd, onSkipToE
       style={{ '--unveil-ms': `${unveilMs}ms` } as CSSProperties}
       onClick={phase === 'unveiling' ? onSkipToEnd : undefined}
     >
-      {phase === 'waiting' && (
-        <p role="status" className={styles.waitingText}>
-          L’Atelier façonne ta carte…
-        </p>
-      )}
+      {/* Une seule région live, montée en permanence : l'attente, puis le nom de
+          la carte dès qu'elle est dévoilée (masqué visuellement, la carte parle). */}
+      <p role="status" className={showCard ? 'sr-only' : styles.waitingText}>
+        {showCard ? `Carte dévoilée : ${card.name_base}` : 'L’Atelier façonne ta carte…'}
+      </p>
       {showCard && (
         <div className={[styles.slot, phase === 'unveiling' ? styles.unveiling : ''].filter(Boolean).join(' ')}>
           <CardBase

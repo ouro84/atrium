@@ -45,10 +45,10 @@ describe('escapeAction', () => {
 });
 
 describe('revealArtUrls', () => {
-  it('détourage → [détourage, décor de type] (ce que CardBase affiche au stade de base)', () => {
+  it('détourage → [détourage, décor de type, illustration brute] (repli de CardBase préchargé aussi)', () => {
     expect(
       revealArtUrls({ id: 'c1', type: 'FIRE', image_url_base: 'i.png', cutout_url_base: 'c.webp' })
-    ).toEqual(['c.webp', decorUrlFor({ id: 'c1', type: 'FIRE' })]);
+    ).toEqual(['c.webp', decorUrlFor({ id: 'c1', type: 'FIRE' }), 'i.png']);
   });
   it('illustration brute seule → [image]', () => {
     expect(

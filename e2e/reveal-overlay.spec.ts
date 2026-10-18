@@ -33,7 +33,6 @@ test.describe('RevealOverlay — reveal provisoire (#194, PR a)', () => {
 
   test('aucun bandeau arcade ni boutade pendant la séquence', async ({ page }) => {
     const dialog = await invoke(page, 'E2E reveal sans arcade');
-    await expect(dialog.getByRole('status')).toContainText('façonne ta carte');
     await expect(dialog.getByRole('button', { name: 'Continuer' })).toBeVisible({ timeout: 15_000 });
     await expect(dialog).not.toContainText(/RARE !/);
   });

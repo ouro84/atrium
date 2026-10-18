@@ -34,6 +34,7 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
   const completedRef = useRef(false);
   const skipButtonRef = useRef<HTMLButtonElement>(null);
   const continueButtonRef = useRef<HTMLButtonElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,6 +52,13 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
   useEffect(() => {
     if (ready) dispatch('ready');
   }, [ready]);
+
+  // Plafond atteint sans avoir pu lire la carte : elle existe en base, on mène
+  // à sa salle plutôt que de rester sur l'attente.
+  const unreadable = result !== null && card === null && artReady;
+  useEffect(() => {
+    if (unreadable && result) onSkip(result.status);
+  }, [unreadable, result, onSkip]);
 
   const handleUnveilEnd = useCallback(() => dispatch('unveilEnd'), []);
   const handleSkipToEnd = useCallback(() => dispatch('skipToEnd'), []);
@@ -77,14 +85,17 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
     }
   }
 
-  // Focus (#187) : « Passer » dès qu'il apparaît, « Continuer » à l'état final.
+  // Focus (#187) : « Passer » dès qu'il apparaît, la scène pendant le
+  // dévoilement (« Passer » vient d'être démonté : le focus ne doit pas tomber
+  // sur body), « Continuer » à l'état final.
   const hasResult = result !== null;
   const revealed = phase === 'revealed';
   useEffect(() => {
     if (!hasResult) return;
-    if (revealed) continueButtonRef.current?.focus();
+    if (phase === 'revealed') continueButtonRef.current?.focus();
+    else if (phase === 'unveiling') stageRef.current?.focus();
     else skipButtonRef.current?.focus();
-  }, [hasResult, revealed]);
+  }, [hasResult, phase]);
 
   return (
     // Dialogue modal (#187) : pas de fermeture par clic sur le voile ; Échap
@@ -99,7 +110,9 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
       initialFocusRef={skipButtonRef}
       onClose={handleEscape}
     >
-      <RevealScene card={card} phase={phase} onUnveilEnd={handleUnveilEnd} onSkipToEnd={handleSkipToEnd} />
+      <div ref={stageRef} tabIndex={-1} className={styles.stage}>
+        <RevealScene card={card} phase={phase} onUnveilEnd={handleUnveilEnd} onSkipToEnd={handleSkipToEnd} />
+      </div>
 
       {phase === 'waiting' && result && (
         <button ref={skipButtonRef} type="button" className={styles.actionButton} onClick={() => onSkip(result.status)}>

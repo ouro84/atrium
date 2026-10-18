@@ -94,6 +94,15 @@ describe('RevealOverlay — attente', () => {
     expect(onError).toHaveBeenCalledWith('Quota épuisé');
   });
 
+  it('plafond atteint sans carte lisible → mène à la salle (onSkip), jamais d’attente sans fin', async () => {
+    artState.card = null;
+    artState.artReady = true;
+    const { promise, resolve } = pending<GenerateResponse>();
+    const { onSkip } = renderOverlay(promise);
+    await resolveWith(resolve, { cardId: 'card-1', status: 'DECK' });
+    expect(onSkip).toHaveBeenCalledWith('DECK');
+  });
+
   it('carte connue mais illustration pas prête → reste en attente', async () => {
     artState.card = CARD;
     const { promise, resolve } = pending<GenerateResponse>();
@@ -114,6 +123,12 @@ describe('RevealOverlay — dévoilement et état final', () => {
     await resolveWith(resolve, { cardId: 'card-1', status: 'HAND' });
     return utils;
   }
+
+  it('pendant le dévoilement, le focus reste dans le dialogue (pas sur body)', async () => {
+    await toUnveiling();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(overlayEl().contains(document.activeElement)).toBe(true);
+  });
 
   it('carte + illustration prête → dévoilement puis « Continuer » focalisé → onComplete(status)', async () => {
     const { onComplete } = await toUnveiling();

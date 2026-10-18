@@ -84,6 +84,12 @@ describe('useRevealArt', () => {
     expect(result.current.artReady).toBe(false);
   });
 
+  it('plafond atteint sans avoir pu lire la carte → artReady true, card null', () => {
+    pollState.ready = true;
+    const { result } = renderHook(() => useRevealArt('c1'));
+    expect(result.current).toEqual({ card: null, artReady: true });
+  });
+
   it('carte sans illustration et plafond du poll atteint → artReady true, sans préchargement', () => {
     pollState.card = card();
     pollState.ready = true;
@@ -98,7 +104,7 @@ describe('useRevealArt', () => {
     const { result } = renderHook(() => useRevealArt('c1'));
     await flush();
 
-    expect(created.map(i => i.src)).toEqual(['c.webp', decorUrlFor({ id: 'c1', type: 'FIRE' })]);
+    expect(created.map(i => i.src)).toEqual(['c.webp', decorUrlFor({ id: 'c1', type: 'FIRE' }), 'i.png']);
     expect(result.current.artReady).toBe(false);
 
     await act(async () => {

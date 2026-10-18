@@ -69,6 +69,8 @@ export function useRevealArt(cardId: string | null): { card: Card | null; artRea
     };
   }, [id, type, imageUrl, cutoutUrl]);
 
-  const artReady = card != null && (imageUrl ? preloadedKey === key : poll.ready);
+  // Plafond atteint sans carte lisible (fetch en échec) : prête quand même, le
+  // conteneur mène alors à la salle plutôt que d'attendre sans fin.
+  const artReady = imageUrl ? preloadedKey === key : poll.ready;
   return { card, artReady };
 }

@@ -28,11 +28,13 @@ export function escapeAction(phase: RevealPhase, hasResult: boolean): EscapeActi
 }
 
 // Même choix que CardBase au stade de base : la créature détourée sur son décor
-// de type, sinon l'illustration brute.
+// de type, sinon l'illustration brute. Avec un détourage, l'illustration brute
+// est préchargée aussi : c'est le repli de CardBase si le détourage ou le décor
+// échoue, et elle ne doit pas surgir après le dévoilement.
 export function revealArtUrls(
   card: Pick<Card, 'id' | 'type' | 'image_url_base' | 'cutout_url_base'>
 ): string[] {
-  if (card.cutout_url_base) return [card.cutout_url_base, decorUrlFor(card)];
-  if (card.image_url_base) return [card.image_url_base];
-  return [];
+  const raw = card.image_url_base ? [card.image_url_base] : [];
+  if (card.cutout_url_base) return [card.cutout_url_base, decorUrlFor(card), ...raw];
+  return raw;
 }
