@@ -71,6 +71,20 @@ const topLevel: string = (() => {
 // Les indicateurs de chargement (.artPending, .skeleton) sont les seuls autorisés à pulser en boucle.
 const withoutLoaders = css.replace(/\.(artPending|skeleton)\s*\{[^}]*\}/g, '');
 
+// Normalise une valeur : espaces repliés, pas d'espace après « ( » ni avant « ) ».
+const normValue = (s: string) => s.replace(/\s+/g, ' ').replace(/\(\s/g, '(').replace(/\s\)/g, ')').trim();
+const leafRules = (text: string) =>
+  [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ selectors: m[1].split(',').map(normValue), body: m[2] }));
+// Valeurs normalisées de `prop` dans les règles dont la liste de sélecteurs contient exactement `selector`.
+const declOf = (text: string, selector: string, prop: string) =>
+  leafRules(text)
+    .filter(r => r.selectors.includes(selector))
+    .flatMap(r => [...r.body.matchAll(new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, 'g'))].map(m => normValue(m[1])));
+// TOUS les blocs dont l'en-tête correspond (le fichier a plusieurs blocs `prefers-reduced-motion`).
+// Blocs fermés par « } » en colonne 0, convention du fichier.
+const BLOCKS = /(@(?:media|supports|container)[^{]*)\{([\s\S]*?)\n\}/g;
+const blocksOf = (head: RegExp) => [...css.matchAll(BLOCKS)].filter(m => head.test(m[1])).map(m => m[2]);
+
 describe('CardBase.module.css — recto fixe, matières en jetons (#153)', () => {
   it('aucune couleur littérale : jetons uniquement', () => {
     // `(?!-)` : `white-space` n'est pas la couleur « white ».
@@ -305,12 +319,6 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
     expect(after).toMatch(/inset 1\.2cqi 2\.2cqi 3\.6cqi/);
   });
 
-  it('UR : variables pilotes figées à la grille (la PR b les remplacera par les formules)', () => {
-    const ur = bodiesOf('.rarUR', topLevel).join();
-    expect(ur).toMatch(/--lit-turn:\s*-30deg/);
-    expect(ur).toMatch(/--ur-e:\s*0\s*;/);
-  });
-
   it('UR : mur d’argent soleillé (guilloché de 2° centré sur la porte), sans brossage', () => {
     expect(bodiesOf('.rarUR .mat::before').join()).toMatch(/repeating-conic-gradient\(\s*from 0deg at 50% 48\.6%/);
     expect(bodiesOf('.rarUR .mat').join()).not.toMatch(/brushed\.png/);
@@ -357,10 +365,9 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
     for (const sel of ['.niche', '.nicheLit', '.urNiche']) expect(zOf(sel)).toBeLessThan(zOf('.title'));
   });
 
-  it('LR : variables pilotes figées à la grille, géométrie du rai dérivée (contrat PR b)', () => {
+  it('LR : géométrie du rai dérivée des pilotes (--lr-rot, --lr-sx, --lr-floor-x)', () => {
     const lr = bodiesOf('.rarLR', topLevel).join();
-    for (const re of [/--lit-turn:\s*-30deg/, /--lr-e:\s*0\s*;/, /--lr-ox:\s*11\.5%/, /--lr-a:\s*132deg/,
-      /--lr-rot:\s*calc\(var\(--lr-a\) - 165deg\)/, /--lr-sx:\s*calc\(1 \+ var\(--lr-e\) \* 0\.7\)/, /--lr-floor-x:\s*clamp\(18%/]) {
+    for (const re of [/--lr-rot:\s*calc\(var\(--lr-a\) - 165deg\)/, /--lr-sx:\s*calc\(1 \+ var\(--lr-e\) \* 0\.7\)/, /--lr-floor-x:\s*clamp\(18%/]) {
       expect(lr).toMatch(re);
     }
   });
@@ -440,11 +447,42 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
     expect(blockOf('max-width: 169.98px')).not.toMatch(/lrStatue|lrNiche|nicheLit|lrKeyLit/);
   });
 
-  it('PR a : aucune couche ne lit le pointeur, sauf glare, reverse holo SSR et tilt (la PR b élargit la liste)', () => {
+  it('aucun dégradé ne lit le pointeur ; seuls les pilotes et les translate/transform le lisent', () => {
     for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (/var\(--(px|py|rx|ry|op|bx|by|fc)\)/.test(m[2])) {
-        expect(m[1]).toMatch(/\.glare|\.rarSSR \.shine|\.holoLive \.face/);
+        expect(m[1]).toMatch(/\.glare|\.rarSSR \.shine|\.holoLive \.face|^\s*\.rar(UR|LR)\s*$|\.lrStatueWrap|\.lrLitMover|\.lrStatueLit|\.rarLR \.art(Decor|Image)/);
       }
     }
+  });
+});
+
+describe('CardBase.module.css — prise en main LR et UR (#215, PR b)', () => {
+  it('pilotes : --lr-e et --ur-e valent 0 au repos (op 0,28) et 1 en main', () => {
+    expect(declOf(topLevel, '.rarLR', '--lr-e')).toEqual(['clamp(0, calc((var(--op) - 0.28) / 0.72), 1)']);
+    expect(declOf(topLevel, '.rarUR', '--ur-e')).toEqual(['clamp(0, calc((var(--op) - 0.28) / 0.72), 1)']);
+  });
+
+  it('--lit-turn LR borné à −58° / +55°, gain 1,4 à gauche et 3,5 à droite', () => {
+    expect(declOf(topLevel, '.rarLR', '--lit-turn')).toEqual([
+      'clamp(-58deg, calc(-30deg + min(0deg, (var(--rx) - var(--ry)) * 1.4) + max(0deg, (var(--rx) - var(--ry)) * 3.5)), 55deg)',
+    ]);
+  });
+
+  it('--lit-turn UR borné à −64° / +40°, gain 2', () => {
+    expect(declOf(topLevel, '.rarUR', '--lit-turn')).toEqual(['clamp(-64deg, calc(-30deg + (var(--rx) - var(--ry)) * 2), 40deg)']);
+  });
+
+  it('aucune autre déclaration de --lit-turn hors mouvement réduit (la règle commune × 3,5 du prototype n’est pas reportée)', () => {
+    expect(topLevel.match(/--lit-turn\s*:/g)?.length).toBe(2);
+  });
+
+  it('géométrie du rai : apex et axe bornés, impact au sol, rotation et ouverture du cône', () => {
+    expect(declOf(topLevel, '.rarLR', '--lr-ox')).toEqual(['max(2%, calc(var(--px) * 0.9 - 20%))']);
+    expect(declOf(topLevel, '.rarLR', '--lr-a')).toEqual(['clamp(120deg, calc(132deg + var(--rx) * 2.5), 145deg)']);
+    expect(declOf(topLevel, '.rarLR', '--lr-floor-x')).toEqual([
+      'clamp(18%, calc(var(--lr-ox) + 64% * 1.4 * tan(165deg - var(--lr-a))), 82%)',
+    ]);
+    expect(declOf(topLevel, '.rarLR', '--lr-rot')).toEqual(['calc(var(--lr-a) - 165deg)']);
+    expect(declOf(topLevel, '.rarLR', '--lr-sx')).toEqual(['calc(1 + var(--lr-e) * 0.7)']);
   });
 });

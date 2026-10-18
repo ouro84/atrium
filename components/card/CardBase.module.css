@@ -777,11 +777,13 @@
 
 /* ── UR : porte d'argent soleillé ──────────────────────────────────────────── */
 
-/* Variables pilotes figées à la valeur de grille (barre du soleillé à −30°, rais à 0,35) ; la
-   PR b les remplace par les formules du pointeur (--lit-turn, --ur-e). */
+/* Variables pilotes. --ur-e : 0 en grille et au repos (op 0,28), 1 quand on prend la carte.
+   --lit-turn : barre du soleillé, BORNÉE autour de la verticale (−64° à +40°, gain 2) pour qu'elle
+   croise toujours le haut de l'arc et le mur au-dessus de la porte au lieu de fuir à l'horizontale
+   vers les marges de 6cqi. Balayage : −64 / −51 / −30 / −9 / +12°. Au repos (rx = ry = 0) : −30°. */
 .rarUR {
-  --lit-turn: -30deg;
-  --ur-e: 0;
+  --ur-e: clamp(0, calc((var(--op) - 0.28) / 0.72), 1);
+  --lit-turn: clamp(-64deg, calc(-30deg + (var(--rx) - var(--ry)) * 2), 40deg);
 }
 
 /* Mur d'argent clair en haut (titre gravé en encre d'acier), plus sourd vers le bas. */
@@ -996,19 +998,25 @@
 
 /* ── LR : laque, or, clef (issue #215) ─────────────────────────────────────── */
 
-/* Valeurs de GRILLE (état statique) des variables pilotes ; la PR b remplace --lit-turn, --lr-e,
-   --lr-ox et --lr-a par les formules du pointeur (les dérivées ci-dessous suivent). --lr-e est
-   l'événement unique : 0 en grille et au repos, 1 quand on prend la carte. --lr-rot / --lr-sx
-   donnent l'axe et l'ouverture du rai (cône de ±8° en grille) ; --lr-floor-x son point d'impact
-   au sol de la niche (y 60 %). */
+/* Variables pilotes (valeurs de repos = valeurs de grille : --op 0,28, --rx et --ry à 0).
+   --lr-e est l'événement unique : 0 en grille et au repos, 1 quand on prend la carte. Apex de
+   l'oculus borné à 2 % ; axe du rai borné à 120-145° (jamais rasant). --lr-rot / --lr-sx donnent
+   l'axe et l'ouverture du rai (cône de ±8° en grille, ±13,5° en main) ; --lr-floor-x son point
+   d'impact au sol de la niche (y 60 %). --lit-turn : balayage de l'éclat BORNÉ à l'arc, au-dessus
+   de la statue (−58° à +55°), gain réduit à gauche (1,4 au lieu de 3,5) pour qu'il ne descende
+   jamais au pied du pilastre, dans le faisceau ni sous une corne en frame break. */
 .rarLR {
-  --lit-turn: -30deg;
-  --lr-e: 0;
-  --lr-ox: 11.5%;
-  --lr-a: 132deg;
+  --lr-ox: max(2%, calc(var(--px) * 0.9 - 20%));
+  --lr-a: clamp(120deg, calc(132deg + var(--rx) * 2.5), 145deg);
+  --lr-e: clamp(0, calc((var(--op) - 0.28) / 0.72), 1);
   --lr-rot: calc(var(--lr-a) - 165deg);
   --lr-sx: calc(1 + var(--lr-e) * 0.7);
   --lr-floor-x: clamp(18%, calc(var(--lr-ox) + 64% * 1.4 * tan(165deg - var(--lr-a))), 82%);
+  --lit-turn: clamp(
+    -58deg,
+    calc(-30deg + min(0deg, (var(--rx) - var(--ry)) * 1.4) + max(0deg, (var(--rx) - var(--ry)) * 3.5)),
+    55deg
+  );
 }
 
 /* Matière : laque noire polie, liseré clair très fin (sépare la laque d'un fond nuit). L'or n'est
