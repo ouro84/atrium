@@ -77,6 +77,10 @@
   /* Reflet de verre (carte en Réserve) et fond d'une fenêtre sans illustration. */
   --color-card-glass: oklch(1 0 0 / 0.28);
   --color-card-window: oklch(0.5 0.02 70);
+  /* Famille de niches (issue #215) : lumière de l'oculus (or chaud, saturé) et fond d'ombre de
+     la niche, fixes jour/nuit. */
+  --color-card-oculus: oklch(0.92 0.1 83);
+  --color-card-niche: oklch(0.12 0.012 55);
   /* Holo (issue #153, PR b) : teintes des couches d'effet, fixes. Jamais un texte : elles ne
      servent qu'en dégradés fusionnés (`mix-blend-mode`, `background-blend-mode`) sur le
      recto. Arc-en-ciel à cinq arrêts, partagé par SSR, UR (cadre et illustration) et LR ;

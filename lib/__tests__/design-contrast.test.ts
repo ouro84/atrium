@@ -73,6 +73,12 @@ const FIXED_TEXT_PAIRS: readonly Pair[] = [
   ['card-steel-muted', 'card-steel-lo'],
   ['card-full-ink', 'card-plaque'],
   ['card-full-muted', 'card-plaque'],
+  // Famille de niches (#215) : pied full art posé dans la niche quand la plaque s'efface ; titre et
+  // origine UR gravés en encre d'acier sur le haut du mur d'argent (pas sur `silver-lo` : 4,47:1,
+  // le texte n'y est jamais posé).
+  ['card-full-ink', 'card-niche'],
+  ['card-full-muted', 'card-niche'],
+  ['card-steel-ink', 'card-silver-hi'],
   ...['metal', 'earth', 'plant', 'fire', 'water', 'lightning'].map(
     (t): Pair => [`type-${t}-ink`, `type-${t}`],
   ),
@@ -116,6 +122,11 @@ describe('design-contrast : garde-fous du calcul', () => {
 
   it('le jeton --color-gold a quitté la palette', () => {
     expect(dayTokens.gold).toBeUndefined();
+  });
+
+  it('famille de niches (#215) : jetons oculus et niche présents', () => {
+    expect(dayTokens['card-oculus']).toBe('oklch(0.92 0.1 83)');
+    expect(dayTokens['card-niche']).toBe('oklch(0.12 0.012 55)');
   });
 
   it('chaque type a son jumeau -ink', () => {
