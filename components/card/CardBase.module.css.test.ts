@@ -636,4 +636,24 @@ describe('CardBase.module.css — prise en main LR et UR (#215, PR b)', () => {
     );
     expect(rule?.body).toMatch(/will-change:\s*transform, opacity/);
   });
+
+  it('UR : demi-jour, rayons, cœur blanc et éclat de moulure montent avec --ur-e', () => {
+    expect(declOf(topLevel, '.urSun', 'opacity')).toEqual(['calc(0.6 + var(--ur-e) * 0.4)']);
+    expect(declOf(topLevel, '.urRays', 'opacity')).toEqual(['calc(0.35 + var(--ur-e) * 0.65)']);
+    expect(declOf(topLevel, '.rarUR .mat::after', 'opacity')).toEqual(['calc(0.55 + var(--ur-e) * 0.45)']);
+    expect(declOf(topLevel, '.rarUR .nicheLit', 'opacity')).toEqual(['calc(0.55 + var(--ur-e) * 0.45)']);
+  });
+
+  it('UR : barre portée par des carrés de 180cqi qui tournent avec --lit-turn ; masques fixes', () => {
+    const squares = leafRules(topLevel).find(
+      r => ['.urSun::before', '.urRays::before', '.rarUR .mat::after'].every(sel => r.selectors.includes(sel)),
+    );
+    expect(squares?.body).toMatch(/rotate:\s*var\(--lit-turn\)/);
+    for (const sel of ['.urSun', '.urRays']) {
+      const body = bodiesOf(sel, topLevel).join();
+      expect(body).not.toMatch(/rotate/);
+      expect(body).not.toMatch(/var\(--lit-turn\)/);
+    }
+    expect(css).not.toContain('urBar');
+  });
 });
