@@ -1,25 +1,38 @@
 /* components/card/CardBack.module.css
-   Dos de carte gravé (issue #153, PR c). Objet physique : jetons `--color-card-*`
-   uniquement, jamais un jeton de thème, aucune règle de thème : identique jour et nuit
-   (verrouillé par CardBack.test.tsx). Tout est en `cqi` (largeur de la carte).
+   Dos de carte, niche retournée (issues #153 PR c, #215 PR c). Objet physique : jetons
+   `--color-card-*` uniquement, jamais un jeton de thème, aucune règle de thème : identique
+   jour et nuit, aucune animation (verrouillé par CardBack.test.tsx). Tout est en `cqi`
+   (largeur de la carte), SAUF les dégradés radiaux : position et taille en % de l'élément,
+   jamais en `cqi` (un Chrome résout mal des `cqi` dans un `radial-gradient` de masque).
 
    Le dos prend la MATIÈRE DU RECTO selon la rareté (`rarSR|rarSSR|rarUR|rarLR` sur
-   `.plate`) : chaque matière fixe les variables `--back-*` de couleur (texte, filet,
-   logo, cartouche), le reste est commun.
+   `.plate`) : chaque matière fixe les variables `--back-*` de couleur (encres, creux de
+   niche, appui, tablette), le reste est commun. Aucun pourpre.
+
+   Composition : un SVG `.arch` (premier enfant de `.plate`, viewBox 100 × 140 = 1cqi par
+   unité) grave l'arche du recto : niche creusée, bourrelet et filet, signe de la rareté.
+   La statue (`.crest`, logo en bas-relief et mot ATRIUM) se tient sur l'appui, qui est le
+   `border-top` de la tablette (`.cartouche`) ; la tablette est calée au pied de la plaque et
+   dimensionnée sur son contenu (plancher `--back-tablet-min`, aucun plafond), la niche
+   absorbe la hauteur libre.
 
    `.back` est le conteneur (il ne peut pas résoudre ses propres `cqi`) ; `.plate`, son
-   enfant, porte l'arrondi et la matière. Itérer sur la composition = changer les
-   variables de tête de `.back`, sans toucher au reste. */
+   enfant, porte l'arrondi et la matière. Les variables `cqi` de `.back` sont résolues par
+   `.plate` et ses enfants : dans `@container`, les surcharger sur `.plate`, jamais sur
+   `.back`. Itérer sur la composition = changer les variables de tête de `.back`. */
 
 .back {
   /* ── Composition (à ajuster après revue visuelle) ── */
-  --back-logo-size: 26cqi; /* largeur du logo gravé */
-  --back-logo-top: 9cqi; /* distance du logo au bord haut */
-  --back-cartouche-top: 46cqi; /* haut du cartouche central */
-  --back-cartouche-side: 9cqi; /* marge latérale et basse du cartouche */
-  --back-rule: max(1px, 0.5cqi); /* épaisseur des filets */
-  --back-rule-inset: 3cqi; /* retrait du filet extérieur */
-  --back-rule-gap: 1.6cqi; /* écart entre les deux filets */
+  --back-logo-size: 30cqi; /* largeur du logo gravé */
+  /* Tablette bord à bord avec le bourrelet (x 8,45 / 91,55, bas y 131,55). */
+  --back-cartouche-side: 8.45cqi;
+  --back-cartouche-bottom: 8.45cqi;
+  /* Appui = arête haute de la tablette. */
+  --back-sill-h: 2.2cqi;
+  /* Horizon au plus bas : appui à y 82 (58,6 %, celui du recto). Pas de plafond : le clamp des lores
+     borne la hauteur (pire cas : l'appui remonte jusqu'à y ≈ 55). */
+  --back-tablet-min: 49.55cqi;
+  --back-tablet-lip: transparent;
 
   position: absolute;
   inset: 0;
@@ -32,12 +45,26 @@
   /* Variables de matière, redéfinies par chaque rareté. */
   --back-ink: var(--color-card-ink); /* texte du lore */
   --back-muted: var(--color-card-muted); /* libellés et lore verrouillé */
-  --back-accent: var(--color-card-back-accent); /* logo gravé */
-  --back-word: var(--color-card-back-accent); /* mot ATRIUM (texte : contraste testé) */
-  --back-rule-color: var(--color-card-back-accent); /* double filet */
+  --back-accent: color-mix(in oklch, var(--color-card-ink) 74%, var(--color-card-stone-lo)); /* logo gravé */
+  --back-word: color-mix(in oklch, var(--color-card-ink) 88%, var(--color-card-stone-lo)); /* mot ATRIUM (texte : contraste testé) */
+  --back-rule-color: color-mix(in oklch, var(--color-card-ink) 56%, var(--color-card-stone-lo)); /* gravure de l'arche */
   --back-hi: var(--color-card-paper); /* reflet clair d'une gravure */
   --back-shade: var(--color-card-ink); /* ombre d'un creux */
-  --back-cartouche-bg: color-mix(in oklch, var(--color-card-ink) 5%, transparent);
+  --back-floor: color-mix(in oklch, var(--color-card-ink) 5%, transparent); /* fond de la niche */
+  --back-recess: color-mix(in oklch, var(--color-card-ink) 30%, transparent); /* ombre portée du creux */
+  /* Tablette de pierre polie, plus claire que le mur : libellés et lore verrouillé >= 4,5:1. */
+  --back-cartouche-bg: color-mix(in oklch, var(--color-card-stone-hi) 72%, transparent);
+  /* Appui : arête claire, dessous plus épais qui s'assombrit (border-top de la tablette). */
+  --back-sill-hi: color-mix(in oklch, var(--color-card-full-ink) 70%, var(--color-card-stone-hi));
+  --back-sill: var(--color-card-stone-lo);
+  --back-sill-lo: color-mix(in oklch, var(--color-card-muted) 70%, var(--color-card-stone-lo));
+
+  /* La plaque empile la statue puis la tablette contre le bas ; l'arche, les rais et l'éclat
+     restent en position absolue, hors du flux. */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 var(--back-cartouche-side) var(--back-cartouche-bottom);
 
   position: absolute;
   inset: 0;
@@ -61,6 +88,10 @@
 /* ── SR : pierre polie, veinage propre à la carte ────────────────────────── */
 
 .rarSR {
+  /* Les encres de la pierre sont les défauts de .plate. Statue plus grande : tolérée au pire cas
+     (appui à y 55, haut du logo à y 18,2, 9,75 unités sous le bourrelet). */
+  --back-logo-size: 32cqi;
+
   background: linear-gradient(160deg, var(--color-card-stone-hi), var(--color-card-stone-lo));
   box-shadow:
     0 1.5cqi 4cqi color-mix(in oklch, var(--color-scrim) 35%, transparent),
@@ -79,10 +110,19 @@
 /* ── SSR : acier brossé ──────────────────────────────────────────────────── */
 
 .rarSSR {
+  --back-logo-size: 32cqi;
   --back-ink: var(--color-card-steel-ink);
   --back-muted: var(--color-card-steel-muted);
+  --back-accent: color-mix(in oklch, var(--color-card-steel-ink) 86%, var(--color-card-steel-lo));
   --back-word: var(--color-card-steel-ink);
+  --back-rule-color: color-mix(in oklch, var(--color-card-steel-ink) 62%, var(--color-card-steel-lo));
   --back-shade: var(--color-card-steel-ink);
+  --back-floor: color-mix(in oklch, var(--color-card-steel-ink) 6%, transparent);
+  --back-recess: color-mix(in oklch, var(--color-card-steel-ink) 34%, transparent);
+  --back-cartouche-bg: color-mix(in oklch, var(--color-card-steel-hi) 62%, transparent);
+  --back-sill-hi: color-mix(in oklch, var(--color-card-full-ink) 85%, var(--color-card-steel-hi));
+  --back-sill: var(--color-card-steel-lo);
+  --back-sill-lo: color-mix(in oklch, var(--color-card-steel-muted) 60%, var(--color-card-steel-lo));
 
   background: linear-gradient(
     115deg,
@@ -108,15 +148,22 @@
   opacity: 0.28;
 }
 
-/* ── UR : argent brossé, filet argent foncé, cartouche clair ─────────────── */
+/* ── UR : argent brossé, rais guillochés, tablette claire ────────────────── */
 
 .rarUR {
   --back-ink: var(--color-card-steel-ink);
   --back-muted: var(--color-card-steel-muted);
   --back-accent: var(--color-card-steel-ink);
-  --back-word: var(--color-card-lacquer-lo);
+  /* La marque à l'encre pleine : lacquer-lo sur l'argent sombre du dégradé ne tenait que 3,6:1. */
+  --back-word: var(--color-card-steel-ink);
   --back-rule-color: color-mix(in oklch, var(--color-card-silver-lo) 55%, var(--color-card-steel-ink));
   --back-shade: var(--color-card-steel-ink);
+  /* Fond de niche d'argent poli : éclaircit le creux sous la marque (le dégradé 135° y est sombre). */
+  --back-floor: color-mix(in oklch, var(--color-card-silver-hi) 30%, transparent);
+  --back-recess: color-mix(in oklch, var(--color-card-steel-ink) 30%, transparent);
+  --back-sill-hi: color-mix(in oklch, var(--color-card-full-ink) 85%, var(--color-card-silver-hi));
+  --back-sill: color-mix(in oklch, var(--color-card-silver-hi) 55%, var(--color-card-silver-lo));
+  --back-sill-lo: color-mix(in oklch, var(--color-card-steel-ink) 55%, var(--color-card-silver-lo));
   /* Le fond du cartouche garantit le contraste du texte sur toute la plaque. */
   --back-cartouche-bg: color-mix(in oklch, var(--color-card-steel-hi) 92%, transparent);
 
@@ -143,7 +190,7 @@
   opacity: 0.3;
 }
 
-/* ── LR : laque noire, filet or, logo or, cartouche foncé ────────────────── */
+/* ── LR : laque noire, moulures d'or, logo or, tablette foncée ────────────── */
 
 .rarLR {
   --back-ink: var(--color-card-full-ink);
@@ -153,7 +200,21 @@
   --back-rule-color: var(--color-card-gold);
   --back-hi: var(--color-card-gold-lo);
   --back-shade: var(--color-scrim);
-  --back-cartouche-bg: color-mix(in oklch, var(--color-card-lacquer-lo) 75%, transparent);
+  --back-floor: color-mix(in oklch, var(--color-scrim) 30%, transparent);
+  --back-recess: color-mix(in oklch, var(--color-scrim) 70%, transparent);
+  /* Appui plus fin que celui des autres matières. */
+  --back-sill-h: 1.8cqi;
+  /* Appui de laque : arête chaude qui capte la lumière des moulures, dessous plus épais qui plonge vers
+     la laque sombre. Pas de gris neutre, pas d'or (porté par les moulures et la clef). */
+  --back-sill-hi: color-mix(in oklch, var(--color-card-gold-lo) 40%, var(--color-card-lacquer-hi));
+  --back-sill: color-mix(in oklch, var(--color-card-full-ink) 8%, var(--color-card-lacquer-hi));
+  --back-sill-lo: var(--color-card-lacquer-lo);
+  /* Creux poli dans la laque du mur, pas un écran éteint. */
+  --back-cartouche-bg: color-mix(in oklch, var(--color-card-lacquer-lo) 45%, transparent);
+  /* Tablette bord à bord avec le lit de laque des moulures (trait 2,4 : bord intérieur 9,2). */
+  --back-cartouche-side: 9.2cqi;
+  --back-cartouche-bottom: 9.2cqi;
+  --back-tablet-lip: color-mix(in oklch, var(--color-card-full-ink) 24%, var(--color-card-lacquer-hi));
 
   background: radial-gradient(
     120% 80% at 30% 0%,
@@ -176,34 +237,172 @@
   opacity: 0.06;
 }
 
-/* ── Double filet, avec un liseré de gravure ─────────────────────────────── */
+/* ── Arche gravée ─────────────────────────────────────────────────────────── */
 
-.rules {
+.arch {
   position: absolute;
-  inset: var(--back-rule-inset);
-  border: var(--back-rule) solid var(--back-rule-color);
-  border-radius: 3.4cqi;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
   pointer-events: none;
-  box-shadow:
-    0.3cqi 0.3cqi 0 color-mix(in oklch, var(--back-hi) 75%, transparent),
-    inset -0.3cqi -0.3cqi 0 color-mix(in oklch, var(--back-hi) 75%, transparent);
 }
 
-.rules::after {
-  content: '';
+.floor {
+  fill: var(--back-floor);
+}
+
+.shade {
+  fill: var(--back-recess);
+}
+
+.lit {
+  fill: color-mix(in oklch, var(--back-hi) 55%, transparent);
+}
+
+.groove,
+.grooveHi {
+  fill: none;
+  stroke-linejoin: miter;
+}
+
+.groove {
+  stroke: var(--back-rule-color);
+}
+
+.grooveHi {
+  stroke: color-mix(in oklch, var(--back-hi) 80%, transparent);
+}
+
+.bead {
+  stroke-width: 0.9;
+}
+
+.fillet {
+  stroke-width: 0.45;
+}
+
+/* SSR : chambranle de porte. */
+.jambBand {
+  fill: none;
+  /* Acier clair à peine au-dessus du fond : un chambranle, pas un halo. */
+  stroke: color-mix(in oklch, var(--color-card-steel-hi) 62%, var(--color-card-steel-lo));
+  stroke-width: 1.6;
+}
+
+.jamb {
+  stroke-width: 0.45;
+}
+
+/* UR : guilloché rayonnant (cadran soleillé), centré sur le cintre comme au recto. Le masque
+   (intérieur du cintre, fondu au centre) est posé en ligne par CardBack. */
+.rays {
   position: absolute;
-  inset: var(--back-rule-gap);
-  border: var(--back-rule) solid color-mix(in oklch, var(--back-rule-color) 70%, transparent);
-  border-radius: 2cqi;
+  inset: 0;
+  pointer-events: none;
+  mask-composite: intersect;
+  -webkit-mask-composite: source-in;
+  mask-size: 100% 100%;
+  background: repeating-conic-gradient(
+    from 0deg at 50% 35.71%,
+    color-mix(in oklch, var(--color-card-steel-ink) 16%, transparent) 0deg,
+    transparent 1deg,
+    color-mix(in oklch, var(--color-card-steel-ink) 16%, transparent) 2deg
+  );
 }
 
-/* ── Écusson : logo gravé et mot « ATRIUM » ──────────────────────────────── */
+/* LR : double moulure d'or mat sur un lit de laque, coupée par la clef de voûte. */
+.bed {
+  fill: none;
+  stroke: var(--color-card-lacquer-lo);
+}
 
+.beadW.bed {
+  stroke-width: 2.4;
+}
+
+.filletW.bed {
+  stroke-width: 1.4;
+}
+
+.goldLine {
+  fill: none;
+}
+
+.beadW.goldLine {
+  stroke-width: 1.4;
+}
+
+.filletW.goldLine {
+  stroke-width: 0.6;
+}
+
+/* Les arrêts du dégradé d'or de l'arche passent par des classes (`stop-color` en attribut ne
+   lit pas var()) ; `archGold*` pour ne pas les confondre avec `goldStop*` du logo. */
+.archGold0 {
+  stop-color: color-mix(in oklch, var(--color-card-gold-hi) 40%, var(--color-card-gold));
+}
+
+.archGold1 {
+  stop-color: color-mix(in oklch, var(--color-card-gold) 60%, var(--color-card-gold-lo));
+}
+
+.archGold2 {
+  stop-color: var(--color-card-gold-lo);
+}
+
+.key {
+  fill: var(--color-card-lacquer-lo);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+
+.gem {
+  stroke: none; /* le remplissage vient de l'attribut `fill` (dégradé d'or) */
+}
+
+.keyLit {
+  fill: none;
+  stroke: var(--color-card-gold-hi);
+  stroke-width: 0.35;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+/* Masque de la clef : le rect garde tout, la clef découpe (alpha, donc aucune couleur littérale). */
+.keyMask {
+  mask-type: alpha;
+}
+
+.keyMaskKeep {
+  fill: var(--color-card-full-ink);
+}
+
+.keyMaskCut {
+  fill: transparent;
+}
+
+/* Éclat statique de la clef : le dos ne reçoit pas les variables du holo. Tailles et position
+   en % de l'élément, jamais en cqi. */
+.keyGlow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    7% 4% at 49% 4.2%,
+    color-mix(in oklch, var(--color-card-gold-hi) 35%, transparent),
+    transparent 100%
+  );
+  mix-blend-mode: screen;
+}
+
+/* ── Statue en bas-relief : lumière haut-gauche, ombre portée bas-droite ──── */
+
+/* Posée sur l'appui (2,2cqi au-dessus de l'arête) : en flux dans la colonne de .plate. */
 .crest {
-  position: absolute;
-  top: var(--back-logo-top);
-  left: 0;
-  right: 0;
+  position: relative;
+  flex: 0 0 auto;
+  margin-bottom: 2.2cqi;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -214,9 +413,9 @@
   width: var(--back-logo-size);
   height: auto;
   color: var(--back-accent);
-  /* Gravure : un reflet en bas, une ombre fine en haut (creux dans la matière). */
-  filter: drop-shadow(0 0.4cqi 0 color-mix(in oklch, var(--back-hi) 85%, transparent))
-    drop-shadow(0 -0.2cqi 0 color-mix(in oklch, var(--back-shade) 35%, transparent));
+  /* Bas-relief : reflet haut-gauche, ombre portée bas-droite. */
+  filter: drop-shadow(-0.22cqi -0.28cqi 0 color-mix(in oklch, var(--back-hi) 80%, transparent))
+    drop-shadow(0.35cqi 0.5cqi 0.45cqi color-mix(in oklch, var(--back-shade) 42%, transparent));
 }
 
 /* LR : le logo est rempli d'un dégradé or (les arrêts passent par des classes, l'attribut
@@ -249,41 +448,61 @@
   letter-spacing: 0.42em;
   margin-right: -0.42em; /* le dernier espacement ne décentre pas le mot */
   color: var(--back-word);
-  text-shadow: 0 0.3cqi 0 color-mix(in oklch, var(--back-hi) 85%, transparent);
+  text-shadow: 0.2cqi 0.28cqi 0 color-mix(in oklch, var(--back-hi) 80%, transparent);
 }
 
-/* ── Cartouche creusé : le lore des stades ───────────────────────────────── */
+/* ── Tablette inscrite au pied de la niche : le lore des stades ───────────── */
 
+/* Dimensionnée sur son contenu, au moins jusqu'à l'horizon du recto (min), jamais écrasée ni
+   plafonnée. L'arête haute est l'appui (border-top peint par un dégradé : arête claire, dessous
+   plus épais qui s'assombrit) ; l'ombre de l'appui et de l'arête gauche tombe dans le creux
+   (inset, lumière haut-gauche). Pas de lèvre basse en SR / SSR / UR : le bord bas coïncide avec
+   le sillon du bourrelet, dont la lèvre claire suffit. */
 .cartouche {
-  position: absolute;
-  top: var(--back-cartouche-top);
-  bottom: var(--back-cartouche-side);
-  left: var(--back-cartouche-side);
-  right: var(--back-cartouche-side);
+  position: relative;
+  flex: 0 1 auto;
+  min-height: var(--back-tablet-min);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2.6cqi;
-  padding: 3cqi 3.4cqi;
+  gap: 2.2cqi;
+  padding: 3.2cqi 4.8cqi 3.4cqi;
   overflow: hidden;
-  border-radius: 2cqi;
-  background: var(--back-cartouche-bg);
+  border-top: var(--back-sill-h) solid transparent;
+  border-radius: 0 0 0.3cqi 0.3cqi;
+  background:
+    linear-gradient(
+        to bottom,
+        var(--back-sill-hi) 0 24%,
+        var(--back-sill) 24%,
+        var(--back-sill-lo) 100%
+      )
+      top / 100% var(--back-sill-h) no-repeat border-box,
+    linear-gradient(var(--back-cartouche-bg), var(--back-cartouche-bg)) padding-box;
   box-shadow:
-    inset 0 0.7cqi 1.6cqi color-mix(in oklch, var(--back-shade) 32%, transparent),
-    inset 0 -0.3cqi 0 color-mix(in oklch, var(--back-hi) 80%, transparent),
-    0 0.3cqi 0 color-mix(in oklch, var(--back-hi) 80%, transparent);
+    inset 0.5cqi 0.9cqi 1.6cqi color-mix(in oklch, var(--back-shade) 30%, transparent),
+    inset -0.3cqi -0.3cqi 0 var(--back-tablet-lip),
+    0 -0.2cqi 0.5cqi color-mix(in oklch, var(--back-shade) 12%, transparent);
 }
 
+/* Une inscription, pas un formulaire : texte centré, registres séparés par un trait court gravé. */
 .stage {
   display: flex;
   flex-direction: column;
   gap: 0.8cqi;
-  min-height: 0;
+  /* Jamais rétrécie : un lore trop long fait monter l'appui, il n'est pas tranché. */
+  flex-shrink: 0;
+  align-items: center;
+  text-align: center;
 }
 
-.stage + .stage {
-  padding-top: 2.4cqi;
-  border-top: 1px solid color-mix(in oklch, var(--back-muted) 35%, transparent);
+.stage + .stage::before {
+  content: '';
+  width: 12cqi;
+  height: 0;
+  margin-bottom: 1.4cqi;
+  border-top: max(1px, 0.3cqi) solid color-mix(in oklch, var(--back-muted) 55%, transparent);
+  box-shadow: 0.15cqi 0.2cqi 0 color-mix(in oklch, var(--back-hi) 70%, transparent);
 }
 
 .label {
@@ -296,8 +515,11 @@
   color: var(--back-muted);
 }
 
+/* Trois lignes au plus (trois lores de trois lignes tiennent sous le plafond de la tablette) :
+   au-delà, l'ellipse de la troisième ligne plutôt qu'une ligne tranchée. Le texte complet
+   reste dans le DOM : le clamp est purement visuel. */
 .lore {
-  --back-lore-lines: 4;
+  --back-lore-lines: 3;
 
   margin: 0;
   font-family: var(--font-body);
@@ -305,7 +527,6 @@
   font-size: max(10px, 3.6cqi);
   line-height: 1.4;
   color: var(--back-ink);
-  /* Le texte complet reste dans le DOM : le clamp est purement visuel. */
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--back-lore-lines);
@@ -316,23 +537,34 @@
   color: var(--back-muted);
 }
 
-/* Lore plafonné selon la place : 4 lignes à 260 px et plus, 3 en dessous, 2 en mode
-   compact (aperçu de 200 px, grille mobile) où trois stades doivent tenir. */
-@container (max-width: 259.98px) {
-  .lore {
-    --back-lore-lines: 3;
-    -webkit-line-clamp: 3;
-  }
-}
-
+/* Mode compact (< 220 px : aperçu de 200 px, grille mobile) : statue plus petite, mot moins
+   espacé, tablette plus basse, lore sur 2 lignes. Ce bloc doit rester APRÈS `.rarSR` / `.rarSSR` :
+   même spécificité que leur `--back-logo-size: 32cqi`, l'ordre du fichier décide. Les variables
+   `cqi` se surchargent sur `.plate`, jamais sur `.back`. */
 @container (max-width: 219.98px) {
-  .cartouche {
-    gap: 1.8cqi;
-    padding: 2.4cqi 3cqi;
+  .plate {
+    --back-logo-size: 18cqi;
+    --back-tablet-min: 40cqi;
   }
 
-  .stage + .stage {
-    padding-top: 1.8cqi;
+  .crest {
+    gap: 1.2cqi;
+    margin-bottom: 1.6cqi;
+  }
+
+  .wordmark {
+    letter-spacing: 0.24em;
+    margin-right: -0.24em;
+  }
+
+  .cartouche {
+    gap: 1.6cqi;
+    padding: 2cqi 3cqi 2.4cqi;
+  }
+
+  .stage + .stage::before {
+    width: 10cqi;
+    margin-bottom: 1.6cqi;
   }
 
   .lore {

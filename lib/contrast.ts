@@ -54,12 +54,50 @@ export function relativeLuminance([r, g, b]: Rgb): number {
   return 0.2126 * relativeChannel(r) + 0.7152 * relativeChannel(g) + 0.0722 * relativeChannel(b);
 }
 
+/** Jeton `oklch(...)` -> sRGB (0..1 par canal). */
+export function srgb(value: string): Rgb {
+  return oklchToSrgb(parseOklch(value));
+}
+
+/**
+ * Équivalent de `color-mix(in oklch, a {weightA×100}%, b)` pour deux couleurs opaques :
+ * L et C interpolés linéairement, teinte par l'arc le plus court.
+ */
+export function mixOklch(a: string, b: string, weightA: number): Rgb {
+  const ca = parseOklch(a);
+  const cb = parseOklch(b);
+  const delta = ((((cb.h - ca.h) % 360) + 540) % 360) - 180; // arc le plus court, -180..180
+  const wb = 1 - weightA;
+  return oklchToSrgb({
+    l: ca.l * weightA + cb.l * wb,
+    c: ca.c * weightA + cb.c * wb,
+    h: ca.h + delta * wb,
+  });
+}
+
+/**
+ * `top·alpha + bottom·(1−alpha)` par canal, en sRGB encodé (composition par défaut du
+ * navigateur) : modélise `color-mix(in oklch, X p%, transparent)` posé sur un fond.
+ */
+export function compositeOver(top: Rgb, alpha: number, bottom: Rgb): Rgb {
+  return [
+    top[0] * alpha + bottom[0] * (1 - alpha),
+    top[1] * alpha + bottom[1] * (1 - alpha),
+    top[2] * alpha + bottom[2] * (1 - alpha),
+  ];
+}
+
+/** Ratio de contraste WCAG 2.x entre deux couleurs sRGB (1..21). */
+export function contrastRatioRgb(a: Rgb, b: Rgb): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  const [hi, lo] = la >= lb ? [la, lb] : [lb, la];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 /** Ratio de contraste WCAG 2.x entre deux couleurs `oklch(...)` (1..21). */
 export function contrastRatio(foreground: string, background: string): number {
-  const lf = relativeLuminance(oklchToSrgb(parseOklch(foreground)));
-  const lb = relativeLuminance(oklchToSrgb(parseOklch(background)));
-  const [hi, lo] = lf >= lb ? [lf, lb] : [lb, lf];
-  return (hi + 0.05) / (lo + 0.05);
+  return contrastRatioRgb(srgb(foreground), srgb(background));
 }
 
 /**

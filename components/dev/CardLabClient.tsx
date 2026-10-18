@@ -6,9 +6,11 @@
 // Contrôles : éclairage Auto/Jour/Nuit, stade, statut, illustration (détourée / brute /
 // aucune), holo (statique par défaut, démo, démo répétée, interactif), planche « Prise en
 // main » (#215 : LR et UR Métal figées aux six positions de la planche validée, pour les
-// contrôles WebKit, mémoire et moiré). Un bouton « Plein écran » par carte ouvre
-// CardFullscreen (holo interactif, verso). Sert à juger le recto (#153) dans toutes ses
-// combinaisons, jour et nuit. Pas de CardInspector ici : les cartes
+// contrôles WebKit, mémoire et moiré), « Montrer le dos » (remplace les rectos par les dos)
+// et « Dos : pire cas » (trois stades déverrouillés, lores de trois lignes : contrôle de la
+// tablette, #215). Un bouton « Plein écran » par carte ouvre CardFullscreen (holo interactif,
+// verso). Sert à juger le recto (#153) et le dos (#215) dans toutes leurs combinaisons, jour et
+// nuit. Pas de CardInspector ici : les cartes
 // ont des id fictifs, une Server Action (toggleQuest, regenerateCardImage…) échouerait dessus.
 import { useEffect, useMemo, useState } from 'react';
 import { CardBack } from '@/components/card/CardBack';
@@ -155,6 +157,15 @@ const PERSONA: Record<CardType, Persona> = {
 
 const HP: Record<CardRarity, number> = { SR: 30, SSR: 70, UR: 160, LR: 400 };
 
+// Pire cas du dos (#215, PR c) : trois lores de plus de 140 caractères (trois lignes chacun
+// sur la tablette), affichés avec les trois stades déverrouillés. Sert à contrôler sur capture
+// que l'appui remonte sans qu'une ligne soit tranchée (jsdom n'a pas de mise en page).
+export const BACK_STRESS_LORES = [
+  'Né dans la poussière d’un atelier oublié, il garde en mémoire chaque outil posé de travers, chaque vis égarée, et attend patiemment qu’on reprenne enfin l’ouvrage.',
+  'Plus sûr de lui, il trie les pièces au toucher, reconnaît l’acier fatigué au premier coup d’œil et refuse obstinément qu’on bâcle la moindre étape du chantier.',
+  'Accompli, il veille sur l’ouvrage achevé avec une fierté tranquille et raconte à qui veut l’entendre les nuits de doute et les matins où tout a fini par tenir.',
+] as const;
+
 function labCard(
   type: CardType,
   rarity: CardRarity,
@@ -210,6 +221,7 @@ export function CardLabClient() {
   const [sweep, setSweep] = useState<Sweep>('none');
   const [fullscreen, setFullscreen] = useState<{ type: CardType; rarity: CardRarity } | null>(null);
   const [showBack, setShowBack] = useState(false);
+  const [backStress, setBackStress] = useState(false);
 
   // L'éclairage pose `data-theme` sur <html> (même mécanisme que le réglage de /profil,
   // sans écrire le cookie) et restaure la valeur d'origine au changement et au démontage.
@@ -239,11 +251,16 @@ export function CardLabClient() {
   function renderCard(type: CardType, rarity: CardRarity) {
     if (showBack) {
       // Dos (#153, PR c) : projet de 12 quêtes dont 4 cochées, pour voir les trois stades
-      // (Base, Nv. 1 réel, Nv. 2 verrouillé). Le dos remplit son parent : on lui donne le
-      // gabarit 5/7 du recto.
+      // (Base, Nv. 1 réel, Nv. 2 verrouillé). Avec « Dos : pire cas » (#215, PR c) : 10 quêtes
+      // cochées sur 12 (trois stades déverrouillés) et trois lores de trois lignes. Le dos
+      // remplit son parent : on lui donne le gabarit 5/7 du recto.
+      const base = labCard(type, rarity, status, illustration);
+      const card = backStress
+        ? { ...base, lore_base: BACK_STRESS_LORES[0], lore_nv1: BACK_STRESS_LORES[1], lore_nv2: BACK_STRESS_LORES[2] }
+        : base;
       return (
         <div className="relative aspect-[5/7] w-full max-w-[320px]">
-          <CardBack card={labCard(type, rarity, status, illustration)} questsCompleted={4} questsTotal={12} />
+          <CardBack card={card} questsCompleted={backStress ? 10 : 4} questsTotal={12} />
         </div>
       );
     }
@@ -346,6 +363,13 @@ export function CardLabClient() {
             labelClassName="text-xs font-medium uppercase tracking-wider text-muted"
             checked={showBack}
             onChange={e => setShowBack(e.target.checked)}
+          />
+
+          <CheckboxField
+            label="Dos : pire cas"
+            labelClassName="text-xs font-medium uppercase tracking-wider text-muted"
+            checked={backStress}
+            onChange={e => setBackStress(e.target.checked)}
           />
         </div>
       </div>

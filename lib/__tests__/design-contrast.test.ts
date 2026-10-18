@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { contrastRatio, extractColorTokens } from '../contrast';
+import {
+  compositeOver,
+  contrastRatio,
+  contrastRatioRgb,
+  extractColorTokens,
+  mixOklch,
+  srgb,
+  type Rgb,
+} from '../contrast';
 
 // Contraste WCAG des jetons de couleur (issue #185). Lit app/globals.css, la
 // source de vérité : changer un jeton sans respecter les seuils fait échouer la
@@ -55,17 +63,13 @@ const FIXED_TEXT_PAIRS: readonly Pair[] = [
   // Matières des cartes (issue #153) : texte posé sur le pire fond de chaque matière.
   ['card-ink', 'card-stone-lo'],
   ['card-muted', 'card-stone-lo'],
-  // Dos de carte (#153, PR c) : filet pourpre, logo, texte et libellés sur la pierre claire.
-  ['card-back-accent', 'card-stone-hi'],
+  // Dos de carte (#153, PR c, #215) : planchers sur le fond opaque de chaque matière ; le texte
+  // réel est posé sur une tablette translucide, vérifié en valeurs composées en fin de fichier.
   ['card-ink', 'card-stone-hi'],
   ['card-muted', 'card-stone-hi'],
-  // Dos par rareté (#153, PR c) : UR (cartouche clair `steel-hi`, mot ATRIUM en
-  // `lacquer-lo` sur le pire fond d'argent), LR (textes clairs sur le côté clair de la laque).
-  // Le mot ATRIUM du SSR est en `steel-ink` : paire déjà couverte sur `steel-lo` ; le pourpre
-  // n'y sert qu'au filet et au logo (éléments graphiques, pas du texte).
+  // Dos par rareté : UR (cartouche clair `steel-hi`), LR (textes clairs sur le côté clair de la laque).
   ['card-steel-ink', 'card-steel-hi'],
   ['card-steel-muted', 'card-steel-hi'],
-  ['card-lacquer-lo', 'card-silver-lo'],
   ['card-full-ink', 'card-lacquer-hi'],
   ['card-full-muted', 'card-lacquer-hi'],
   ['card-gold-hi', 'card-lacquer-hi'],
@@ -129,6 +133,34 @@ describe('design-contrast : garde-fous du calcul', () => {
     expect(dayTokens['card-niche']).toBe('oklch(0.12 0.012 55)');
   });
 
+  it('le jeton --color-card-back-accent a quitté la palette', () => {
+    expect(dayTokens['card-back-accent']).toBeUndefined();
+  });
+
+  it('compositeOver : alpha 1 = dessus, 0 = dessous, 0,5 de blanc sur noir = gris 0,5', () => {
+    const white: Rgb = [1, 1, 1];
+    const black: Rgb = [0, 0, 0];
+    [0, 1, 2].forEach(i => {
+      expect(compositeOver(white, 1, black)[i]).toBeCloseTo(1, 10);
+      expect(compositeOver(white, 0, black)[i]).toBeCloseTo(0, 10);
+      expect(compositeOver(white, 0.5, black)[i]).toBeCloseTo(0.5, 10);
+    });
+  });
+
+  it('mixOklch : poids 1 = premier jeton, 0 = second ; teinte par l’arc le plus court', () => {
+    const a = 'oklch(0.5 0.1 350)';
+    const b = 'oklch(0.5 0.1 10)';
+    [0, 1, 2].forEach(i => {
+      expect(mixOklch(a, b, 1)[i]).toBeCloseTo(srgb(a)[i], 10);
+      expect(mixOklch(a, b, 0)[i]).toBeCloseTo(srgb(b)[i], 10);
+      expect(mixOklch(a, b, 0.5)[i]).toBeCloseTo(srgb('oklch(0.5 0.1 0)')[i], 6);
+    });
+  });
+
+  it('contrastRatioRgb : noir sur blanc = 21', () => {
+    expect(contrastRatioRgb([0, 0, 0], [1, 1, 1])).toBeCloseTo(21, 10);
+  });
+
   it('chaque type a son jumeau -ink', () => {
     for (const t of ['metal', 'earth', 'plant', 'fire', 'water', 'lightning']) {
       expect(dayTokens[`type-${t}`]).toBeDefined();
@@ -182,3 +214,44 @@ describe('thème nuit : structure', () => {
 });
 
 describePairs('thème nuit', nightTokens, THEME_TEXT_PAIRS, THEME_NON_TEXT_PAIRS);
+
+// ── Dos de carte : texte composé comme CardBack.module.css (#215, PR c) ─────────
+// Chaque fond = couche translucide de la tablette ou du fond de niche posée sur le pire fond opaque de la
+// matière (le plus sombre pour un texte sombre, le plus clair pour la LR) ; textures ignorées. Les ratios
+// calculés à la rédaction sont en commentaire (entre parenthèses : pire pixel mesuré sur le prototype).
+describe('dos de carte : texte composé comme CardBack.module.css (#215)', () => {
+  const t = (name: string): string => tokenValue(dayTokens, name);
+  const color = (name: string): Rgb => srgb(t(name));
+  /** `color-mix(in oklch, top alpha%, transparent)` posé sur `bottom`. */
+  const over = (top: string, alpha: number, bottom: string): Rgb => compositeOver(color(top), alpha, color(bottom));
+
+  const stoneTablet = over('card-stone-hi', 0.72, 'card-stone-lo');
+  const stoneWall = over('card-ink', 0.05, 'card-stone-lo');
+  const steelTablet = over('card-steel-hi', 0.62, 'card-steel-lo');
+  const steelWall = over('card-steel-ink', 0.06, 'card-steel-lo');
+  const silverTablet = over('card-steel-hi', 0.92, 'card-silver-lo');
+  const silverWall = over('card-silver-hi', 0.3, 'card-silver-lo');
+  const lacquerTablet = over('card-lacquer-lo', 0.45, 'card-lacquer-hi');
+  const lacquerWall = over('scrim', 0.3, 'card-lacquer-hi');
+
+  const cases: ReadonlyArray<readonly [label: string, fg: Rgb, bg: Rgb, min: number]> = [
+    ['SR lore', color('card-ink'), stoneTablet, TEXT_MIN], // 12,19 (11,08)
+    ['SR libellé et lore verrouillé', color('card-muted'), stoneTablet, TEXT_MIN], // 5,93 (5,36)
+    ['SR mot ATRIUM', mixOklch(t('card-ink'), t('card-stone-lo'), 0.88), stoneWall, TEXT_MIN], // 7,31 (5,50)
+    ['SR logo (non-texte)', mixOklch(t('card-ink'), t('card-stone-lo'), 0.74), stoneWall, NON_TEXT_MIN], // 5,21
+    ['SSR lore', color('card-steel-ink'), steelTablet, TEXT_MIN], // 10,51 (9,17)
+    ['SSR libellé', color('card-steel-muted'), steelTablet, TEXT_MIN], // 7,48 (6,77)
+    ['SSR mot', color('card-steel-ink'), steelWall, TEXT_MIN], // 6,92 (5,34)
+    ['SSR logo (non-texte)', mixOklch(t('card-steel-ink'), t('card-steel-lo'), 0.86), steelWall, NON_TEXT_MIN], // 5,84
+    ['UR lore', color('card-steel-ink'), silverTablet, TEXT_MIN], // 11,65 (11,69)
+    ['UR libellé', color('card-steel-muted'), silverTablet, TEXT_MIN], // 8,30 (8,31)
+    ['UR mot', color('card-steel-ink'), silverWall, TEXT_MIN], // 6,64 (5,28)
+    ['LR lore', color('card-full-ink'), lacquerTablet, TEXT_MIN], // 15,57 (18,08)
+    ['LR libellé', color('card-full-muted'), lacquerTablet, TEXT_MIN], // 11,09 (12,87)
+    ['LR mot', color('card-gold-hi'), lacquerWall, TEXT_MIN], // 13,70 (16,77)
+  ];
+
+  it.each(cases)('%s', (_label, fg, bg, min) => {
+    expect(contrastRatioRgb(fg, bg)).toBeGreaterThanOrEqual(min);
+  });
+});
