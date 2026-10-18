@@ -164,16 +164,14 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     }
   });
 
-  test('le liseré de la carte révélée est toujours coloré par le type, jamais le repli neutre (feedback)', async ({ page }) => {
+  test('la pastille de la carte révélée est toujours colorée par le type, jamais le repli neutre (feedback)', async ({ page }) => {
     // Régression : une carte qui atterrit en DECK (Exposition déjà pleine,
     // RG-01a — arrive systématiquement en session de test répétée) retombait
     // sur la couleur par défaut de .card (CardBase.module.css), au lieu de la
-    // couleur du type. Depuis le gabarit TCG (#153), l'article n'a plus de
-    // bordure : le type colore le liseré (outline) de la fenêtre d'illustration
-    // du gabarit standard. Rareté forcée à SR (gabarit standard) via les
-    // options avancées pour un résultat déterministe : sinon le fixture mock
-    // est tiré au hasard (SR/SSR/UR/LR) et un tirage full art (UR, LR), sans
-    // liseré de fenêtre, ne vérifierait rien.
+    // couleur du type. Depuis la famille de niches (#215), la fenêtre n'a plus
+    // de liseré : le type colore la pastille (aplat --card-type-color) du pied
+    // de carte, à toutes les raretés. Rareté forcée à SR via les options
+    // avancées pour un résultat déterministe.
     await page.goto('/atelier');
     await page.getByLabel('Titre du projet').fill('E2E reveal border color');
     await page.getByLabel('Catégorie').selectOption({ index: 1 });
@@ -185,18 +183,18 @@ test.describe('RevealOverlay — regressions issue #125', () => {
     await expect(page.getByRole('button', { name: 'Continuer' })).toBeVisible({ timeout: 20_000 });
 
     const article = page.locator('article').first();
-    const { outlineColor, typeColor, fallbackColor, rarity } = await article.evaluate(el => {
+    const { chipColor, typeColor, fallbackColor, rarity } = await article.evaluate(el => {
       // Les valeurs calculées sont substituées (var() résolu) : on compare des
       // couleurs, pas des références.
-      const win = el.querySelector('[class*="_win"]');
-      if (!win) throw new Error('fenêtre d’illustration introuvable');
+      const chip = el.querySelector('[class*="_typeChip"]');
+      if (!chip) throw new Error('pastille de type introuvable');
       const probe = document.createElement('span');
       probe.style.color = getComputedStyle(el).getPropertyValue('--card-type-color').trim();
       const fallback = document.createElement('span');
       fallback.style.color = 'var(--color-card-muted)'; // repli de .card (CardBase.module.css)
       document.body.append(probe, fallback);
       const out = {
-        outlineColor: getComputedStyle(win).outlineColor,
+        chipColor: getComputedStyle(chip).backgroundColor,
         typeColor: getComputedStyle(probe).color,
         fallbackColor: getComputedStyle(fallback).color,
         rarity: (el as HTMLElement).dataset.rarity,
@@ -206,8 +204,8 @@ test.describe('RevealOverlay — regressions issue #125', () => {
       return out;
     });
 
-    expect(rarity).toBe('sr'); // SR forcée : gabarit standard, avec liseré de fenêtre
-    expect(outlineColor).toBe(typeColor);
-    expect(outlineColor).not.toBe(fallbackColor); // repli neutre de .card
+    expect(rarity).toBe('sr'); // SR forcée : résultat déterministe
+    expect(chipColor).toBe(typeColor);
+    expect(chipColor).not.toBe(fallbackColor); // repli neutre de .card
   });
 });
