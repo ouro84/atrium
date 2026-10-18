@@ -301,4 +301,56 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
     expect(after).toMatch(/border-radius:\s*inherit/);
     expect(after).toMatch(/inset 1\.2cqi 2\.2cqi 3\.6cqi/);
   });
+
+  it('UR : variables pilotes figées à la grille (la PR b les remplacera par les formules)', () => {
+    const ur = bodiesOf('.rarUR', topLevel).join();
+    expect(ur).toMatch(/--lit-turn:\s*-30deg/);
+    expect(ur).toMatch(/--ur-e:\s*0\s*;/);
+  });
+
+  it('UR : mur d’argent soleillé (guilloché de 2° centré sur la porte), sans brossage', () => {
+    expect(bodiesOf('.rarUR .mat::before').join()).toMatch(/repeating-conic-gradient\(\s*from 0deg at 50% 48\.6%/);
+    expect(bodiesOf('.rarUR .mat').join()).not.toMatch(/brushed\.png/);
+    expect(bodiesOf('.urRays').join()).toMatch(/mask-image:\s*repeating-conic-gradient/);
+    expect(bodiesOf('.urRays').join()).toMatch(/opacity:\s*calc\(0\.35 \+ var\(--ur-e\) \* 0\.65\)/);
+    expect(bodiesOf('.urSun').join()).toMatch(/opacity:\s*calc\(0\.6 \+ var\(--ur-e\) \* 0\.4\)/);
+  });
+
+  it('éclat de moulure : calque fixe masqué par --niche-mask, seul le carré de 180cqi tourne (--lit-turn)', () => {
+    expect(bodiesOf('.nicheLit').join()).toMatch(/mask:\s*var\(--niche-mask\) 0 0 \/ 100% 100% no-repeat/);
+    expect(bodiesOf('.nicheLit::before').join()).toMatch(/width:\s*180cqi[\s\S]*rotate:\s*var\(--lit-turn\)/);
+  });
+
+  it('full art : porte pleine hauteur (inset 24 / 6 / 0 / 6, rayon 44cqi), plaque dans la niche, pied à 10cqi', () => {
+    const win = bodiesOf('.layoutFull .win', topLevel).join();
+    expect(win).toMatch(/inset:\s*24cqi 6cqi 0 6cqi/);
+    expect(win).toMatch(/border-radius:\s*44cqi 44cqi 0 0 \/ 44cqi 44cqi 0 0/);
+    const plaque = bodiesOf('.plaque', topLevel).join();
+    expect(plaque).toMatch(/left:\s*6cqi/);
+    expect(plaque).toMatch(/bottom:\s*0\s*;/);
+    expect(plaque).toMatch(/height:\s*46%/);
+    const foot = bodiesOf('.layoutFull .foot', topLevel).join();
+    expect(foot).toMatch(/left:\s*10cqi/);
+    expect(foot).toMatch(/bottom:\s*5\.5cqi/);
+  });
+
+  it('UR : titre et origine gravés en encre d’acier ; le pied (lore compris) reste en full-ink / full-muted', () => {
+    const head = [...bodiesOf('.rarUR.layoutFull .title'), ...bodiesOf('.rarUR.layoutFull .origin')].join();
+    expect(head).toMatch(/--face-ink:\s*var\(--color-card-steel-ink\)/);
+    expect(head).toMatch(/--face-muted:\s*var\(--color-card-steel-ink\)/);
+    expect(bodiesOf('.rarUR.layoutFull .foot').join()).toMatch(/--face-muted:\s*var\(--color-card-full-muted\)/);
+    expect(bodiesOf('.lore', topLevel).join()).toMatch(/color:\s*var\(--face-muted\)/);
+    expect(css).not.toMatch(/\.rarUR\s+\.face\s+\.lore/); // règle « BANC SEULEMENT » non reportée
+  });
+
+  it('compact : filets à 0,7 (≥ 1 px), extrados masqués, plaque à 64 %', () => {
+    const b = blockOf('max-width: 219.98px');
+    expect(bodiesOf('.urFillet', b).join()).toMatch(/stroke-width:\s*0\.7/);
+    expect(bodiesOf('.urExtrados', b).join()).toMatch(/display:\s*none/);
+    expect(bodiesOf('.plaque', b).join()).toMatch(/height:\s*64%/);
+  });
+
+  it('les calques de niche restent sous les textes', () => {
+    for (const sel of ['.niche', '.nicheLit', '.urNiche']) expect(zOf(sel)).toBeLessThan(zOf('.title'));
+  });
 });

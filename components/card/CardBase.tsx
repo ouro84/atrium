@@ -1,12 +1,22 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import type { Card, CardStage, CardType } from '@/types';
 import { getShineTier } from '@/lib/card-evolution';
 import { decorUrlFor } from '@/lib/card-decor';
 import { texturePlacementStyle } from '@/lib/texture-placement';
 import type { HoloMode } from '@/lib/holo-motion';
 import { useHoloMotion } from './useHoloMotion';
+import {
+  NICHE_ARCH,
+  NICHE_EDGE_IN,
+  NICHE_EDGE_OUT,
+  NICHE_EXTRADOS_UR,
+  NICHE_FILLET,
+  NICHE_GRADIENT,
+  NICHE_MASK_URL_UR,
+  NICHE_VIEW_BOX,
+} from './niche-geometry';
 import styles from './CardBase.module.css';
 
 // Palette de types UNIQUE, identique en jour et en nuit (issue #185) : les
@@ -98,6 +108,10 @@ interface CardStyle extends CSSProperties {
   '--card-type-ink'?: string;
   '--progress-scale'?: string;
   '--lore-lines'?: number;
+  /** Masque de FORME de la moulure (famille de niches, #215) : découpe le calque `.nicheLit`. */
+  '--niche-mask'?: string;
+  /** Masque de FORME de la clef de voûte LR : découpe `.lrKeyLit`. */
+  '--lr-key-mask'?: string;
 }
 
 export interface CardBaseProps {
@@ -166,6 +180,25 @@ function ArtLayer({
   return <img src={art.imageUrl} alt="" className={[styles.artImage, className].filter(Boolean).join(' ')} />;
 }
 
+// Dégradé de la moulure (lumière en haut à gauche, ombre en bas à droite). `stop-color` en attribut
+// ne lit pas `var()` : les arrêts passent par des classes `<prefix>Stop0|1|2`.
+function NicheGradient({ id, prefix }: { id: string; prefix: 'ur' | 'lr' }) {
+  return (
+    <linearGradient
+      id={id}
+      gradientUnits="userSpaceOnUse"
+      x1={NICHE_GRADIENT.x1}
+      y1={NICHE_GRADIENT.y1}
+      x2={NICHE_GRADIENT.x2}
+      y2={NICHE_GRADIENT.y2}
+    >
+      {NICHE_GRADIENT.stops.map(([offset, stop], i) => (
+        <stop key={i} offset={offset} className={styles[`${prefix}Stop${stop}`]} />
+      ))}
+    </linearGradient>
+  );
+}
+
 function getStageContent(card: Card, stage: CardStage): { name: string; lore: string } {
   switch (stage) {
     case 'nv2':
@@ -210,6 +243,9 @@ export function CardBase({
   const isFull     = isUR || isLR;
   const isClickable = isHand || isArchived;
   const stageIndex = stage === 'nv2' ? 2 : stage === 'nv1' ? 1 : 0;
+  // Un seul dégradé de moulure par carte (UR ou LR) : id unique, sinon deux cartes d'une même page
+  // se prêteraient leur dégradé.
+  const nicheGradientId = useId();
 
   const cardStyle: CardStyle = {
     '--card-type-color': typeColor,
@@ -222,6 +258,7 @@ export function CardBase({
     // plein écran, reveal) : clampé à 2 lignes — le sous-titre origin_title
     // (issue #133) fait déborder le tiroir à 3.
     '--lore-lines': holo === 'static' ? 3 : 2,
+    ...(isUR ? { '--niche-mask': NICHE_MASK_URL_UR } : {}),
   };
 
   // Le holo n'écrit que des variables CSS sur l'article. SR n'a pas de reflet coloré :
@@ -307,7 +344,15 @@ export function CardBase({
     >
       {/* Calques absolus empilés (gabarit TCG, #153). Ordre = contrat avec les PR b/c. */}
       <div className={styles.face}>
-        <div className={styles.mat} />
+        <div className={styles.mat}>
+          {/* UR : barre de lumière du soleillé, puis rayons qui s'allument dedans (décor). */}
+          {isUR && (
+            <>
+              <span className={styles.urSun} aria-hidden="true" />
+              <span className={styles.urRays} aria-hidden="true" />
+            </>
+          )}
+        </div>
 
         {/* Fenêtre d'illustration */}
         <div
@@ -336,6 +381,28 @@ export function CardBase({
 
         {/* Famille de niches : moulure et tablette de l'alcôve SR / SSR (CSS pur). */}
         {!isFull && <span className={styles.niche} aria-hidden="true" />}
+
+        {/* UR : porte d'argent (moulure, filet, extrados, arêtes) et éclat de moulure. */}
+        {isUR && (
+          <>
+            <svg
+              className={styles.urNiche}
+              viewBox={NICHE_VIEW_BOX}
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <NicheGradient id={nicheGradientId} prefix="ur" />
+              </defs>
+              <path d={NICHE_EXTRADOS_UR} className={styles.urExtrados} />
+              <path d={NICHE_FILLET} className={styles.urFillet} stroke={`url(#${nicheGradientId})`} />
+              <path d={NICHE_ARCH} className={styles.urBead} stroke={`url(#${nicheGradientId})`} />
+              <path d={NICHE_EDGE_OUT} className={styles.urEdge} />
+              <path d={NICHE_EDGE_IN} className={styles.urEdge} />
+            </svg>
+            <span className={styles.nicheLit} aria-hidden="true" />
+          </>
+        )}
 
         {/* Calque holo : reverse holo SSR, relighting du décor LR ; SR : masqué en CSS ; jamais en UR. */}
         {!isUR && <div className={styles.shine} aria-hidden="true" />}

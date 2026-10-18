@@ -9,6 +9,15 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { CardBase, CardBaseSkeleton, TYPE_COLOR_VAR, TYPE_INK_VAR, TYPE_LABELS, TYPE_ICONS } from './CardBase';
 import { texturePlacement } from '@/lib/texture-placement';
+import {
+  NICHE_ARCH,
+  NICHE_EDGE_IN,
+  NICHE_EDGE_OUT,
+  NICHE_EXTRADOS_UR,
+  NICHE_FILLET,
+  NICHE_MASK_URL_UR,
+  NICHE_VIEW_BOX,
+} from './niche-geometry';
 import type { Card } from '@/types';
 
 function makeCard(overrides: Partial<Card> = {}): Card {
@@ -651,6 +660,60 @@ describe('CardBase — gabarit TCG (#153)', () => {
     expect(TYPE_LABELS.EARTH).toBe('Terre');
     expect(Object.keys(TYPE_ICONS)).toHaveLength(6);
     expect(TYPE_COLOR_VAR.FIRE).toBe('var(--color-type-fire)');
+  });
+});
+
+// Nom de classe « logique » d'un élément (CSS Modules rend `_<nom>_<hash>` ; sur un SVG, `className`
+// est un SVGAnimatedString : lire l'attribut).
+const classOf = (el: Element) => el.getAttribute('class')?.match(/_([a-zA-Z0-9]+)_/)?.[1];
+const faceOrder = (container: HTMLElement) => [...container.querySelector('article > div')!.children].map(classOf);
+
+describe('CardBase — UR, porte d’argent (#215)', () => {
+  const renderUr = (extra: Partial<Card> = {}) =>
+    render(<CardBase card={makeCard({ rarity: 'UR', origin_title: 'Projet', ...extra })} questsCompleted={0} questsTotal={3} stage="base" />);
+
+  it('.mat contient la barre du soleillé puis les rayons, décoratifs', () => {
+    const { container } = renderUr();
+    const mat = container.querySelector('[class*="_mat_"]')!;
+    expect([...mat.children].map(classOf)).toEqual(['urSun', 'urRays']);
+    for (const child of mat.children) expect(child).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('ordre des calques de la face UR', () => {
+    const { container } = renderUr();
+    expect(faceOrder(container)).toEqual(['mat', 'win', 'urNiche', 'nicheLit', 'plaque', 'title', 'origin', 'foot', 'glare']);
+  });
+
+  it('svg de la porte : viewBox 100 × 140, chemins dans l’ordre, moulure et filet en dégradé', () => {
+    const { container } = renderUr();
+    const svg = container.querySelector('svg[class*="_urNiche_"]')!;
+    expect(svg).toHaveAttribute('viewBox', NICHE_VIEW_BOX);
+    expect(svg).toHaveAttribute('preserveAspectRatio', 'none');
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    const paths = [...svg.querySelectorAll('path')];
+    expect(paths.map(classOf)).toEqual(['urExtrados', 'urFillet', 'urBead', 'urEdge', 'urEdge']);
+    expect(paths.map(p => p.getAttribute('d'))).toEqual([
+      NICHE_EXTRADOS_UR, NICHE_FILLET, NICHE_ARCH, NICHE_EDGE_OUT, NICHE_EDGE_IN,
+    ]);
+    const gradient = svg.querySelector('linearGradient')!;
+    expect(paths[1].getAttribute('stroke')).toBe(`url(#${gradient.id})`);
+    expect(paths[2].getAttribute('stroke')).toBe(`url(#${gradient.id})`);
+    const stops = [...gradient.querySelectorAll('stop')];
+    expect(stops.map(s => s.getAttribute('offset'))).toEqual(['0', '0.28', '0.6', '0.82', '1']);
+    expect(stops.map(classOf)).toEqual(['urStop0', 'urStop1', 'urStop2', 'urStop1', 'urStop2']);
+  });
+
+  it('--niche-mask posé sur l’article (masque de forme UR), pas de --lr-key-mask', () => {
+    const { container } = renderUr();
+    const article = container.querySelector('article')!;
+    expect(article.style.getPropertyValue('--niche-mask')).toBe(NICHE_MASK_URL_UR);
+    expect(article.style.getPropertyValue('--lr-key-mask')).toBe('');
+  });
+
+  it('ni .shine ni .niche (SR/SSR) en UR', () => {
+    const { container } = renderUr();
+    expect(container.querySelector('[class*="_shine_"]')).toBeNull();
+    expect(container.querySelector('span[class*="_niche_"]')).toBeNull();
   });
 });
 
