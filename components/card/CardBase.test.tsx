@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { CardBase, CardBaseSkeleton, TYPE_COLOR_VAR, TYPE_INK_VAR, TYPE_LABELS, TYPE_ICONS } from './CardBase';
 import { texturePlacement } from '@/lib/texture-placement';
+import { VALID_RARITIES } from '@/lib/rarity';
 import {
   NICHE_ARCH,
   NICHE_EDGE_IN,
@@ -591,7 +592,7 @@ describe('CardBase — gabarit TCG (#153)', () => {
   });
 
   it('#215 : plus d’emblème de coin, de frameGlint ni de voile haut, à aucune rareté', () => {
-    for (const rarity of ['SR', 'SSR', 'UR', 'LR'] as const) {
+    for (const rarity of VALID_RARITIES) {
       const { container, unmount } = render(<CardBase card={makeCard({ rarity })} questsCompleted={0} questsTotal={3} stage="base" />);
       expect(container.querySelector('[class*="_emblem"], [class*="_frameGlint_"], [class*="_plaqueTop_"], mask')).toBeNull();
       unmount();
