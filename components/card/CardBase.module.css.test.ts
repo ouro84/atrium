@@ -485,4 +485,68 @@ describe('CardBase.module.css — prise en main LR et UR (#215, PR b)', () => {
     expect(declOf(topLevel, '.rarLR', '--lr-rot')).toEqual(['calc(var(--lr-a) - 165deg)']);
     expect(declOf(topLevel, '.rarLR', '--lr-sx')).toEqual(['calc(1 + var(--lr-e) * 0.7)']);
   });
+
+  it('les trois images de la statue partagent la même boîte, en grand et sous 220 px', () => {
+    const shared = (text: string) =>
+      leafRules(text).find(r => ['.lrStatue', '.lrStatueShade', '.lrStatueLit'].every(sel => r.selectors.includes(sel)));
+    expect(shared(topLevel)?.body).toMatch(/padding:\s*0 0 37cqi 0/);
+    expect(shared(blockOf('max-width: 219.98px'))?.body).toMatch(/padding:\s*17cqi 4cqi 57cqi/);
+  });
+
+  it('ombre de la statue : brightness 0,58, opacité --lr-e', () => {
+    expect(declOf(topLevel, '.lrStatueShade', 'filter')).toEqual(['brightness(0.58) saturate(0.95)']);
+    expect(declOf(topLevel, '.lrStatueShade', 'opacity')).toEqual(['var(--lr-e)']);
+  });
+
+  it('statue : parallaxe proche et pas en avant de 5 % en main', () => {
+    expect(declOf(topLevel, '.lrStatueWrap', 'translate')).toEqual([
+      'calc((50% - var(--px)) * 0.045) calc((50% - var(--py)) * 0.035)',
+    ]);
+    expect(declOf(topLevel, '.lrStatueWrap', 'scale')).toEqual(['calc(1 + var(--lr-e) * 0.05)']);
+    expect(declOf(topLevel, '.lrStatueWrap', 'transform-origin')).toEqual(['50% 74%']);
+  });
+
+  it('copie éclairée : cône fixe sur le pivot, transformation inverse exacte sur l’image', () => {
+    expect(declOf(topLevel, '.lrLitMover', 'translate')).toEqual([
+      'calc(var(--lr-ox) - (50% - var(--px)) * 0.045) calc((var(--py) - 50%) * 0.035)',
+    ]);
+    expect(declOf(topLevel, '.lrLitPivot', 'rotate')).toEqual(['var(--lr-rot)']);
+    expect(declOf(topLevel, '.lrLitPivot', 'scale')).toEqual(['var(--lr-sx) 1']);
+    const cone =
+      'conic-gradient(from 172deg, transparent 0deg, var(--color-scrim) 2.5deg, var(--color-scrim) 13.5deg, transparent 16deg)';
+    expect(declOf(topLevel, '.lrLitPivot', 'mask-image')).toEqual([cone]);
+    expect(declOf(topLevel, '.lrLitPivot', '-webkit-mask-image')).toEqual([cone]);
+    expect(declOf(topLevel, '.lrStatueLit', 'transform')).toEqual([
+      'scale(calc(1 / var(--lr-sx)), 1) rotate(calc(-1 * var(--lr-rot))) translate(calc((50% - var(--px)) * 0.045 - var(--lr-ox)), calc((50% - var(--py)) * 0.035))',
+    ]);
+    expect(declOf(topLevel, '.lrStatueLit', 'transform-origin')).toEqual(['0 2.8cqi']);
+    expect(declOf(topLevel, '.lrStatueLit', 'filter')).toEqual(['brightness(1.4) contrast(1.08) saturate(1.1)']);
+    expect(declOf(topLevel, '.lrStatueLit', 'opacity')).toEqual(['calc(0.55 + var(--lr-e) * 0.45)']);
+  });
+
+  it('voile de la salle : sous la statue, opacité --lr-e, découpé en retrait de la moulure', () => {
+    expect(declOf(topLevel, '.lrHaze', 'z-index')).toEqual(['4']);
+    expect(declOf(topLevel, '.lrHaze', 'opacity')).toEqual(['var(--lr-e)']);
+    expect(declOf(topLevel, '.lrHaze', 'clip-path')).toEqual(['inset(25cqi 6.9cqi 0 6.9cqi round 43cqi 43cqi 0 0)']);
+    expect(declOf(topLevel, '.lrHaze .lrRay::after', 'content')).toEqual(['none']);
+    expect(declOf(topLevel, '.lrHaze .lrRay::before', 'background').join()).toContain(
+      'color-mix(in oklch, var(--color-scrim) 60%, transparent)',
+    );
+    expect(declOf(topLevel, '.rarLR:not(.lrHasStatue) .lrHaze', 'display')).toEqual(['none']);
+  });
+
+  it('will-change seulement sous .holoLive pour les calques de niche', () => {
+    const rules = leafRules(css).filter(
+      r => r.selectors.some(sel => /\.(lr|ur)[A-Z]|\.nicheLit/.test(sel)) && /will-change/.test(r.body),
+    );
+    expect(rules.length).toBeGreaterThan(0);
+    for (const r of rules) for (const sel of r.selectors) expect(sel).toMatch(/^\.holoLive/);
+  });
+
+  it('aucun dégradé des calques de niche ne lit le pointeur ni un pilote', () => {
+    for (const r of leafRules(css)) {
+      if (!r.selectors.some(sel => /\.(lr|ur)[A-Z]|\.nicheLit/.test(sel))) continue;
+      expect(r.body).not.toMatch(/gradient\([^;]*var\(--(px|py|bx|by|fc|rx|ry|op|lr-|ur-e|lit-turn)/);
+    }
+  });
 });

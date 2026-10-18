@@ -1287,15 +1287,24 @@
   mask-composite: intersect, intersect;
 }
 
-/* Parallaxe proche figée à la valeur de grille (--px 35 %, --py 25 %) ; la PR b y ajoute le
-   pointeur et le pas en avant. */
+/* Parallaxe proche + pas en avant de 5 % quand on prend la carte : seul ce calque bouge. En grille
+   (--px 35 %, --py 25 %, --lr-e 0) elle vaut 0,675 % / 0,875 %. */
 .lrStatueWrap {
   position: absolute;
   inset: 0;
-  translate: 0.675% 0.875%;
+  translate: calc((50% - var(--px)) * 0.045) calc((50% - var(--py)) * 0.035);
+  scale: calc(1 + var(--lr-e) * 0.05);
+  transform-origin: 50% 74%;
 }
 
-.lrStatue {
+.holoLive .lrStatueWrap {
+  will-change: transform;
+}
+
+/* Les trois images de la statue (posée, ombre, éclairée) partagent la même boîte. */
+.lrStatue,
+.lrStatueShade,
+.lrStatueLit {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1304,8 +1313,112 @@
   padding: 0 0 37cqi 0;
   object-fit: contain;
   object-position: 50% 100%;
+}
+
+.lrStatue {
   filter: brightness(0.75) saturate(1)
     drop-shadow(1.2cqi 1.8cqi 1.4cqi color-mix(in oklch, var(--color-scrim) 70%, transparent));
+}
+
+/* Prise en main, hors du rai : la créature baisse d'un quart, pas plus (plancher du héros :
+   0,58 / 0,75 ≈ 77 % de sa luminance posée). Le fond, lui, tombe sous le voile de .lrHaze, passé
+   SOUS la statue. Filtre statique, seule l'opacité suit --lr-e. */
+.lrStatueShade {
+  filter: brightness(0.58) saturate(0.95);
+  opacity: var(--lr-e);
+}
+
+/* La statue en pleine lumière, révélée par le rai. Le cône est un masque FIXE sur .lrLitPivot ;
+   transform seul : .lrLitMover suit l'oculus (translate, parallaxe de la statue déduite),
+   .lrLitPivot tourne et s'ouvre autour de l'apex (mêmes --lr-rot / --lr-sx que le faisceau),
+   et l'image applique la transformation INVERSE pour rester calée sur la statue. Luminosité 1,4
+   et contraste 1,08 en main (le métal garde sa matière, pas de voile laiteux) ; seule l'opacité
+   monte. */
+.lrLitMover {
+  position: absolute;
+  inset: 0;
+  translate: calc(var(--lr-ox) - (50% - var(--px)) * 0.045) calc((var(--py) - 50%) * 0.035);
+}
+
+.lrLitPivot {
+  position: absolute;
+  left: -150cqi;
+  top: calc(2.8cqi - 150cqi);
+  width: 300cqi;
+  height: 300cqi;
+  rotate: var(--lr-rot);
+  scale: var(--lr-sx) 1;
+  -webkit-mask-image: conic-gradient(
+    from 172deg,
+    transparent 0deg,
+    var(--color-scrim) 2.5deg,
+    var(--color-scrim) 13.5deg,
+    transparent 16deg
+  );
+  mask-image: conic-gradient(
+    from 172deg,
+    transparent 0deg,
+    var(--color-scrim) 2.5deg,
+    var(--color-scrim) 13.5deg,
+    transparent 16deg
+  );
+}
+
+.lrStatueLit {
+  inset: auto;
+  left: 150cqi;
+  top: calc(150cqi - 2.8cqi);
+  width: 100cqi;
+  height: 140cqi;
+  transform-origin: 0 2.8cqi;
+  transform: scale(calc(1 / var(--lr-sx)), 1) rotate(calc(-1 * var(--lr-rot)))
+    translate(
+      calc((50% - var(--px)) * 0.045 - var(--lr-ox)),
+      calc((50% - var(--py)) * 0.035)
+    );
+  filter: brightness(1.4) contrast(1.08) saturate(1.1);
+  opacity: calc(0.55 + var(--lr-e) * 0.45);
+}
+
+.holoLive .lrLitMover,
+.holoLive .lrLitPivot,
+.holoLive .lrStatueLit {
+  will-change: transform;
+}
+
+/* Prise en main : la salle s'éteint. Calque SOUS la statue (la créature garde son propre
+   plancher, .lrStatueShade) : hors du cône un voile d'ombre de 60 % sur le décor, dans le cône
+   un air léger. Découpé un peu en retrait de la niche pour ne pas voiler la moulure d'or.
+   Invisible en grille (opacité = --lr-e) et jamais monté sans statue ni en grille. */
+.lrHaze {
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+  clip-path: inset(25cqi 6.9cqi 0 6.9cqi round 43cqi 43cqi 0 0);
+  /* Le voile couvre aussi le sol de la niche (hors du point d'impact, qui est dans le cône). */
+  -webkit-mask-image: linear-gradient(to bottom, var(--color-scrim) 20%, var(--color-scrim) 82%, transparent 96%);
+  mask-image: linear-gradient(to bottom, var(--color-scrim) 20%, var(--color-scrim) 82%, transparent 96%);
+  opacity: var(--lr-e);
+}
+
+.lrHaze .lrRay::before {
+  background: conic-gradient(
+    from 172deg,
+    color-mix(in oklch, var(--color-scrim) 60%, transparent) 0deg,
+    color-mix(in oklch, var(--color-card-oculus) 6%, transparent) 2.5deg,
+    color-mix(in oklch, var(--color-card-oculus) 20%, transparent) 8deg,
+    color-mix(in oklch, var(--color-card-oculus) 6%, transparent) 13.5deg,
+    color-mix(in oklch, var(--color-scrim) 60%, transparent) 16deg,
+    color-mix(in oklch, var(--color-scrim) 60%, transparent) 360deg
+  );
+}
+
+.lrHaze .lrRay::after {
+  content: none;
+}
+
+.rarLR:not(.lrHasStatue) .lrHaze {
+  display: none; /* sécurité : le JSX ne monte déjà pas le voile sans statue */
 }
 
 /* Titre et origine à gauche (l'ancien emblème de coin est retiré, #215). */
@@ -1517,7 +1630,9 @@
 
   /* Petit format : la créature entière tient dans la niche (boîte de 17 à 83cqi, centrée), et sa
      tête passe devant l'arche comme en grand ; elle s'arrête sous le nom (pas d'origine ici). */
-  .lrStatue {
+  .lrStatue,
+  .lrStatueShade,
+  .lrStatueLit {
     padding: 17cqi 4cqi 57cqi;
     object-position: 50% 100%;
   }
