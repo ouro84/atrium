@@ -6,7 +6,7 @@
 // fondu sobre. La PR b y installe l'inauguration du gagnant du concours, en
 // gardant ces props.
 
-import { useEffect, type CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { CardBase } from '@/components/card/CardBase';
 import { getStage } from '@/lib/card-evolution';
 import type { RevealPhase } from '@/lib/reveal';
@@ -36,11 +36,18 @@ export function RevealScene({ card, phase, reducedMotion, onUnveilEnd, onSkipToE
   const reduced = reducedMotion ?? systemPrefersReducedMotion();
   const unveilMs = reduced ? UNVEIL_REDUCED_MS : UNVEIL_MS;
 
+  // Dernier callback reçu, lu par le minuteur : un parent qui recrée
+  // onUnveilEnd à chaque rendu ne doit pas relancer le dévoilement.
+  const onUnveilEndRef = useRef(onUnveilEnd);
+  useEffect(() => {
+    onUnveilEndRef.current = onUnveilEnd;
+  }, [onUnveilEnd]);
+
   useEffect(() => {
     if (phase !== 'unveiling') return;
-    const timer = setTimeout(onUnveilEnd, unveilMs);
+    const timer = setTimeout(() => onUnveilEndRef.current(), unveilMs);
     return () => clearTimeout(timer);
-  }, [phase, unveilMs, onUnveilEnd]);
+  }, [phase, unveilMs]);
 
   const showCard = card !== null && phase !== 'waiting';
 

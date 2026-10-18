@@ -21,6 +21,7 @@ import { metadata as atelier } from './atelier/page';
 import { metadata as profil } from './profil/page';
 import { metadata as offline } from './offline/page';
 import { metadata as cardLab } from './dev/card-lab/page';
+import { metadata as revealLab } from './dev/reveal-lab/page';
 import { metadata as login } from './login/layout';
 import { metadata as resetPassword } from './reset-password/layout';
 
@@ -38,6 +39,7 @@ describe('metadata — titres de page', () => {
     ['profil', profil, 'Profil'],
     ['offline', offline, 'Hors ligne'],
     ['dev/card-lab', cardLab, 'Card Lab'],
+    ['dev/reveal-lab', revealLab, 'Reveal Lab'],
     ['login', login, 'Connexion'],
     ['reset-password', resetPassword, 'Nouveau mot de passe'],
   ])('%s → « %s »', (_route, metadata, title) => {

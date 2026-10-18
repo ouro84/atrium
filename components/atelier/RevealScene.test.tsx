@@ -99,6 +99,17 @@ describe('RevealScene', () => {
     expect(container.textContent).not.toMatch(/RARE/);
   });
 
+  it('un callback recréé à chaque rendu ne relance pas le minuteur', () => {
+    const onUnveilEnd = vi.fn();
+    const { rerender } = render(
+      <RevealScene card={CARD} phase="unveiling" onUnveilEnd={() => onUnveilEnd()} onSkipToEnd={vi.fn()} />
+    );
+    act(() => { vi.advanceTimersByTime(UNVEIL_MS - 100); });
+    rerender(<RevealScene card={CARD} phase="unveiling" onUnveilEnd={() => onUnveilEnd()} onSkipToEnd={vi.fn()} />);
+    act(() => { vi.advanceTimersByTime(100); });
+    expect(onUnveilEnd).toHaveBeenCalledTimes(1);
+  });
+
   it('changer de phase avant la fin annule le minuteur', () => {
     const { rerender, onUnveilEnd, onSkipToEnd } = renderScene('unveiling');
     rerender(<RevealScene card={CARD} phase="revealed" onUnveilEnd={onUnveilEnd} onSkipToEnd={onSkipToEnd} />);
