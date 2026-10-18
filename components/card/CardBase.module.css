@@ -1566,10 +1566,50 @@
   cursor: grabbing;
 }
 
+/* Grille : les calques de main de la LR valent 0 (--lr-e nul) ; on évite de les peindre. */
+.holoStatic.rarLR .mat::after,
+.holoStatic.rarLR .nicheLit::after,
+.holoStatic.rarLR .shine .lrRay::after {
+  display: none;
+}
+
+/* Mouvement réduit : tout se fige à la valeur de repos de la grille. Le hook écrit alors
+   holoVars(35, 25, 0.28), donc --rx -4,29deg et --ry 7,14deg (pas 0) : sans ce bloc, --lit-turn
+   vaudrait −46° (LR) / −52,9° (UR) et --lr-a 121,3°. Ce bloc doit rester APRÈS les règles qu'il
+   surcharge (même spécificité : l'ordre du fichier décide). La copie éclairée de la statue reste
+   montée en main, à 0,55, comme dans le prototype. */
 @media (prefers-reduced-motion: reduce) {
   .holoLive .face {
     transform: none;
     will-change: auto;
+  }
+
+  .rarUR,
+  .rarLR {
+    --lit-turn: -30deg;
+    --lr-e: 0;
+    --ur-e: 0;
+    --lr-ox: 11.5%;
+    --lr-a: 132deg;
+  }
+
+  .lrStatueWrap,
+  .rarLR .artDecor,
+  .rarLR .artImage {
+    translate: none;
+  }
+
+  .lrStatueWrap {
+    scale: none;
+  }
+
+  /* La statue ne bouge plus : la copie éclairée ne compense plus sa parallaxe. */
+  .lrLitMover {
+    translate: var(--lr-ox) 0;
+  }
+
+  .lrStatueLit {
+    transform: rotate(calc(-1 * var(--lr-rot))) translate(calc(-1 * var(--lr-ox)), 0);
   }
 }
 

@@ -656,4 +656,49 @@ describe('CardBase.module.css — prise en main LR et UR (#215, PR b)', () => {
     }
     expect(css).not.toContain('urBar');
   });
+
+  describe('mouvement réduit', () => {
+    const reduced = blocksOf(/prefers-reduced-motion:\s*reduce/).join('\n');
+
+    it('pilotes figés aux valeurs de repos de la grille', () => {
+      const rule = leafRules(reduced).find(r => r.selectors.includes('.rarUR') && r.selectors.includes('.rarLR'));
+      expect(rule).toBeDefined();
+      for (const re of [/--lit-turn:\s*-30deg/, /--lr-e:\s*0\s*(;|$)/, /--ur-e:\s*0\s*(;|$)/, /--lr-ox:\s*11\.5%/, /--lr-a:\s*132deg/]) {
+        expect(rule!.body).toMatch(re);
+      }
+    });
+
+    it('--lr-ox figé = apex calculé avec le --px par défaut de .card', () => {
+      const px = Number(rulesOf('card').join('\n').match(/--px:\s*([\d.]+)%/)?.[1]);
+      expect(px).toBe(35);
+      const ox = Number(declOf(reduced, '.rarUR', '--lr-ox')[0]?.replace('%', ''));
+      expect(px * 0.9 - 20).toBeCloseTo(ox, 5);
+    });
+
+    it('statue et décor sans parallaxe, copie éclairée calée sans compensation', () => {
+      const still = leafRules(reduced).find(r => r.selectors.includes('.lrStatueWrap') && r.selectors.includes('.rarLR .artDecor'));
+      expect(still?.selectors).toContain('.rarLR .artImage');
+      expect(still?.body).toMatch(/translate:\s*none/);
+      expect(declOf(reduced, '.lrStatueWrap', 'scale')).toEqual(['none']);
+      expect(declOf(reduced, '.lrLitMover', 'translate')).toEqual(['var(--lr-ox) 0']);
+      expect(declOf(reduced, '.lrStatueLit', 'transform')).toEqual(['rotate(calc(-1 * var(--lr-rot))) translate(calc(-1 * var(--lr-ox)), 0)']);
+    });
+
+    it('le bloc qui fige les pilotes vient après les règles qu’il surcharge (même spécificité : l’ordre du fichier décide)', () => {
+      const block = blocksOf(/prefers-reduced-motion:\s*reduce/).find(b => b.includes('--lr-e'))!;
+      const at = css.indexOf(block);
+      expect(at).toBeGreaterThan(css.lastIndexOf('\n.lrStatueLit {'));
+      expect(at).toBeGreaterThan(css.indexOf('\n.lrStatueWrap {'));
+      expect(at).toBeGreaterThan(css.indexOf('\n.lrLitMover {'));
+      expect(at).toBeGreaterThan(css.indexOf('\n.rarLR {'));
+      expect(at).toBeGreaterThan(css.indexOf('\n.rarUR {'));
+      expect(at).toBeGreaterThan(css.indexOf('\n.rarLR .artDecor,'));
+    });
+  });
+
+  it('grille : les calques à --lr-e nul ne sont pas peints', () => {
+    for (const sel of ['.holoStatic.rarLR .mat::after', '.holoStatic.rarLR .nicheLit::after', '.holoStatic.rarLR .shine .lrRay::after']) {
+      expect(declOf(topLevel, sel, 'display')).toEqual(['none']);
+    }
+  });
 });
