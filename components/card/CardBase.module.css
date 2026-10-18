@@ -1199,8 +1199,8 @@
 /* L'oculus. Trois calques partagent la même géométrie de rai (.lrRay) : un enfant FIXE (inset 0)
    qui suit l'oculus par translate, et dont le ::before (carré de 300cqi centré sur l'apex, y
    2,8cqi) dessine un cône fixe pointé vers le bas puis tourne (--lr-rot) et s'ouvre (--lr-sx).
-   Aucun dégradé ne dépend du pointeur : transform et opacité seulement. La PR b y ajoute les
-   couches vivantes (le rai s'ouvre, la salle s'éteint, la statue s'éclaire). */
+   Aucun dégradé ne dépend du pointeur : transform et opacité seulement. En main le rai s'ouvre,
+   la salle s'éteint (.lrHaze) et la statue s'éclaire (.lrStatueLit). */
 .lrRay {
   position: absolute;
   inset: 0;
@@ -1208,7 +1208,8 @@
   translate: var(--lr-ox) 0;
 }
 
-.lrRay::before {
+.lrRay::before,
+.lrRay::after {
   content: '';
   position: absolute;
   left: -150cqi;
@@ -1220,7 +1221,14 @@
   pointer-events: none;
 }
 
-/* .shine = relighting du décor en lumière douce (blend porté par .shine, frère de .win). */
+.holoLive .lrRay,
+.holoLive .lrRay::before,
+.holoLive .lrRay::after {
+  will-change: transform, opacity;
+}
+
+/* .shine = relighting du décor en lumière douce (blend porté par .shine, frère de .win).
+   ::before de son .lrRay = état grille, ::after = état en main, en fondu enchaîné. */
 .rarLR .shine {
   z-index: 2;
   inset: 0;
@@ -1241,6 +1249,18 @@
     color-mix(in oklch, var(--color-card-oculus) 70%, transparent) 13.5deg,
     color-mix(in oklch, var(--color-scrim) 30%, transparent) 16deg,
     color-mix(in oklch, var(--color-scrim) 30%, transparent) 360deg
+  );
+}
+
+.rarLR .shine .lrRay::after {
+  opacity: var(--lr-e);
+  background: conic-gradient(
+    from 172deg,
+    color-mix(in oklch, var(--color-scrim) 75%, transparent) 0deg,
+    var(--color-card-oculus) 2.5deg,
+    var(--color-card-oculus) 13.5deg,
+    color-mix(in oklch, var(--color-scrim) 75%, transparent) 16deg,
+    color-mix(in oklch, var(--color-scrim) 75%, transparent) 360deg
   );
 }
 
@@ -1304,6 +1324,10 @@
   );
 }
 
+.lrBeam .lrRay::after {
+  content: none;
+}
+
 /* Flaque au sol du faisceau : même principe que celle du relighting. */
 .lrBeam::after {
   content: '';
@@ -1328,11 +1352,11 @@
   opacity: 0.4;
 }
 
-/* Décor : parallaxe lointaine (valeur de grille ; la PR b la pilote par le pointeur). */
+/* Décor : parallaxe lointaine (en grille : −1,5 % / −1,75 %). */
 .rarLR .artDecor,
 .rarLR .artImage {
   scale: 1.14;
-  translate: -1.5% -1.75%;
+  translate: calc((var(--px) - 50%) * 0.1) calc((var(--py) - 50%) * 0.07);
 }
 
 /* La statue : créature sortie de la niche (frame break), hors de la fenêtre. Cadre fixe = fondus

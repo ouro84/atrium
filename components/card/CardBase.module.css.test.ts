@@ -594,4 +594,46 @@ describe('CardBase.module.css — prise en main LR et UR (#215, PR b)', () => {
     expect(names.size).toBeGreaterThan(0);
     for (const name of names) expect(globals).toMatch(new RegExp(`--color-${name}\s*:`));
   });
+
+  it('rai : cônes fixes qui tournent et s’ouvrent, faisceau de 0,6 à 1', () => {
+    const cone = leafRules(topLevel).find(r => r.selectors.includes('.lrRay::before') && r.selectors.includes('.lrRay::after'));
+    expect(cone?.body).toMatch(/rotate:\s*var\(--lr-rot\)/);
+    expect(cone?.body).toMatch(/scale:\s*var\(--lr-sx\) 1/);
+    expect(declOf(topLevel, '.lrRay', 'translate')).toEqual(['var(--lr-ox) 0']);
+    expect(declOf(topLevel, '.lrBeam .lrRay::before', 'opacity')).toEqual(['calc(0.6 + var(--lr-e) * 0.4)']);
+    expect(declOf(topLevel, '.lrBeam .lrRay::after', 'content')).toEqual(['none']);
+  });
+
+  it('relighting : fondu enchaîné grille / main sur le même cône', () => {
+    expect(declOf(topLevel, '.rarLR .shine .lrRay::before', 'opacity')).toEqual(['calc(1 - var(--lr-e))']);
+    expect(declOf(topLevel, '.rarLR .shine .lrRay::after', 'opacity')).toEqual(['var(--lr-e)']);
+    expect(declOf(topLevel, '.rarLR .shine .lrRay::after', 'background').join()).toContain(
+      'color-mix(in oklch, var(--color-scrim) 75%, transparent) 0deg',
+    );
+  });
+
+  it('flaques au sol : suivent l’impact, se resserrent en main', () => {
+    expect(declOf(topLevel, '.lrBeam::after', 'translate')).toEqual(['var(--lr-floor-x) 0']);
+    expect(declOf(topLevel, '.lrBeam::after', 'scale')).toEqual(['calc(1 - var(--lr-e) * 0.27) calc(1 - var(--lr-e) * 0.13)']);
+    expect(declOf(topLevel, '.rarLR .shine::after', 'scale')).toEqual(['calc(1 - var(--lr-e) * 0.27) calc(1 - var(--lr-e) * 0.15)']);
+  });
+
+  it('décor LR en parallaxe lointaine', () => {
+    expect(declOf(topLevel, '.rarLR .artDecor', 'scale')).toEqual(['1.14']);
+    expect(declOf(topLevel, '.rarLR .artDecor', 'translate')).toEqual([
+      'calc((var(--px) - 50%) * 0.1) calc((var(--py) - 50%) * 0.07)',
+    ]);
+    expect(declOf(topLevel, '.rarLR .artImage', 'translate')).toEqual([
+      'calc((var(--px) - 50%) * 0.1) calc((var(--py) - 50%) * 0.07)',
+    ]);
+  });
+
+  it('rais : will-change en mode vivant seulement', () => {
+    const rule = leafRules(topLevel).find(
+      r =>
+        r.selectors.length === 3 &&
+        ['.holoLive .lrRay', '.holoLive .lrRay::before', '.holoLive .lrRay::after'].every(sel => r.selectors.includes(sel)),
+    );
+    expect(rule?.body).toMatch(/will-change:\s*transform, opacity/);
+  });
 });
