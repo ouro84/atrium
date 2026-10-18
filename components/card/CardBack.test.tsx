@@ -118,6 +118,36 @@ describe('CardBack.module.css — dos fixe, jetons uniquement (#153)', () => {
     expect(blocks.some(b => /-webkit-line-clamp/.test(b))).toBe(true);
   });
 
+  // Corps de toutes les règles dont le sélecteur contient la classe donnée (même regex que CardBase.module.css.test.ts).
+  const rulesOf = (cls: string) =>
+    [...css.matchAll(new RegExp(`\\.${cls}[^{,]*\\{([^}]*)\\}`, 'g'))].map(m => m[1]);
+
+  it('plus aucun pourpre : le dos ne lit plus --color-card-back-accent', () => {
+    expect(css).not.toMatch(/card-back-accent/);
+  });
+
+  it('chaque matière fixe ses variables de niche', () => {
+    for (const cls of ['plate', 'rarSSR', 'rarUR', 'rarLR']) {
+      const bodies = rulesOf(cls);
+      for (const v of ['--back-floor:', '--back-recess:', '--back-sill-hi:', '--back-sill:', '--back-sill-lo:']) {
+        expect(
+          bodies.some(b => b.includes(v)),
+          `${cls} ${v}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('UR : mot ATRIUM à l’encre pleine sur un fond de niche d’argent poli', () => {
+    const bodies = rulesOf('rarUR');
+    expect(bodies.some(b => b.includes('--back-word: var(--color-card-steel-ink)'))).toBe(true);
+    expect(
+      bodies.some(b =>
+        b.includes('--back-floor: color-mix(in oklch, var(--color-card-silver-hi) 30%, transparent)'),
+      ),
+    ).toBe(true);
+  });
+
   it('valeurs de composition en variables CSS', () => {
     for (const v of ['--back-logo-size', '--back-logo-top', '--back-cartouche-top', '--back-rule']) {
       expect(css).toContain(v);

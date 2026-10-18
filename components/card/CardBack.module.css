@@ -32,12 +32,19 @@
   /* Variables de matière, redéfinies par chaque rareté. */
   --back-ink: var(--color-card-ink); /* texte du lore */
   --back-muted: var(--color-card-muted); /* libellés et lore verrouillé */
-  --back-accent: var(--color-card-back-accent); /* logo gravé */
-  --back-word: var(--color-card-back-accent); /* mot ATRIUM (texte : contraste testé) */
-  --back-rule-color: var(--color-card-back-accent); /* double filet */
+  --back-accent: color-mix(in oklch, var(--color-card-ink) 74%, var(--color-card-stone-lo)); /* logo gravé */
+  --back-word: color-mix(in oklch, var(--color-card-ink) 88%, var(--color-card-stone-lo)); /* mot ATRIUM (texte : contraste testé) */
+  --back-rule-color: color-mix(in oklch, var(--color-card-ink) 56%, var(--color-card-stone-lo)); /* gravure de l'arche */
   --back-hi: var(--color-card-paper); /* reflet clair d'une gravure */
   --back-shade: var(--color-card-ink); /* ombre d'un creux */
-  --back-cartouche-bg: color-mix(in oklch, var(--color-card-ink) 5%, transparent);
+  --back-floor: color-mix(in oklch, var(--color-card-ink) 5%, transparent); /* fond de la niche */
+  --back-recess: color-mix(in oklch, var(--color-card-ink) 30%, transparent); /* ombre portée du creux */
+  /* Tablette de pierre polie, plus claire que le mur : libellés et lore verrouillé >= 4,5:1. */
+  --back-cartouche-bg: color-mix(in oklch, var(--color-card-stone-hi) 72%, transparent);
+  /* Appui : arête claire, dessous plus épais qui s'assombrit (border-top de la tablette). */
+  --back-sill-hi: color-mix(in oklch, var(--color-card-full-ink) 70%, var(--color-card-stone-hi));
+  --back-sill: var(--color-card-stone-lo);
+  --back-sill-lo: color-mix(in oklch, var(--color-card-muted) 70%, var(--color-card-stone-lo));
 
   position: absolute;
   inset: 0;
@@ -81,8 +88,16 @@
 .rarSSR {
   --back-ink: var(--color-card-steel-ink);
   --back-muted: var(--color-card-steel-muted);
+  --back-accent: color-mix(in oklch, var(--color-card-steel-ink) 86%, var(--color-card-steel-lo));
   --back-word: var(--color-card-steel-ink);
+  --back-rule-color: color-mix(in oklch, var(--color-card-steel-ink) 62%, var(--color-card-steel-lo));
   --back-shade: var(--color-card-steel-ink);
+  --back-floor: color-mix(in oklch, var(--color-card-steel-ink) 6%, transparent);
+  --back-recess: color-mix(in oklch, var(--color-card-steel-ink) 34%, transparent);
+  --back-cartouche-bg: color-mix(in oklch, var(--color-card-steel-hi) 62%, transparent);
+  --back-sill-hi: color-mix(in oklch, var(--color-card-full-ink) 85%, var(--color-card-steel-hi));
+  --back-sill: var(--color-card-steel-lo);
+  --back-sill-lo: color-mix(in oklch, var(--color-card-steel-muted) 60%, var(--color-card-steel-lo));
 
   background: linear-gradient(
     115deg,
@@ -114,9 +129,16 @@
   --back-ink: var(--color-card-steel-ink);
   --back-muted: var(--color-card-steel-muted);
   --back-accent: var(--color-card-steel-ink);
-  --back-word: var(--color-card-lacquer-lo);
+  /* La marque à l'encre pleine : lacquer-lo sur l'argent sombre du dégradé ne tenait que 3,6:1. */
+  --back-word: var(--color-card-steel-ink);
   --back-rule-color: color-mix(in oklch, var(--color-card-silver-lo) 55%, var(--color-card-steel-ink));
   --back-shade: var(--color-card-steel-ink);
+  /* Fond de niche d'argent poli : éclaircit le creux sous la marque (le dégradé 135° y est sombre). */
+  --back-floor: color-mix(in oklch, var(--color-card-silver-hi) 30%, transparent);
+  --back-recess: color-mix(in oklch, var(--color-card-steel-ink) 30%, transparent);
+  --back-sill-hi: color-mix(in oklch, var(--color-card-full-ink) 85%, var(--color-card-silver-hi));
+  --back-sill: color-mix(in oklch, var(--color-card-silver-hi) 55%, var(--color-card-silver-lo));
+  --back-sill-lo: color-mix(in oklch, var(--color-card-steel-ink) 55%, var(--color-card-silver-lo));
   /* Le fond du cartouche garantit le contraste du texte sur toute la plaque. */
   --back-cartouche-bg: color-mix(in oklch, var(--color-card-steel-hi) 92%, transparent);
 
@@ -153,7 +175,19 @@
   --back-rule-color: var(--color-card-gold);
   --back-hi: var(--color-card-gold-lo);
   --back-shade: var(--color-scrim);
-  --back-cartouche-bg: color-mix(in oklch, var(--color-card-lacquer-lo) 75%, transparent);
+  --back-floor: color-mix(in oklch, var(--color-scrim) 30%, transparent);
+  --back-recess: color-mix(in oklch, var(--color-scrim) 70%, transparent);
+  /* Appui de laque : arête chaude qui capte la lumière des moulures, dessous plus épais qui plonge vers
+     la laque sombre. Pas de gris neutre, pas d'or (porté par les moulures et la clef). */
+  --back-sill-hi: color-mix(in oklch, var(--color-card-gold-lo) 40%, var(--color-card-lacquer-hi));
+  --back-sill: color-mix(in oklch, var(--color-card-full-ink) 8%, var(--color-card-lacquer-hi));
+  --back-sill-lo: var(--color-card-lacquer-lo);
+  /* Creux poli dans la laque du mur, pas un écran éteint. */
+  --back-cartouche-bg: color-mix(in oklch, var(--color-card-lacquer-lo) 45%, transparent);
+  /* Tablette bord à bord avec le lit de laque des moulures (trait 2,4 : bord intérieur 9,2). */
+  --back-cartouche-side: 9.2cqi;
+  --back-cartouche-bottom: 9.2cqi;
+  --back-tablet-lip: color-mix(in oklch, var(--color-card-full-ink) 24%, var(--color-card-lacquer-hi));
 
   background: radial-gradient(
     120% 80% at 30% 0%,
