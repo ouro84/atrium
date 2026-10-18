@@ -245,4 +245,25 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
     expect(bodiesOf('.rarLR .glare').join()).toMatch(/opacity:\s*calc\(var\(--op\)\s*\*\s*0\.26\)/);
     expect(css).not.toMatch(/\.rarLR\s+\.glare\s*\{[^}]*hard-light/);
   });
+
+  it('nom entier à 306 px : 5,7cqi, interlettrage 0,05em, interligne 1,2 sans rogner accents ni hampes', () => {
+    const name = bodiesOf('.name', topLevel).join();
+    expect(name).toMatch(/font-size:\s*max\(13px,\s*5\.7cqi\)/);
+    expect(name).toMatch(/letter-spacing:\s*0\.05em/);
+    expect(name).toMatch(/line-height:\s*1\.2/);
+    expect(name).toMatch(/padding-block:\s*0\.08em/);
+    expect(name).toMatch(/margin-block:\s*-0\.08em/);
+    expect(bodiesOf('.pv', topLevel).join()).toMatch(/font-size:\s*max\(13px,\s*5\.7cqi\)/);
+  });
+
+  it('compact (< 220 px) : nom à max(10px, 4,4cqi), interlettrage 0,01em', () => {
+    expect(bodiesOf('.name', blockOf('max-width: 219.98px')).join()).toMatch(/max\(10px,\s*4\.4cqi\)[\s\S]*0\.01em/);
+  });
+
+  it('sous 170 px : nom à 9 px sans interlettrage, PV à 10 px, écart nom/PV de 4 px', () => {
+    const small = blockOf('max-width: 169.98px');
+    expect(bodiesOf('.name', small).join()).toMatch(/font-size:\s*9px[\s\S]*letter-spacing:\s*0/);
+    expect(bodiesOf('.pv', small).join()).toMatch(/font-size:\s*10px/);
+    expect(bodiesOf('.title', small).join()).toMatch(/gap:\s*4px/);
+  });
 });

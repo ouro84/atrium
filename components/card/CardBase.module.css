@@ -243,9 +243,13 @@
   white-space: nowrap;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: max(13px, 6.6cqi);
-  letter-spacing: 0.04em;
-  line-height: 1;
+  /* Même corps aux quatre raretés : « Coupefer Impérial » tient en entier. Interligne ouvert,
+     compensé par une marge négative, pour ne rogner ni les accents ni les hampes. */
+  font-size: max(13px, 5.7cqi);
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+  padding-block: 0.08em;
+  margin-block: -0.08em;
   color: var(--face-ink);
 }
 
@@ -254,7 +258,7 @@
   white-space: nowrap;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: max(13px, 6.2cqi);
+  font-size: max(13px, 5.7cqi);
   line-height: 1;
   color: var(--face-ink);
 }
@@ -848,6 +852,11 @@
     height: 72cqi;
   }
 
+  .name {
+    font-size: max(10px, 4.4cqi);
+    letter-spacing: 0.01em;
+  }
+
   /* Le masque du reverse holo SSR suit la fenêtre, plus haute en mode compact. */
   .rarSSR .shine {
     -webkit-mask:
@@ -860,6 +869,24 @@
 
   .layoutStd .foot {
     top: auto;
+  }
+}
+
+/* Sous 170 px : le nom entier prime. Nom à 9 px sans interlettrage (exception documentée à la
+   règle « pas de texte sous 10 px », limitée au nom), PV à 10 px, écart nom / PV minimal :
+   « Coupefer Impérial » et « Fourneau Solaire » tiennent à 154 px, PV 400 compris. */
+@container (max-width: 169.98px) {
+  .name {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+
+  .pv {
+    font-size: 10px;
+  }
+
+  .title {
+    gap: 4px;
   }
 }
 
