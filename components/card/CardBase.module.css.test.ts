@@ -395,7 +395,6 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
     const key = bodiesOf('.lrKeyLit').join();
     expect(key).toMatch(/mask:\s*var\(--lr-key-mask\) 0 0 \/ 100% 100% no-repeat/);
     expect(key).toMatch(/opacity:\s*calc\(0\.15 \+ var\(--lr-e\) \* 0\.5\)/);
-    expect(css).not.toMatch(/@supports\s*\(scale:\s*cos/); // embrasement : PR b
   });
 
   it('compact : filet or à 0,7, extrados masqué', () => {
@@ -548,5 +547,51 @@ describe('CardBase.module.css — prise en main LR et UR (#215, PR b)', () => {
       if (!r.selectors.some(sel => /\.(lr|ur)[A-Z]|\.nicheLit/.test(sel))) continue;
       expect(r.body).not.toMatch(/gradient\([^;]*var\(--(px|py|bx|by|fc|rx|ry|op|lr-|ur-e|lit-turn)/);
     }
+  });
+
+  it('éclat LR : fondu enchaîné grille / main, segment de 72° à cœur blanc', () => {
+    expect(declOf(topLevel, '.rarLR .nicheLit::before', 'opacity')).toEqual(['calc(0.6 - var(--lr-e) * 0.6)']);
+    expect(declOf(topLevel, '.rarLR .nicheLit::after', 'opacity')).toEqual(['var(--lr-e)']);
+    expect(declOf(topLevel, '.rarLR .nicheLit::after', 'rotate')).toEqual(['var(--lit-turn)']);
+    expect(declOf(topLevel, '.rarLR .nicheLit::after', 'width')).toEqual(['180cqi']);
+    const bg = declOf(topLevel, '.rarLR .nicheLit::after', 'background').join();
+    for (const part of ['from -36deg', 'var(--color-card-full-ink) 29deg', 'var(--color-card-full-ink) 43deg', 'transparent 72deg']) {
+      expect(bg).toContain(part);
+    }
+  });
+
+  it('halo de l’or poli : opacité --lr-e, masqué au-dessus de 18,5cqi, ellipse en %', () => {
+    expect(declOf(topLevel, '.lrBloom', 'opacity')).toEqual(['var(--lr-e)']);
+    expect(declOf(topLevel, '.lrBloom', 'mask-image')).toEqual([
+      'linear-gradient(to bottom, transparent 18.5cqi, var(--color-scrim) 23cqi)',
+    ]);
+    expect(declOf(topLevel, '.lrBloom::before', 'background').join()).toContain('ellipse 7.7778% 2.5556% at 50% 25.6%');
+    const squares = leafRules(topLevel).find(r => r.selectors.includes('.nicheLit::before') && r.selectors.includes('.lrBloom::before'));
+    expect(squares?.body).toMatch(/rotate:\s*var\(--lit-turn\)/);
+  });
+
+  it('clef : 0,15 en grille, repli sans cos() à mi-feu, cos() sous @supports', () => {
+    expect(declOf(topLevel, '.lrKeyLit', 'opacity')).toEqual(['calc(0.15 + var(--lr-e) * 0.5)']);
+    const supports = blocksOf(/@supports\s*\(scale:\s*cos\(0deg\)\)/);
+    expect(supports).toHaveLength(1);
+    expect(declOf(supports[0], '.lrKeyLit', '--lr-k')).toEqual(['clamp(0, calc((cos(var(--lit-turn)) - 0.6) * 2.5), 1)']);
+    expect(declOf(supports[0], '.lrKeyLit', 'opacity')).toEqual(['calc(0.15 + var(--lr-e) * (0.25 + 0.6 * var(--lr-k)))']);
+    expect(css.indexOf('opacity: calc(0.15 + var(--lr-e) * 0.5)')).toBeLessThan(css.indexOf('@supports (scale: cos(0deg))'));
+  });
+
+  it('salle éteinte : laque hors de l’arc au scrim 34 % × --lr-e, jamais sous les textes ; or à 0,9', () => {
+    expect(declOf(topLevel, '.rarLR .mat::after', 'opacity')).toEqual(['var(--lr-e)']);
+    expect(declOf(topLevel, '.rarLR .mat::after', 'mask-image')).toEqual([
+      'linear-gradient(to bottom, transparent 19cqi, var(--color-scrim) 24cqi)',
+    ]);
+    expect(declOf(topLevel, '.rarLR .mat::after', 'background')).toEqual(['color-mix(in oklch, var(--color-scrim) 34%, transparent)']);
+    expect(declOf(topLevel, '.rarLR .lrNiche', 'opacity')).toEqual(['calc(1 - var(--lr-e) * 0.1)']);
+  });
+
+  it('aucune couleur hors des jetons déclarés', () => {
+    const globals = readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf-8');
+    const names = new Set([...css.matchAll(/var\(--color-([a-z0-9-]+)\)/g)].map(m => m[1]));
+    expect(names.size).toBeGreaterThan(0);
+    for (const name of names) expect(globals).toMatch(new RegExp(`--color-${name}\s*:`));
   });
 });

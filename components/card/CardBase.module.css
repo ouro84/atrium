@@ -739,18 +739,24 @@
    tourne (rotate) autour du centre du cintre (50, 68cqi). Au repos et en grille : -30° (arc
    haut-gauche, sous l'oculus). Toute carte qui rend .nicheLit porte --niche-mask : sans masque
    valide, le calque couvrirait toute la carte. */
+.lrBloom,
 .nicheLit {
   position: absolute;
   z-index: 3;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+}
+
+.nicheLit {
   -webkit-mask: var(--niche-mask) 0 0 / 100% 100% no-repeat;
   mask: var(--niche-mask) 0 0 / 100% 100% no-repeat;
 }
 
 /* Carré de 180cqi centré sur le centre du cintre : couvre la carte sous toute rotation. */
 .nicheLit::before,
+.rarLR .nicheLit::after,
+.lrBloom::before,
 .urSun::before,
 .urRays::before,
 .rarUR .mat::after {
@@ -1033,6 +1039,25 @@
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-card-full-ink) 14%, transparent);
 }
 
+/* Prise en main : la laque hors de l'arc tombe dans l'ombre (scrim × --lr-e), jamais sous le titre,
+   les PV ni l'origine (masque sous 19cqi). L'or allumé devient le point le plus brillant. */
+.rarLR .mat::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in oklch, var(--color-scrim) 34%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 19cqi, var(--color-scrim) 24cqi);
+  mask-image: linear-gradient(to bottom, transparent 19cqi, var(--color-scrim) 24cqi);
+  opacity: var(--lr-e);
+}
+
+/* L'or mat reste de l'or quand la salle s'éteint (0,9, plus de bronze) : c'est le scrim de la laque
+   qui fait le contraste, et l'éclat qui court en est le sommet. */
+.rarLR .lrNiche {
+  opacity: calc(1 - var(--lr-e) * 0.1);
+}
+
 /* La niche : fond d'ombre (la porte et la plaque sont celles du full art). */
 .rarLR .win {
   background: var(--color-card-niche);
@@ -1107,7 +1132,46 @@
   );
 }
 
-/* Clef de voûte polie : éteinte en grille (0,15) ; l'embrasement au pointeur est de la PR b. */
+/* Éclat de main : segment ≈ 72°, cœur blanc de 14° à bords francs (1,5° de fondu) flanqué d'or
+   clair sur 27° de chaque côté : l'or s'allume sur une longue course et l'éclat net d'un or poli en
+   est le centre, sans halo. Fondu enchaîné (opacité) avec l'éclat de grille ; tourne avec
+   --lit-turn (le carré de 180cqi est déclaré avec ::before). */
+.rarLR .nicheLit::after {
+  opacity: var(--lr-e);
+  background: conic-gradient(
+    from -36deg,
+    transparent 0deg,
+    var(--color-card-gold) 9deg,
+    var(--color-card-gold-hi) 27.5deg,
+    var(--color-card-full-ink) 29deg,
+    var(--color-card-full-ink) 43deg,
+    var(--color-card-gold-hi) 44.5deg,
+    var(--color-card-gold) 63deg,
+    transparent 72deg
+  );
+}
+
+/* Halo de l'or poli sur la laque et dans la niche, au point où court le reflet. Invisible en
+   grille (opacité = --lr-e) ; masqué au-dessus de 18,5cqi pour ne jamais passer sous l'origine. */
+.lrBloom {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 18.5cqi, var(--color-scrim) 23cqi);
+  mask-image: linear-gradient(to bottom, transparent 18.5cqi, var(--color-scrim) 23cqi);
+  opacity: var(--lr-e);
+}
+
+.lrBloom::before {
+  background: radial-gradient(
+    ellipse 7.7778% 2.5556% at 50% 25.6%,
+    color-mix(in oklch, var(--color-card-oculus) 55%, transparent),
+    color-mix(in oklch, var(--color-card-oculus) 12%, transparent) 50%,
+    transparent 100%
+  );
+}
+
+/* Clef de voûte polie : éteinte en grille (0,15). En main elle s'éveille et S'EMBRASE à mesure que
+   l'éclat qui court sur l'or approche : --lr-k = (cos − 0,6) × 2,5, soit 0,67 à −30°, 1 vers 0°,
+   0,3 à +44°, 0 au-delà de ±53° (cos() rend un nombre : l'opacité seule varie, aucun dégradé
+   repeint). Repli sans cos() (bloc @supports plus bas) : clef à mi-allumage en main. */
 .lrKeyLit {
   z-index: 3;
   inset: 0;
@@ -1121,6 +1185,13 @@
     color-mix(in oklch, var(--color-card-gold-hi) 35%, transparent) 100%
   );
   opacity: calc(0.15 + var(--lr-e) * 0.5);
+}
+
+@supports (scale: cos(0deg)) {
+  .lrKeyLit {
+    --lr-k: clamp(0, calc((cos(var(--lit-turn)) - 0.6) * 2.5), 1);
+    opacity: calc(0.15 + var(--lr-e) * (0.25 + 0.6 * var(--lr-k)));
+  }
 }
 
 /* ── LR : l'oculus et la statue (issue #215, état grille) ──────────────────── */
