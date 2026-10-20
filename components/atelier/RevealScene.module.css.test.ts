@@ -80,10 +80,59 @@ describe('RevealScene.module.css', () => {
   });
 
   it('géométrie de la colonne identique à celle de RevealOverlay.module.css (placement du bouton)', () => {
-    const overlay = readFileSync(join(__dirname, 'RevealOverlay.module.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    const geometry = (source: string) => [...source.matchAll(/(--reveal-(?:cw|scale|gap|insc-h|col-h|top)):\s*([^;]+);/g)]
-      .map(m => `${m[1]}: ${m[2].trim()}`);
     expect(geometry(css).length).toBeGreaterThanOrEqual(8);
     expect(geometry(overlay)).toEqual(geometry(css));
   });
+
+  it('paliers d’échelle : mêmes conditions @media dans la scène et l’overlay', () => {
+    expect(scaleSteps(css).length).toBeGreaterThanOrEqual(5);
+    expect(scaleSteps(overlay)).toEqual(scaleSteps(css));
+  });
+
+  it('petits écrans : carte entière et bouton visible à chaque palier de hauteur', () => {
+    // Colonne au plus large (--reveal-cw = 320px) : 320 × 1,4 + 14 + 72 = 534 px, centrée à
+    // H/2 − 28 px ; le bouton (44 px) est posé 12 px sous le cartel. Pour une hauteur H :
+    // haut de colonne = H/2 − 28 − 267·s ≥ 0, bas du bouton = H/2 + 28 + 267·s ≤ H − 8.
+    const base = Number(css.match(/\.scene\s*\{[^}]*--reveal-scale:\s*([\d.]+)/)?.[1]);
+    const steps = scaleSteps(css)
+      .map(s => s.match(/^\(max-height:\s*(\d+)px\) => --reveal-scale: ([\d.]+)$/))
+      .filter((m): m is RegExpMatchArray => m !== null)
+      .map(m => ({ max: Number(m[1]), scale: Number(m[2]) }))
+      .sort((a, b) => b.max - a.max);
+    expect(steps.length).toBeGreaterThanOrEqual(2);
+    // Chaque plage [palier suivant + 1, palier] est vérifiée à sa hauteur la plus basse ; la
+    // dernière jusqu'au paysage de téléphone (844 × 390).
+    const ranges = [{ min: steps[0].max + 1, scale: base }, ...steps.map((s, i) => ({ min: i + 1 < steps.length ? steps[i + 1].max + 1 : 390, scale: s.scale }))];
+    for (const { min: H, scale } of ranges) {
+      expect(H / 2 - 28 - 267 * scale, `haut de colonne à H = ${H}`).toBeGreaterThanOrEqual(0);
+      expect(H / 2 + 28 + 267 * scale, `bas du bouton à H = ${H}`).toBeLessThanOrEqual(H - 8);
+    }
+  });
+
+  it('le bouton reste dans l’écran : top borné à 100 % − 3,5rem', () => {
+    const rule = overlay.match(/\.actionButton\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/top:\s*min\(\s*calc\(var\(--reveal-top\)[^;]*,\s*calc\(100% - 3\.5rem\)\s*\)\s*;/);
+  });
+
+  it('attente : le recto (composité, holo) est masqué sous la plaque, pas seulement par backface-visibility', () => {
+    const rule = css.match(/((?:\.scene\[data-step='[a-z]+'\]\s*\.front\s*,?\s*)+)\{([^}]*)\}/g) ?? [];
+    const hiding = rule.find(r => /opacity:\s*0\s*;/.test(r) && /composing/.test(r));
+    expect(hiding).toBeDefined();
+    expect(hiding).toMatch(/\.scene\[data-step='composing'\]\s*\.front/);
+    expect(hiding).toMatch(/\.scene\[data-step='painting'\]\s*\.front/);
+    expect(hiding).not.toMatch(/unveiling|final/);
+  });
 });
+
+const overlay = readFileSync(join(__dirname, 'RevealOverlay.module.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+function geometry(source: string): string[] {
+  return [...source.matchAll(/(--reveal-(?:cw|scale|gap|insc-h|col-h|top)):\s*([^;]+);/g)].map(m => `${m[1]}: ${m[2].trim()}`);
+}
+
+// Les paliers d'échelle : « condition @media => déclarations », dans l'ordre du fichier.
+function scaleSteps(source: string): string[] {
+  return [...source.matchAll(/@media\s*([^{]+)\{\s*\.(?:scene|overlay)\s*\{([^}]*)\}\s*\}/g)]
+    .filter(m => /--reveal-scale/.test(m[2]))
+    .map(m => `${m[1].trim().replace(/\s+/g, ' ')} => ${m[2].trim().replace(/;$/, '')}`);
+}

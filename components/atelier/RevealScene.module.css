@@ -31,6 +31,19 @@
 @media (min-width: 900px) and (min-height: 860px) {
   .scene { --reveal-scale: 1.36; }
 }
+/* Écrans bas (téléphone sous la barre du navigateur, paysage) : la colonne (534 px au plus large,
+   centrée à 50 % − 28 px) et le bouton posé 12 px sous le cartel doivent tenir dans la hauteur H,
+   soit 267 × échelle ≤ H/2 − 36 px. Chaque palier tient jusqu'au suivant : 0,87 dès 541 px,
+   0,7 dès 446 px, 0,58 dès 382 px (paysage 844 × 390). RevealScene.module.css.test.ts vérifie. */
+@media (max-height: 640px) {
+  .scene { --reveal-scale: 0.87; }
+}
+@media (max-height: 540px) {
+  .scene { --reveal-scale: 0.7; }
+}
+@media (max-height: 445px) {
+  .scene { --reveal-scale: 0.58; }
+}
 
 /* ---- Le cabinet : mur d'enduit, une lampe -------------------------------------------- */
 .wall {
@@ -176,6 +189,13 @@
 }
 .front > article {
   width: 100%;
+}
+/* Pendant l'attente, le recto (monté dès que la carte est connue, holo composité en will-change)
+   est caché sous la plaque. backface-visibility seule ne suffit pas : WebKit laisse fuir une couche
+   composée à travers la face retournée. Le moteur pose data-step='unveiling' avant le retournement. */
+.scene[data-step='composing'] .front,
+.scene[data-step='painting'] .front {
+  opacity: 0;
 }
 /* La laque noire de la LR se fondait dans le mur sombre. La lampe accroche son chant : un filet
    d'or bruni, fixe (rien d'animé, aucun flou à composer). */
