@@ -36,8 +36,14 @@ describe('RevealLabClient', () => {
     render(<RevealLabClient />);
     const frame = screen.getByTestId('reveal-lab-frame');
     expect(frame).toHaveStyle({ width: '390px' });
+    expect(frame).toHaveClass('h-[min(80vh,760px)]');
     fireEvent.change(screen.getByLabelText('Largeur'), { target: { value: 'desktop' } });
-    expect(screen.getByTestId('reveal-lab-frame')).toHaveStyle({ width: '100%' });
+    const desktop = screen.getByTestId('reveal-lab-frame');
+    expect(desktop).toHaveStyle({ width: '100%' });
+    // Bureau : toute la hauteur de l'écran, sinon l'échelle 1,24 / 1,36 (media query sur le
+    // viewport) coupe le haut de la carte dans un cadre plus bas que l'écran.
+    expect(desktop).toHaveClass('h-dvh');
+    expect(desktop).not.toHaveClass('h-[min(80vh,760px)]');
   });
 
   it('scénario par défaut : attente, dévoilement, état final', async () => {
