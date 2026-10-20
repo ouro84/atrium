@@ -46,7 +46,7 @@
 | `/atelier` | Saisir un projet | Titre + catégorie (catégories actives de l'utilisateur) | RG-04c, RG-09 | — | user | ✅ | — |
 | `/atelier` | Options avancées | `<details>` : rareté, durée (pas 0,5), commentaire (≤ 500), famille, registre | RG-04a, RG-05, RG-16 | — | user | ✅ | — |
 | `/atelier` | « Invoquer la carte » | `fetch POST /api/generate` puis `RevealOverlay` ; à la fin, navigation vers `/exposition` ou `/reserve` selon le statut | RG-01a | `POST /api/generate` | user | ✅ | Comportement conforme à RG-01a (la spec US-01 est en retard, voir §2). |
-| `/atelier` | Reveal gacha | Messages tournants, skeleton à 3 s, bandeau rareté à 13 s, flip quand l'image est prête ; « Passer » / « Continuer » ; poll de l'image | RG-10 | `useCardImagePoll` | user | ✅ | Absent de la spec (voir §2). |
+| `/atelier` | Reveal gacha | Messages tournants, skeleton à 3 s, bandeau rareté à 13 s, flip quand l'image est prête ; « Passer » / « Continuer » ; poll de l'image | RG-10 | `useCardImagePoll` | user | ✅ | Absent de la spec (voir §2). **Refondu par #194** : plus d'attente imposée ni de boutades (PR a), puis « l'Atelier du graveur » (PR b, `CLAUDE.md` et `DESIGN.md`). |
 | `POST /api/generate` | Générer une carte | Validation des champs (400) → auth (401) → catégorie → élément (RG-04c) → mode mock / token smoke / `createCardRecord` ; 201 `{cardId,status}`, 503 erreur LLM, 500 sinon | RG-01a, RG-04a/b/c, RG-05, RG-17 | `app/api/generate/route.ts`, `lib/card-creation.ts:38` | tech | 🔧 | Pipeline LLM migré vers GLM dans [#150](https://github.com/ouro84/atrium/issues/150), qui génère aussi systématiquement les 3 stades. |
 | `POST /api/generate` | Images différées | Illustrations des 3 stades lancées après la réponse via `after()` | RG-10 à RG-14 | `card-creation.ts:158` | tech | ✅ | La spec RG-11 dit « même timing que le texte » : la spec est en retard (voir §2). |
 
@@ -189,7 +189,7 @@ RG-07 (sous-étapes `quest_steps`) · régénération complète d'une carte · �
 | Export utilisé seulement par les tests | `CardBaseSkeleton` (`components/card/CardBase.tsx:376`) | ✅ à brancher comme état loading des grilles (#152) |
 | Wrappers `void` qui avalent les erreurs | `lib/reserve-actions.ts`, `lib/exposition-actions.ts` | 🔧 (§4) |
 | Wrapper dont la justification « void pour form action » ne s'applique pas | `deleteCardAction` (`lib/card-actions.ts:6`) | 🔧 fusionner avec `deleteCard` |
-| `NEON_TYPE_COLORS` désynchronisé de `TYPE_COLORS` (WATER, LIGHTNING) malgré le commentaire | `RevealOverlay.tsx:44-45` vs `CardBase.tsx:24-25` | 🔧 dériver d'une source unique |
+| `NEON_TYPE_COLORS` désynchronisé de `TYPE_COLORS` (WATER, LIGHTNING) malgré le commentaire | `RevealOverlay.tsx:44-45` vs `CardBase.tsx:24-25` | ✅ soldé par #194 (PR a) : palette néon supprimée |
 | Fetch Exposition / Panthéon quasi identique, deux stratégies d'erreur | `app/exposition/page.tsx:11-47`, `app/pantheon/page.tsx:9-47` | 🔧 |
 | Tri / filtre dupliqués (`sortCards`, `ALL_CATEGORIES`, `UNCATEGORIZED`) | `ReserveClient.tsx:18-58`, `PantheonClient.tsx:16-69` | 🔧 extraire dans `lib/` |
 | Bloc verso (lores verrouillés) dupliqué | `CardInspector.tsx:239-249`, `CardFullscreen.tsx:102-112` | 🔧 |
