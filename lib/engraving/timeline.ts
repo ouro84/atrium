@@ -18,8 +18,8 @@ export interface UnveilPlan {
 }
 
 export const PLAN: Record<EngravingRarity, UnveilPlan> = {
-  // En SR, la taille se termine vite (320 ms) et le dos encré tient 300 ms de face avant de
-  // tourner : sinon le dos n'était jamais lu achevé (tours 13 et 14 du prototype).
+  // En SR, la taille se termine vite (320 ms) et le dos encré tient 420 ms de face avant de
+  // tourner (le retournement part à 740 ms) : sinon le dos n'était jamais lu achevé (tours 13 et 14 du prototype).
   SR: { ff: [0, 320], rake: null, flip: [740, 620], lift: 0, seal: null, sweep: null, date: [1200, 420], end: 1640 },
   SSR: { ff: [0, 540], rake: [160, 640], flip: [560, 700], lift: 0.012, seal: [1180, 340], sweep: null, date: [1180, 420], end: 1620 },
   UR: { ff: [0, 640], rake: [180, 760], flip: [700, 760], lift: 0.02, seal: [1380, 360], sweep: null, date: [1380, 440], end: 1840 },
