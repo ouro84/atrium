@@ -225,6 +225,79 @@ describe('EngravingEngine', () => {
     expect(loseContext).toHaveBeenCalledTimes(1);
   });
 
+  it('?gvnogl=1 force le repli en dev, jamais en production', () => {
+    window.history.replaceState(null, '', '/?gvnogl=1');
+    try {
+      stubCanvas(fakeGL(vi.fn()), true);
+      vi.stubEnv('NODE_ENV', 'development');
+      const dev = mountScene('SR');
+      const devEngine = new EngravingEngine(dev, { reduced: false });
+      expect(dev.root.dataset.static).toBe('true');
+      devEngine.destroy();
+
+      vi.stubEnv('NODE_ENV', 'production');
+      const prod = mountScene('SR');
+      const prodEngine = new EngravingEngine(prod, { reduced: false });
+      expect(prod.root.dataset.static).toBeUndefined();
+      expect(prod.back.querySelector('canvas[data-plate="gl"]')).not.toBeNull();
+      prodEngine.destroy();
+    } finally {
+      vi.unstubAllEnvs();
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('final rend la mémoire de la plaque : cartes de hauteur, poncif et images de repli', async () => {
+    vi.useFakeTimers();
+    // Plaque WebGL : le poncif est rendu dès son envoi au GPU, les cartes de hauteur au final.
+    const uploads: { unit: number; canvas: HTMLCanvasElement }[] = [];
+    let unit = 0;
+    stubCanvas(
+      new Proxy(fakeGL(vi.fn()), {
+        get: (t, k) => {
+          if (k === 'activeTexture') return (u: number) => (unit = u);
+          if (k === 'texImage2D') return (...a: unknown[]) => uploads.push({ unit, canvas: a[5] as HTMLCanvasElement });
+          return Reflect.get(t, k);
+        },
+      }),
+      true,
+    );
+    const refs = mountScene('LR');
+    const engine = new EngravingEngine(refs, { reduced: false });
+    engine.waiting('composing');
+    const poncif = uploads.find((u) => u.unit === 2)?.canvas;
+    expect(poncif).toBeDefined();
+    expect(poncif?.width).toBe(0);
+    engine.cardKnown(info('LR'));
+    await vi.advanceTimersByTimeAsync(300);
+    const S = Reflect.get(engine, 'S') as { map: { c: HTMLCanvasElement } | null; fullMap: { c: HTMLCanvasElement } | null };
+    const maps = [S.map?.c, S.fullMap?.c];
+    expect(maps.every((c) => c && c.width > 0)).toBe(true);
+
+    engine.final();
+    expect(S.map).toBeNull();
+    expect(S.fullMap).toBeNull();
+    expect(maps.every((c) => c?.width === 0 && c?.height === 0)).toBe(true);
+    engine.destroy();
+  });
+
+  it('final retire les images de repli (plaque fixe) devenues invisibles', () => {
+    stubCanvas(null, true);
+    const refs = mountScene('UR');
+    const engine = new EngravingEngine(refs, { reduced: true });
+    engine.waiting('composing');
+    engine.cardKnown(info('UR'));
+    const imgs = [...refs.back.querySelectorAll<HTMLCanvasElement>('canvas[data-plate="img"]')];
+    expect(imgs).toHaveLength(2);
+
+    engine.final();
+    expect(refs.back.querySelector('canvas')).toBeNull();
+    expect(imgs.every((c) => c.width === 0 && c.height === 0)).toBe(true);
+    const S = Reflect.get(engine, 'S') as { imgEp: unknown; imgFull: unknown; map: unknown; fullMap: unknown };
+    expect([S.imgEp, S.imgFull, S.map, S.fullMap]).toEqual([null, null, null, null]);
+    engine.destroy();
+  });
+
   it('final libère le contexte WebGL', async () => {
     vi.useFakeTimers();
     const loseContext = vi.fn();

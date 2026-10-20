@@ -145,6 +145,12 @@ interface PlateState extends Workshop {
 }
 
 const BLACK: RGB = [0, 0, 0];
+
+// Un canvas réduit à 0 × 0 rend son tampon tout de suite, sans attendre le ramasse-miettes.
+const freeCanvas = (c: HTMLCanvasElement): void => {
+  c.width = 0;
+  c.height = 0;
+};
 const ROOT_ATTRS = ['step', 'rar', 'static', 'reduced', 'turning'] as const;
 
 export class EngravingEngine {
@@ -319,6 +325,8 @@ export class EngravingEngine {
     // au lieu d'un pointillé posé par-dessus le sillon (le « perlé » du tour 4).
     const pon = S.map ? poncifCanvas(S.map) : null;
     if (pon && S.G) upload(S.G, 2, pon);
+    // La texture est copiée au GPU : le tampon du canvas (~10 Mo à DPR 2) est rendu aussitôt.
+    if (pon) freeCanvas(pon);
     S.u.pon = 1; // présent dès la première image (le canvas apparaît en 360 ms)
     // Épure cadencée : chaque élément à son heure, et entre deux, la pointe repasse un trait
     // déjà fait (il se creuse un peu, la lumière y accroche davantage).
@@ -531,7 +539,8 @@ export class EngravingEngine {
   }
 
   // ---- Dévoilement ------------------------------------------------------------------------
-  // Résout à PLAN[r].end (fondu de 360 ms en mouvement réduit) ; jamais après un destroy().
+  // Résout à PLAN[r].end ; en mouvement réduit, vers 420 ms (fondu de 360 ms, mais les traits de
+  // coupe s'effacent en 420 ms) ; jamais après un destroy().
   unveil(info: EngravingInfo): Promise<void> {
     const S = this.S;
     if (this.dead) return new Promise<void>(() => undefined);
@@ -653,6 +662,8 @@ export class EngravingEngine {
     [...S.anims, ...S.unveilAnims].forEach((a) => a.cancel());
     S.anims = [];
     S.unveilAnims = [];
+    // Seul le recto reste visible (le dos est en display: none) : la mémoire de la plaque est rendue.
+    this.dropPlate();
   }
 
   // Démontage, à tout moment : timers, rAF et animations annulés, contexte WebGL libéré, et le
@@ -667,10 +678,7 @@ export class EngravingEngine {
     S.anims = [];
     S.unveilAnims = [];
     this.releaseGL();
-    if (S.imgEp) S.imgEp.remove();
-    if (S.imgFull) S.imgFull.remove();
-    S.imgEp = null;
-    S.imgFull = null;
+    this.dropPlate();
     this.probe.remove();
     const R = this.refs;
     for (const k of ROOT_ATTRS) delete R.root.dataset[k];
@@ -688,6 +696,21 @@ export class EngravingEngine {
     S.timers = [];
     S.queue = [];
     S.job = null;
+  }
+
+  // Cartes de hauteur (vivante et complète) et images de repli : tampons rendus, nœuds retirés,
+  // références lâchées. Plus rien ne les lit après final() ou destroy() (le travail est arrêté).
+  private dropPlate(): void {
+    const S = this.S;
+    for (const c of [S.map?.c, S.fullMap?.c, S.imgEp, S.imgFull]) if (c) freeCanvas(c);
+    S.imgEp?.remove();
+    S.imgFull?.remove();
+    S.map = null;
+    S.fullMap = null;
+    S.imgEp = null;
+    S.imgFull = null;
+    S.chips = [];
+    S.tw = [];
   }
 
   private settle(A: Animation[]): Promise<void> {

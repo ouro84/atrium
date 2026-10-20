@@ -285,7 +285,8 @@ void main(){
 export function initGL(canvas: HTMLCanvasElement): GLState | null {
   let gl: WebGLRenderingContext | null = null;
   try {
-    if (/[?&]gvnogl=1/.test(location.search)) return null; // contrôle du repli
+    // Contrôle du repli (`?gvnogl=1`), en dev seulement : jamais un interrupteur en production.
+    if (process.env.NODE_ENV !== 'production' && /[?&]gvnogl=1/.test(location.search)) return null;
     gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: false });
   } catch (e) {
     console.warn('[engraving] WebGL indisponible', e);
