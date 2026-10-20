@@ -1,25 +1,31 @@
 // @vitest-environment jsdom
 // components/dev/RevealLabClient.test.tsx
 // Banc du reveal (#194, PR a) : rejoue RevealScene avec une carte en mémoire et
-// des délais simulés, sans Supabase ni quota.
+// des délais simulés, sans Supabase ni quota. Le moteur du graveur (PR b) tourne
+// réellement : sous jsdom (ni canvas ni Element.animate), son dévoilement résout
+// à la microtâche suivante.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { RevealLabClient } from './RevealLabClient';
-import { UNVEIL_MS, UNVEIL_REDUCED_MS } from '@/components/atelier/RevealScene';
 import { REVEAL_ART_TIMEOUT_MS } from '@/lib/reveal';
 
 const DATA_DELAY_MS = 3000; // délai des données par défaut
 
 const scene = (c: HTMLElement) => c.querySelector('[data-phase]') as HTMLElement;
 const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+// Laisse le dévoilement du moteur résoudre, puis l'état final s'installer.
+const settleUnveil = () => act(async () => { await vi.advanceTimersByTimeAsync(0); });
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+  // jsdom n'implémente pas getContext (et le signale en console) : pas de plaque dessinée.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
   cleanup();
@@ -34,19 +40,28 @@ describe('RevealLabClient', () => {
     expect(screen.getByTestId('reveal-lab-frame')).toHaveStyle({ width: '100%' });
   });
 
-  it('scénario par défaut : attente, dévoilement, état final', () => {
+  it('scénario par défaut : attente, dévoilement, état final', async () => {
     const { container } = render(<RevealLabClient />);
     expect(scene(container)).toHaveAttribute('data-phase', 'waiting');
+    expect(screen.getByRole('status')).toHaveTextContent('L’Atelier compose ta carte…');
     advance(DATA_DELAY_MS);
     expect(scene(container)).toHaveAttribute('data-phase', 'unveiling');
-    advance(UNVEIL_MS);
+    await settleUnveil();
     expect(scene(container)).toHaveAttribute('data-phase', 'revealed');
+    expect(scene(container)).toHaveAttribute('data-step', 'final');
   });
 
-  it('« Rejouer » repart de l’attente', () => {
+  it('carte connue, illustration en retard : « L’illustration est peinte… »', () => {
+    render(<RevealLabClient />);
+    fireEvent.change(screen.getByLabelText('Illustration prête'), { target: { value: '5000' } });
+    advance(DATA_DELAY_MS);
+    expect(screen.getByRole('status')).toHaveTextContent('L’illustration est peinte…');
+  });
+
+  it('« Rejouer » repart de l’attente', async () => {
     const { container } = render(<RevealLabClient />);
     advance(DATA_DELAY_MS);
-    advance(UNVEIL_MS);
+    await settleUnveil();
     expect(scene(container)).toHaveAttribute('data-phase', 'revealed');
     fireEvent.click(screen.getByRole('button', { name: 'Rejouer' }));
     expect(scene(container)).toHaveAttribute('data-phase', 'waiting');
@@ -70,11 +85,12 @@ describe('RevealLabClient', () => {
     expect(container.querySelector('article')).not.toBeNull();
   });
 
-  it('mouvement réduit forcé → état final en UNVEIL_REDUCED_MS', () => {
+  it('mouvement réduit forcé → fondus, puis état final', async () => {
     const { container } = render(<RevealLabClient />);
     fireEvent.change(screen.getByLabelText('Mouvement'), { target: { value: 'reduced' } });
+    expect(scene(container)).toHaveAttribute('data-reduced', 'true');
     advance(DATA_DELAY_MS);
-    advance(UNVEIL_REDUCED_MS);
+    await settleUnveil();
     expect(scene(container)).toHaveAttribute('data-phase', 'revealed');
   });
 

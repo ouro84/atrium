@@ -3,11 +3,26 @@
    scène est dans RevealScene.module.css. */
 
 .overlay {
+  /* Géométrie de la colonne de la scène (PR b), pour poser le bouton sous le cartel. Mêmes
+     valeurs que .scene dans RevealScene.module.css (RevealScene.module.css.test.ts compare). */
+  --reveal-cw: min(320px, 90vw);
+  --reveal-scale: 1.06;
+  --reveal-gap: 14px;
+  --reveal-insc-h: 72px;
+  --reveal-col-h: calc(var(--reveal-cw) * 1.4 + var(--reveal-gap) + var(--reveal-insc-h));
+  --reveal-top: calc(50% - 28px);
+
   /* La couche (z-index) vient du Dialog : layer="modal". */
   position: fixed;
   inset: 0;
   background: color-mix(in oklch, var(--color-scrim) 96%, transparent);
   color: var(--color-on-scrim);
+}
+@media (min-width: 900px) and (min-height: 760px) {
+  .overlay { --reveal-scale: 1.24; }
+}
+@media (min-width: 900px) and (min-height: 860px) {
+  .overlay { --reveal-scale: 1.36; }
 }
 
 /* Conteneur de la scène, focalisé pendant le dévoilement (tabIndex -1). */
@@ -17,11 +32,13 @@
   outline: none;
 }
 
-/* Posé sur le voile, hors primitives Button (CLAUDE.md, « Primitives »). */
+/* Posé sur le voile, hors primitives Button (CLAUDE.md, « Primitives »). « Passer » puis
+   « Continuer » : un seul ancrage, centré sous le cartel de la scène. */
 .actionButton {
   position: absolute;
-  bottom: 2rem;
-  right: 2rem;
+  left: 50%;
+  translate: -50% 0;
+  top: calc(var(--reveal-top) + var(--reveal-col-h) * var(--reveal-scale) / 2 + 12px);
   min-height: 2.75rem;
   border: 1px solid color-mix(in oklch, var(--color-on-scrim) 35%, transparent);
   border-radius: 10px;

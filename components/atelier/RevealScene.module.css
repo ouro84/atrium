@@ -1,54 +1,472 @@
-/* Scène du reveal (issue #194, PR a) : mise en scène provisoire, un fondu
-   sobre. Couleurs héritées du conteneur (voile scrim, texte on-scrim) ; seuls
-   opacity et transform sont animés ; rien ne tourne une fois la carte posée. */
+/* Scène du reveal, « l'Atelier du graveur » (issue #194, PR b) : le cabinet des feuilles.
+   Port du prototype du concours (artist/reveal.css). Les états viennent du moteur, posés sur la
+   racine par attributs (classes hachées) : data-step (composing, painting, unveiling, final),
+   data-rar, data-static, data-reduced, data-turning. Le dos de carte (CardBack) se vise par ses
+   attributs data-part, la plaque gravée par data-plate (canvas WebGL « gl » ou image « img »).
+   Couleurs : jetons --color-reveal-* (fixes jour et nuit) et card-* uniquement. Hors plaque, seuls
+   transform et opacity sont animés ; les respirations d'ambiance sont finies (aucune boucle
+   infinie), coupées en mouvement réduit et arrêtées à l'état final. */
 
 .scene {
+  /* Géométrie de la colonne. Mêmes valeurs dans RevealOverlay.module.css (.overlay), qui place
+     le bouton sous le cartel (RevealScene.module.css.test.ts compare les deux blocs). */
+  --reveal-cw: min(320px, 90vw);
+  --reveal-scale: 1.06;
+  --reveal-gap: 14px;
+  --reveal-insc-h: 72px;
+  --reveal-col-h: calc(var(--reveal-cw) * 1.4 + var(--reveal-gap) + var(--reveal-insc-h));
+  --reveal-top: calc(50% - 28px);
+  /* Cartel : encre, réglure et cachet de la matière (posés par rareté plus bas). */
+  --reveal-i-ink: var(--color-on-scrim);
+  --reveal-i-rule: transparent;
+  --reveal-seal-line: transparent;
+
   position: absolute;
   inset: 0;
+  overflow: hidden;
+}
+@media (min-width: 900px) and (min-height: 760px) {
+  .scene { --reveal-scale: 1.24; }
+}
+@media (min-width: 900px) and (min-height: 860px) {
+  .scene { --reveal-scale: 1.36; }
+}
+
+/* ---- Le cabinet : mur d'enduit, une lampe -------------------------------------------- */
+.wall {
+  position: absolute;
+  inset: 0;
+  background: var(--color-reveal-wall);
+}
+.plasterLo,
+.plasterHi,
+.vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.plasterLo {
+  background: var(--color-reveal-plaster-lo);
+  -webkit-mask: url('/reveal/plaster-lo.webp') 0 0 / 384px 384px repeat;
+  mask: url('/reveal/plaster-lo.webp') 0 0 / 384px 384px repeat;
+}
+.plasterHi {
+  background: var(--color-reveal-plaster-hi);
+  -webkit-mask: url('/reveal/plaster-hi.webp') 0 0 / 384px 384px repeat;
+  mask: url('/reveal/plaster-hi.webp') 0 0 / 384px 384px repeat;
+}
+.vignette {
+  background: radial-gradient(ellipse 78% 62% at 50% 40%, transparent 35%, var(--color-reveal-vignette) 100%);
+}
+/* L'atelier de taille-douce : peint en clair-obscur, sous le voile, flou de profondeur. Le centre
+   (la plaque) reste sombre : voile plus dense au milieu, la matière vit sur les bords.
+   Respiration : 2 × 47 s en alternance (94 s), elle finit sur l'état de repos (aucun saut). */
+.room {
+  position: absolute;
+  inset: -4%;
+  pointer-events: none;
+  background: url('/reveal/atelier.webp') 50% 30% / cover no-repeat;
+  opacity: 0.5;
+  transition: opacity 1400ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: roomBreathe 47s ease-in-out 2 alternate;
+}
+.room::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 42% 36% at 50% 50%,
+    var(--color-reveal-room-core) 0%,
+    var(--color-reveal-room-veil) 70%,
+    var(--color-reveal-room-edge) 100%
+  );
+}
+@keyframes roomBreathe {
+  from { transform: scale(1) translate(0, 0); }
+  to { transform: scale(1.04) translate(-0.8%, 0.6%); }
+}
+.scene[data-step='unveiling'] .room,
+.scene[data-step='final'] .room {
+  opacity: 0.58;
+}
+.scene[data-step='unveiling'][data-rar='LR'] .room,
+.scene[data-step='final'][data-rar='LR'] .room {
+  opacity: 0.68;
+}
+
+/* ---- Mise en place ----------------------------------------------------------------- */
+.col {
+  position: absolute;
+  left: 50%;
+  top: var(--reveal-top);
+  translate: -50% -50%;
+  width: var(--reveal-cw);
+  scale: var(--reveal-scale);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 1.5rem 1rem 5rem;
+  gap: var(--reveal-gap);
 }
 
-.waitingText {
-  font-family: var(--font-display);
-  font-size: 1rem;
-  letter-spacing: 0.08em;
-  text-align: center;
-  max-width: 32rem;
-  opacity: 0.9;
+/* Le feston : la tache calculée de la lampe d'atelier, sommet au-dessus de la plaque.
+   Respiration : 9 × 9,7 s en alternance (87 s), elle finit sur l'opacité de repos. */
+.feston {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--reveal-cw) * -0.83);
+  width: calc(var(--reveal-cw) * 1.8);
+  aspect-ratio: 640 / 900;
+  translate: -50% 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.festonIn {
+  position: absolute;
+  inset: 0;
+  opacity: 0.74;
+}
+.festonIn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-reveal-feston);
+  -webkit-mask: url('/reveal/feston.webp') center / 100% 100% no-repeat;
+  mask: url('/reveal/feston.webp') center / 100% 100% no-repeat;
+  animation: festonBreath 9.7s ease-in-out 9 alternate;
+}
+@keyframes festonBreath {
+  from { opacity: 0.8; }
+  to { opacity: 1; }
 }
 
-/* Largeur figée (CardBase résout son 100 % contre ce conteneur). */
+.shadow {
+  position: absolute;
+  left: 50%;
+  top: 2%;
+  width: 118%;
+  height: calc(var(--reveal-cw) * 1.48);
+  translate: -50% 0;
+  background: radial-gradient(ellipse 50% 50% at 50% 52%, var(--color-reveal-shadow) 55%, transparent 100%);
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* ---- La plaque : un seul objet qui se retourne ------------------------------------- */
 .slot {
-  width: min(320px, 90vw);
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  flex: none;
+  perspective: calc(var(--reveal-cw) * 4);
+}
+.flip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 4.6% / 3.2857%;
+}
+.front {
+  transform: rotateY(180deg);
+}
+.front > article {
+  width: 100%;
+}
+/* La laque noire de la LR se fondait dans le mur sombre. La lampe accroche son chant : un filet
+   d'or bruni, fixe (rien d'animé, aucun flou à composer). */
+.scene[data-rar='LR'] .front {
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--color-card-gold-lo) 70%, transparent);
+}
+/* Le vrai dos (CardBack) : la face entière, au format de la carte (le moteur le mesure). */
+.backDom {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.back [data-plate] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 4.6% / 3.2857%;
+  pointer-events: none;
+}
+.back [data-plate='gl'] {
+  opacity: 0;
 }
 
-.unveiling {
-  animation-name: unveilRise;
-  animation-duration: var(--unveil-ms, 700ms);
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  animation-fill-mode: both;
+/* Le vrai dos sert de matière ; ses ornements sont creusés par le burin dans la plaque WebGL. */
+.back [data-part='arch'] > :not(defs):not(g[clip-path]) {
+  visibility: hidden;
+}
+/* La statue (logo et mot), les rais UR (seul enfant de la plaque sans data-part) et la lueur de
+   la clef LR. */
+.back [data-part='logo'],
+.back [data-part='wordmark'],
+.back [data-part='plate'] > span:not([data-part]),
+.back [data-part='keyGlow'] {
+  visibility: hidden;
+}
+.back [data-part='plate'] {
+  box-shadow: none;
+}
+/* La pierre ivoire de la SR, vue de près sous la lampe, gardait des nuages gris du multiply de sa
+   texture ; sur la plaque, le grain reste et les nuages tombent. */
+.back [data-part='plate'][data-rarity='SR']::before {
+  opacity: 0.14;
+}
+/* Le cartouche n'est plus un aplat posé sur la plaque : la matière continue dessous, et c'est le
+   burin qui le découpe (cadre, filet, champlevé léger du fond dans la plaque WebGL). */
+.back [data-part='cartouche'] {
+  box-shadow: none;
+  background: none;
+  border-color: transparent;
+}
+.back [data-part='cartouche'] * {
+  visibility: hidden;
 }
 
-/* Mouvement réduit forcé (banc) : même règle que la media query plus bas. */
-.reduced .unveiling {
-  animation-name: unveilFade;
+/* Traits de coupe aux angles, discrets. */
+.crop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.cm {
+  position: absolute;
+  background: var(--color-reveal-crop);
+}
+.cmH { width: 13px; height: 1px; }
+.cmV { width: 1px; height: 13px; }
+.cmTl.cmH, .cmBl.cmH { left: -20px; }
+.cmTr.cmH, .cmBr.cmH { right: -20px; }
+.cmTl.cmV, .cmTr.cmV { top: -20px; }
+.cmBl.cmV, .cmBr.cmV { bottom: -20px; }
+.cmTl.cmH, .cmTr.cmH { top: 0; }
+.cmBl.cmH, .cmBr.cmH { bottom: 0; }
+.cmTl.cmV, .cmBl.cmV { left: 0; }
+.cmTr.cmV, .cmBr.cmV { right: 0; }
+
+/* Recto pendant le retournement : il arrive dans l'ombre, puis la lumière le prend. */
+.shade {
+  position: absolute;
+  inset: 0;
+  border-radius: 4.6% / 3.2857%;
+  background: var(--color-reveal-shade);
+  pointer-events: none;
+  opacity: 0;
+}
+.sweepClip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 4.6% / 3.2857%;
+  pointer-events: none;
+}
+.sweep {
+  position: absolute;
+  inset: -10% 0;
+  background: linear-gradient(112deg, transparent 38%, var(--color-reveal-sweep) 50%, transparent 62%);
+  opacity: 0;
 }
 
-@keyframes unveilRise {
-  from { opacity: 0; transform: scale(0.96); }
-  to   { opacity: 1; transform: scale(1); }
+/* ---- Cartel et ligne de la date ------------------------------------------------------- */
+.scene[data-rar='SR'] {
+  --reveal-i-ink: var(--color-card-stone-hi);
+  --reveal-i-rule: color-mix(in oklch, var(--color-card-stone-lo) 70%, transparent);
 }
-
-@keyframes unveilFade {
+.scene[data-rar='SSR'] {
+  --reveal-i-ink: var(--color-card-steel-hi);
+  --reveal-i-rule: color-mix(in oklch, var(--color-card-steel-hi) 55%, transparent);
+  --reveal-seal-line: var(--color-card-steel-hi);
+}
+.scene[data-rar='UR'] {
+  --reveal-i-ink: var(--color-card-silver-hi);
+  --reveal-i-rule: color-mix(in oklch, var(--color-card-silver-hi) 60%, transparent);
+  --reveal-seal-line: var(--color-card-silver-hi);
+}
+.scene[data-rar='LR'] {
+  --reveal-i-ink: var(--color-card-gold-hi);
+  --reveal-i-rule: color-mix(in oklch, var(--color-card-gold) 75%, transparent);
+  --reveal-seal-line: var(--color-card-gold);
+}
+.insc {
+  position: relative;
+  width: 100%;
+  height: var(--reveal-insc-h);
+  flex: none;
+}
+.iGuide,
+.iRule {
+  position: absolute;
+  top: 0;
+  left: 14%;
+  right: 14%;
+  height: 1px;
+}
+.iGuide {
+  background: var(--color-reveal-guide);
+  transform: scaleX(0);
+}
+.iRule {
+  background: var(--reveal-i-rule);
+  opacity: 0;
+}
+.iRow {
+  position: absolute;
+  top: 9px;
+  left: -8%;
+  right: -8%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.iText {
+  margin: 0;
+  white-space: nowrap;
+  font: 600 0.95rem/1.4 var(--font-display);
+  letter-spacing: 0.1em;
+  color: var(--reveal-i-ink);
+  opacity: 0;
+}
+/* Cachet gravé : deux cercles et un losange au trait, sans aplat ni reflet. */
+.seal {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--reveal-seal-line);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+}
+.seal::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in oklch, var(--reveal-seal-line) 55%, transparent);
+}
+.sealD {
+  width: 5px;
+  height: 5px;
+  border: 1px solid var(--reveal-seal-line);
+  transform: rotate(45deg);
+}
+.scene[data-rar='SR'] .seal {
+  display: none;
+}
+.status,
+.date {
+  position: absolute;
+  top: 40px;
+  left: -10%;
+  right: -10%;
+  margin: 0;
+  height: 1.5em;
+  text-align: center;
+}
+.status {
+  overflow: hidden;
+  font: 500 1.0625rem/1.5 var(--font-body);
+  letter-spacing: 0.015em;
+  color: var(--color-reveal-status);
+}
+.st {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+}
+/* Changement de ligne : l'ancienne part d'un coup, la nouvelle paraît d'un fondu (jamais deux
+   textes à la fois). */
+.stIn {
+  animation: statusIn 420ms ease-out 260ms backwards;
+}
+@keyframes statusIn {
   from { opacity: 0; }
-  to   { opacity: 1; }
+  to { opacity: 1; }
+}
+.date {
+  font: italic 400 0.9375rem/1.5 var(--font-body);
+  letter-spacing: 0.01em;
+  color: var(--color-reveal-date);
+  opacity: 0;
 }
 
+/* ---- Mouvement réduit : rien ne tourne, des fondus ---------------------------------- */
+.scene[data-reduced] .flip {
+  transform-style: flat;
+}
+/* Faces à plat et superposées : le recto reste invisible jusqu'au fondu du dévoilement. */
+.scene[data-reduced] .front {
+  transform: none;
+  opacity: 0;
+}
+.scene[data-reduced] .room {
+  animation: none;
+  transition: none;
+}
+.scene[data-reduced] .festonIn::after,
+.scene[data-reduced] .stIn {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  .unveiling {
-    animation-name: unveilFade;
+  .room,
+  .festonIn::after,
+  .stIn {
+    animation: none;
   }
+}
+
+/* ---- État final : la carte seule, à plat ; plus rien ne respire ------------------------- */
+.scene[data-step='final'] .flip {
+  transform: none;
+  transform-style: flat;
+}
+.scene[data-step='final'] .front {
+  transform: none;
+  opacity: 1;
+}
+.scene[data-step='final'] .back,
+.scene[data-step='final'] .shade,
+.scene[data-step='final'] .sweepClip,
+.scene[data-step='final'] .crop {
+  display: none;
+}
+.scene[data-step='final'] .shadow,
+.scene[data-step='final'] .feston {
+  opacity: 1;
+}
+/* L'atelier se fige là où il est (une coupure le ferait sauter à l'échelle de repos). */
+.scene[data-step='final'] .room {
+  animation-play-state: paused;
+}
+.scene[data-step='final'] .festonIn::after {
+  animation: none;
+  opacity: 1;
+}
+.scene[data-step='final'][data-rar='UR'] .festonIn {
+  opacity: 0.87;
+}
+.scene[data-step='final'][data-rar='LR'] .festonIn {
+  opacity: 1;
+}
+.scene[data-step='final'] .iGuide {
+  opacity: 0;
+}
+.scene[data-step='final'] .iRule,
+.scene[data-step='final'] .iText,
+.scene[data-step='final'] .seal,
+.scene[data-step='final'] .date {
+  opacity: 1;
+  transform: none;
 }
