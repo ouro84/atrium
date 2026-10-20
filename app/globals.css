@@ -90,6 +90,32 @@
   --color-card-holo-green: oklch(0.85 0.12 155);
   --color-card-holo-blue: oklch(0.82 0.1 230);
 
+  /* ── Reveal de l'Atelier : le cabinet du graveur (issue #194, PR b) ──
+     Dérivés de jetons existants (`scrim`, `on-scrim`, `card-*`, `type-fire`), FIXES jour et nuit
+     comme `scrim` : la scène est toujours dans l'ombre, ne jamais les surcharger en nuit (ce que
+     `design-contrast.test.ts` vérifie). Les teintes de la plaque WebGL (`ground` à `ink-stone`)
+     sont lues par `getComputedStyle` et passées en uniformes du shader. */
+  --color-reveal-guide: color-mix(in oklch, var(--color-on-scrim) 82%, transparent); /* réglure à la craie */
+  --color-reveal-status: color-mix(in oklch, var(--color-on-scrim) 88%, transparent); /* texte d'état */
+  --color-reveal-date: color-mix(in oklch, var(--color-on-scrim) 66%, transparent); /* ligne de la date */
+  --color-reveal-crop: color-mix(in oklch, var(--color-on-scrim) 30%, transparent); /* traits de coupe */
+  --color-reveal-wall: color-mix(in oklch, var(--color-scrim) 86%, var(--color-card-gold-lo)); /* enduit sombre */
+  --color-reveal-plaster-hi: color-mix(in oklch, var(--color-on-scrim) 7%, transparent);
+  --color-reveal-plaster-lo: color-mix(in oklch, var(--color-card-niche) 80%, transparent);
+  --color-reveal-vignette: color-mix(in oklch, var(--color-scrim) 82%, transparent);
+  --color-reveal-room-core: color-mix(in oklch, var(--color-scrim) 88%, transparent); /* l'atelier : voile dense sous la plaque */
+  --color-reveal-room-veil: color-mix(in oklch, var(--color-scrim) 52%, transparent);
+  --color-reveal-room-edge: color-mix(in oklch, var(--color-scrim) 30%, transparent);
+  --color-reveal-feston: color-mix(in oklch, var(--color-card-oculus) 32%, transparent); /* lampe sur le mur */
+  --color-reveal-shadow: color-mix(in oklch, var(--color-scrim) 78%, transparent); /* ombre portée */
+  --color-reveal-shade: color-mix(in oklch, var(--color-scrim) 62%, transparent); /* recto dans l'ombre */
+  --color-reveal-sweep: color-mix(in oklch, var(--color-card-gold-hi) 40%, transparent); /* nappe d'or (LR) */
+  --color-reveal-ground: color-mix(in oklch, var(--color-card-niche) 88%, var(--color-type-fire)); /* vernis, brun cuivré */
+  --color-reveal-copper: color-mix(in oklch, var(--color-type-fire) 78%, var(--color-card-oculus)); /* cuivre rouge poli */
+  --color-reveal-scribe: color-mix(in oklch, var(--color-card-oculus) 45%, var(--color-card-stone-hi)); /* métal sous la pointe */
+  --color-reveal-lamp: var(--color-card-oculus); /* lampe d'atelier */
+  --color-reveal-ink-stone: color-mix(in oklch, var(--color-card-ink) 85%, var(--color-card-stone-lo)); /* encre SR */
+
   /* ── Palette de types (unique, identique jour et nuit) ──
      Aplat, bordure ou lueur uniquement : jamais un texte sur le fond de
      l'interface. Le texte posé SUR l'aplat prend le jumeau `-ink`
