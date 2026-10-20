@@ -2,17 +2,33 @@
 // components/atelier/RevealOverlay.test.tsx
 // Conteneur du reveal (issue #194, PR a) : promesse de /api/generate, attente de
 // l'illustration (useRevealArt, moqué), phases, gestes, focus. Plus d'attente
-// imposée, de boutades ni de bandeau de rareté.
+// imposée, de boutades ni de bandeau de rareté. Le moteur du graveur (PR b) est
+// moqué : son dévoilement ne résout que quand le test l'achève (finishUnveil).
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { RevealOverlay, type GenerateResponse } from './RevealOverlay';
-import { UNVEIL_MS } from './RevealScene';
 
 const artState: { card: unknown; artReady: boolean } = { card: null, artReady: false };
 vi.mock('./useRevealArt', () => ({
   useRevealArt: () => ({ ...artState }),
+}));
+
+const unveil = vi.hoisted(() => ({ resolve: null as null | (() => void) }));
+vi.mock('./engraving/engine', () => ({
+  EngravingEngine: class {
+    waiting() {}
+    cardKnown() {}
+    skipToEnd() {}
+    final() {}
+    destroy() {}
+    unveil() {
+      return new Promise<void>(resolve => {
+        unveil.resolve = resolve;
+      });
+    }
+  },
 }));
 
 const CARD = {
@@ -47,10 +63,17 @@ async function resolveWith(resolve: (v: GenerateResponse) => void, value: Genera
 
 const escape = () => fireEvent.keyDown(window, { key: 'Escape' });
 
+// Fin du dévoilement du moteur, puis état final.
+const finishUnveil = () => act(async () => {
+  unveil.resolve?.();
+  await vi.advanceTimersByTimeAsync(0);
+});
+
 beforeEach(() => {
   vi.useFakeTimers();
   artState.card = null;
   artState.artReady = false;
+  unveil.resolve = null;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -61,7 +84,7 @@ describe('RevealOverlay — attente', () => {
   it('expose un dialogue nommé « Révélation de ta carte », aria-modal, avec le statut d’attente', () => {
     renderOverlay(pending<GenerateResponse>().promise);
     expect(overlayEl()).toHaveAttribute('aria-modal', 'true');
-    expect(screen.getByRole('status')).toHaveTextContent('façonne ta carte');
+    expect(screen.getByRole('status')).toHaveTextContent('L’Atelier compose ta carte…');
   });
 
   it('« Passer » absent avant le cardId ; présent, focalisé et → onSkip(status) après', async () => {
@@ -108,7 +131,9 @@ describe('RevealOverlay — attente', () => {
     const { promise, resolve } = pending<GenerateResponse>();
     renderOverlay(promise);
     await resolveWith(resolve, { cardId: 'card-1', status: 'HAND' });
-    expect(overlayEl().querySelector('article')).toBeNull();
+    // Le recto est monté sous la plaque, mais pas exposé avant le dévoilement.
+    expect(screen.queryByRole('article')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('L’illustration est peinte…');
     expect(screen.queryByRole('button', { name: 'Continuer' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Passer' })).toBeInTheDocument();
   });
@@ -136,7 +161,7 @@ describe('RevealOverlay — dévoilement et état final', () => {
     expect(screen.queryByRole('button', { name: 'Passer' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Continuer' })).toBeNull();
 
-    act(() => { vi.advanceTimersByTime(UNVEIL_MS); });
+    await finishUnveil();
     const next = screen.getByRole('button', { name: 'Continuer' });
     expect(next).toHaveFocus();
     fireEvent.click(next);
@@ -171,14 +196,14 @@ describe('RevealOverlay — dévoilement et état final', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { unmount } = await toUnveiling();
     unmount();
-    act(() => { vi.advanceTimersByTime(UNVEIL_MS * 2); });
+    await finishUnveil();
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();
   });
 
   it('aucun bandeau arcade ni boutade', async () => {
     await toUnveiling();
-    act(() => { vi.advanceTimersByTime(UNVEIL_MS); });
+    await finishUnveil();
     expect(overlayEl().textContent).not.toMatch(/RARE !|\.\.\./);
   });
 });

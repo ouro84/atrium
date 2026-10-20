@@ -200,9 +200,9 @@ describe('thème nuit : structure', () => {
     expect(css).toMatch(/@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme="light"\]\) \{/);
   });
 
-  it('ne surcharge jamais scrim, type-*, card-* ni gold (fixes dans les deux thèmes)', () => {
+  it('ne surcharge jamais scrim, type-*, card-*, reveal-* ni gold (fixes dans les deux thèmes)', () => {
     for (const name of Object.keys(nightOverrides)) {
-      expect(name).not.toMatch(/^(scrim|on-scrim|type-|card-|gold)/);
+      expect(name).not.toMatch(/^(scrim|on-scrim|type-|card-|reveal-|gold)/);
     }
   });
 
@@ -253,5 +253,40 @@ describe('dos de carte : texte composé comme CardBack.module.css (#215)', () =>
 
   it.each(cases)('%s', (_label, fg, bg, min) => {
     expect(contrastRatioRgb(fg, bg)).toBeGreaterThanOrEqual(min);
+  });
+});
+
+// ── Cabinet du graveur : reveal de l'Atelier (#194, PR b) ───────────────────────
+// Jetons `reveal-*` fixes (la scène est toujours dans l'ombre, comme `scrim`), jamais surchargés en
+// nuit. Texte d'état et date = `on-scrim` translucide posé sur l'enduit (`reveal-wall`) ; cartel =
+// encre claire de la matière sur ce même mur. Le mur est un PLANCHER opaque (textures ignorées).
+describe('cabinet du graveur : jetons reveal-* et texte sur le mur (#194)', () => {
+  const REVEAL_TOKENS = [
+    'guide', 'status', 'date', 'crop', 'wall', 'plaster-hi', 'plaster-lo', 'vignette',
+    'room-core', 'room-veil', 'room-edge', 'feston', 'shadow', 'shade', 'sweep',
+    'ground', 'copper', 'scribe', 'lamp', 'ink-stone',
+  ] as const;
+
+  const t = (name: string): string => tokenValue(dayTokens, name);
+  const color = (name: string): Rgb => srgb(t(name));
+  // reveal-wall = color-mix(in oklch, scrim 86%, card-gold-lo)
+  const wall = mixOklch(t('scrim'), t('card-gold-lo'), 0.86);
+  const overWall = (top: string, alpha: number): Rgb => compositeOver(color(top), alpha, wall);
+
+  it.each(REVEAL_TOKENS)('jeton --color-reveal-%s déclaré', name => {
+    expect(dayTokens[`reveal-${name}`], `--color-reveal-${name}`).toBeDefined();
+  });
+
+  const cases: ReadonlyArray<readonly [label: string, fg: Rgb, min: number]> = [
+    ['texte d’état (on-scrim 88 %)', overWall('on-scrim', 0.88), TEXT_MIN],
+    ['date (on-scrim 66 %)', overWall('on-scrim', 0.66), TEXT_MIN],
+    ['cartel SR (card-stone-hi)', color('card-stone-hi'), TEXT_MIN],
+    ['cartel SSR (card-steel-hi)', color('card-steel-hi'), TEXT_MIN],
+    ['cartel UR (card-silver-hi)', color('card-silver-hi'), TEXT_MIN],
+    ['cartel LR (card-gold-hi)', color('card-gold-hi'), TEXT_MIN],
+  ];
+
+  it.each(cases)('%s sur reveal-wall', (_label, fg, min) => {
+    expect(contrastRatioRgb(fg, wall)).toBeGreaterThanOrEqual(min);
   });
 });

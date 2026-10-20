@@ -83,6 +83,7 @@ function BackArch({ rarity }: { rarity: CardRarity }) {
   return (
     <svg
       className={styles.arch}
+      data-part="arch"
       viewBox="0 0 100 140"
       preserveAspectRatio="none"
       aria-hidden="true"
@@ -180,12 +181,17 @@ export function CardBack({ card, questsCompleted, questsTotal }: CardBackProps) 
 
   return (
     <div className={styles.back} data-testid="card-back" style={backStyle}>
-      <div className={`${styles.plate} ${styles[`rar${card.rarity}`]}`}>
+      <div
+        className={`${styles.plate} ${styles[`rar${card.rarity}`]}`}
+        data-part="plate"
+        data-rarity={card.rarity}
+      >
         <BackArch rarity={card.rarity} />
         {card.rarity === 'UR' && <span className={styles.rays} style={RAYS_STYLE} aria-hidden="true" />}
         <div className={styles.crest}>
           <svg
             className={isLacquer ? `${styles.logo} ${styles.logoGold}` : styles.logo}
+            data-part="logo"
             viewBox={LOGO_VIEW_BOX}
             aria-hidden="true"
             focusable="false"
@@ -202,22 +208,22 @@ export function CardBack({ card, questsCompleted, questsTotal }: CardBackProps) 
             )}
             <path d={LOGO_PATH} fill={isLacquer ? `url(#${goldGradientId})` : 'currentColor'} />
           </svg>
-          <span className={styles.wordmark} aria-hidden="true">ATRIUM</span>
+          <span className={styles.wordmark} data-part="wordmark" aria-hidden="true">ATRIUM</span>
         </div>
-        <div className={styles.cartouche}>
+        <div className={styles.cartouche} data-part="cartouche">
           {stages.map(stage => {
             const unlocked = stage === 'base' || isStageUnlocked(stage, questsCompleted);
             return (
               <section key={stage} className={styles.stage}>
-                <span className={styles.label}>{STAGE_LABELS[stage]}</span>
-                <p className={unlocked ? styles.lore : `${styles.lore} ${styles.locked}`}>
+                <span className={styles.label} data-part="label">{STAGE_LABELS[stage]}</span>
+                <p className={unlocked ? styles.lore : `${styles.lore} ${styles.locked}`} data-part="lore">
                   {unlocked ? loreFor(card, stage) : LOCKED_TEXT[stage as 'nv1' | 'nv2']}
                 </p>
               </section>
             );
           })}
         </div>
-        {isLacquer && <span className={styles.keyGlow} aria-hidden="true" />}
+        {isLacquer && <span className={styles.keyGlow} data-part="keyGlow" aria-hidden="true" />}
       </div>
     </div>
   );

@@ -1,92 +1,145 @@
 // @vitest-environment jsdom
 // components/atelier/RevealScene.test.tsx
-// Scène présentationnelle du reveal (issue #194, PR a) : pilotée par ses props,
-// sans réseau. Mise en scène provisoire (fondu) que la PR b remplacera.
+// Scène du reveal « l'Atelier du graveur » (issue #194, PR b) : pilotée par ses props, sans
+// réseau. Le moteur réel tourne ici ; jsdom n'a ni canvas 2D, ni WebGL, ni `Element.animate` :
+// aucune plaque n'est dessinée et le dévoilement résout aussitôt (microtâche suivante).
 
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { RevealScene, UNVEIL_MS, UNVEIL_REDUCED_MS } from './RevealScene';
+import { RevealScene } from './RevealScene';
 import type { Card } from '@/types';
 import type { RevealPhase } from '@/lib/reveal';
 
+// Compte les moteurs créés et détruits (Review Focus 3 : un seul moteur vivant).
+const engines = vi.hoisted(() => ({ created: [] as object[], destroyed: new Set<object>() }));
+vi.mock('./engraving/engine', async importOriginal => {
+  const mod = await importOriginal<typeof import('./engraving/engine')>();
+  class SpyEngine extends mod.EngravingEngine {
+    constructor(...args: ConstructorParameters<typeof mod.EngravingEngine>) {
+      super(...args);
+      engines.created.push(this);
+    }
+    destroy(): void {
+      engines.destroyed.add(this);
+      super.destroy();
+    }
+  }
+  return { ...mod, EngravingEngine: SpyEngine };
+});
+
 const CARD = {
-  id: 'card-1', status: 'HAND', type: 'FIRE', rarity: 'UR', hp: 40,
+  id: 'card-1', status: 'HAND', type: 'FIRE', rarity: 'LR', hp: 40,
   image_prompt_base: 'x', name_base: 'Braisille', lore_base: 'Lore',
   attack_1_name: 'Coup', attack_1_dmg: 10,
 } as Card;
 
-function renderScene(phase: RevealPhase, extra: Partial<Parameters<typeof RevealScene>[0]> = {}) {
+type SceneProps = Parameters<typeof RevealScene>[0];
+
+function renderScene(phase: RevealPhase, extra: Partial<SceneProps> = {}) {
   const onUnveilEnd = vi.fn();
   const onSkipToEnd = vi.fn();
-  const utils = render(
-    <RevealScene card={CARD} phase={phase} onUnveilEnd={onUnveilEnd} onSkipToEnd={onSkipToEnd} {...extra} />
-  );
-  return { ...utils, onUnveilEnd, onSkipToEnd };
+  const props = (p: RevealPhase): SceneProps => ({
+    card: CARD, phase: p, onUnveilEnd, onSkipToEnd, ...extra,
+  });
+  const utils = render(<RevealScene {...props(phase)} />);
+  const setPhase = (p: RevealPhase) => utils.rerender(<RevealScene {...props(p)} />);
+  return { ...utils, onUnveilEnd, onSkipToEnd, setPhase };
 }
 
 const root = (container: HTMLElement) => container.querySelector('[data-phase]') as HTMLElement;
+// Laisse résoudre la promesse du dévoilement (microtâches, puis un tour de boucle).
+const flush = () => act(async () => {
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
 
-beforeEach(() => vi.useFakeTimers());
+beforeEach(() => {
+  engines.created.length = 0;
+  engines.destroyed.clear();
+  // jsdom n'implémente pas getContext (et le signale en console) : pas de canvas 2D ni de WebGL.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
 afterEach(() => {
-  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   cleanup();
 });
 
-describe('RevealScene', () => {
-  it('attente : statut « L’Atelier façonne ta carte… », aucune carte', () => {
+describe('RevealScene — statut et cartel', () => {
+  it('rareté inconnue : « L’Atelier compose ta carte… », aucune carte', () => {
     const { container } = renderScene('waiting', { card: null });
-    expect(screen.getByRole('status')).toHaveTextContent('L’Atelier façonne ta carte…');
+    expect(screen.getByRole('status')).toHaveTextContent('L’Atelier compose ta carte…');
     expect(container.querySelector('article')).toBeNull();
     expect(root(container)).toHaveAttribute('data-phase', 'waiting');
+    expect(root(container)).toHaveAttribute('data-step', 'composing');
   });
 
-  it('attente avec la carte déjà connue : toujours cachée (illustration pas prête)', () => {
+  it('carte connue en attente : « L’illustration est peinte… », cartel inscrit, recto caché', () => {
     const { container } = renderScene('waiting');
-    expect(container.querySelector('article')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('L’illustration est peinte…');
+    expect(screen.getByText('LR — Maîtrise rare · Feu')).toBeInTheDocument();
+    expect(root(container)).toHaveAttribute('data-step', 'painting');
+    expect(root(container)).toHaveAttribute('data-rar', 'LR');
+    // Le vrai dos est rendu sous la plaque ; le recto n'est pas encore exposé.
+    expect(container.querySelector('[data-testid="card-back"]')).not.toBeNull();
+    expect(screen.queryByRole('article')).toBeNull();
+    expect(screen.queryByText(/^Entrée au musée le /)).toBeNull();
   });
 
-  it('dévoilement : la carte est rendue, nommée, holo en pause', () => {
-    const { container } = renderScene('unveiling');
-    const article = container.querySelector('article')!;
-    expect(article).toHaveAttribute('aria-label', expect.stringContaining('Braisille'));
-    expect(article).toHaveAttribute('data-holo-paused');
-  });
-
-  it('annonce la carte dévoilée dans la même région live que l’attente (spec §4.4)', () => {
-    const { rerender, onUnveilEnd, onSkipToEnd } = renderScene('waiting');
+  it('dévoilement : une seule région live, qui annonce la carte (texte masqué)', () => {
+    const { setPhase } = renderScene('waiting');
     const status = screen.getByRole('status');
-    rerender(<RevealScene card={CARD} phase="unveiling" onUnveilEnd={onUnveilEnd} onSkipToEnd={onSkipToEnd} />);
+    setPhase('unveiling');
     expect(screen.getByRole('status')).toBe(status);
     expect(status).toHaveTextContent('Carte dévoilée : Braisille');
+    expect(status).toHaveClass('sr-only');
   });
 
-  it('appelle onUnveilEnd après UNVEIL_MS', () => {
+  it('état final : la date « Entrée au musée le … », le statut reste masqué', () => {
+    renderScene('revealed');
+    expect(screen.getByText(/^Entrée au musée le \d{1,2} \S+ \d{4}$/)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Carte dévoilée : Braisille');
+  });
+});
+
+describe('RevealScene — dévoilement', () => {
+  it('la carte est rendue, nommée, holo en pause', () => {
+    const { container } = renderScene('unveiling');
+    const article = screen.getByRole('article');
+    expect(article).toHaveAttribute('aria-label', expect.stringContaining('Braisille'));
+    expect(article).toHaveAttribute('data-holo-paused');
+    expect(root(container)).toHaveAttribute('data-step', 'unveiling');
+  });
+
+  it('monté directement en dévoilement : onUnveilEnd appelé une fois', async () => {
     const { onUnveilEnd } = renderScene('unveiling');
-    act(() => { vi.advanceTimersByTime(UNVEIL_MS - 1); });
-    expect(onUnveilEnd).not.toHaveBeenCalled();
-    act(() => { vi.advanceTimersByTime(1); });
+    await flush();
     expect(onUnveilEnd).toHaveBeenCalledTimes(1);
   });
 
-  it('reducedMotion → onUnveilEnd après UNVEIL_REDUCED_MS', () => {
-    const { onUnveilEnd } = renderScene('unveiling', { reducedMotion: true });
-    act(() => { vi.advanceTimersByTime(UNVEIL_REDUCED_MS); });
+  it('reducedMotion → fondus, onUnveilEnd appelé une fois', async () => {
+    const { container, onUnveilEnd } = renderScene('unveiling', { reducedMotion: true });
+    expect(root(container)).toHaveAttribute('data-reduced', 'true');
+    expect(root(container)).toHaveAttribute('data-turning', 'reduced');
+    await flush();
     expect(onUnveilEnd).toHaveBeenCalledTimes(1);
   });
 
-  it('prefers-reduced-motion du système → durée réduite', () => {
+  it('prefers-reduced-motion du système → mouvement réduit', () => {
     vi.stubGlobal('matchMedia', vi.fn((q: string) => ({ matches: q.includes('reduce') })));
-    const { onUnveilEnd } = renderScene('unveiling');
-    act(() => { vi.advanceTimersByTime(UNVEIL_REDUCED_MS); });
-    expect(onUnveilEnd).toHaveBeenCalledTimes(1);
+    const { container } = renderScene('waiting');
+    expect(root(container)).toHaveAttribute('data-reduced', 'true');
   });
 
-  it('un clic pendant le dévoilement appelle onSkipToEnd', () => {
-    const { container, onSkipToEnd } = renderScene('unveiling');
+  it('clic pendant le dévoilement → onSkipToEnd ; passé à l’état final, onUnveilEnd n’est plus appelé', async () => {
+    const { container, onSkipToEnd, onUnveilEnd, setPhase } = renderScene('unveiling');
     fireEvent.click(root(container));
     expect(onSkipToEnd).toHaveBeenCalledTimes(1);
+    setPhase('revealed');
+    await flush();
+    expect(onUnveilEnd).not.toHaveBeenCalled();
+    expect(root(container)).toHaveAttribute('data-step', 'final');
   });
 
   it('un clic en attente ou à l’état final ne fait rien', () => {
@@ -99,28 +152,56 @@ describe('RevealScene', () => {
     expect(revealed.onSkipToEnd).not.toHaveBeenCalled();
   });
 
-  it('état final : carte visible, holo démarré, aucun texte « RARE »', () => {
-    const { container } = renderScene('revealed');
-    const article = container.querySelector('article')!;
-    expect(article).not.toHaveAttribute('data-holo-paused');
-    expect(container.textContent).not.toMatch(/RARE/);
+  it('démontage pendant le dévoilement → aucun appel d’onUnveilEnd ensuite', async () => {
+    const { unmount, onUnveilEnd } = renderScene('unveiling');
+    unmount();
+    await flush();
+    expect(onUnveilEnd).not.toHaveBeenCalled();
+    expect(engines.created).toHaveLength(1);
+    expect(engines.destroyed.has(engines.created[0])).toBe(true);
   });
 
-  it('un callback recréé à chaque rendu ne relance pas le minuteur', () => {
+  it('un callback recréé à chaque rendu ne relance pas le dévoilement', async () => {
     const onUnveilEnd = vi.fn();
     const { rerender } = render(
       <RevealScene card={CARD} phase="unveiling" onUnveilEnd={() => onUnveilEnd()} onSkipToEnd={vi.fn()} />
     );
-    act(() => { vi.advanceTimersByTime(UNVEIL_MS - 100); });
     rerender(<RevealScene card={CARD} phase="unveiling" onUnveilEnd={() => onUnveilEnd()} onSkipToEnd={vi.fn()} />);
-    act(() => { vi.advanceTimersByTime(100); });
+    await flush();
     expect(onUnveilEnd).toHaveBeenCalledTimes(1);
   });
 
-  it('changer de phase avant la fin annule le minuteur', () => {
-    const { rerender, onUnveilEnd, onSkipToEnd } = renderScene('unveiling');
-    rerender(<RevealScene card={CARD} phase="revealed" onUnveilEnd={onUnveilEnd} onSkipToEnd={onSkipToEnd} />);
-    act(() => { vi.advanceTimersByTime(UNVEIL_MS * 2); });
-    expect(onUnveilEnd).not.toHaveBeenCalled();
+  it('StrictMode : un seul moteur vivant, onUnveilEnd appelé une fois', async () => {
+    const onUnveilEnd = vi.fn();
+    const { unmount } = render(
+      <StrictMode>
+        <RevealScene card={CARD} phase="unveiling" onUnveilEnd={onUnveilEnd} onSkipToEnd={vi.fn()} />
+      </StrictMode>
+    );
+    const alive = () => engines.created.filter(e => !engines.destroyed.has(e));
+    expect(engines.created.length).toBeGreaterThanOrEqual(1);
+    expect(alive()).toHaveLength(1);
+    await flush();
+    expect(onUnveilEnd).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(alive()).toHaveLength(0);
+  });
+});
+
+describe('RevealScene — état final', () => {
+  it('carte visible, holo démarré, data-step final, aucun texte « RARE »', () => {
+    const { container } = renderScene('revealed');
+    const article = screen.getByRole('article');
+    expect(article).not.toHaveAttribute('data-holo-paused');
+    expect(root(container)).toHaveAttribute('data-step', 'final');
+    expect(container.textContent).not.toMatch(/RARE/);
+  });
+
+  it('dévoilement puis état final : final() pose data-step final', async () => {
+    const { container, setPhase } = renderScene('unveiling');
+    await flush();
+    setPhase('revealed');
+    expect(root(container)).toHaveAttribute('data-step', 'final');
+    expect(screen.getByText('LR — Maîtrise rare · Feu')).toBeInTheDocument();
   });
 });

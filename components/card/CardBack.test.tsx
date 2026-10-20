@@ -260,6 +260,21 @@ describe('CardBack — arche gravée (#215)', () => {
     const { container } = renderRarity('SR', 3);
     expect(container.querySelector('[class*="_cartouche_"]')!.querySelectorAll('section').length).toBe(1);
   });
+
+  it('expose ses points de mesure par data-part (moteur du reveal, #194)', () => {
+    for (const rarity of VALID_RARITIES) {
+      const { container, unmount } = renderRarity(rarity);
+      const part = (name: string) => container.querySelector(`[data-part="${name}"]`);
+      expect(part('plate')?.getAttribute('data-rarity')).toBe(rarity);
+      for (const name of ['logo', 'wordmark', 'cartouche', 'label', 'lore', 'arch']) {
+        expect(part(name), `${rarity} : ${name}`).not.toBeNull();
+      }
+      expect(part('arch')?.tagName.toLowerCase()).toBe('svg');
+      expect(part('logo')?.tagName.toLowerCase()).toBe('svg');
+      expect(part('keyGlow') !== null).toBe(rarity === 'LR');
+      unmount();
+    }
+  });
 });
 
 describe('CardBack.module.css — dos fixe, jetons uniquement (#153)', () => {
