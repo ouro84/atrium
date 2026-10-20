@@ -53,8 +53,10 @@ test.describe('RevealOverlay — l’Atelier du graveur (#194, PR b)', () => {
     await expect(dialog.getByText(CARTEL)).toBeVisible();
     await expect(dialog.getByText(/^Entrée au musée le \d{1,2} \S+ \d{4}$/)).toBeVisible();
     await expect(dialog.getByRole('status')).toHaveText(/^Carte dévoilée : \S/);
-    // Le canvas WebGL est retiré à l'état final (contexte libéré).
-    await expect(dialog.locator('canvas[data-plate]')).toHaveCount(0);
+    // Le canvas WebGL est retiré à l'état final (contexte libéré) ; sur le repli (plaque fixe,
+    // data-plate="img"), les images de repli sont retirées aussi (mémoire rendue).
+    await expect(dialog.locator('canvas[data-plate="gl"]')).toHaveCount(0);
+    await expect(dialog.locator('canvas[data-plate="img"]')).toHaveCount(0);
 
     await proceed.click();
     await expect(page).toHaveURL(/\/(exposition|reserve)$/);
