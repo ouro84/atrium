@@ -1,0 +1,25 @@
+/* Couche de grain des salles (Cabinet des feuilles, PR 0a ; port de d/boucle-11/salles.css:360-365).
+   Calque STATIQUE, jamais animé, sans filtre ni couleur : la texture est un WebP RGBA signé
+   (public/salles/tex/), placée par les variables --g-* de lib/salle-grain.ts (grainStyle).
+   Contrat du parent : positionné (relative ou absolute) et contexte d'empilement
+   (isolation: isolate), sinon le grain (z-index: -1) passe sous le mur. */
+.grain {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+/* Débordement de 60 % : la tuile tournée couvre toujours le cadre. */
+.grain::before {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  background-image: var(--g-img);
+  background-size: var(--g-size) var(--g-size);
+  background-position: var(--g-x) var(--g-y);
+  rotate: var(--g-rot);
+  opacity: var(--g-op);
+}
