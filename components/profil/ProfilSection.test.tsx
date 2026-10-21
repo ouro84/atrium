@@ -3,6 +3,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, cleanup, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { ProfilSection } from './ProfilSection';
+import { sheetVariant } from './profil-sections';
 
 afterEach(() => cleanup());
 
@@ -28,12 +29,31 @@ describe('ProfilSection (#196)', () => {
     expect(screen.getByRole('region', { name: 'Apparence' })).toHaveAttribute('aria-labelledby', 'profil-apparence');
   });
 
-  it('filet gravé au-dessus de la section, jetons uniquement', () => {
+  it('feuillet de papier : grain papier et variante de papier tirée par hash de l’id', () => {
     render(
       <ProfilSection id="profil-dodojo" title="Dodojo">
         <p>x</p>
       </ProfilSection>,
     );
-    expect(screen.getByRole('region', { name: 'Dodojo' }).className).toContain('border-engrave/25');
+    const region = screen.getByRole('region', { name: 'Dodojo' });
+    expect(region.querySelector('[data-grain="paper"]')).not.toBeNull();
+    expect(region.style.getPropertyValue('--sheet')).toBe(`var(--color-mat-sheet-${sheetVariant('profil-dodojo')})`);
+    expect(region).toHaveAttribute('id', 'feuillet-dodojo');
+  });
+
+  it('numéro romain aria-hidden hors du h2, intro dans un p de la région', () => {
+    render(
+      <ProfilSection id="profil-categories" title="Catégories" numeral="IV" intro="Une phrase.">
+        <p>x</p>
+      </ProfilSection>,
+    );
+    const region = screen.getByRole('region', { name: 'Catégories' });
+    const heading = screen.getByRole('heading', { level: 2 });
+    expect(heading.textContent).toBe('Catégories');
+    const numeral = within(region).getByText('IV');
+    expect(numeral).toHaveAttribute('aria-hidden', 'true');
+    expect(heading.contains(numeral)).toBe(false);
+    const intro = within(region).getByText('Une phrase.');
+    expect(intro.tagName).toBe('P');
   });
 });

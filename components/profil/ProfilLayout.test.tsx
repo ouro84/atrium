@@ -78,4 +78,31 @@ describe('ProfilLayout (#196)', () => {
       expect(primaries.length, `section ${name}`).toBeLessThanOrEqual(1);
     }
   });
+
+  it('un carnet : une toile, six feuillets de papier, le meta de salle', () => {
+    const { container } = renderLayout();
+    expect(container.querySelectorAll('[data-grain="cloth"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-grain="paper"]')).toHaveLength(6);
+    expect(screen.getByText('Le carnet du membre')).toBeInTheDocument();
+  });
+
+  it('sommaire : six liens vers des feuillets existants, dans l’ordre', () => {
+    const { container } = renderLayout();
+    const nav = screen.getByRole('navigation', { name: 'Sommaire du carnet' });
+    const hrefs = within(nav).getAllByRole('link').map(a => a.getAttribute('href'));
+    expect(hrefs).toEqual([
+      '#feuillet-identite',
+      '#feuillet-stats',
+      '#feuillet-apparence',
+      '#feuillet-categories',
+      '#feuillet-dodojo',
+      '#feuillet-session',
+    ]);
+    for (const href of hrefs) expect(container.querySelector(href as string)).not.toBeNull();
+  });
+
+  it('pose la zone d’air du Profil sous le carnet', () => {
+    renderLayout();
+    expect(screen.getByTestId('salle-air')).toBeInTheDocument();
+  });
 });
