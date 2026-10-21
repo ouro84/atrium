@@ -2,7 +2,7 @@
 // components/salle/Wall.test.tsx
 // Le mur des salles (Cabinet des feuilles, PR 0b) : calque fixe et décoratif qui remplace le
 // décor photo de l'atrium. Reprend aussi les gardes de globals.css de l'ancien
-// lib/__tests__/atrium-decor.test.ts (identité des deux blocs nuit, fond void du body).
+// test du décor de l’atrium (#186) : identité des deux blocs nuit, fond void du body.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
