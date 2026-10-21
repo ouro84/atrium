@@ -35,10 +35,12 @@ function keyframeBlocks(source: string): string[] {
 
 describe('RevealScene.module.css', () => {
   it('aucune couleur littérale (jetons uniquement)', () => {
-    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-    expect(css).not.toMatch(/oklch\(/);
-    expect(css).not.toMatch(/rgba?\(/);
-    expect(css).not.toMatch(/\b(white|black)\b(?!-)/);
+    for (const source of [css, wall]) {
+      expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+      expect(source).not.toMatch(/oklch\(/);
+      expect(source).not.toMatch(/rgba?\(/);
+      expect(source).not.toMatch(/\b(white|black)\b(?!-)/);
+    }
   });
 
   it('les @keyframes n’animent que opacity et transform', () => {
@@ -82,6 +84,10 @@ describe('RevealScene.module.css', () => {
     expect(wall).toMatch(/\[data-reduced\][^{]*\.room[^{]*\{[^}]*animation:\s*none/);
     // Ces états viennent d'un ancêtre (la racine de la scène ou de l'établi) : sélecteur global.
     expect(wall).toMatch(/:global\(\[data-step='final'\]\)\s*\.room/);
+    expect(wall).toMatch(/:global\(\[data-step='unveiling'\]\)\s*\.room/);
+    expect(wall).toMatch(/:global\(\[data-step='unveiling'\]\[data-rar='LR'\]\)\s*\.room/);
+    expect(wall).toMatch(/:global\(\[data-step='final'\]\[data-rar='LR'\]\)\s*\.room/);
+    expect(wall).toMatch(/:global\(\[data-reduced\]\)\s*\.room/);
   });
 
   it('images servies depuis public/reveal (aucune data URI)', () => {
