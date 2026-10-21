@@ -8,7 +8,8 @@ import { getStage } from '@/lib/card-evolution';
 import { pickCard, deleteCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { RoomTitle } from '@/components/ui/RoomTitle';
+import { RoomHead } from '@/components/salle/RoomHead';
+import { RoomShell } from '@/components/salle/RoomShell';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { CheckboxField, Select } from '@/components/ui/Field';
 import { VALID_RARITIES } from '@/lib/rarity';
@@ -136,26 +137,26 @@ export function ReserveClient({
 
   if (initialCards.length === 0) {
     return (
-      <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-        <RoomTitle className="mb-8" title="Réserve" />
+      <RoomShell salle="reserve">
+        <RoomHead className="mb-8" title="Réserve" />
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm text-muted">Ta réserve est vide.</p>
           <Link href="/atelier" className={buttonClasses()}>
             Invoque une carte
           </Link>
         </div>
-      </div>
+      </RoomShell>
     );
   }
 
   return (
     <>
-    <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-      <div className="mb-6 flex flex-col items-center gap-3">
-        <RoomTitle
-          title="Réserve"
-          subtitle={initialCards.length === 1 ? '1 carte' : `${initialCards.length} cartes`}
-        />
+    <RoomShell salle="reserve">
+      <RoomHead
+        className="mb-6"
+        title="Réserve"
+        meta={initialCards.length === 1 ? '1 carte' : `${initialCards.length} cartes`}
+      >
         {expositionFull && (
           <p role="status" className="rounded-md bg-surface px-3 py-1.5 text-xs text-muted">
             Exposition pleine — libère une place.{' '}
@@ -164,7 +165,7 @@ export function ReserveClient({
             </Link>
           </p>
         )}
-      </div>
+      </RoomHead>
 
       <div className="mb-8 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-xs text-muted">
@@ -222,7 +223,7 @@ export function ReserveClient({
           {displayCards.map(renderCard)}
         </ul>
       )}
-    </div>
+    </RoomShell>
     {confirmingCard && (
       <ConfirmDialog
         open

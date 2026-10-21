@@ -4,7 +4,8 @@
 import { useMemo, useState } from 'react';
 import { CardBase } from '@/components/card/CardBase';
 import { CardInspector } from '@/components/card/CardInspector';
-import { RoomTitle } from '@/components/ui/RoomTitle';
+import { RoomHead } from '@/components/salle/RoomHead';
+import { RoomShell } from '@/components/salle/RoomShell';
 import { Select } from '@/components/ui/Field';
 import { getStage } from '@/lib/card-evolution';
 import { VALID_RARITIES } from '@/lib/rarity';
@@ -111,11 +112,11 @@ export function PantheonClient({
 
   return (
     <>
-      <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
+      <RoomShell salle="pantheon">
         <div className={styles.hero}>
-          <RoomTitle
+          <RoomHead
             title="Panthéon"
-            subtitle={`${initialCards.length} carte${initialCards.length > 1 ? 's' : ''} terminée${initialCards.length > 1 ? 's' : ''}`}
+            meta={`${initialCards.length} carte${initialCards.length > 1 ? 's' : ''} terminée${initialCards.length > 1 ? 's' : ''}`}
           />
 
           <div className="mt-4 flex flex-wrap gap-3">
@@ -172,7 +173,7 @@ export function PantheonClient({
             {displayCards.map(renderCard)}
           </ul>
         )}
-      </div>
+      </RoomShell>
 
       {selected && (
         <CardInspector

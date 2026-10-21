@@ -18,7 +18,8 @@ import { DODOJO_MESSAGES, type DodojoStatus } from '@/lib/dodojo/shared';
 import type { SyncEvent } from '@/lib/dodojo/return';
 import { pauseCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
-import { RoomTitle } from '@/components/ui/RoomTitle';
+import { RoomHead } from '@/components/salle/RoomHead';
+import { RoomShell } from '@/components/salle/RoomShell';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import type { Card, Quest, Material } from '@/types';
 import { MAX_HAND } from '@/lib/hand';
@@ -117,21 +118,21 @@ export function ExpositionClient({
   return (
     <>
       {checks.gridCards.length === 0 ? (
-        <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-          <RoomTitle className="mb-8" title="Exposition" />
+        <RoomShell salle="exposition">
+          <RoomHead className="mb-8" title="Exposition" />
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-muted">Ton exposition est vide.</p>
             <Link href="/reserve" className={buttonClasses()}>
               Expose une carte depuis ta Réserve
             </Link>
           </div>
-        </div>
+        </RoomShell>
       ) : (
-        <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-          <RoomTitle
+        <RoomShell salle="exposition">
+          <RoomHead
             className="mb-8"
             title="Exposition"
-            subtitle={`${initialCards.length}/${MAX_HAND} cartes actives`}
+            meta={`${initialCards.length}/${MAX_HAND} cartes actives`}
           />
 
           <NextQuestsPanel
@@ -184,7 +185,7 @@ export function ExpositionClient({
               );
             })}
           </ul>
-        </div>
+        </RoomShell>
       )}
 
       {selectedCard && (

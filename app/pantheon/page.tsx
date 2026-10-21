@@ -2,7 +2,8 @@
 import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { PantheonClient } from '@/components/card/PantheonClient';
-import { RoomTitle } from '@/components/ui/RoomTitle';
+import { RoomHead } from '@/components/salle/RoomHead';
+import { RoomShell } from '@/components/salle/RoomShell';
 import { computeCardStats } from '@/lib/stats';
 import { countPhotosByCard } from '@/lib/journal';
 import type { Card, Quest, QuestStep, Material } from '@/types';
@@ -63,22 +64,22 @@ export default async function PantheonPage() {
 
   if (error) {
     return (
-      <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-        <RoomTitle className="mb-8" title="Panthéon" />
+      <RoomShell salle="pantheon">
+        <RoomHead className="mb-8" title="Panthéon" />
         <p role="alert" className="text-sm text-danger">Erreur de chargement. Réessaie.</p>
-      </div>
+      </RoomShell>
     );
   }
 
   if (!cards?.length) {
     return (
-      <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
-        <RoomTitle className="mb-8" title="Panthéon" />
+      <RoomShell salle="pantheon">
+        <RoomHead className="mb-8" title="Panthéon" />
         <div className="flex flex-col items-start gap-1">
           <p className="text-sm text-muted">Aucune carte terminée pour l&apos;instant.</p>
           <p className="text-sm text-muted">Complète toutes les quêtes d&apos;une carte pour la voir ici.</p>
         </div>
-      </div>
+      </RoomShell>
     );
   }
 
