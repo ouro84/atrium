@@ -163,8 +163,8 @@ export function RevealLabClient() {
 
       {/* Bureau : le cadre prend toute la hauteur de l'écran. L'échelle de la scène (1,24 puis
           1,36) suit la hauteur du viewport par media query, pas celle du cadre : un cadre plus
-          bas couperait le haut de la carte. Dans l'app, la scène occupe déjà tout l'écran. Il passe
-          aussi au-dessus de la barre collante du haut, comme l'overlay (modal) de l'app. */}
+          bas couperait le haut de la carte. Dans l'app, la scène occupe déjà tout l'écran. Il garde
+          la couche de l'overlay (modal) de l'app ; la barre du haut n'est plus collante (salles 0b). */}
       <div
         data-testid="reveal-lab-frame"
         className={`relative mx-auto ${width === 'mobile' ? 'h-[min(80vh,760px)]' : 'z-[var(--z-modal)] h-dvh'} max-w-full overflow-hidden rounded-md bg-scrim text-on-scrim`}

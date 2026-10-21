@@ -4,11 +4,14 @@
 // Zone permanente (#187) : live region toujours dans le DOM, minuteur suspendu
 // au survol et au focus, zone exemptée d'`inert` et portée hors de l'app.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, act, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, act, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 import { ToastProvider, useToast } from './ToastProvider';
+import { blockBody, stripComments } from '@/lib/__tests__/css-blocks';
 
 function Trigger({ message }: { message: string }) {
   const { showToast } = useToast();
@@ -223,5 +226,45 @@ describe('ToastProvider', () => {
   it('annonce le contenu persistant dans une région permanente « Mise à jour »', () => {
     render(<ToastProvider persistent={<p>Nouvelle version disponible</p>}><div /></ToastProvider>);
     expect(screen.getByRole('status', { name: 'Mise à jour' })).toHaveTextContent('Nouvelle version disponible');
+  });
+});
+
+describe('ToastProvider — tuile d’encre (salles 0b)', () => {
+  it('tuile inversée : encre et void, texte à gauche', () => {
+    render(
+      <ToastProvider>
+        <Trigger message="Coché" />
+      </ToastProvider>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Déclencher' }));
+    const message = within(region()).getByText('Coché');
+    const tile = message.parentElement!;
+    expect(tile).toHaveClass('bg-ink', 'text-void');
+    expect(tile.className).toMatch(/_toast_/);
+    expect(message).toHaveClass('text-left');
+  });
+
+  it('l’action reste un Button souligné en void, 44 px', () => {
+    render(
+      <ToastProvider>
+        <ActionTrigger onUndo={() => {}} />
+      </ToastProvider>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cocher' }));
+    const action = within(region()).getByRole('button', { name: 'Annuler' });
+    expect(action.className).toContain('text-void!');
+    expect(action.className).toContain('underline');
+    expect(action.className).toContain('min-h-11');
+    expect(within(region()).queryByText('·')).toBeNull();
+  });
+});
+
+describe('ToastProvider.module.css', () => {
+  const css = stripComments(readFileSync(join(process.cwd(), 'components', 'ui', 'ToastProvider.module.css'), 'utf8'));
+
+  it('entrée en opacité et translation, coupée sous mouvement réduit', () => {
+    expect(css).toMatch(/@keyframes toast-in[^}]*\{[\s\S]*opacity[\s\S]*translate/);
+    expect(blockBody(css, '@media (prefers-reduced-motion: reduce)')).toMatch(/animation:\s*none/);
+    expect(css).not.toMatch(/filter|mix-blend-mode/);
   });
 });

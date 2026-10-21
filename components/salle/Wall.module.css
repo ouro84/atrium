@@ -1,0 +1,40 @@
+/* Le mur des salles (Cabinet des feuilles, PR 0b ; spec §6, prototype d/boucle-11 salles.css §3,
+   `body::before`). Calque STATIQUE : aucune animation, aucun filtre, aucune couleur littérale.
+   - Badigeon puis enduit : Grain (components/salle/Grain.module.css, z-index -1 dans le
+     contexte d'empilement du mur). Leur opacité vient déjà de --g-op (lib/salle-grain.ts,
+     facteur × --mat-badigeon-opacity / --mat-plaster-opacity) : ne pas la réappliquer ici.
+   - ::after : verrière du jour (--mat-sky, `none` la nuit), vignette des bords, sol plus sombre.
+   Le fond `void` du body reste visible pendant le chargement des textures. */
+
+.wall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  isolation: isolate;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.badigeon,
+.plaster {
+  position: absolute;
+  inset: 0;
+}
+
+.wall::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    var(--mat-sky, none),
+    radial-gradient(
+      ellipse 85% 70% at 50% 28%,
+      transparent 0%,
+      transparent 38%,
+      color-mix(in oklch, var(--color-mat-wall-edge) 40%, transparent) 62%,
+      color-mix(in oklch, var(--color-mat-wall-edge) 80%, transparent) 84%,
+      var(--color-mat-wall-edge) 100%
+    ),
+    linear-gradient(180deg, transparent 0%, transparent 70%, var(--color-mat-wall-floor) 100%);
+}

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import { Cinzel, Alegreya_Sans, Geist_Mono } from 'next/font/google';
 import { AppNav } from '@/components/ui/AppNav';
-import { AtriumBackdrop } from '@/components/ui/AtriumBackdrop';
+import { Wall } from '@/components/salle/Wall';
 import { IdlePause } from '@/components/ui/IdlePause';
 import { UpdateToast } from '@/components/ui/UpdateToast';
 import { ToastProvider } from '@/components/ui/ToastProvider';
@@ -71,13 +71,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       className={`${cinzel.variable} ${alegreyaSans.variable} ${geistMono.variable}`}>
       <body data-nav={user ? 'tabbar' : undefined}>
         <ToastProvider persistent={<UpdateToast />}>
-          {user && (
-            <>
-              <AtriumBackdrop />
-              <IdlePause />
-              <AppNav email={user.email ?? ''} firstName={metadata.first_name} lastName={metadata.last_name} />
-            </>
-          )}
+          {/* Le mur des salles (et la pause de l'air hors onglet) est posé pour TOUS les
+              visiteurs, connectés ou non (/login, /reset-password, /offline compris) ; la
+              navigation et `data-nav` (réserve d'espace de la barre d'onglets) seulement si connecté. */}
+          <Wall />
+          <IdlePause />
+          {user && <AppNav email={user.email ?? ''} firstName={metadata.first_name} lastName={metadata.last_name} />}
           <main>{children}</main>
         </ToastProvider>
       </body>

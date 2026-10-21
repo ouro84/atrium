@@ -30,4 +30,24 @@ describe('TabBar', () => {
       '/profil',
     ]);
   });
+
+  it('barre opaque, filet de matière, sans flou', () => {
+    render(<TabBar />);
+    const nav = screen.getByRole('navigation', { name: 'Onglets' });
+    expect(nav).toHaveClass('bg-surface', 'border-mat-rule-strong');
+    expect(nav.className).not.toContain('backdrop-blur-sm');
+  });
+
+  it('garde h-16 (contrat --app-bottom-inset)', () => {
+    render(<TabBar />);
+    expect(screen.getByRole('list')).toHaveClass('h-16');
+  });
+
+  it('onglet actif en encre, icône en primary', () => {
+    render(<TabBar />);
+    const active = screen.getByRole('link', { name: 'Exposition' });
+    expect(active).toHaveClass('text-ink');
+    expect(active.querySelector('svg')!.getAttribute('class')).toContain('text-primary');
+    expect(screen.getByRole('link', { name: 'Réserve' })).toHaveClass('text-muted');
+  });
 });

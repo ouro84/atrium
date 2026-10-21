@@ -5,15 +5,18 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Fichiers de public/ précachés pour le shell hors ligne : LISTE BLANCHE explicite
-// (issue #186). Les deux fonds de l'atrium seulement. Les textures (PNG 1024², holo
-// compris) et les futurs décors de cartes (public/decors/, #188) restent servis
-// normalement mais hors précache, trop lourds pour l'installation. Tout nouveau
-// dossier lourd de public/ reste hors précache tant qu'il n'est pas ajouté ici.
+// (issue #186). Vide depuis les salles 0b : les fonds photo de l'atrium ont disparu
+// (le mur des salles est fait de textures servies normalement). La liste reste le
+// SEUL moyen de précacher un fichier de public/ (la PR 4, offline, y ajoutera un jeu
+// minimal de textures). Les textures, les décors de cartes (public/decors/, #188) et
+// tout le reste de public/ sont servis normalement mais hors précache.
 // Piège Serwist : dès que `additionalPrecacheEntries` est défini, l'option
 // `globPublicPatterns` est IGNORÉE (index.mjs : le glob de public/ n'est évalué que
 // si cette option est absente) — d'où une liste explicite plutôt qu'un glob. La
 // révision est le hash du fichier : remplacer une image invalide l'entrée précachée.
-const PRECACHED_PUBLIC_FILES = ["atrium/day.webp", "atrium/night.webp"];
+// Chaque entrée doit exister (readFileSync ci-dessous casserait `next build`) :
+// vérifié par lib/__tests__/precache-list.test.ts.
+const PRECACHED_PUBLIC_FILES: string[] = [];
 const publicPrecacheEntries = PRECACHED_PUBLIC_FILES.map((file) => ({
   url: `/${file}`,
   revision: createHash("md5").update(readFileSync(join(process.cwd(), "public", file))).digest("hex"),

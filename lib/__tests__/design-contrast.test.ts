@@ -39,15 +39,8 @@ const THEME_TEXT_PAIRS: readonly Pair[] = [
   ['danger', 'surface'],
   ['on-danger', 'danger'],
   ['on-scrim', 'scrim'],
-  // Frise des salles (issue #186) : texte gravé sur la plaque de pierre.
-  ['engrave', 'stone-hi'],
-  ['engrave', 'stone-mid'],
-  // Texte posé directement sur le fond d'atrium. Le parseur ignore l'alpha : la
-  // paire mesure la couleur OPAQUE du voile, un PLANCHER seulement. La lisibilité
-  // réelle (image + voile à environ 60 %, notamment « Ton exposition est vide. »
-  // en `muted`) se contrôle sur capture, en preview.
-  ['ink', 'veil'],
-  ['muted', 'veil'],
+  // Gravure (issue #186) : filets gravés du Profil, posés sur le mur (void).
+  ['engrave', 'void'],
 ];
 
 /** Éléments non textuels (bordures de champ) : 3:1 sur chaque fond de champ. */
@@ -355,5 +348,32 @@ describe('cabinet du graveur : jetons reveal-* et texte sur le mur (#194)', () =
 
   it.each(cases)('%s sur reveal-wall', (_label, fg, min) => {
     expect(contrastRatioRgb(fg, wall)).toBeGreaterThanOrEqual(min);
+  });
+});
+
+// Mur des salles (salles 0b, components/salle/Wall.module.css) : le texte des salles (ink, muted)
+// est posé sur le mur, que la vignette (`mat-wall-edge`, pleine au bord de l'ellipse) et le sol
+// (`mat-wall-floor`, plein en bas d'écran) assombrissent. Pire cas : coin bas, les deux couches à
+// leur alpha plein, composées sur `void` (le sol d'abord, la vignette par-dessus : ordre de la pile
+// `background` de `.wall::after`). Grain et verrière ignorés (plancher de calcul).
+describe('mur des salles : texte sur le mur assombri (salles 0b)', () => {
+  /** Alpha d'un jeton `oklch(… / a)` ; 1 sans alpha. */
+  const alphaOf = (value: string): number => {
+    const m = /\/\s*([\d.]+)\s*\)/.exec(value);
+    return m ? Number(m[1]) : 1;
+  };
+  const darkenedWall = (tokens: Record<string, string>): Rgb => {
+    const floor = tokenValue(tokens, 'mat-wall-floor');
+    const edge = tokenValue(tokens, 'mat-wall-edge');
+    const ground = compositeOver(srgb(floor), alphaOf(floor), srgb(tokenValue(tokens, 'void')));
+    return compositeOver(srgb(edge), alphaOf(edge), ground);
+  };
+  it.each([
+    ['jour', 'ink', dayTokens],
+    ['jour', 'muted', dayTokens],
+    ['nuit', 'ink', nightTokens],
+    ['nuit', 'muted', nightTokens],
+  ] as const)('%s : %s sur le mur assombri >= 4,5:1', (_theme, fg, tokens) => {
+    expect(contrastRatioRgb(srgb(tokenValue(tokens, fg)), darkenedWall(tokens))).toBeGreaterThanOrEqual(TEXT_MIN);
   });
 });

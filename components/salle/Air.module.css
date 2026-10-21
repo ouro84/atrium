@@ -1,0 +1,138 @@
+/* Couches d'air des salles (Cabinet des feuilles, PR 0b ; spec §3 et §6 ; prototype d/boucle-11
+   salles.css §5 bis, keyframes 430-435 ; soleil du tilleul : d/boucle-12 salles.css 430-441).
+   Règles de coût (garde lib/__tests__/idle-budget.test.ts) :
+   - seules opacity, translate, rotate, scale s'animent (propriétés séparées : deux animations se
+     composent au lieu de s'écraser) ; aucun filter, backdrop-filter ni mix-blend-mode ;
+   - au plus 3 couches visibles sur téléphone, 6 sur bureau (lib/salle-air.ts, avertissement en dev) ;
+   - pause hors onglet (IdlePause pose html[data-idle="paused"]) ; mouvement réduit : la lumière est
+     FIGÉE à 85 % de sa crête, pas éteinte.
+   Le thème arrive par --air-day / --air-night (app/globals.css, basculées par les deux blocs nuit) :
+   aucune règle ne lit data-theme. Images pré-rendues à canal alpha (public/salles/lumiere/),
+   produites par scripts/salles/gen-lumieres.mjs. Posé SOUS le contenu : RoomShell est isolé,
+   l'air y prend z-index: var(--z-air) (-1). */
+
+.air {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-air);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Variables de zone posées en style par lib/salle-air.ts (airZoneStyle) : --air-x|y|w|h,
+   --air-lo|hi, --air-period (s), --air-delay (s, négatif) et leurs jumelles -m (téléphone). */
+.air > span {
+  position: absolute;
+  display: block;
+  left: var(--air-x);
+  top: var(--air-y);
+  width: var(--air-w);
+  height: var(--air-h);
+  --lo: var(--air-lo);
+  --hi: var(--air-hi);
+  --p: var(--air-period);
+  --d: var(--air-delay);
+  opacity: var(--lo);
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* Jour : l'ombre du tilleul se balance dans la lumière ; nuit : la lampe respire, la poussière dérive. */
+.air > span[data-air='leaves'],
+.air > span[data-air='sun'] {
+  display: var(--air-day, block);
+  background-image: url('/salles/lumiere/leaves.webp');
+  animation:
+    air-sway var(--p) ease-in-out var(--d) infinite alternate,
+    air-fade calc(var(--p) * 0.86) ease-in-out var(--d) infinite alternate;
+}
+
+.air > span[data-air='lamp'] {
+  display: var(--air-night, none);
+  background-image: url('/salles/lumiere/lamp.webp');
+  animation:
+    air-fade calc(var(--p) * 0.87) ease-in-out var(--d) infinite alternate,
+    air-pulse calc(var(--p) * 1.18) ease-in-out var(--d) infinite alternate,
+    air-drift var(--p) ease-in-out var(--d) infinite alternate;
+}
+
+.air > span[data-air='motes'] {
+  display: var(--air-night, none);
+  background-image: url('/salles/lumiere/motes.webp');
+  animation: air-motes var(--p) ease-in-out var(--d) infinite alternate;
+}
+
+/* Téléphone : géométrie, bornes, durée et délai relus depuis les variables -m (repli bureau). */
+@media (width < 48rem) {
+  .air > span[data-mobile='off'] {
+    display: none;
+  }
+
+  .air > span {
+    left: var(--air-x-m, var(--air-x));
+    top: var(--air-y-m, var(--air-y));
+    width: var(--air-w-m, var(--air-w));
+    height: var(--air-h-m, var(--air-h));
+    --lo: var(--air-lo-m, var(--air-lo));
+    --hi: var(--air-hi-m, var(--air-hi));
+    --p: var(--air-period-m, var(--air-period));
+    --d: var(--air-delay-m, var(--air-delay));
+  }
+}
+
+/* Bureau : zone retirée (desktop: null) ; soleil du tilleul de la boucle 12 sur les zones sun
+   (le téléphone garde le feuillage de la boucle 11). Un display: none coupe aussi l'animation. */
+@media (width >= 48rem) {
+  .air > span[data-desktop='off'] {
+    display: none;
+  }
+
+  .air > span[data-air='sun'][data-variant='1'] {
+    background-image: url('/salles/lumiere/soleil-tilleul.webp');
+  }
+
+  .air > span[data-air='sun'][data-variant='2'] {
+    background-image: url('/salles/lumiere/soleil-tilleul-2.webp');
+  }
+}
+
+@keyframes air-sway {
+  from { translate: -54px -14px; rotate: -5deg; }
+  to { translate: 54px 16px; rotate: 5deg; }
+}
+
+@keyframes air-fade {
+  from { opacity: var(--lo); }
+  to { opacity: var(--hi); }
+}
+
+@keyframes air-pulse {
+  from { scale: 0.86; }
+  to { scale: 1.1; }
+}
+
+@keyframes air-drift {
+  from { translate: -34px 10px; }
+  to { translate: 34px -12px; }
+}
+
+@keyframes air-motes {
+  from { translate: -40px 24px; rotate: -6deg; opacity: var(--lo); }
+  to { translate: 42px -30px; rotate: 7deg; opacity: var(--hi); }
+}
+
+/* Pause hors onglet : les couches reprennent là où elles s'étaient arrêtées, sans saut. */
+:global(html[data-idle='paused']) .air > span {
+  animation-play-state: paused;
+}
+
+/* Mouvement réduit : rien ne bouge, la lumière reste posée à un bel instant (85 % de la crête).
+   Sélecteur [data-air] : même spécificité que les règles de couche, et placé après elles. */
+@media (prefers-reduced-motion: reduce) {
+  .air > span[data-air] {
+    animation: none;
+    opacity: calc(var(--lo) + (var(--hi) - var(--lo)) * 0.85);
+  }
+}

@@ -52,6 +52,25 @@ describe('AppNav — structure', () => {
   });
 });
 
+describe('AppNav — aspect (salles 0b)', () => {
+  it('la barre du haut n’est ni collante ni floutée', () => {
+    const { container } = render(<AppNav email="ada@x.io" />);
+    const header = container.querySelector('header')!;
+    expect(header.className).not.toMatch(/sticky/);
+    expect(header.className).not.toContain('backdrop-blur-sm');
+  });
+
+  it('lien de salle actif : souligné en primary, sans fond', () => {
+    pathname.value = '/reserve';
+    render(<AppNav email="ada@x.io" />);
+    const active = topNav().getByRole('link', { name: 'Réserve' });
+    expect(active.className).toContain('after:bg-primary');
+    expect(active.className).not.toContain('bg-surface');
+    const inactive = topNav().getByRole('link', { name: 'Panthéon' });
+    expect(inactive.className).not.toContain('after:bg-primary');
+  });
+});
+
 describe('AppNav — état actif', () => {
   it.each([
     ['/atelier', 'Atelier'],

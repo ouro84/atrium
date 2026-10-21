@@ -75,3 +75,20 @@ test.describe('thème jour/nuit', () => {
     expect(day.body).toBe(day.void);
   });
 });
+
+// Salles 0b : le mur est posé pour tous les visiteurs, la navigation et la réserve d'espace de
+// la barre d'onglets (`data-nav`) seulement si connecté.
+test.describe('sans session', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('/login : le mur est là, ni barre d’onglets ni data-nav, fond void', async ({ page }) => {
+    await page.goto('/login');
+
+    await expect(page.getByTestId('salle-wall')).toBeAttached();
+    await expect(page.getByRole('navigation', { name: 'Onglets' })).toHaveCount(0);
+    await expect(page.locator('body')).not.toHaveAttribute('data-nav', /.*/);
+
+    const { body, void: voidColor } = await backgrounds(page);
+    expect(body).toBe(voidColor);
+  });
+});
