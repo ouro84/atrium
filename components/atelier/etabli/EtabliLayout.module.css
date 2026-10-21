@@ -1,0 +1,187 @@
+/* La salle de l'établi (issue #194, PR c ; prototype e3, tour 8) : composition de la page autour
+   de la plaque témoin et du bon de gravure (Etabli.tsx). Leur dimension et leur intérieur vivent
+   dans Etabli.module.css ; ici, seulement le cabinet, le titre de salle et la grille.
+   - Téléphone (base, < 768 px) : titre, plaque, bon dessous ; la hauteur est celle de l'écran moins
+     la barre d'onglets (--app-bottom-inset), et le bon défile seul dans sa piste. En vignette
+     (data-compact), la plaque réduite monte en haut à droite, à côté du titre, et le bon remonte.
+   - Tablette (768 à 1279 px) : le titre au-dessus, la plaque à gauche, le bon à droite ; la plaque
+     se borne à la largeur restante.
+   - Bureau (≥ 1280 px) : titre à gauche, plaque au centre de l'écran, bon à droite ; environ 90 px
+     restent sous la plaque pour « le cartel dira ».
+   La hauteur de la barre du haut (AppNav, bureau) est --etabli-nav-h. Le cabinet est un calque
+   fixe sous le contenu (z-index -1 dans le contexte isolé de la racine), donc au-dessus du décor de
+   l'app (AtriumBackdrop, ou le mur des salles) sans dépendre de lui.
+   Couleurs : jetons uniquement, fixes jour et nuit (le cabinet est toujours dans l'ombre). Rien ne
+   s'anime ici. */
+
+.root {
+  --etabli-nav-h: 0px;
+  position: relative;
+  isolation: isolate;
+  color: var(--color-on-scrim);
+}
+
+.cabinet {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--color-reveal-wall);
+}
+
+.room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    'head'
+    'plate'
+    'sheet';
+  row-gap: 12px;
+  box-sizing: border-box;
+  height: max(34rem, calc(100dvh - var(--app-bottom-inset, 0px) - var(--etabli-nav-h)));
+  padding: 14px 12px 8px;
+}
+.room[hidden] {
+  display: none;
+}
+
+/* -- Titre de salle : texte mural sur le cabinet -- */
+.head {
+  grid-area: head;
+  min-width: 0;
+  padding-inline: 8px;
+}
+.title {
+  margin: 0;
+  font: 600 26px / 1.2 var(--font-display);
+  letter-spacing: 0.06em;
+  color: var(--color-on-scrim);
+}
+.subtitle {
+  margin: 2px 0 0;
+  max-width: 34ch;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--color-reveal-status);
+}
+
+/* -- La plaque : place pour les traits de coupe (13 px autour) -- */
+.plateSlot {
+  grid-area: plate;
+  justify-self: center;
+  padding-block: 13px;
+}
+
+/* -- Le bon : une piste de hauteur définie, il défile seul (max-height: 100 % dans Etabli.module.css) -- */
+.sheetSlot {
+  grid-area: sheet;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* -- Vignette (téléphone) : la plaque réduite en haut à droite, le bon remonte -- */
+.root[data-compact] .room {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'head plate'
+    'sheet sheet';
+  column-gap: 12px;
+  row-gap: 8px;
+}
+/* Consignes ouvertes : la vignette la plus petite, au plus près du bon, pour que le bon entier
+   tienne à l'écran (390 × 844), commentaire compris. */
+.root[data-compact][data-opts] .room {
+  row-gap: 4px;
+}
+.root[data-compact] .plateSlot {
+  justify-self: end;
+  align-self: start;
+  margin: -6px 2px 0 0;
+  padding-block: 0;
+}
+
+/* ==== Tablette et bureau ================================================================== */
+@media (min-width: 768px) {
+  .root {
+    /* AppNav : py-3 + bouton de 44 px + filet de 1 px. */
+    --etabli-nav-h: 4.3125rem;
+    /* La plaque laisse au bon au moins 360 px à côté d'elle, et tient sous le titre. */
+    --etabli-plate-w-desktop: max(176px, min(400px, calc((100dvh - 400px) * 5 / 7), calc(100vw - 460px)));
+  }
+  .room,
+  .root[data-compact] .room,
+  .root[data-compact][data-opts] .room {
+    grid-template-columns: auto minmax(0, 440px);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'head head'
+      'plate sheet';
+    justify-content: center;
+    column-gap: 40px;
+    row-gap: 16px;
+    padding: 20px 24px 16px;
+  }
+  .head {
+    padding-inline: 0;
+  }
+  .title {
+    font-size: 36px;
+    line-height: 1.1;
+  }
+  .subtitle {
+    margin-top: 8px;
+    font-size: 19px;
+    line-height: 1.5;
+  }
+  .plateSlot,
+  .root[data-compact] .plateSlot {
+    justify-self: center;
+    align-self: start;
+    margin: 0;
+    /* 13 px de traits de coupe, plus la place du cartel annoncé (absolu, sous la plaque). */
+    padding: 13px 0 103px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .root {
+    /* Retour à la plaque du graveur (436 px), réglée par Etabli.module.css. */
+    --etabli-plate-w-desktop: initial;
+  }
+  .room,
+  .root[data-compact] .room,
+  .root[data-compact][data-opts] .room {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'head plate sheet';
+    padding: 16px 24px;
+  }
+  .head {
+    align-self: center;
+    justify-self: end;
+    width: min(340px, 100% - 40px);
+    margin-inline-end: 40px;
+    /* Centré sur la plaque (et non sur la plaque plus son cartel annoncé). */
+    padding-bottom: 90px;
+  }
+  .title {
+    font-size: 48px;
+  }
+  .subtitle {
+    margin-top: 12px;
+  }
+  .plateSlot,
+  .root[data-compact] .plateSlot {
+    align-self: center;
+  }
+  .sheetSlot {
+    justify-self: start;
+    width: 100%;
+    max-width: 440px;
+  }
+}
