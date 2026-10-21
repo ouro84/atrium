@@ -44,3 +44,30 @@ Fichiers partagés : `lib.mjs` (port de `gen-tex.cjs` l. 6-23, 59-66, 153-160 : 
   masque des tampons, décodé de la data-URL base64 du prototype. Son ré-encodage à 160 px n'est pas
   documenté dans le prototype : il est commité tel quel. Le changer impose de relancer
   `lib/__tests__/design-contrast.test.ts` (tampons composés).
+
+## Lumières (`public/salles/lumiere/`, `gen-lumieres.mjs`)
+
+Toutes en WebP avec alpha, couleur constante, l'intensité est dans l'alpha. Ordre d'écriture imposé :
+les compositions relisent sur disque les fichiers déjà écrits (comme le prototype ; sinon les octets
+diffèrent).
+
+| Fichier | Taille | Source du prototype | Graine / entrées |
+|---|---|---|---|
+| `halo.webp` | 512 × 512 | `gen-tex.cjs`, `lights()` | tramage `mulberry32(999 + W)` (toutes les `light()`) ; sans perte |
+| `motes.webp` | 720 × 480 | `gen-tex.cjs`, `lights()` | `mulberry32(4242)`, 700 particules ; sans perte |
+| `wash.webp` | 520 × 680 | `gen-tex.cjs`, `boucle3()` | sans perte |
+| `lamp.webp` | 512 × 448 | `gen-tex.cjs`, `boucle5()` | sans perte |
+| `scallop.webp` | 600 × 860 | `gen-tex.cjs`, `scallop()` | `{ d: 0.42, alpha: 31, soft: 11, ppu: 300, off: 30, k: 18 }` ; sans perte |
+| `crown.webp` | 600 × 361 | `gen-tex.cjs`, mode `crown` | ← `scallop.webp` (42 % du haut, alpha × 1,7) ; sans perte |
+| `leaves.webp` | 640 × 460 | `gen-tex.cjs`, `leaves()` puis `teinte-tilleul.cjs` | `mulberry32(5511)` ; encodé sans perte en mémoire, re-teinté (44, 52, 68), WebP q 82 |
+| `verriere.webp` | 1050 × 750 | `gen-verriere.cjs` | SVG rendu par `sharp`, LCG `s = 215` ; WebP q 72 |
+| `verriere-tilleul.webp`, `-2` | 1050 × 750 | `verriere-tilleul.cjs` (premier bloc) | ← `verriere.webp` + `leaves.webp` ; WebP q 82 |
+| `soleil-tilleul.webp`, `-2` | 532 × 420 | `d/boucle-12/tools/soleil-tilleul.cjs` | ← `verriere.webp` + `leaves.webp` ; WebP q 66 |
+
+- **`verriere.webp` est reproductible** (choix 4 du plan PR 0a) : `gen-verriere.cjs` redonne les octets du
+  prototype avec le `sharp` du dépôt (le rendu SVG passe par la librsvg embarquée dans `sharp`).
+- **Sorties du prototype non portées** : `pool.webp` (lampe de tableau, abandonnée avant la boucle 11),
+  `shade.webp` (ombre de nuage de la boucle 3, abandonnée), `ink-src.webp` (source du masque d'encre ; le
+  masque `ink.webp` est commité tel quel) et `tilleul-carreau(-2).webp` (second bloc de
+  `verriere-tilleul.cjs`, remplacé par le soleil du tilleul de la boucle 12). Aucune n'est dans le
+  contrat de la spec (§6).

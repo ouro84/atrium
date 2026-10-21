@@ -30,3 +30,23 @@ describe('assets des salles : public/salles/tex', () => {
     expect(readFileSync(join(process.cwd(), 'next.config.ts'), 'utf8')).not.toMatch(/salles\//);
   });
 });
+
+const LUMIERE: ReadonlyArray<readonly [string, number, number]> = [
+  ['halo', 512, 512], ['motes', 720, 480], ['wash', 520, 680], ['lamp', 512, 448],
+  ['scallop', 600, 860], ['crown', 600, 361], ['leaves', 640, 460], ['verriere', 1050, 750],
+  ['verriere-tilleul', 1050, 750], ['verriere-tilleul-2', 1050, 750],
+  ['soleil-tilleul', 532, 420], ['soleil-tilleul-2', 532, 420],
+];
+
+describe('assets des salles : public/salles/lumiere', () => {
+  it.each(LUMIERE)('%s.webp : %i × %i px, avec alpha, moins de 350 Ko', async (name, width, height) => {
+    const file = join(process.cwd(), 'public', 'salles', 'lumiere', `${name}.webp`);
+    const meta = await sharp(file).metadata();
+    expect([meta.format, meta.width, meta.height, meta.hasAlpha]).toEqual(['webp', width, height, true]);
+    expect(statSync(file).size).toBeLessThan(350 * 1024);
+  });
+  it('aucun fichier en trop dans public/salles/lumiere', () => {
+    expect(readdirSync(join(process.cwd(), 'public', 'salles', 'lumiere')).sort())
+      .toEqual(LUMIERE.map(([n]) => `${n}.webp`).sort());
+  });
+});
