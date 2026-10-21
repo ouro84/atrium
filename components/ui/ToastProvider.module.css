@@ -1,0 +1,25 @@
+/* Tuile de toast (salles 0b ; prototype d/boucle-11 salles.css §14) : entrée courte en opacité et
+   translation seulement, coupée sous mouvement réduit. La tuile elle-même (encre `ink`, texte
+   `void`) est en classes Tailwind de jetons dans ToastProvider.tsx. */
+
+.toast {
+  animation: toast-in 0.3s ease-out;
+}
+
+@keyframes toast-in {
+  0% {
+    opacity: 0;
+    translate: 0 10px;
+  }
+
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

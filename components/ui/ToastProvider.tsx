@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button';
+import styles from './ToastProvider.module.css';
 
 export interface ToastAction {
   label: string;
@@ -42,6 +43,8 @@ const subscribeNoop = () => () => {};
 // avec son contenu n'est pas annoncée de façon fiable. `persistent` (ex. le toast
 // de mise à jour) s'empile en tête, hors de la live region.
 // Bas d'écran : `--app-bottom-inset` (barre d'onglets mobile, #189) ; repli à 0.
+// Salles 0b : tuile inversée (encre `ink`, texte `void`), action soulignée en `void` (le pourpre
+// serait illisible sur l'encre), entrée `toast-in` (ToastProvider.module.css).
 export function ToastProvider({ children, persistent }: { children: ReactNode; persistent?: ReactNode }) {
   const [toast, setToast] = useState<{ message: string; action?: ToastAction } | null>(null);
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
@@ -144,24 +147,21 @@ export function ToastProvider({ children, persistent }: { children: ReactNode; p
                     pauseTimer();
                   }}
                   onBlur={handleBlur}
-                  className="pointer-events-auto flex items-center justify-center gap-2 rounded-md border border-surface-raised bg-surface px-4 py-2 text-sm text-ink shadow-lg"
+                  className={`pointer-events-auto flex min-h-[52px] w-full items-center gap-3 rounded-md bg-ink py-1 pr-1.5 pl-4 text-sm text-void shadow-[0_16px_30px_-14px_var(--color-mat-shadow-deep)] ${styles.toast}`}
                 >
-                  <span>{toast.message}</span>
+                  <span className="flex-1 text-left leading-snug">{toast.message}</span>
                   {toast.action && (
-                    <>
-                      <span aria-hidden="true" className="text-muted">·</span>
-                      <Button
-                        variant="quiet"
-                        tone="primary"
-                        onClick={() => {
-                          const action = toast.action;
-                          dismiss();
-                          action?.onClick();
-                        }}
-                      >
-                        {toast.action.label}
-                      </Button>
-                    </>
+                    <Button
+                      variant="quiet"
+                      className="text-void! underline underline-offset-[3px] hover:bg-void/10! hover:text-void! focus-visible:outline-void!"
+                      onClick={() => {
+                        const action = toast.action;
+                        dismiss();
+                        action?.onClick();
+                      }}
+                    >
+                      {toast.action.label}
+                    </Button>
                   )}
                 </div>
               )}
