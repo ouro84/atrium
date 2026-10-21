@@ -1,5 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
-import { texturePlacementStyle } from '@/lib/texture-placement';
+import type { ReactNode } from 'react';
 import styles from './RoomTitle.module.css';
 
 interface RoomTitleProps {
@@ -9,18 +8,17 @@ interface RoomTitleProps {
 }
 
 /**
- * Frise gravée d'une salle (issue #186) : le `h1` de la page dans une plaque de
- * pierre veinée. Composant sans état, utilisable côté serveur comme côté client.
- * Le texte du `h1` reste EXACTEMENT `title` (les specs e2e le cherchent par nom).
- * La texture est la pierre procédurale `public/textures/stone.png`, placée par
- * `texturePlacementStyle(title)` : chaque salle montre un autre morceau de pierre.
+ * Titre de salle en texte mural (Cabinet des feuilles, salles 0b ; prototype d/boucle-11 §9) :
+ * la ligne de salle (`subtitle`, un `<p>` en italique) AU-DESSUS du `h1`, posés sur le mur sans
+ * plaque ni texture. Composant sans état, utilisable côté serveur comme côté client. Le texte du
+ * `h1` reste EXACTEMENT `title` (les specs e2e le cherchent par nom). L'en-tête complet d'une
+ * salle (titre + bloc latéral) est `components/salle/RoomHead.tsx`.
  */
 export function RoomTitle({ title, subtitle, className }: RoomTitleProps) {
-  const placement = texturePlacementStyle(title) as CSSProperties;
   return (
-    <div className={[styles.frieze, className].filter(Boolean).join(' ')} style={placement}>
-      <h1 className={styles.title}>{title}</h1>
+    <div className={[styles.head, className].filter(Boolean).join(' ')}>
       {subtitle != null && <p className={styles.subtitle}>{subtitle}</p>}
+      <h1 className={styles.title}>{title}</h1>
     </div>
   );
 }

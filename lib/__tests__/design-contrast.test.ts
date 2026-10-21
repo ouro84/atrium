@@ -39,9 +39,8 @@ const THEME_TEXT_PAIRS: readonly Pair[] = [
   ['danger', 'surface'],
   ['on-danger', 'danger'],
   ['on-scrim', 'scrim'],
-  // Frise des salles (issue #186) : texte gravé sur la plaque de pierre.
-  ['engrave', 'stone-hi'],
-  ['engrave', 'stone-mid'],
+  // Gravure (issue #186) : filets gravés du Profil, posés sur le mur (void).
+  ['engrave', 'void'],
 ];
 
 /** Éléments non textuels (bordures de champ) : 3:1 sur chaque fond de champ. */

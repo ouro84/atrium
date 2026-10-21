@@ -122,8 +122,8 @@ test.describe('desktop large (1920px)', () => {
     expect(sameRowCount).toBeGreaterThanOrEqual(4);
 
     const containerWidth = await page.evaluate(() => {
-      // Conteneur de page (`max-w-page`) : le `h1` est dans la frise (`RoomTitle`,
-      // `fit-content`), dont la largeur ne dirait rien du container.
+      // Conteneur de page (`max-w-page`) : le `h1` est dans l’en-tête de salle (`RoomHead`),
+      // dont la largeur ne dirait rien du container.
       return document.querySelector('main .max-w-page')?.getBoundingClientRect().width ?? 0;
     });
     expect(containerWidth).toBeLessThanOrEqual(1820);

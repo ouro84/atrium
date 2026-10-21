@@ -1,0 +1,37 @@
+/* En-tête de salle (Cabinet des feuilles, PR 0b ; prototype d/boucle-11 salles.css §9,
+   `.room-head` et `.room-intro`). Colonne sur téléphone ; dès 48rem, rangée alignée en bas,
+   bloc latéral à filet gauche (`mat-rule-strong`). Statique, en jetons. Les marges extérieures
+   (mb-8…) restent à l'appelant. */
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.titles {
+  min-width: 0;
+}
+
+.aside {
+  min-width: 0;
+}
+
+@media (width >= 48rem) {
+  .head {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 2.5rem;
+  }
+
+  .titles {
+    flex: 0 1 auto;
+  }
+
+  .aside {
+    flex: 1;
+    padding-bottom: 0.375rem;
+    padding-left: 1.5rem;
+    border-left: 1px solid var(--color-mat-rule-strong);
+  }
+}

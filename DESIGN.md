@@ -16,10 +16,7 @@ colors:
   danger: "oklch(0.5 0.2 27)"
   danger-dim: "oklch(0.808 0.114 19.571)"
   on-danger: "oklch(0.98 0.01 80)"
-  # Frise des salles (#186), surchargés en nuit aussi (voir §2 « The wall »)
-  stone-hi: "oklch(0.95 0.015 80)"
-  stone-mid: "oklch(0.86 0.02 76)"
-  stone-lo: "oklch(0.7 0.025 70)"
+  # Gravure (#186), surchargée en nuit aussi : filets gravés du Profil
   engrave: "oklch(0.3 0.03 55)"
   scrim: "oklch(0.14 0.015 55)"
   on-scrim: "oklch(0.98 0.01 80)"
@@ -357,10 +354,10 @@ Chosen by the reveal contest ([issue #194](https://github.com/ouro84/atrium/issu
 - **Checkbox:** `CheckboxField` keeps the 16 px box (`h-4 w-4`, `accent-primary`) and gives its `label` a 44 px tap zone (`inline-flex min-h-11 cursor-pointer items-center gap-3`). Where the row has its own layout (quests and sub-steps in the inspector) the enclosing `<label>` carries `min-h-11` instead.
 - **Destructive actions:** `Button variant="quiet" tone="danger"` (see Buttons); there is no raw `text-red-*` anywhere.
 
-### Room title (RoomTitle)
-- **Role:** the `h1` of Exposition, Réserve, Panthéon and Profil, carved on a veined stone plaque (`components/ui/RoomTitle.tsx`, issue #186). The Atelier keeps its own heading until [#194](https://github.com/ouro84/atrium/issues/194); on the Panthéon only the title changes, the gradient hero stays ([#193](https://github.com/ouro84/atrium/issues/193)).
-- **Style:** `fit-content` plaque, centred, `max-width: 100%`, `stone-hi` → `stone-mid` gradient with the stone texture multiplied on top (opacity 0.3, placed by `texturePlacementStyle(title)`). Title in Cinzel 700, `letter-spacing: 0.3em`, colour `engrave`; the text wraps without overflow down to 320 px. Optional subtitle (`<p>`, Geist Mono, uppercase) for the counter: Exposition "n/5 cartes actives", Réserve "n carte(s)", Panthéon "n carte(s) terminée(s)". Empty and error states show the plaque without subtitle.
-- **Rule:** the `h1` text is exactly the room name (`Exposition`, `Réserve`, `Panthéon`, `Profil`): the e2e specs find it by role and name. Static: no animation, one blend.
+### Room head (RoomHead, RoomTitle)
+- **Role:** the head of Exposition, Réserve, Panthéon and Profil (salles 0b, prototype `d/boucle-11` §9). `components/salle/RoomHead.tsx` (`RoomHead({ title, meta?, children?, className? })`, a `<header>`, not a `banner` landmark inside `<main>`) renders `components/ui/RoomTitle.tsx` then, when given, `children` in a side block (a status, an intro). The Atelier keeps its own heading ([#194](https://github.com/ouro84/atrium/issues/194)); on the Panthéon the gradient hero stays until [#193](https://github.com/ouro84/atrium/issues/193).
+- **Style:** **wall text**, no plaque, no texture, no blend: the room line (`meta`, a `<p>` in italic `ink`, 13 px then 15 px from `48rem`) sits **above** the title (Cinzel 600, `letter-spacing: 0.08em`, `line-height: 1.05`, 28 px then 52 px from `48rem`, `ink` on the wall). From `48rem` the head is a row aligned at the bottom (`gap: 2.5rem`) and the side block takes the rest, after a `1px` `mat-rule-strong` rule on its left (`padding-left: 1.5rem`). Counters: Exposition "n/5 cartes actives", Réserve "n carte(s)", Panthéon "n carte(s) terminée(s)"; empty and error states show the title alone.
+- **Rule:** the `h1` text is exactly the room name (`Exposition`, `Réserve`, `Panthéon`, `Profil`), one per page: the e2e specs find it by role and name. Static: no animation.
 
 ### Navigation
 - **Desktop (`md` and up) — top bar:** sticky header, `border-b border-surface-raised`, `bg-void/90` with `backdrop-blur-sm`, hidden below `md`. Wordmark, the three rooms (Exposition, Réserve, Panthéon), the "Atelier" CTA and the profile avatar. **No sign-out here** — it lives in `/profil` (section « Session »). Every target is ≥ 44px tall (`min-h-11`, avatar `h-11 w-11`).

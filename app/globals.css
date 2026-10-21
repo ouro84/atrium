@@ -28,12 +28,9 @@
   --color-danger-dim: oklch(0.808 0.114 19.571);
   --color-on-danger: oklch(0.98 0.01 80);
 
-  /* ── Frise des salles (issue #186) ──
-     Groupe « thème » : surchargés en nuit. `stone-*` : plaque de la frise `RoomTitle`.
-     `engrave` : texte gravé sur cette plaque (>= 4,5:1 sur stone-hi et stone-mid). */
-  --color-stone-hi: oklch(0.95 0.015 80);
-  --color-stone-mid: oklch(0.86 0.02 76);
-  --color-stone-lo: oklch(0.7 0.025 70);
+  /* ── Gravure (issue #186) ──
+     Groupe « thème » : surchargé en nuit. `engrave` : filets gravés du Profil
+     (border-engrave/25), >= 4,5:1 sur void. */
   --color-engrave: oklch(0.3 0.03 55);
 
   /* ── Matières des salles (Cabinet des feuilles, #190-#197, PR 0a) ──
@@ -286,9 +283,6 @@
   --color-danger: oklch(0.72 0.17 25);
   --color-danger-dim: oklch(0.52 0.14 25);
   --color-on-danger: oklch(0.18 0.02 25);
-  --color-stone-hi: oklch(0.5 0.015 65);
-  --color-stone-mid: oklch(0.4 0.014 62);
-  --color-stone-lo: oklch(0.24 0.012 60);
   --color-engrave: oklch(0.97 0.012 80);
   --color-mat-board: oklch(0.25 0.012 60);
   --color-mat-board-core-lit: oklch(0.45 0.02 70);
@@ -356,9 +350,6 @@
     --color-danger: oklch(0.72 0.17 25);
     --color-danger-dim: oklch(0.52 0.14 25);
     --color-on-danger: oklch(0.18 0.02 25);
-    --color-stone-hi: oklch(0.5 0.015 65);
-    --color-stone-mid: oklch(0.4 0.014 62);
-    --color-stone-lo: oklch(0.24 0.012 60);
     --color-engrave: oklch(0.97 0.012 80);
     --color-mat-board: oklch(0.25 0.012 60);
     --color-mat-board-core-lit: oklch(0.45 0.02 70);
