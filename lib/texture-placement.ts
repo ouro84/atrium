@@ -15,7 +15,7 @@ export interface TexturePlacement {
 }
 
 /** Hash FNV-1a 32 bits d'une chaîne. */
-function fnv1a(input: string): number {
+export function fnv1a(input: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) {
     h ^= input.charCodeAt(i);
@@ -25,7 +25,7 @@ function fnv1a(input: string): number {
 }
 
 /** PRNG mulberry32 : renvoie des flottants dans [0, 1). */
-function mulberry32(seed: number): () => number {
+export function mulberry32(seed: number): () => number {
   let a = seed | 0;
   return () => {
     a = (a + 0x6d2b79f5) | 0;

@@ -84,14 +84,16 @@ Jetons de couleur `--color-mat-<nom>` (42). Jour = bloc `@theme static`, section
 | `rake` | `rake` | `oklch(0.92 0.06 83 / 0.16)` | hérité |
 | `cover` | `cover` | `oklch(0.44 0.024 58)` | `oklch(0.15 0.01 56)` |
 | `cover-ink` | `cover-ink` | `oklch(0.96 0.01 80)` | hérité |
-| `stamp` | `stamp` | `oklch(0.34 0.14 350)` ¹ | `oklch(0.72 0.14 350)` ¹ |
-| `stamp-ht` | `stamp-ht` | `oklch(0.72 0.14 350)` ¹ | hérité |
+| `stamp` | `stamp` | `oklch(0.34 0.14 350)` ¹ | `oklch(0.8 0.14 350)` ¹ |
+| `stamp-ht` | `stamp-ht` | `oklch(0.78 0.14 350)` ¹ | hérité |
 | `rule` | `rule` | `oklch(0.25 0.02 55 / 0.16)` | `oklch(0.93 0.015 80 / 0.13)` |
 | `rule-strong` | `rule-strong` | `oklch(0.25 0.02 55 / 0.32)` | `oklch(0.93 0.015 80 / 0.28)` |
 | `shadow` | `shadow` | `oklch(0.14 0.015 55 / 0.2)` | `oklch(0.06 0.01 55 / 0.5)` |
 | `shadow-deep` | `shadow-deep` | `oklch(0.14 0.015 55 / 0.34)` | `oklch(0.06 0.01 55 / 0.72)` |
 
 ¹ **Valeurs de départ du prototype, à renforcer en Task 4 (décision du propriétaire 2026-10-21).** Un tampon est imprimé à son opacité réelle (≈ 0,7 sous le masque `--mat-ink`) : composé sur son fond, il doit tenir ≥ 4,5:1, jour **et** nuit. L'exécutant mesure et choisit la valeur OKLCH (méthode en Task 4) ; la table ne fixe pas de valeur inventée. `stamp-ht` reste sans surcharge nuit (même valeur dans les deux thèmes, posé sur `plate` / `plate-2`, sombres dans les deux).
+
+**Valeurs retenues (Task 4, exécutant, 2026-10-21)**, `C` et `H` du prototype conservés, `L` seul bougé au centième, composé à `STAMP_ALPHA = 0,7` : `stamp` jour inchangé `oklch(0.34 0.14 350)` (pire paire 5,21:1 sur `folder`) ; `stamp` nuit `0.72 → 0.8` (pire paire 4,60:1 sur `folder`, 4,85:1 sur `surface` ; 0,79 donnait 4,49:1) ; `stamp-ht` `0.72 → 0.78` (pire paire 4,57:1 jour sur `plate-2`, 4,89:1 nuit ; 0,77 donnait 4,44:1). Prototype : nuit 3,64:1 et `stamp-ht` 3,81:1.
 
 Variables non colorées `--mat-<nom>` (11). Jour = premier bloc `:root {` (celui des `--atrium-*`), après eux. Nuit = les deux blocs nuit, après `--atrium-spot`, avant `color-scheme: dark;`.
 
