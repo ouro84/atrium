@@ -19,7 +19,7 @@ export function ExpositionLoading() {
         Chargement de l’Exposition…
       </p>
       <div className={hang.hangWrap} aria-busy="true">
-        <ul className={hang.hang} role="list">
+        <ul className={hang.hang} role="list" data-static="true">
           {SLOTS.map(index => (
             <li key={index} className={hang.slot}>
               <FreeSlot index={index} />

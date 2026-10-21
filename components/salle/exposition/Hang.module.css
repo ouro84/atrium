@@ -48,6 +48,24 @@
   scroll-snap-align: center;
 }
 
+/* États sans carte (vide, chargement) : pas de carrousel, les emplacements libres se posent côte à côte
+   (deux par rangée sous 768 px) ; dès 768 px ce sont les colonnes ci-dessous. */
+@media (width < 48rem) {
+  .hang[data-static='true'] {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px 14px;
+    padding: 0 16px;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+
+  .hang[data-static='true'] .slot {
+    flex: 0 0 calc((100% - 14px) / 2);
+    scroll-snap-align: none;
+  }
+}
+
 @media (width >= 48rem) {
   .hang {
     --cols: 1;

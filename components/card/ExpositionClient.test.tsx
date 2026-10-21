@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // components/card/ExpositionClient.test.tsx
-// Grille Exposition : état empty, compteur N/5, ouverture/fermeture de l'inspecteur,
-// bouton remiser présent par carte + toast de confirmation (issue #102).
+// Salle Exposition : état vide (lien Réserve ou Atelier), compteur N/5, ouverture/fermeture de
+// l'inspecteur, « Remiser » dans le menu ⋯ du cartel + toast de confirmation (issue #102, #190).
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, within, act } from '@testing-library/react';
@@ -25,6 +25,7 @@ vi.mock('./useCardImagePoll', () => ({
 import { ExpositionClient } from './ExpositionClient';
 import { toggleQuest, toggleQuestStep, pauseCard } from '@/lib/actions';
 import { ToastProvider } from '@/components/ui/ToastProvider';
+import { MAX_HAND } from '@/lib/hand';
 import type { Card, Quest, Material } from '@/types';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
@@ -50,6 +51,12 @@ function renderWithToast(ui: React.ReactElement) {
   return render(<ToastProvider>{ui}</ToastProvider>);
 }
 
+// « Remiser » vit dans le menu ⋯ du cartel (#190) : on l'ouvre, puis on cible le menuitem.
+async function openRemiser(name: string) {
+  await userEvent.click(screen.getByRole('button', { name: `Actions : ${name}` }));
+  return screen.getByRole('menuitem', { name: `Remiser ${name}` });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
@@ -57,9 +64,32 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('ExpositionClient', () => {
-  it('C-30 : état empty → message + lien vers /reserve', () => {
+  it('C-30 : état vide → paragraphe + lien vers /reserve, cinq emplacements libres, un seul titre', () => {
     renderWithToast(<ExpositionClient initialCards={[]} />);
-    expect(screen.getByText(/Ton exposition est vide/)).toBeInTheDocument();
+    const message = screen.getByText('Ton exposition est vide.');
+    expect(message.tagName).toBe('P');
+    expect(screen.getByRole('link', { name: 'Expose une carte depuis ta Réserve' })).toHaveAttribute('href', '/reserve');
+    expect(within(screen.getByRole('group', { name: 'Cinq emplacements libres' })).getAllByText('Emplacement libre')).toHaveLength(5);
+    // Recherche par sous-chaîne (e2e/isolation.spec.ts) : le h1 doit être le seul titre « exposition ».
+    expect(screen.getAllByRole('heading', { name: /exposition/i })).toHaveLength(1);
+  });
+
+  it('C-30 : Réserve non vide (reserveCount=3) → lien vers /reserve', () => {
+    renderWithToast(<ExpositionClient initialCards={[]} reserveCount={3} />);
+    expect(screen.getByRole('link', { name: 'Expose une carte depuis ta Réserve' })).toHaveAttribute('href', '/reserve');
+    expect(screen.queryByText(/La Réserve est vide elle aussi/)).not.toBeInTheDocument();
+  });
+
+  it('C-30 : Réserve vide aussi (reserveCount=0) → lien vers l’Atelier, plus de lien vers la Réserve', () => {
+    renderWithToast(<ExpositionClient initialCards={[]} reserveCount={0} />);
+    expect(screen.getByText(/La Réserve est vide elle aussi/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ouvrir l’Atelier' })).toHaveAttribute('href', '/atelier');
+    expect(screen.queryByRole('link', { name: /Expose une carte/ })).not.toBeInTheDocument();
+  });
+
+  it('C-30 : Réserve illisible (reserveCount absent) → jamais l’Atelier par défaut', () => {
+    renderWithToast(<ExpositionClient initialCards={[]} />);
+    expect(screen.queryByRole('link', { name: 'Ouvrir l’Atelier' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Expose une carte/ })).toHaveAttribute('href', '/reserve');
   });
 
@@ -68,9 +98,13 @@ describe('ExpositionClient', () => {
     expect(screen.getByText('2/5 cartes actives')).toBeInTheDocument();
   });
 
-  it('C-33 : un bouton remiser par carte', () => {
-    renderWithToast(<ExpositionClient initialCards={[makeCard('c1', 'Alpha')]} />);
-    expect(screen.getByRole('button', { name: 'Remiser Alpha' })).toBeInTheDocument();
+  it('C-33 : un menu ⋯ par carte, Remiser est un menuitem (RG-06 : jamais Supprimer)', async () => {
+    renderWithToast(<ExpositionClient initialCards={[makeCard('c1', 'Alpha'), makeCard('c2', 'Beta')]} />);
+    expect(screen.getAllByRole('button', { name: /^Actions : / })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Remiser Alpha' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Actions : Alpha' }));
+    expect(screen.getByRole('menuitem', { name: 'Remiser Alpha' })).toHaveTextContent('Remiser');
+    expect(screen.queryByRole('menuitem', { name: /Supprimer/ })).not.toBeInTheDocument();
   });
 
   it('C-32 : sélection ouvre l’inspecteur, fermeture le retire', async () => {
@@ -112,7 +146,7 @@ describe('ExpositionClient', () => {
     (pauseCard as ReturnType<typeof vi.fn>).mockResolvedValue({});
     renderWithToast(<ExpositionClient initialCards={[makeCard('c1', 'Alpha')]} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Remiser Alpha' }));
+    await userEvent.click(await openRemiser('Alpha'));
 
     expect(pauseCard).toHaveBeenCalledWith('c1');
     expect(await screen.findByRole('status')).toHaveTextContent('Carte remisée en Réserve');
@@ -122,7 +156,7 @@ describe('ExpositionClient', () => {
     (pauseCard as ReturnType<typeof vi.fn>).mockResolvedValue({ error: 'Carte introuvable ou déjà remisée.' });
     renderWithToast(<ExpositionClient initialCards={[makeCard('c1', 'Alpha')]} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Remiser Alpha' }));
+    await userEvent.click(await openRemiser('Alpha'));
 
     const toast = await screen.findByRole('status');
     expect(toast).toHaveTextContent('Carte introuvable ou déjà remisée.');
@@ -226,3 +260,51 @@ describe('ExpositionClient', () => {
   });
 });
 
+
+describe('ExpositionClient — structure de la salle (#190)', () => {
+  const five = () => ['a', 'b', 'c'].map((id, i) => makeCard(id, ['Alpha', 'Beta', 'Gamma'][i]));
+
+  it('un ul[role="list"] dont les li directs sont les cartes puis les emplacements libres (aria-hidden)', () => {
+    const { container } = renderWithToast(<ExpositionClient initialCards={five()} />);
+    const list = container.querySelector('[role="list"]') as HTMLElement;
+    const items = [...list.children];
+    expect(items).toHaveLength(MAX_HAND);
+    expect(items.slice(0, 3).every(li => li.getAttribute('aria-hidden') === null)).toBe(true);
+    expect(items.slice(3).every(li => li.getAttribute('aria-hidden') === 'true')).toBe(true);
+    expect(list).toHaveAttribute('data-hydrated', 'true');
+  });
+
+  it('la carte est dans le biseau d’un montage, et aucun ancêtre article ne contient une lampe', () => {
+    const { container } = renderWithToast(<ExpositionClient initialCards={five()} />);
+    const card = container.querySelector('article') as HTMLElement;
+    expect(card.closest('[class*="_bevel_"]')).not.toBeNull();
+    for (const article of container.querySelectorAll('article')) {
+      expect(article.querySelector('[data-lamp]')).toBeNull();
+    }
+    expect(container.querySelectorAll('[data-lamp]').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('les attributs réservés à CardBase ne sont posés que sur les articles', () => {
+    const { container } = renderWithToast(<ExpositionClient initialCards={five()} />);
+    for (const el of container.querySelectorAll('[data-rarity], [data-stage], [data-shine], [data-status]')) {
+      expect(el.tagName).toBe('ARTICLE');
+    }
+  });
+
+  it('l’air : premier enfant du conteneur de la salle, chaque zone retirée dès 768 px (desktop: null)', () => {
+    const { container } = renderWithToast(<ExpositionClient initialCards={five()} />);
+    const shell = container.querySelector('[data-salle="exposition"]') as HTMLElement;
+    expect(shell.firstElementChild).toBe(screen.getByTestId('salle-air'));
+    const zones = shell.querySelectorAll('[data-testid="salle-air"] > span[data-air]');
+    expect(zones.length).toBe(3);
+    for (const zone of zones) expect(zone).toHaveAttribute('data-desktop', 'off');
+  });
+
+  it('le titre du projet n’est écrit que si origin_title existe (aucun texte dupliqué)', () => {
+    const withTitle = { ...makeCard('a', 'Alpha'), origin_title: 'Refaire le garage' };
+    renderWithToast(<ExpositionClient initialCards={[withTitle, makeCard('b', 'Beta')]} />);
+    expect(screen.getAllByText('Refaire le garage').length).toBeGreaterThanOrEqual(1);
+    // « Beta » n'a pas d'origin_title : seul le h2 de la carte écrit son nom.
+    expect(screen.getAllByText('Beta')).toHaveLength(1);
+  });
+});
