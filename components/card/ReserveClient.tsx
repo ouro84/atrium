@@ -1,28 +1,23 @@
 // components/card/ReserveClient.tsx
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { PendingCardArt } from '@/components/card/PendingCardArt';
+import { CardInspector } from '@/components/card/CardInspector';
 import { getStage } from '@/lib/card-evolution';
-import { pickCard, deleteCard } from '@/lib/actions';
-import { useToast } from '@/components/ui/ToastProvider';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { RoomHead } from '@/components/salle/RoomHead';
 import { RoomShell } from '@/components/salle/RoomShell';
-import { Button, buttonClasses } from '@/components/ui/Button';
+import { buttonClasses } from '@/components/ui/Button';
 import { CheckboxField, Select } from '@/components/ui/Field';
 import { VALID_RARITIES } from '@/lib/rarity';
-import { deleteCardDescription } from '@/lib/journal';
-import type { Card } from '@/types';
-
-type CardWithProgress = Card & { questsTotal: number; questsCompleted: number };
+import type { ReserveCard } from '@/types';
 type SortKey = 'created_desc' | 'created_asc' | 'rarity' | 'category';
 
 const ALL_CATEGORIES = '__all__';
 const UNCATEGORIZED = '__none__';
 
-function sortCards(cards: CardWithProgress[], sortKey: SortKey): CardWithProgress[] {
+function sortCards(cards: ReserveCard[], sortKey: SortKey): ReserveCard[] {
   const sorted = [...cards];
   sorted.sort((a, b) => {
     switch (sortKey) {
@@ -44,16 +39,17 @@ export function ReserveClient({
   expositionFull,
   photoCountById = {},
 }: {
-  initialCards: CardWithProgress[];
+  initialCards: ReserveCard[];
   expositionFull: boolean;
   photoCountById?: Record<string, number>;
 }) {
-  const [, startTransition] = useTransition();
-  const { showToast } = useToast();
+  // #192 (patron PantheonClient) : seul l'id est retenu, la carte est redérivée
+  // de la liste vivante ; exposée ou supprimée, elle en sort et la fiche se démonte.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = initialCards.find(c => c.id === selectedId) ?? null;
   const [sortKey, setSortKey] = useState<SortKey>('created_desc');
   const [filterCategory, setFilterCategory] = useState(ALL_CATEGORIES);
   const [groupByCategory, setGroupByCategory] = useState(false);
-  const [confirmingCard, setConfirmingCard] = useState<CardWithProgress | null>(null);
 
   const categories = useMemo(
     () =>
@@ -74,7 +70,7 @@ export function ReserveClient({
 
   const groups = useMemo(() => {
     if (!groupByCategory) return null;
-    const map = new Map<string, CardWithProgress[]>();
+    const map = new Map<string, ReserveCard[]>();
     for (const c of displayCards) {
       const key = c.category ?? UNCATEGORIZED;
       map.set(key, [...(map.get(key) ?? []), c]);
@@ -86,51 +82,27 @@ export function ReserveClient({
     });
   }, [displayCards, groupByCategory]);
 
-  function handleExpose(cardId: string) {
-    startTransition(async () => {
-      const result = await pickCard(cardId);
-      showToast(result.error ?? 'Carte exposée en Exposition');
-    });
-  }
-
-  function handleConfirmDelete() {
-    if (!confirmingCard) return;
-    const card = confirmingCard;
-    setConfirmingCard(null);
-    startTransition(async () => {
-      const result = await deleteCard(card.id);
-      if (result.error) showToast(result.error);
-    });
-  }
-
-  function renderCard(card: CardWithProgress) {
+  // #192 : la grille n'a plus de boutons d'action ; « Exposer » et « Supprimer »
+  // vivent dans la fiche en lecture seule. La carte DECK reste non cliquable
+  // (CardBase, RG-03) : c'est ce bouton qui l'enveloppe et ouvre la fiche.
+  function renderCard(card: ReserveCard) {
+    const questsTotal = card.quests.length;
+    const questsCompleted = card.quests.filter(q => q.is_completed).length;
     return (
       <li key={card.id} className="flex flex-col gap-3">
-        <PendingCardArt
-          card={card}
-          questsCompleted={card.questsCompleted}
-          questsTotal={card.questsTotal}
-          stage={getStage(card.questsCompleted, card.questsTotal)}
-        />
-        <div className="flex flex-col gap-2">
-          <Button
-            fullWidth
-            onClick={() => handleExpose(card.id)}
-            disabled={expositionFull}
-            aria-label={expositionFull ? "Exposition pleine — impossible d'exposer" : `Exposer ${card.name_base}`}
-          >
-            {expositionFull ? 'Exposition pleine' : 'Exposer'}
-          </Button>
-          <Button
-            variant="quiet"
-            tone="danger"
-            fullWidth
-            onClick={() => setConfirmingCard(card)}
-            aria-label={`Supprimer ${card.name_base}`}
-          >
-            Supprimer
-          </Button>
-        </div>
+        <button
+          type="button"
+          aria-label={`Consulter ${card.name_base}`}
+          onClick={() => setSelectedId(card.id)}
+          className="block w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <PendingCardArt
+            card={card}
+            questsCompleted={questsCompleted}
+            questsTotal={questsTotal}
+            stage={getStage(questsCompleted, questsTotal)}
+          />
+        </button>
       </li>
     );
   }
@@ -224,14 +196,15 @@ export function ReserveClient({
         </ul>
       )}
     </RoomShell>
-    {confirmingCard && (
-      <ConfirmDialog
-        open
-        title={`Supprimer ${confirmingCard.name_base} ?`}
-        description={deleteCardDescription(photoCountById[confirmingCard.id] ?? 0)}
-        confirmLabel="Supprimer définitivement"
-        onConfirm={handleConfirmDelete}
-        onCancel={() => setConfirmingCard(null)}
+    {selected && (
+      <CardInspector
+        key={selected.id}
+        card={selected}
+        quests={selected.quests}
+        materials={selected.materials}
+        photoCount={photoCountById[selected.id]}
+        expositionFull={expositionFull}
+        onClose={() => setSelectedId(null)}
       />
     )}
     </>

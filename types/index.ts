@@ -82,6 +82,12 @@ export interface Material {
   is_acquired: boolean;
 }
 
+/**
+ * Carte de la Réserve (#192) : chargée avec ses quêtes (sous-étapes dans `steps`) et son
+ * matériel, pour ouvrir la fiche en lecture seule. Déclarée ici seulement.
+ */
+export type ReserveCard = Card & { quests: Quest[]; materials: Material[] };
+
 export interface Category {
   id: string;
   user_id: string;
