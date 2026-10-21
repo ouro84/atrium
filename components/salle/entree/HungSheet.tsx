@@ -1,8 +1,12 @@
+'use client';
+
 // components/salle/entree/HungSheet.tsx
 // Feuille accrochée du vestibule (Cabinet des feuilles, PR 4, issue #197) : le dos d'une carte LR
 // (le VRAI CardBack, jamais une capture) monté en passe-partout, dans la lumière de sa couronne.
-// Décorative : aria-hidden. Fermé (/offline) : feuille éteinte, sans couronne. Sans hook ni
-// directive : utilisable dans un composant serveur (la page /offline est précachée).
+// Décorative : aria-hidden. Fermé (/offline) : feuille éteinte, sans couronne.
+// `'use client'` : CardBack lit STAGE_LABELS dans CardBase (module client) ; depuis un composant
+// serveur (Vestibule, pages /login et /offline), cette lecture échouerait. Le HTML est quand même
+// rendu côté serveur (SSR), c'est ce que la page /offline précachée sert.
 
 import { CardBack } from '@/components/card/CardBack';
 import type { Card } from '@/types';
