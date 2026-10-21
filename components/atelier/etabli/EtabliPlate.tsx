@@ -5,7 +5,9 @@
 // rattaché au bon par `form` (le formulaire est rendu par EtabliSheet). Sous 768 px, la vignette
 // (`compact`) est un état du même élément : la plaque se réduit, le titre passe dans un bouton miroir.
 // Cuivre verni en CSS (jetons --color-reveal-* et card-*), sans image : la plaque d'attente du banc
-// n'existe pas dans l'app.
+// n'existe pas dans l'app. `still` : la copie de la passation (EtabliHandoff), sans aucun contrôle ni
+// invite de saisie (titre gravé en texte, ni miroir, ni lampe, ni traits de coupe, ni cartel annoncé :
+// le fantôme de la scène les porte).
 
 'use client';
 
@@ -33,6 +35,8 @@ export interface EtabliPlateProps {
   titleRef: Ref<HTMLTextAreaElement>;
   /** Consignes ouvertes : la plaque montre où se gravent les réponses (coin PV, fenêtre). */
   optionsOpen?: boolean;
+  /** Copie de la passation : les marques seules, aucun contrôle. */
+  still?: boolean;
 }
 
 /** Ce que le cartel dira à la soumission (bureau, sous la plaque). */
@@ -55,6 +59,7 @@ export function EtabliPlate({
   onExpand,
   titleRef,
   optionsOpen = false,
+  still = false,
 }: EtabliPlateProps) {
   const titleId = useId();
   const errorId = useId();
@@ -73,11 +78,16 @@ export function EtabliPlate({
   return (
     <div
       className={styles.stage}
-      data-compact={compact ? '' : undefined}
-      data-opts={optionsOpen ? '' : undefined}
+      data-compact={compact && !still ? '' : undefined}
+      data-opts={optionsOpen && !still ? '' : undefined}
+      data-still={still ? '' : undefined}
     >
-      <div className={styles.feston} aria-hidden="true" />
-      <div className={styles.plateShadow} aria-hidden="true" />
+      {still ? null : (
+        <>
+          <div className={styles.feston} aria-hidden="true" />
+          <div className={styles.plateShadow} aria-hidden="true" />
+        </>
+      )}
       <div className={styles.plate} data-etabli-plate="" data-rar={rarity || undefined}>
         <div className={styles.bevel} aria-hidden="true" />
         <div className={styles.face}>
@@ -89,26 +99,28 @@ export function EtabliPlate({
             ) : (
               <span className={styles.pillEmpty} aria-hidden="true">type à venir</span>
             )}
-            <span className={styles.pv} data-set={pv !== null ? '' : undefined} aria-hidden="true">
-              {pv !== null ? (
-                <span key={pv} className={styles.pvValue}>{`${pv} PV`}</span>
-              ) : (
-                <>
-                  <span>— PV</span>
-                  <small className={styles.pvFree}>au choix</small>
-                </>
-              )}
-            </span>
+            {still && pv === null ? null : (
+              <span className={styles.pv} data-set={pv !== null ? '' : undefined} aria-hidden="true">
+                {pv !== null ? (
+                  <span key={pv} className={styles.pvValue}>{`${pv} PV`}</span>
+                ) : (
+                  <>
+                    <span>— PV</span>
+                    <small className={styles.pvFree}>au choix</small>
+                  </>
+                )}
+              </span>
+            )}
           </div>
 
           <div className={styles.win} data-part="window" aria-hidden="true">
-            {optionsOpen && !hasCreature ? <span className={styles.zone}>famille · registre</span> : null}
+            {optionsOpen && !still && !hasCreature ? <span className={styles.zone}>famille · registre</span> : null}
             {hasCreature ? (
               <span className={styles.gly}>
                 {family ? <PunchGlyph key={`f-${family}`} glyph={family} /> : null}
                 {register ? <PunchGlyph key={`r-${register}`} glyph={register} /> : null}
               </span>
-            ) : (
+            ) : still ? null : (
               <span className={styles.creature}>créature au choix de l’Atelier</span>
             )}
             {rarity ? (
@@ -120,37 +132,45 @@ export function EtabliPlate({
             ) : null}
           </div>
 
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor={titleId}>Titre du projet</label>
-            {filled ? null : <span className={styles.hint} aria-hidden="true">écris-le ici</span>}
-            <textarea
-              ref={titleRef}
-              id={titleId}
-              className={styles.input}
-              name="title"
-              form={ETABLI_FORM_ID}
-              rows={2}
-              data-long={title.length > 40 ? '' : undefined}
-              required
-              maxLength={80}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="ex : Monter une cuisine IKEA"
-              value={title}
-              onChange={e => onTitleChange(e.target.value)}
-              onKeyDown={handleKeyDown}
-              aria-invalid={titleError ? true : undefined}
-              aria-describedby={titleError ? errorId : undefined}
-            />
-            <span className={styles.rule} aria-hidden="true" />
-            <div className={styles.errSlot}>
-              {titleError ? (
-                <p id={errorId} className={styles.pErr} role="alert">{titleError}</p>
-              ) : null}
+          {still ? (
+            <div className={styles.field}>
+              <p className={styles.stillTitle} data-part="still-title" data-long={title.length > 40 ? '' : undefined}>
+                {title.trim()}
+              </p>
             </div>
-          </div>
+          ) : (
+            <div className={styles.field}>
+              <label className={styles.label} htmlFor={titleId}>Titre du projet</label>
+              {filled ? null : <span className={styles.hint} aria-hidden="true">écris-le ici</span>}
+              <textarea
+                ref={titleRef}
+                id={titleId}
+                className={styles.input}
+                name="title"
+                form={ETABLI_FORM_ID}
+                rows={2}
+                data-long={title.length > 40 ? '' : undefined}
+                required
+                maxLength={80}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="ex : Monter une cuisine IKEA"
+                value={title}
+                onChange={e => onTitleChange(e.target.value)}
+                onKeyDown={handleKeyDown}
+                aria-invalid={titleError ? true : undefined}
+                aria-describedby={titleError ? errorId : undefined}
+              />
+              <span className={styles.rule} aria-hidden="true" />
+              <div className={styles.errSlot}>
+                {titleError ? (
+                  <p id={errorId} className={styles.pErr} role="alert">{titleError}</p>
+                ) : null}
+              </div>
+            </div>
+          )}
         </div>
-        {compact ? (
+        {compact && !still ? (
           <button
             type="button"
             className={styles.mirror}
@@ -164,23 +184,27 @@ export function EtabliPlate({
           </button>
         ) : null}
       </div>
-      <div className={styles.crop} aria-hidden="true">
-        <span className={`${styles.cm} ${styles.cmH} ${styles.cmTl}`} />
-        <span className={`${styles.cm} ${styles.cmV} ${styles.cmTl}`} />
-        <span className={`${styles.cm} ${styles.cmH} ${styles.cmTr}`} />
-        <span className={`${styles.cm} ${styles.cmV} ${styles.cmTr}`} />
-        <span className={`${styles.cm} ${styles.cmH} ${styles.cmBl}`} />
-        <span className={`${styles.cm} ${styles.cmV} ${styles.cmBl}`} />
-        <span className={`${styles.cm} ${styles.cmH} ${styles.cmBr}`} />
-        <span className={`${styles.cm} ${styles.cmV} ${styles.cmBr}`} />
-      </div>
-      <div className={styles.precartel} data-part="precartel" aria-hidden="true">
-        <span className={styles.preGuide} />
-        <span className={styles.preKey}>le cartel dira</span>
-        <span className={precartel ? styles.preText : `${styles.preText} ${styles.preEmpty}`}>
-          {precartel ?? 'le type, dès la catégorie choisie'}
-        </span>
-      </div>
+      {still ? null : (
+        <>
+          <div className={styles.crop} aria-hidden="true">
+            <span className={`${styles.cm} ${styles.cmH} ${styles.cmTl}`} />
+            <span className={`${styles.cm} ${styles.cmV} ${styles.cmTl}`} />
+            <span className={`${styles.cm} ${styles.cmH} ${styles.cmTr}`} />
+            <span className={`${styles.cm} ${styles.cmV} ${styles.cmTr}`} />
+            <span className={`${styles.cm} ${styles.cmH} ${styles.cmBl}`} />
+            <span className={`${styles.cm} ${styles.cmV} ${styles.cmBl}`} />
+            <span className={`${styles.cm} ${styles.cmH} ${styles.cmBr}`} />
+            <span className={`${styles.cm} ${styles.cmV} ${styles.cmBr}`} />
+          </div>
+          <div className={styles.precartel} data-part="precartel" aria-hidden="true">
+            <span className={styles.preGuide} />
+            <span className={styles.preKey}>le cartel dira</span>
+            <span className={precartel ? styles.preText : `${styles.preText} ${styles.preEmpty}`}>
+              {precartel ?? 'le type, dès la catégorie choisie'}
+            </span>
+          </div>
+        </>
+      )}
     </div>
   );
 }

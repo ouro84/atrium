@@ -2,7 +2,8 @@
 // L'établi du graveur (issue #194, PR c ; prototype e3, tour 8) : la page de l'Atelier. Conteneur
 // client qui remplace AtelierForm : état contrôlé du bon (EtabliSheet) et de la plaque témoin
 // (EtabliPlate), ligne « requis », erreurs et focus du premier champ fautif, vignette mobile, puis
-// soumission : même `fetch` de POST /api/generate et mêmes messages qu'AtelierForm, et
+// soumission : même `fetch` de POST /api/generate et mêmes messages qu'AtelierForm, la passation
+// (EtabliHandoff : la plaque témoin glisse jusqu'à la place de celle du graveur), puis
 // RevealOverlay avec l'indice du cartel (`hint`) et l'entrée continue. Le bon reste monté et
 // masqué sous l'overlay : un échec rend la saisie intacte. Le cabinet (CabinetWall) est le calque
 // fixe de la page, sous le contenu, au-dessus du décor de l'app.
@@ -26,6 +27,7 @@ import {
 } from '@/lib/atelier/etabli';
 import { CabinetWall } from '../CabinetWall';
 import { RevealOverlay, type GenerateResponse } from '../RevealOverlay';
+import { EtabliHandoff } from './EtabliHandoff';
 import { EtabliPlate } from './EtabliPlate';
 import { EtabliSheet } from './EtabliSheet';
 import styles from './EtabliLayout.module.css';
@@ -65,6 +67,12 @@ function isDesktopViewport(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia(DESKTOP_QUERY).matches;
 }
 
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+const noop = () => {};
+
 /** Le même appel qu'AtelierForm : seuls les champs renseignés partent (buildGeneratePayload). */
 function postGenerate(fields: EtabliFields): Promise<GenerateResponse> {
   return fetch('/api/generate', {
@@ -85,6 +93,13 @@ interface Reveal {
   hint: RevealHint | null;
 }
 
+/** La passation en cours : d'où part la plaque, et le reveal à monter à l'arrivée. */
+interface Handoff {
+  from: DOMRect;
+  reveal: Reveal;
+  reduced: boolean;
+}
+
 export function Etabli({ categories }: { categories: Category[] }) {
   const router = useRouter();
   const [values, setValues] = useState<EtabliFields>(EMPTY_FIELDS);
@@ -94,9 +109,11 @@ export function Etabli({ categories }: { categories: Category[] }) {
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [reveal, setReveal] = useState<Reveal | null>(null);
+  const [handoff, setHandoff] = useState<Handoff | null>(null);
   const [compactWanted, setCompactWanted] = useState(false);
   const isMobile = useSyncExternalStore(subscribeViewport, isMobileViewport, () => false);
 
+  const rootRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const sheetSlotRef = useRef<HTMLDivElement>(null);
   // Garde synchrone de la soumission : Entrée puis clic dans le même instant ne partent qu'une fois.
@@ -126,7 +143,8 @@ export function Etabli({ categories }: { categories: Category[] }) {
       pointerTimerRef.current = window.setTimeout(() => {
         pointerTimerRef.current = null;
         pointerActiveRef.current = false;
-        if (!compactPendingRef.current) return;
+        // Soumis pendant le geste : la salle ne bouge plus sous la passation.
+        if (!compactPendingRef.current || busyRef.current) return;
         compactPendingRef.current = false;
         setCompactWanted(true);
       }, delay);
@@ -192,10 +210,18 @@ export function Etabli({ categories }: { categories: Category[] }) {
     startReveal({ request: postGenerate(values), hint: etabliHint(chosen, values.rarity) });
   }
 
-  // Point unique de montage du reveal (la passation de la Task 7 s'insère ici).
+  // La passation : la plaque est mesurée telle qu'elle est (vignette ou pleine) avant que rien ne
+  // bouge ; la salle reste peinte, inerte, sous le mur de la passation jusqu'à l'arrivée.
   function startReveal(next: Reveal) {
-    setReveal(next);
+    const from = rootRef.current?.querySelector('[data-etabli-plate]')?.getBoundingClientRect();
+    if (!from) {
+      setReveal(next);
+      return;
+    }
+    setHandoff({ from, reveal: next, reduced: prefersReducedMotion() });
   }
+
+  const handleHandoffDone = useCallback(() => setHandoff(null), []);
 
   /** Premier radio de catégorie ; sans catégorie active, le lien vers le Profil (seul moyen de corriger). */
   function focusCategory() {
@@ -209,6 +235,7 @@ export function Etabli({ categories }: { categories: Category[] }) {
   const handleRevealError = useCallback((message: string) => {
     busyRef.current = false;
     focusSubmitRef.current = true;
+    setHandoff(null);
     setReveal(null);
     setSubmitError(message);
   }, []);
@@ -228,8 +255,14 @@ export function Etabli({ categories }: { categories: Category[] }) {
     [router]
   );
 
+  const typeLabel = chosen ? TYPE_LABELS[chosen.element] : null;
+  const typeKey = chosen ? chosen.element : null;
+  const pv = pvForHours(parseHours(values.hoursRaw));
+  const handing = handoff !== null && !busy;
+
   return (
     <div
+      ref={rootRef}
       className={styles.root}
       data-compact={compact ? '' : undefined}
       data-opts={optionsOpen ? '' : undefined}
@@ -238,22 +271,24 @@ export function Etabli({ categories }: { categories: Category[] }) {
         <CabinetWall />
       </div>
 
-      {/* Monté et masqué pendant le reveal : un échec de génération rend toute la saisie. */}
-      <div className={styles.room} hidden={busy}>
+      {/* Monté et masqué pendant le reveal : un échec de génération rend toute la saisie. Pendant la
+          passation, la salle reste peinte sous le mur qui la recouvre, mais inerte. */}
+      <div className={styles.room} hidden={busy} inert={handing || undefined}>
         <header className={styles.head}>
           <h1 className={styles.title}>Atelier</h1>
           <p className={styles.subtitle}>Décris ton projet : le graveur en tirera ta carte.</p>
         </header>
 
-        <div className={styles.plateSlot}>
+        {/* Pendant le trajet, la plaque est portée par la passation : celle-ci s'efface dessous. */}
+        <div className={styles.plateSlot} data-handoff-from={handing && !handoff.reduced ? '' : undefined}>
           <EtabliPlate
             title={values.title}
             onTitleChange={title => patch({ title })}
             titleError={titleError}
-            typeLabel={chosen ? TYPE_LABELS[chosen.element] : null}
-            typeKey={chosen ? chosen.element : null}
+            typeLabel={typeLabel}
+            typeKey={typeKey}
             rarity={values.rarity}
-            pv={pvForHours(parseHours(values.hoursRaw))}
+            pv={pv}
             family={values.family}
             register={values.register}
             compact={compact}
@@ -275,12 +310,39 @@ export function Etabli({ categories }: { categories: Category[] }) {
             categoryError={categoryError}
             submitError={submitError}
             onSubmit={handleSubmit}
-            busy={busy}
+            busy={busy || handing}
             onFocusTitle={focusTitle}
             onInteract={handleInteract}
           />
         </div>
       </div>
+
+      {handoff ? (
+        <EtabliHandoff
+          from={handoff.from}
+          plate={
+            <EtabliPlate
+              still
+              title={values.title}
+              onTitleChange={noop}
+              titleError={null}
+              typeLabel={typeLabel}
+              typeKey={typeKey}
+              rarity={values.rarity}
+              pv={pv}
+              family={values.family}
+              register={values.register}
+              compact={false}
+              onExpand={noop}
+              titleRef={null}
+            />
+          }
+          hint={handoff.reveal.hint}
+          reducedMotion={handoff.reduced}
+          onArrived={() => setReveal(handoff.reveal)}
+          onDone={handleHandoffDone}
+        />
+      ) : null}
 
       {reveal ? (
         <RevealOverlay

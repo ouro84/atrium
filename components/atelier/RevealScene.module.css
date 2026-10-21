@@ -321,6 +321,11 @@
 .scene[data-reduced] .iHint {
   transition: none;
 }
+/* Dévoilement : unveil() termine d'un coup le fondu d'entrée du vrai cartel (engine.ts). Si la
+   carte se dévoile aussitôt connue, l'indice encore en fondu s'y superposait : il part d'un coup. */
+.scene[data-step='unveiling'] .iHint {
+  transition: none;
+}
 /* Cachet gravé : deux cercles et un losange au trait, sans aplat ni reflet. */
 .seal {
   position: relative;

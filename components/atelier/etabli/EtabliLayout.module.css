@@ -74,6 +74,12 @@
   padding-block: 13px;
 }
 
+/* Passation (EtabliHandoff) : la plaque est partie vers le graveur, sa copie la recouvre au départ.
+   La lampe, l'ombre, les traits de coupe et le cartel annoncé restent, sous le mur qui paraît. */
+.plateSlot[data-handoff-from] [data-etabli-plate] {
+  visibility: hidden;
+}
+
 /* -- Le bon : une piste de hauteur définie, il défile seul (max-height: 100 % dans Etabli.module.css) -- */
 .sheetSlot {
   grid-area: sheet;
@@ -108,10 +114,10 @@
 /* ==== Tablette et bureau ================================================================== */
 @media (min-width: 768px) {
   .root {
-    /* 69 px = hauteur de la barre du haut au bureau, components/ui/AppNav.tsx (py-3 + bouton de
-       44 px + filet de 1 px), mesurée au navigateur. La PR « salles 0b » restyle AppNav :
-       revoir cette valeur avec elle. */
-    --etabli-nav-h: 4.3125rem;
+    /* 65 px = hauteur de la barre du haut au bureau, components/ui/AppNav.tsx (h-16 + filet de
+       1 px), mesurée au navigateur après la PR « salles 0b » (barre restylée, plus collante ; 69 px avant). À
+       remesurer si AppNav change de hauteur. */
+    --etabli-nav-h: 4.0625rem;
     /* La plaque laisse au bon au moins 360 px à côté d'elle, et tient sous le titre. */
     --etabli-plate-w-desktop: max(176px, min(400px, calc((100dvh - 400px) * 5 / 7), calc(100vw - 460px)));
   }

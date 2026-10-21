@@ -362,6 +362,24 @@
   text-align: center;
   color: var(--color-card-gold-hi);
 }
+/* La copie de la passation (still, EtabliHandoff) : le titre gravé, en texte, avec la boîte et
+   la police du champ (la plaque ne change pas d'aspect quand elle quitte l'établi). */
+.stillTitle {
+  margin: 0;
+  padding: 1.4cqw 2cqw;
+  border: 1px solid transparent;
+  overflow-wrap: anywhere;
+  font: 600 max(16px, 7.2cqw) / 1.25 var(--font-display);
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--color-reveal-scribe);
+  text-shadow:
+    0 -1px 0 color-mix(in oklch, var(--color-scrim) 70%, transparent),
+    0 1px 0 color-mix(in oklch, var(--color-card-oculus) 22%, transparent);
+}
+.stillTitle[data-long] {
+  font-size: max(16px, 5.6cqw);
+}
 
 /* -- Le miroir de la vignette : toucher la plaque rend le titre -- */
 .mirror {

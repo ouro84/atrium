@@ -190,3 +190,30 @@ describe('EtabliPlate', () => {
     expect(pre()).toHaveAttribute('aria-hidden', 'true');
   });
 });
+
+describe('EtabliPlate — plaque de passation (still)', () => {
+  afterEach(cleanup);
+
+  it('aucun contrôle : le titre gravé est un texte, ni textarea, ni miroir, ni cartel annoncé', () => {
+    const { container } = renderPlate({ still: true, title: '  Monter une cuisine IKEA  ', typeLabel: 'Feu', typeKey: 'FIRE', rarity: 'LR' });
+    expect(container.querySelector('textarea')).toBeNull();
+    expect(container.querySelector('button')).toBeNull();
+    expect(container.querySelector('[data-part="precartel"]')).toBeNull();
+    expect(container.querySelector('[data-part="still-title"]')).toHaveTextContent(/^Monter une cuisine IKEA$/);
+    // Les marques restent : pastille, rareté.
+    expect(container.querySelector('[data-part="type"]')).toHaveTextContent('Feu');
+    expect(container.querySelector('[data-part="rarity"]')).toHaveTextContent('LR');
+  });
+
+  it('les invites de saisie tombent (PV libres, créature au choix, consigne du titre)', () => {
+    const { container } = renderPlate({ still: true, title: 'Etagère' });
+    expect(container).not.toHaveTextContent('— PV');
+    expect(container).not.toHaveTextContent('créature au choix');
+    expect(container).not.toHaveTextContent('Titre du projet');
+  });
+
+  it('PV donnés : ils restent frappés', () => {
+    const { container } = renderPlate({ still: true, title: 'Etagère', pv: 60 });
+    expect(container).toHaveTextContent('60 PV');
+  });
+});

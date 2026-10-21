@@ -469,3 +469,77 @@ describe('Etabli — vignette mobile', () => {
     expect(screen.queryByRole('button', { name: MIRROR })).not.toBeInTheDocument();
   });
 });
+
+describe('Etabli — passation (Web Animations simulées)', { timeout: 15000 }, () => {
+  type Fake = { target: Element; keyframes: Keyframe[]; onfinish: (() => void) | null; cancel: () => void };
+  let anims: Fake[] = [];
+
+  beforeEach(() => {
+    anims = [];
+    Object.defineProperty(Element.prototype, 'animate', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(function (this: Element, keyframes: Keyframe[]) {
+        const anim: Fake = { target: this, keyframes, onfinish: null, cancel: vi.fn() };
+        anims.push(anim);
+        return anim;
+      }),
+    });
+  });
+
+  afterEach(() => {
+    delete (Element.prototype as { animate?: unknown }).animate;
+  });
+
+  const layer = () => document.body.querySelector('[data-etabli-handoff]');
+  const plateTravel = () => anims.find(a => a.target.matches('[data-handoff-part="plate"]'))!;
+
+  it('la plaque témoin part vers le graveur ; le reveal attend son arrivée, puis le calque se retire', async () => {
+    const fetchMock = mockFetchOk();
+    const { container } = render(<Etabli categories={CATEGORIES} />);
+    await fillMinimal('Cuisine IKEA', 'Cuisine');
+    await userEvent.click(submitButton());
+
+    // La requête part dès la soumission ; la passation est posée, le reveal pas encore.
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(layer()).not.toBeNull();
+    expect(layer()!.querySelector('[data-part="still-title"]')).toHaveTextContent('Cuisine IKEA');
+    expect(screen.queryByTestId('reveal-overlay')).not.toBeInTheDocument();
+    // La salle reste peinte sous le mur qui la recouvre, mais inerte ; sa plaque est partie.
+    expect(container.querySelector('form')!.closest('[inert]')).not.toBeNull();
+    expect(container.querySelector('[data-handoff-from]')).not.toBeNull();
+    expect(container.querySelector('form')!.closest('[hidden]')).toBeNull();
+
+    // Une nouvelle soumission pendant le trajet ne relance rien.
+    fireEvent.submit(screen.getByRole('form', { name: 'Bon de gravure', hidden: true }));
+    expect(fetchMock).toHaveBeenCalledOnce();
+
+    act(() => plateTravel().onfinish!());
+    expect(screen.getByTestId('reveal-overlay')).toBeInTheDocument();
+    expect(lastOverlayProps!.hint).toEqual({ typeLabel: 'Feu' });
+    expect(lastOverlayProps!.entrance).toBe('continuous');
+    // Le calque reste au-dessus de la scène le temps de s'effacer.
+    expect(layer()).not.toBeNull();
+    await act(async () => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    const leave = anims.filter(a => a.target.matches('[data-handoff-part="plate"]')).at(-1)!;
+    expect(leave.keyframes.map(k => k.opacity)).toEqual([1, 0]);
+    act(() => leave.onfinish!());
+    expect(layer()).toBeNull();
+    expect(container.querySelector('form')!.closest('[hidden]')).not.toBeNull();
+  });
+
+  it('échec de la génération pendant le reveal : le calque est retiré, l’établi revient', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'Quota épuisé' }) }));
+    render(<Etabli categories={CATEGORIES} />);
+    await fillMinimal();
+    await userEvent.click(submitButton());
+    act(() => plateTravel().onfinish!());
+    act(() => lastOverlayProps!.onError('Quota épuisé'));
+
+    expect(layer()).toBeNull();
+    expect(screen.getByRole('form', { name: 'Bon de gravure' }).closest('[inert]')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('Quota épuisé');
+  });
+});

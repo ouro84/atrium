@@ -60,6 +60,12 @@ describe('RevealScene.module.css', () => {
     expect(css.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\r?\n\}/)?.[1]).toMatch(/\.iHint \{\s*transition: none;/);
   });
 
+  it('dévoilement : l’indice part d’un coup, comme le moteur pose le vrai cartel (aucun chevauchement)', () => {
+    // unveil() termine le fondu d'entrée du vrai cartel (engine.ts) : un indice encore en fondu
+    // se superposait à lui quand la carte se dévoile aussitôt connue.
+    expect(css).toMatch(/\.scene\[data-step='unveiling'\] \.iHint \{\s*transition: none;/);
+  });
+
   it('aucune animation infinie', () => {
     expect(css).not.toMatch(/infinite/);
     expect(wall).not.toMatch(/infinite/);
@@ -115,6 +121,12 @@ describe('RevealScene.module.css', () => {
     expect(scaleSteps(overlay)).toEqual(scaleSteps(css));
   });
 
+  it('passation de l’établi : le fantôme porte la géométrie et les paliers de la scène', () => {
+    // La plaque témoin glisse jusqu'au rectangle du fantôme : il doit tomber sur la plaque du graveur.
+    expect(geometry(handoff)).toEqual(geometry(css));
+    expect(scaleSteps(handoff)).toEqual(scaleSteps(css));
+  });
+
   it('petits écrans : carte entière et bouton visible à chaque palier de hauteur', () => {
     // Colonne au plus large (--reveal-cw = 320px) : 320 × 1,4 + 14 + 72 = 534 px, centrée à
     // H/2 − 28 px ; le bouton (44 px) est posé 12 px sous le cartel. Pour une hauteur H :
@@ -151,6 +163,7 @@ describe('RevealScene.module.css', () => {
 });
 
 const overlay = readFileSync(join(__dirname, 'RevealOverlay.module.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const handoff = readFileSync(join(__dirname, 'etabli', 'EtabliHandoff.module.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 function geometry(source: string): string[] {
   return [...source.matchAll(/(--reveal-(?:cw|scale|gap|insc-h|col-h|top)):\s*([^;]+);/g)].map(m => `${m[1]}: ${m[2].trim()}`);
@@ -158,7 +171,7 @@ function geometry(source: string): string[] {
 
 // Les paliers d'échelle : « condition @media => déclarations », dans l'ordre du fichier.
 function scaleSteps(source: string): string[] {
-  return [...source.matchAll(/@media\s*([^{]+)\{\s*\.(?:scene|overlay)\s*\{([^}]*)\}\s*\}/g)]
+  return [...source.matchAll(/@media\s*([^{]+)\{\s*\.(?:scene|overlay|ghost)\s*\{([^}]*)\}\s*\}/g)]
     .filter(m => /--reveal-scale/.test(m[2]))
     .map(m => `${m[1].trim().replace(/\s+/g, ' ')} => ${m[2].trim().replace(/;$/, '')}`);
 }
