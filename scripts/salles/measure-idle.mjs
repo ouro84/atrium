@@ -3,7 +3,8 @@
 //
 // Mesure MANUELLE de l'idle des salles (Cabinet des feuilles, PR 0a ; spec §3 et §6). Port de
 // `d/boucle-11/tools/idle.mjs` et `fps.mjs` du concours des salles. Pour chaque viewport × thème × page :
-//   - couches : éléments distincts portant une animation infinie en cours, visibles à l'écran ;
+//   - couches : éléments distincts portant une animation en cours, infinie ou de durée active > 10 s
+//     (convention du reveal : des itérations finies longues remplacent `infinite`), visibles à l'écran ;
 //   - écarts d'image 0-5 s et 5-10 s (moyenne des écarts absolus, échelle 0-255) : l'idle se voit-il ?
 //   - images/s sous CPU ralenti 4× (CDP) : médiane de 5 fenêtres de 2 s, et pire image (ms) ;
 //   - témoin figé dans la même passe (contexte `reducedMotion: 'reduce'`, mêmes images/s) : sépare le
@@ -62,10 +63,12 @@ async function newContext(browser, vp, theme, reducedMotion) {
   return ctx;
 }
 
-/** Couches animées : éléments distincts portant une animation infinie en cours et visible. */
+/** Couches animées : éléments distincts portant une animation en cours (infinie ou active > 10 s) et visible. */
 const countLayers = page => page.evaluate(() => new Set(document.getAnimations().filter(a => {
   if (a.playState !== 'running') return false;
-  const t = a.effect && a.effect.getTiming(); if (!t || t.iterations !== Infinity) return false;
+  const t = a.effect && a.effect.getComputedTiming(); if (!t) return false;
+  // Une boucle longue à itérations finies (≥ 45 s, comme le reveal) compte comme une couche d'idle.
+  if (t.iterations !== Infinity && !(t.activeDuration > 10000)) return false;
   const el = a.effect.target; if (!el) return false;
   for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false;
   const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;

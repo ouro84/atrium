@@ -93,7 +93,8 @@ Prérequis : une appli servie sur `--base` (défaut `http://localhost:3000`) et 
 
 Colonnes (une ligne TSV par page × viewport × thème) :
 
-- **couches N/budget** : éléments distincts portant une animation infinie en cours et visible.
+- **couches N/budget** : éléments distincts portant une animation en cours et visible, infinie **ou**
+  de durée active > 10 s (convention du reveal : des itérations finies longues au lieu d'`infinite`).
   Budget : **≤ 3 sur téléphone** (390 × 844), **≤ 6 sur bureau** (1440 × 900) ; au-delà, la ligne finit
   par `HORS BUDGET`.
 - **écart0-5**, **écart5-10** : écart moyen entre deux captures (0-255, tous pixels et canaux). Un idle
@@ -104,5 +105,6 @@ Colonnes (une ligne TSV par page × viewport × thème) :
   témoin tombe lui aussi sous 60, c'est la machine qui est chargée, pas l'idle : relancer à froid.
 
 Contrôle de l'outil contre l'original (2026-10-21, Entrée du prototype, téléphone, nuit) :
-`measure-idle.mjs` → couches 3, écarts 3,83 / 3,40, 60 i/s (témoin 60) ; `idle.mjs` → couches 3,
-écart min 3,84 moy 4,30, 60 i/s.
+`measure-idle.mjs` → couches 3, écarts 3,94 / 3,79, 60 i/s (témoin 60) ; `idle.mjs` → couches 3,
+écart min 3,84 moy 4,30, 60 i/s. (`idle.mjs` ne compte que les animations infinies ; le prototype
+n'ayant pas de boucle finie longue sur cette page, le décompte est le même.)
