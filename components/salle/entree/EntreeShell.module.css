@@ -1,0 +1,52 @@
+/* Porte de l'Entrée (Cabinet des feuilles, PR 4, issue #197 ; prototype d/boucle-11 entree.html
+   `.door`). Colonne sur téléphone (vestibule en haut, billet posé en bas, à portée du pouce),
+   deux colonnes dès md (vestibule, billet centré à droite).
+   Clavier virtuel et zoom : `min-height`, JAMAIS `height` (le viewport rétrécit quand le clavier
+   s'ouvre), aucun `overflow: hidden` sur un ancêtre du formulaire (le champ focalisé doit rester
+   atteignable ; l'air est écrêté par `overflow: clip` sur sa propre couche).
+   Dégradé de la porte : calque STATIQUE, de `--color-mat-cimaise` à alpha croissante, posé sur le
+   mur. Il est à z-index -2 dans le contexte du RoomShell (la porte n'est PAS isolée), donc SOUS
+   l'air (z-index -1) : il ne ternit pas la lumière. Les calques d'air sont des enfants du
+   RoomShell, jamais de `.door`. */
+
+.door {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 4rem);
+}
+
+.door::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--color-mat-cimaise) 22%, transparent) 0,
+    color-mix(in oklch, var(--color-mat-cimaise) 34%, transparent) 45%,
+    color-mix(in oklch, var(--color-mat-cimaise) 46%, transparent) 100%
+  );
+}
+
+.ticketWrap {
+  position: relative;
+  z-index: 2;
+  padding: 14px 12px;
+}
+
+@media (width >= 48rem) {
+  .door {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .ticketWrap {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 48px 40px 0;
+  }
+}

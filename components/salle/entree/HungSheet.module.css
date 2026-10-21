@@ -1,0 +1,126 @@
+/* Feuille accrochée du vestibule (Cabinet des feuilles, PR 4, issue #197 ; prototype d/boucle-11
+   entree.html `.hung`, salles.css §10). Le dos d'une carte LR montée en passe-partout : la
+   collection attend derrière la porte. Décoratif (aria-hidden côté composant).
+   Lumière : UNE seule couche animée, la couronne (`.crown`), image de la variable non couleur
+   `--mat-crown-img` (app/globals.css : carreau de soleil le jour, couronne de projecteur la nuit,
+   deux blocs nuit identiques ; aucune règle de thème ici). Elle respire en `opacity` SEULE
+   (0 → 0,85, 9 s, jamais de dérive : c'est la dérive qui coûte des images/s de nuit), keyframes
+   littéraux sans var(). Fermé (/offline) : feuille éteinte, aucune couronne, carton dans l'ombre,
+   plus d'ombre nette. Mouvement réduit : la couronne reste allumée, figée à 85 % de sa crête
+   (0,72). Jamais de couche animée sur le recto de carte. */
+
+.hung {
+  --hung-w: 136px;
+  position: relative;
+  z-index: 1;
+  width: var(--hung-w);
+  flex-shrink: 0;
+}
+
+@media (width >= 48rem) {
+  .hung {
+    --hung-w: 260px;
+  }
+}
+
+/* Couronne : derrière le carton (z-index 0 contre 1), centrée au-dessus de la feuille. La géométrie
+   est commune aux deux thèmes (deux images d'aspects voisins, étirées à 100 % 100 %) ; le haut de
+   la lumière dépasse du carton, le reste passe derrière. */
+.crown {
+  position: absolute;
+  z-index: 0;
+  left: -16%;
+  top: calc(-0.2 * var(--hung-w) - 30px);
+  width: 132%;
+  aspect-ratio: 3 / 2;
+  pointer-events: none;
+  background-image: var(--mat-crown-img);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  opacity: 0;
+  animation: crown-breathe 9s ease-in-out infinite alternate;
+}
+
+@keyframes crown-breathe {
+  from { opacity: 0; }
+  to { opacity: 0.85; }
+}
+
+/* Passe-partout : carton ivoire, ombre nette du projecteur puis ombre douce de la salle, reflet de
+   la lumière du haut sur la face (statique). */
+.mat {
+  position: relative;
+  z-index: 1;
+  padding: 9px 9px 14px;
+  background-color: var(--color-mat-board);
+  box-shadow:
+    0 0 0 1px var(--color-mat-rule),
+    0 10px 7px -6px var(--color-mat-shadow-spot),
+    0 30px 46px -20px var(--color-mat-shadow-sky);
+}
+
+.mat::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 90% 55% at 50% 0%,
+    var(--color-mat-ambient) 0%,
+    color-mix(in oklch, var(--color-mat-ambient) 45%, transparent) 45%,
+    transparent 100%
+  );
+}
+
+/* Biseau : creux dont les faces haut et gauche sont à l'ombre, bas et droite éclairées. */
+.bevel {
+  position: relative;
+  z-index: 1;
+  display: block;
+  padding: 4px;
+  border: 4px solid;
+  border-color:
+    var(--color-mat-board-core-shade) var(--color-mat-board-core-lit) var(--color-mat-board-core-lit)
+    var(--color-mat-board-core-shade);
+  background: var(--color-mat-board-backing);
+}
+
+@media (width >= 48rem) {
+  .mat {
+    padding: 14px 14px 22px;
+  }
+
+  .bevel {
+    padding: 5px;
+    border-width: 5px;
+  }
+}
+
+/* Le dos de carte remplit ce cadre (position absolute, inset 0) : rapport 5 / 7 de la carte. */
+.card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  border-radius: var(--radius-card);
+  box-shadow: 2px 5px 9px -3px var(--color-mat-shadow-deep);
+}
+
+/* Feuille éteinte : la lumière ne la touche plus. */
+.off .mat {
+  background-color: var(--color-mat-board-off);
+  box-shadow:
+    0 0 0 1px var(--color-mat-rule-strong),
+    0 30px 46px -20px var(--color-mat-shadow-sky);
+}
+
+.off .mat::after {
+  background: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crown {
+    animation: none;
+    opacity: 0.72;
+  }
+}
