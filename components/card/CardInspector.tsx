@@ -182,6 +182,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
 
   // RG-19 : édition en HAND uniquement ; une carte complétée (même en
   // optimiste) sort du mode édition d'elle-même.
+  // RG-03 / RG-06 : seules les cartes HAND non complétées se cochent ou s'éditent.
   const canEdit = card.status === 'HAND' && !readOnly;
   const isEditing = editing && canEdit;
   // RG-24 : une prévisualisation dont la quête n'est plus éligible (cochée,
@@ -571,7 +572,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
             </p>
           )}
 
-          {card.origin_title != null && questsCompleted === 0 && (
+          {canEdit && card.origin_title != null && questsCompleted === 0 && (
             <Button variant="secondary" onClick={() => setConfirmingRegenerate(true)} disabled={regeneratePending}>
               {regeneratePending ? 'Régénération en cours…' : 'Régénérer toute la carte'}
             </Button>
@@ -728,10 +729,10 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                               // Pendant l'envoi : `aria-disabled` et non `disabled`. Une case qui devient
                               // `disabled` perd le focus (renvoyé sur <body>) : au clavier, on perdait sa
                               // place dans l'inspecteur à chaque coche (#187). Le second clic est ignoré.
-                              disabled={hasSteps || celebration === 'complete' || readOnly}
+                              disabled={hasSteps || celebration === 'complete' || !canEdit}
                               aria-disabled={isPending || undefined}
                               onChange={() => {
-                                if (!hasSteps && !isPending) handleToggleQuest(quest.id, quest.is_completed);
+                                if (canEdit && !hasSteps && !isPending) handleToggleQuest(quest.id, quest.is_completed);
                               }}
                               className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-border-input accent-primary"
                               aria-label={quest.title}
@@ -791,10 +792,10 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                                         <input
                                           type="checkbox"
                                           checked={stepChecked}
-                                          disabled={celebration === 'complete' || readOnly}
+                                          disabled={celebration === 'complete' || !canEdit}
                                           aria-disabled={isPending || undefined}
                                           onChange={() => {
-                                            if (!isPending) handleToggleStep(s.id, quest.id, s.is_completed);
+                                            if (canEdit && !isPending) handleToggleStep(s.id, quest.id, s.is_completed);
                                           }}
                                           className="h-3.5 w-3.5 flex-shrink-0 rounded border-border-input accent-primary"
                                           aria-label={s.label}

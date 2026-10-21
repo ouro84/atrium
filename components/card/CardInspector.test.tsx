@@ -1650,3 +1650,82 @@ describe('Échap imbriqués : seul l’élément ouvert se ferme, jamais l’ins
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+const DECK_CARD: Card = { ...CARD, status: 'DECK', name_base: 'Gelée' };
+
+describe('Réserve — fiche gelée (RG-03, #192)', () => {
+  const frozenQuests = () => [
+    quest({ id: 'q1', sequence_order: 1, title: 'Sans étape' }),
+    quest({
+      id: 'q2', sequence_order: 2, title: 'Avec étapes',
+      steps: [
+        step({ id: 's1', quest_id: 'q2', sequence_order: 1, label: 'Étape 1' }),
+        step({ id: 's2', quest_id: 'q2', sequence_order: 2, label: 'Étape 2' }),
+      ],
+    }),
+  ];
+  const inspector = () => screen.getByRole('dialog', { name: 'Inspecteur : Gelée' });
+
+  it('toutes les cases sont désactivées ; un clic ne coche rien', () => {
+    renderWithToast(<CardInspector card={DECK_CARD} quests={frozenQuests()} materials={[]} onClose={vi.fn()} />);
+    const boxes = within(inspector()).getAllByRole('checkbox');
+    expect(boxes.length).toBeGreaterThanOrEqual(4);
+    for (const box of boxes) expect(box).toBeDisabled();
+
+    fireEvent.click(within(inspector()).getByRole('checkbox', { name: 'Sans étape' }));
+    fireEvent.click(within(inspector()).getByRole('checkbox', { name: 'Étape 1' }));
+    expect(toggleQuest).not.toHaveBeenCalled();
+    expect(toggleQuestStep).not.toHaveBeenCalled();
+  });
+
+  it('ni « Modifier les quêtes », ni menu « ⋯ » de quête (Dodojo, découpage)', () => {
+    renderWithToast(
+      <CardInspector
+        card={DECK_CARD}
+        quests={frozenQuests()}
+        materials={[]}
+        onClose={vi.fn()}
+        dodojo={{ status: 'connected', url: 'https://dodojo.vercel.app' }}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Modifier les quêtes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Actions : / })).not.toBeInTheDocument();
+  });
+
+  it('« Régénérer toute la carte » absent en DECK, présent en HAND (Review Focus 5)', () => {
+    const { unmount } = renderWithToast(
+      <CardInspector card={{ ...DECK_CARD, origin_title: 'Projet' }} quests={frozenQuests()} materials={[]} onClose={vi.fn()} />
+    );
+    expect(screen.queryByRole('button', { name: 'Régénérer toute la carte' })).not.toBeInTheDocument();
+    unmount();
+
+    renderWithToast(
+      <CardInspector card={{ ...DECK_CARD, status: 'HAND', origin_title: 'Projet' }} quests={frozenQuests()} materials={[]} onClose={vi.fn()} />
+    );
+    expect(screen.getByRole('button', { name: 'Régénérer toute la carte' })).toBeInTheDocument();
+  });
+
+  it('« Générer l’illustration (Base) » reste proposé sans image (RG-13)', () => {
+    renderWithToast(<CardInspector card={DECK_CARD} quests={frozenQuests()} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: "Générer l'illustration (Base)" })).toBeInTheDocument();
+  });
+
+  it('10 quêtes, 0 cochée → 3 onglets de stade, Nv. 1 et Nv. 2 désactivés', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}` }));
+    renderWithToast(<CardInspector card={DECK_CARD} quests={ten} materials={[]} onClose={vi.fn()} />);
+    const tabs = within(screen.getByRole('tablist', { name: 'Stade affiché' })).getAllByRole('tab');
+    expect(tabs).toHaveLength(3);
+    expect(tabs[0]).not.toBeDisabled();
+    expect(tabs[1]).toBeDisabled();
+    expect(tabs[2]).toBeDisabled();
+  });
+
+  it('journal consultable sans ajout (RG-23)', async () => {
+    const { listCardPhotos } = await import('@/lib/journal-actions');
+    renderWithToast(<CardInspector card={DECK_CARD} quests={frozenQuests()} materials={[]} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Journal (0)' }));
+    await waitFor(() => expect(listCardPhotos).toHaveBeenCalledWith('card-1'));
+    expect(await screen.findByText("Aucune photo. Garde une trace de l'avancement.")).toBeInTheDocument();
+    expect(screen.queryByLabelText('Ajouter des photos')).not.toBeInTheDocument();
+  });
+});
