@@ -1,5 +1,5 @@
 // components/profil/ProfilLayout.tsx
-// Mise en page de /profil (#196) : frise, puis six sections titrées dans un ordre fixe.
+// Mise en page de /profil (#196) : titre de salle (RoomTitle, texte mural), puis six sections titrées dans un ordre fixe.
 // Composant présentatif : la page serveur lui passe les sections déjà construites.
 import type { ReactNode } from 'react';
 import { RoomTitle } from '@/components/ui/RoomTitle';

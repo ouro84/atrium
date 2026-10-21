@@ -44,8 +44,8 @@ describe('RevealLabClient', () => {
     // viewport) coupe le haut de la carte dans un cadre plus bas que l'écran.
     expect(desktop).toHaveClass('h-dvh');
     expect(desktop).not.toHaveClass('h-[min(80vh,760px)]');
-    // Au-dessus de la barre collante du haut (`--z-sticky`), comme l'overlay de l'app : sinon
-    // elle recouvre les 10 premiers pixels de la carte (colonne à y 59, barre de 69 px).
+    // Même couche que l'overlay de l'app (`--z-modal`). Depuis salles 0b la barre du haut n'est
+    // plus collante : la couche reste par cohérence avec l'overlay, pas pour la passer.
     expect(desktop).toHaveClass('z-[var(--z-modal)]');
   });
 
