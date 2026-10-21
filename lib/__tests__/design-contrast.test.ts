@@ -47,6 +47,8 @@ const THEME_TEXT_PAIRS: readonly Pair[] = [
 const THEME_NON_TEXT_PAIRS: readonly Pair[] = [
   ['border-input', 'void'],
   ['border-input', 'surface'],
+  // Profil (#196, PR 5) : champs et interrupteurs posés sur le papier des six feuillets.
+  ...['mat-sheet-1', 'mat-sheet-2', 'mat-sheet-3', 'mat-sheet-4'].map((bg): Pair => ['border-input', bg]),
 ];
 
 /** Jetons identiques dans les deux thèmes : le recto de carte et les types. */
@@ -96,6 +98,9 @@ const MATERIAL_TEXT_PAIRS: readonly Pair[] = [
   ...['mat-board', 'mat-board-ur', 'mat-folder', 'mat-sheet-1', 'mat-sheet-2', 'mat-sheet-3', 'mat-sheet-4']
     .flatMap((bg): Pair[] => [['ink', bg], ['muted', bg]]),
   ['primary', 'mat-board'], ['primary', 'mat-folder'],
+  // Profil (#196, PR 5) : liens, boutons discrets et messages posés directement sur le papier du feuillet.
+  ...['mat-sheet-1', 'mat-sheet-2', 'mat-sheet-3', 'mat-sheet-4']
+    .flatMap((bg): Pair[] => [['primary', bg], ['danger', bg]]),
   ['mat-plate-ink', 'mat-plate'], ['mat-plate-ink', 'mat-plate-2'],
   ['mat-plate-muted', 'mat-plate'], ['mat-plate-muted', 'mat-plate-2'],
   ['mat-cover-ink', 'mat-cover'],
