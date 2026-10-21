@@ -7,9 +7,14 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const raw = readFileSync(join(__dirname, 'RevealScene.module.css'), 'utf8');
 // Retirer les commentaires : un « #194 » passerait pour une couleur hexadécimale.
-const css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
+function load(file: string): string {
+  return readFileSync(join(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+}
+const css = load('RevealScene.module.css');
+// Le mur du cabinet (enduits, atelier, vignette) vit dans CabinetWall, partagé avec l'établi.
+const wall = load('CabinetWall.module.css');
+const both = `${css}\n${wall}`;
 
 function keyframeBlocks(source: string): string[] {
   const blocks: string[] = [];
@@ -37,7 +42,8 @@ describe('RevealScene.module.css', () => {
   });
 
   it('les @keyframes n’animent que opacity et transform', () => {
-    const blocks = keyframeBlocks(css);
+    const blocks = keyframeBlocks(both);
+    expect(keyframeBlocks(wall).length).toBeGreaterThan(0);
     expect(blocks.length).toBeGreaterThan(0);
     for (const block of blocks) {
       const props = [...block.matchAll(/([a-z-]+)\s*:/g)].map(m => m[1]);
@@ -47,17 +53,21 @@ describe('RevealScene.module.css', () => {
 
   it('aucune animation infinie', () => {
     expect(css).not.toMatch(/infinite/);
+    expect(wall).not.toMatch(/infinite/);
   });
 
   it('mouvement réduit : le bloc prefers-reduced-motion coupe les animations d’ambiance', () => {
-    const block = css.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/);
-    expect(block?.[1]).toMatch(/\.room\b/);
-    expect(block?.[1]).toMatch(/\.festonIn::after/);
-    expect(block?.[1]).toMatch(/animation:\s*none/);
+    const reduce = /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/;
+    const sceneBlock = css.match(reduce);
+    expect(sceneBlock?.[1]).toMatch(/\.festonIn::after/);
+    expect(sceneBlock?.[1]).toMatch(/animation:\s*none/);
+    const wallBlock = wall.match(reduce);
+    expect(wallBlock?.[1]).toMatch(/\.room\b/);
+    expect(wallBlock?.[1]).toMatch(/animation:\s*none/);
   });
 
   it('respirations d’ambiance : un nombre d’itérations fini couvrant au moins 45 s', () => {
-    const decls = [...css.matchAll(/animation:\s*(\w+)\s+([\d.]+)(ms|s)\s+[\w-]+\s+(\d+)\s+alternate/g)];
+    const decls = [...both.matchAll(/animation:\s*(\w+)\s+([\d.]+)(ms|s)\s+[\w-]+\s+(\d+)\s+alternate/g)];
     const names = decls.map(m => m[1]);
     expect(names).toEqual(expect.arrayContaining(['roomBreathe', 'festonBreath']));
     for (const [, , dur, unit, count] of decls) {
@@ -68,15 +78,18 @@ describe('RevealScene.module.css', () => {
 
   it('état final et mouvement forcé : les respirations s’arrêtent', () => {
     expect(css).toMatch(/\[data-step='final'\][^{]*\.festonIn::after\s*\{[^}]*animation:\s*none/);
-    expect(css).toMatch(/\[data-step='final'\][^{]*\.room\s*\{[^}]*animation-play-state:\s*paused/);
-    expect(css).toMatch(/\[data-reduced\][^{]*\.room[^{]*\{[^}]*animation:\s*none/);
+    expect(wall).toMatch(/\[data-step='final'\][^{]*\.room\s*\{[^}]*animation-play-state:\s*paused/);
+    expect(wall).toMatch(/\[data-reduced\][^{]*\.room[^{]*\{[^}]*animation:\s*none/);
+    // Ces états viennent d'un ancêtre (la racine de la scène ou de l'établi) : sélecteur global.
+    expect(wall).toMatch(/:global\(\[data-step='final'\]\)\s*\.room/);
   });
 
   it('images servies depuis public/reveal (aucune data URI)', () => {
-    expect(css).not.toMatch(/data:image/);
-    for (const name of ['atelier', 'plaster-hi', 'plaster-lo', 'feston']) {
-      expect(css).toContain(`url('/reveal/${name}.webp')`);
+    expect(both).not.toMatch(/data:image/);
+    for (const name of ['atelier', 'plaster-hi', 'plaster-lo']) {
+      expect(wall).toContain(`url('/reveal/${name}.webp')`);
     }
+    expect(css).toContain(`url('/reveal/feston.webp')`);
   });
 
   it('géométrie de la colonne identique à celle de RevealOverlay.module.css (placement du bouton)', () => {

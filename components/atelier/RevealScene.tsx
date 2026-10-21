@@ -14,6 +14,7 @@ import { getStage } from '@/lib/card-evolution';
 import { STATUS_COPY, cartelText, dateText } from '@/lib/engraving/timeline';
 import type { RevealPhase } from '@/lib/reveal';
 import type { Card } from '@/types';
+import { CabinetWall } from './CabinetWall';
 import { EngravingEngine, type EngravingInfo, type EngravingRefs } from './engraving/engine';
 import styles from './RevealScene.module.css';
 
@@ -171,12 +172,7 @@ export function RevealScene({ card, phase, reducedMotion, onUnveilEnd, onSkipToE
       onClick={phase === 'unveiling' ? onSkipToEnd : undefined}
     >
       {/* Le cabinet : mur d'enduit sombre, l'atelier flou, une seule lampe. */}
-      <div className={styles.wall} aria-hidden="true">
-        <i className={styles.plasterLo} />
-        <i className={styles.plasterHi} />
-        <i className={styles.room} />
-        <i className={styles.vignette} />
-      </div>
+      <CabinetWall />
 
       <div className={styles.col}>
         <div ref={festonRef} className={styles.feston} aria-hidden="true">

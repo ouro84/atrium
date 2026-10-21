@@ -1,4 +1,5 @@
-/* Scène du reveal, « l'Atelier du graveur » (issue #194, PR b) : le cabinet des feuilles.
+/* Scène du reveal, « l'Atelier du graveur » (issue #194, PR b) : le cabinet des feuilles
+   (le mur, partagé avec l'établi, est dans CabinetWall.module.css).
    Port du prototype du concours (artist/reveal.css). Les états viennent du moteur, posés sur la
    racine par attributs (classes hachées) : data-step (composing, painting, unveiling, final),
    data-rar, data-static, data-reduced, data-turning. Le dos de carte (CardBack) se vise par ses
@@ -43,68 +44,6 @@
 }
 @media (max-height: 445px) {
   .scene { --reveal-scale: 0.58; }
-}
-
-/* ---- Le cabinet : mur d'enduit, une lampe -------------------------------------------- */
-.wall {
-  position: absolute;
-  inset: 0;
-  background: var(--color-reveal-wall);
-}
-.plasterLo,
-.plasterHi,
-.vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.plasterLo {
-  background: var(--color-reveal-plaster-lo);
-  -webkit-mask: url('/reveal/plaster-lo.webp') 0 0 / 384px 384px repeat;
-  mask: url('/reveal/plaster-lo.webp') 0 0 / 384px 384px repeat;
-}
-.plasterHi {
-  background: var(--color-reveal-plaster-hi);
-  -webkit-mask: url('/reveal/plaster-hi.webp') 0 0 / 384px 384px repeat;
-  mask: url('/reveal/plaster-hi.webp') 0 0 / 384px 384px repeat;
-}
-.vignette {
-  background: radial-gradient(ellipse 78% 62% at 50% 40%, transparent 35%, var(--color-reveal-vignette) 100%);
-}
-/* L'atelier de taille-douce : peint en clair-obscur, sous le voile, flou de profondeur. Le centre
-   (la plaque) reste sombre : voile plus dense au milieu, la matière vit sur les bords.
-   Respiration : 2 × 47 s en alternance (94 s), elle finit sur l'état de repos (aucun saut). */
-.room {
-  position: absolute;
-  inset: -4%;
-  pointer-events: none;
-  background: url('/reveal/atelier.webp') 50% 30% / cover no-repeat;
-  opacity: 0.5;
-  transition: opacity 1400ms cubic-bezier(0.16, 1, 0.3, 1);
-  animation: roomBreathe 47s ease-in-out 2 alternate;
-}
-.room::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    ellipse 42% 36% at 50% 50%,
-    var(--color-reveal-room-core) 0%,
-    var(--color-reveal-room-veil) 70%,
-    var(--color-reveal-room-edge) 100%
-  );
-}
-@keyframes roomBreathe {
-  from { transform: scale(1) translate(0, 0); }
-  to { transform: scale(1.04) translate(-0.8%, 0.6%); }
-}
-.scene[data-step='unveiling'] .room,
-.scene[data-step='final'] .room {
-  opacity: 0.58;
-}
-.scene[data-step='unveiling'][data-rar='LR'] .room,
-.scene[data-step='final'][data-rar='LR'] .room {
-  opacity: 0.68;
 }
 
 /* ---- Mise en place ----------------------------------------------------------------- */
@@ -431,16 +370,11 @@
   transform: none;
   opacity: 0;
 }
-.scene[data-reduced] .room {
-  animation: none;
-  transition: none;
-}
 .scene[data-reduced] .festonIn::after,
 .scene[data-reduced] .stIn {
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .room,
   .festonIn::after,
   .stIn {
     animation: none;
@@ -465,10 +399,6 @@
 .scene[data-step='final'] .shadow,
 .scene[data-step='final'] .feston {
   opacity: 1;
-}
-/* L'atelier se fige là où il est (une coupure le ferait sauter à l'échelle de repos). */
-.scene[data-step='final'] .room {
-  animation-play-state: paused;
 }
 .scene[data-step='final'] .festonIn::after {
   animation: none;
