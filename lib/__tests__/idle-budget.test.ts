@@ -154,3 +154,42 @@ describe('CSS Modules des salles', () => {
   it('au moins un module scanné (la garde n’est pas vide)', () => expect(files.length).toBeGreaterThan(0));
   it.each(files)('%s respecte le budget d’idle', file => expect(auditIdleCss(readFileSync(file, 'utf8'))).toEqual([]));
 });
+
+// Règle globale de pause (spec §6) : hors onglet, IdlePause pose html[data-idle="paused"] et toutes
+// les animations d'une salle (descendants du RoomShell, marqueur [data-salle], et leurs
+// pseudo-éléments) se figent, y compris celles d'un module de salle qui oublierait sa propre règle.
+// Hors `@layer` : une règle superposée perdrait face aux `animation` des CSS Modules.
+describe('globals.css : pause d’idle des salles', () => {
+  const globals = stripComments(readFileSync(join(process.cwd(), 'app', 'globals.css'), 'utf8'));
+  const SELECTORS = [
+    'html[data-idle="paused"] [data-salle] *',
+    'html[data-idle="paused"] [data-salle] *::before',
+    'html[data-idle="paused"] [data-salle] *::after',
+  ];
+  /** CSS de premier niveau, blocs `@layer` et `@theme` retirés. */
+  function unlayered(css: string): string {
+    let out = '';
+    for (let i = 0; i < css.length; ) {
+      const at = css.slice(i).search(/@(layer|theme)\b/);
+      if (at === -1) return out + css.slice(i);
+      out += css.slice(i, i + at);
+      const open = css.indexOf('{', i + at);
+      let depth = 0;
+      let j = open;
+      for (; j < css.length; j++) {
+        if (css[j] === '{') depth++;
+        else if (css[j] === '}' && --depth === 0) break;
+      }
+      i = j + 1;
+    }
+    return out;
+  }
+  it('une règle hors @layer met en pause tout le contenu d’un RoomShell', () => {
+    const top = unlayered(globals);
+    const rule = /([^{}]+)\{([^{}]*)\}/g;
+    const match = [...top.matchAll(rule)].find(m => /animation-play-state:\s*paused/.test(m[2]));
+    expect(match, 'règle animation-play-state: paused introuvable hors @layer').toBeDefined();
+    const selectors = match![1].split(',').map(s => s.trim().replace(/'/g, '"'));
+    for (const sel of SELECTORS) expect(selectors, sel).toContain(sel);
+  });
+});

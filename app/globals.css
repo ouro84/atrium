@@ -404,6 +404,17 @@
   }
 }
 
+/* ── Pause d'idle des salles (spec salles §6) ─────────────────────────────────
+   Hors onglet, IdlePause pose html[data-idle="paused"] : toutes les animations d'une salle
+   (descendants du RoomShell, marqueur [data-salle], et leurs pseudo-éléments) se figent et
+   reprennent sans saut. Hors `@layer` exprès : une règle superposée perdrait face aux
+   `animation` des CSS Modules. Garde : lib/__tests__/idle-budget.test.ts. */
+html[data-idle="paused"] [data-salle] *,
+html[data-idle="paused"] [data-salle] *::before,
+html[data-idle="paused"] [data-salle] *::after {
+  animation-play-state: paused;
+}
+
 @layer base {
   *,
   *::before,
