@@ -71,3 +71,38 @@ diffèrent).
   masque `ink.webp` est commité tel quel) et `tilleul-carreau(-2).webp` (second bloc de
   `verriere-tilleul.cjs`, remplacé par le soleil du tilleul de la boucle 12). Aucune n'est dans le
   contrat de la spec (§6).
+
+## Mesurer l'idle (`measure-idle.mjs`)
+
+Outil **manuel** (pas un test, jamais en CI), port de `d/boucle-11/tools/idle.mjs` et `fps.mjs`. Il sert
+aux PR de salle à prouver le budget d'idle de la spec (§3). Fonctions pures dans `idle-metrics.mjs`
+(testées par `idle-metrics.test.ts`).
+
+```sh
+npm run build && npm run start                 # ou : npm run dev:pwa
+npx playwright test --project=setup            # produit la session e2e/.auth/user.json
+node scripts/salles/measure-idle.mjs --vp desk --theme light --pages /exposition
+node scripts/salles/measure-idle.mjs --help
+```
+
+Prérequis : une appli servie sur `--base` (défaut `http://localhost:3000`) et la session
+`e2e/.auth/user.json` du projet Playwright `setup` (sinon les routes protégées redirigent vers
+`/login`, et l'outil le signale). Le thème passe par le cookie `atrium-theme` posé sur l'hôte de
+`--base`. Une URL `file:` (prototype) est acceptée telle quelle, avec `--no-auth`. Si Chromium manque :
+`npx playwright install chromium`.
+
+Colonnes (une ligne TSV par page × viewport × thème) :
+
+- **couches N/budget** : éléments distincts portant une animation infinie en cours et visible.
+  Budget : **≤ 3 sur téléphone** (390 × 844), **≤ 6 sur bureau** (1440 × 900) ; au-delà, la ligne finit
+  par `HORS BUDGET`.
+- **écart0-5**, **écart5-10** : écart moyen entre deux captures (0-255, tous pixels et canaux). Un idle
+  mort donne ≈ 0 ; la PR 1 exige ≥ 1,5 au bureau de jour (décision du propriétaire, spec §10.6).
+- **i/s idle** : médiane de 5 fenêtres de 2 s sous CPU ralenti 4× (CDP), et **pire image** en ms.
+  Entrée au téléphone de nuit et Exposition au bureau de jour doivent rester à **60 i/s**.
+- **i/s témoin** : même page, même passe, en `prefers-reduced-motion: reduce` (idle figé). Si le
+  témoin tombe lui aussi sous 60, c'est la machine qui est chargée, pas l'idle : relancer à froid.
+
+Contrôle de l'outil contre l'original (2026-10-21, Entrée du prototype, téléphone, nuit) :
+`measure-idle.mjs` → couches 3, écarts 3,83 / 3,40, 60 i/s (témoin 60) ; `idle.mjs` → couches 3,
+écart min 3,84 moy 4,30, 60 i/s.
