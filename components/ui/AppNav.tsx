@@ -17,7 +17,9 @@ interface AppNavProps {
 const ACTIVE_RING = 'ring-2 ring-primary ring-offset-2 ring-offset-void';
 
 // Barre du haut (desktop, >= md) + barre d'onglets du bas (mobile, < md, voir TabBar).
-// Sous md il n'y a plus d'en-tête du tout (issue #189).
+// Sous md il n'y a plus d'en-tête du tout (issue #189). Salles 0b (prototype d/boucle-11 §7) :
+// la barre du haut est posée sur le mur, ni collante ni floutée (un backdrop-filter au-dessus de
+// couches d'air animées recomposerait chaque image) ; lien de salle actif souligné en primary.
 export function AppNav({ email, firstName, lastName }: AppNavProps) {
   const pathname = usePathname();
 
@@ -27,20 +29,20 @@ export function AppNav({ email, firstName, lastName }: AppNavProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-[var(--z-sticky)] hidden border-b border-surface-raised bg-void/90 backdrop-blur-sm md:block">
+      <header className="hidden border-b border-mat-rule md:block">
         <nav
-          className="mx-auto flex max-w-page items-center justify-between px-4 py-3 sm:px-6 lg:px-10"
+          className="mx-auto flex h-16 max-w-page items-center gap-7 px-8"
           aria-label="Navigation principale"
         >
           <Link
             href="/exposition"
-            className="flex items-center gap-2 font-display text-sm font-semibold tracking-widest text-primary uppercase"
+            className="inline-flex min-h-11 items-center gap-2.5 font-display text-sm font-bold tracking-[0.22em] text-ink"
           >
-            <Logo size={20} />
+            <Logo size={26} className="text-primary" />
             Atrium
           </Link>
 
-          <ul className="flex items-center gap-1" role="list">
+          <ul className="flex flex-1 items-center gap-1" role="list">
             {ROOM_ITEMS.map(({ href, label }) => {
               const active = isActive(pathname, href);
               return (
@@ -49,8 +51,10 @@ export function AppNav({ email, firstName, lastName }: AppNavProps) {
                     href={href}
                     aria-current={active ? 'page' : undefined}
                     className={[
-                      'inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium transition-colors',
-                      active ? 'bg-surface text-ink' : 'text-muted hover:text-ink',
+                      'relative inline-flex min-h-11 items-center px-3.5 font-display text-sm font-semibold tracking-[0.08em] transition-colors',
+                      active
+                        ? 'text-ink after:absolute after:inset-x-3.5 after:bottom-1.5 after:h-0.5 after:bg-primary'
+                        : 'text-muted hover:text-ink',
                     ].join(' ')}
                   >
                     {label}
