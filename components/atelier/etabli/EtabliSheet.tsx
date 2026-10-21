@@ -8,7 +8,7 @@
 
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type FormEvent } from 'react';
 import Link from 'next/link';
 import type { CardRarity, Category } from '@/types';
 import { TYPE_LABELS } from '@/lib/card-types';
@@ -120,9 +120,13 @@ export function EtabliSheet({
     submitError: `${uid}-submit-err`,
   };
   const bodyRef = useRef<HTMLDivElement>(null);
+  const bodyInnerRef = useRef<HTMLDivElement>(null);
   const catsRef = useRef<HTMLDivElement>(null);
   const [showCats, setShowCats] = useState(false);
   const focusCheckedRef = useRef(false);
+  // Un choix au pointeur replie la liste rouverte par « Changer » ; une flèche (qui déplace ET
+  // choisit, sans pointeur) la laisse ouverte : on ne replie qu'au départ du focus hors du groupe.
+  const pointerPickRef = useRef(false);
   const [moreHint, setMoreHint] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
 
@@ -151,17 +155,28 @@ export function EtabliSheet({
     setScrolled(body.scrollTop > 4);
   }, []);
 
-  // L'indice « ↓ … » suit le défilement, la taille du bon et chaque changement de contenu.
+  // L'indice « ↓ … » suit le défilement (onScroll), la taille du bon et de son contenu
+  // (ResizeObserver) et les changements de contenu connus (dépendances). Jamais après chaque rendu :
+  // l'indice ne change aucune géométrie du pied (garde de Etabli.module.css.test.ts), donc sa pose
+  // ne relance pas de mesure.
   useEffect(() => {
     measure();
-  });
+  }, [measure, categories.length, optionsOpen, collapsed, need, submitError, categoryError]);
   useEffect(() => {
     const body = bodyRef.current;
+    const inner = bodyInnerRef.current;
     if (!body || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(body);
+    if (inner) observer.observe(inner);
     return () => observer.disconnect();
   }, [measure]);
+
+  function handleCatsBlur(e: FocusEvent<HTMLFieldSetElement>) {
+    const next = e.relatedTarget;
+    if (next instanceof Node && e.currentTarget.contains(next)) return;
+    setShowCats(false);
+  }
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -185,9 +200,12 @@ export function EtabliSheet({
       data-top={scrolled ? '' : undefined}
     >
       <div ref={bodyRef} className={styles.sheetBody} onScroll={measure}>
-        <div className={optionsOpen ? `${styles.sheetH} sr-only` : styles.sheetH}>
+        <div ref={bodyInnerRef}>
+        {/* Consignes ouvertes : l'en-tête cède la place (le titre reste pour nommer le formulaire),
+            et son repère n'est pas rendu : rien d'invisible ne reste dans l'ordre de tabulation. */}
+        <div className={optionsOpen ? 'sr-only' : styles.sheetH}>
           <h2 id={ids.heading} className={styles.sheetTitle}>Bon de gravure</h2>
-          {onFocusTitle ? (
+          {optionsOpen ? null : onFocusTitle ? (
             <button
               type="button"
               className={styles.titleCue}
@@ -208,6 +226,7 @@ export function EtabliSheet({
         <fieldset
           className={`${styles.grp} ${styles.catGrp}`}
           aria-describedby={categoryError ? ids.catError : undefined}
+          onBlur={showCats ? handleCatsBlur : undefined}
         >
           <legend className={collapsed ? 'sr-only' : styles.legend} data-more-label="catégorie">
             Catégorie
@@ -245,7 +264,16 @@ export function EtabliSheet({
               Aucune catégorie active. Active-en une dans ton <Link href="/profil" className={styles.emptyLink}>Profil</Link>.
             </p>
           ) : (
-            <div ref={catsRef} className={styles.cats}>
+            <div
+              ref={catsRef}
+              className={styles.cats}
+              onPointerDown={() => {
+                pointerPickRef.current = true;
+              }}
+              onKeyDown={() => {
+                pointerPickRef.current = false;
+              }}
+            >
               {visibleCats.map(category => (
                 <label key={category.id} className={styles.opt} data-type={category.element} data-cat-option="">
                   <input
@@ -255,7 +283,8 @@ export function EtabliSheet({
                     checked={values.category === category.name}
                     aria-describedby={`${uid}-cat-${category.id}`}
                     onChange={() => {
-                      setShowCats(false);
+                      if (pointerPickRef.current) setShowCats(false);
+                      pointerPickRef.current = false;
                       onChange({ category: category.name });
                     }}
                   />
@@ -421,16 +450,25 @@ export function EtabliSheet({
             </div>
           </div>
         </div>
+        </div>
       </div>
 
       <div className={styles.foot}>
-        {need ? (
-          <p id={ids.need} className={styles.need} data-part="need" data-alert={needAlert ? '' : undefined} aria-live="polite">
-            <span className={styles.needMark} aria-hidden="true" />
+        {/* Une rangée d'état de hauteur fixe, toujours là : ce qui manque (région annoncée, montée
+            même vide) et l'indice de défilement, sur une ligne. */}
+        <div className={styles.status}>
+          <p
+            id={ids.need}
+            className={styles.need}
+            data-part="need"
+            data-alert={need && needAlert ? '' : undefined}
+            aria-live="polite"
+          >
+            {need ? <span className={styles.needMark} aria-hidden="true" /> : null}
             {need}
           </p>
-        ) : null}
-        {moreHint ? <p className={styles.moreHint} aria-hidden="true">{moreHint}</p> : null}
+          {moreHint ? <p className={styles.moreHint} aria-hidden="true">{moreHint}</p> : null}
+        </div>
         {submitError ? (
           <p id={ids.submitError} className={styles.submitErr} role="alert">{submitError}</p>
         ) : null}

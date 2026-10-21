@@ -303,7 +303,10 @@
   background: transparent;
   outline: none;
   resize: none;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--color-reveal-scribe) 40%, transparent) transparent;
   field-sizing: content;
   font: 600 max(16px, 7.2cqw) / 1.25 var(--font-display);
   letter-spacing: 0.04em;
@@ -313,6 +316,12 @@
   text-shadow:
     0 -1px 0 color-mix(in oklch, var(--color-scrim) 70%, transparent),
     0 1px 0 color-mix(in oklch, var(--color-card-oculus) 22%, transparent);
+}
+/* Titre long (plus de 40 caractères, 80 au plus) : pas de police plus petite, et quelques
+   lignes de plus ; au-delà, le champ défile, il ne rogne jamais. */
+.input[data-long] {
+  max-height: 5.2em;
+  font-size: max(16px, 5.6cqw);
 }
 .input::placeholder {
   font: italic 400 max(16px, 5.4cqw) / 1.25 var(--font-body);
@@ -1265,24 +1274,36 @@ button.titleCue:hover {
   align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
-  padding: 12px 16px 14px;
+  padding: 10px 16px 14px;
   border-top: 1px solid var(--e-rule);
 }
+/* Le corps a encore de la matière plus bas : le filet du pied s'efface (couleur seule, aucune
+   géométrie : l'indice ne doit jamais changer ce qu'il mesure). */
 .sheet[data-more] .foot {
-  padding-top: 6px;
   border-top-color: transparent;
+}
+.status {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 18px;
 }
 .need {
   display: flex;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   align-items: center;
   gap: 8px;
   min-height: 18px;
   margin: 0;
+  white-space: nowrap;
   font: 500 14px / 1.2 var(--font-body);
   color: var(--e-muted);
 }
-.sheet:not([data-more]) .need {
+/* Sans indice, ce qui manque se centre (décalage horizontal seul, hauteur inchangée). */
+.status:not(:has(.moreHint)) .need {
   flex-basis: 100%;
   justify-content: center;
 }
@@ -1302,8 +1323,12 @@ button.titleCue:hover {
   background: var(--e-mark-hi);
 }
 .moreHint {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   margin: 0 0 0 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font: italic 400 14px / 18px var(--font-body);
   color: var(--e-muted);
 }
@@ -1361,7 +1386,7 @@ button.titleCue:hover {
   .stage,
   .stage[data-compact],
   .stage[data-compact][data-opts] {
-    --plate-w: var(--etabli-plate-w-desktop, min(436px, calc((100dvh - 290px) * 5 / 7)));
+    --plate-w: var(--etabli-plate-w-desktop, max(176px, min(436px, calc((100dvh - 290px) * 5 / 7))));
     animation: none;
   }
   .stage[data-compact] .feston {
@@ -1408,6 +1433,10 @@ button.titleCue:hover {
   }
   .field:has(.input:placeholder-shown) .rule {
     opacity: 0;
+  }
+  /* Bureau : 80 caractères tiennent en cinq lignes sans défiler. */
+  .input[data-long] {
+    max-height: 5.8em;
   }
   .precartel {
     position: absolute;
@@ -1525,10 +1554,7 @@ button.titleCue:hover {
     min-height: 48px;
   }
   .foot {
-    padding: 6px 24px 18px;
-  }
-  .sheet:not([data-more]) .foot {
-    padding-top: 12px;
+    padding: 10px 24px 18px;
   }
   .sheet[data-more] .foot {
     border-top-color: var(--e-rule);

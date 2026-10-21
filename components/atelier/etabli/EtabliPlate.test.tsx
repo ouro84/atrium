@@ -99,6 +99,16 @@ describe('EtabliPlate', () => {
     expect(props.onTitleChange).toHaveBeenCalledWith('Monter une cuisine');
   });
 
+  it('titre long : la plaque passe au pas de police réduit (data-long)', () => {
+    const long = 'Rénover entièrement la salle de bains du premier étage avec douche italienne';
+    expect(long.length).toBeGreaterThan(40);
+    renderPlate({ title: long });
+    expect(screen.getByRole('textbox', { name: 'Titre du projet' })).toHaveAttribute('data-long');
+    cleanup();
+    renderPlate({ title: 'Monter une cuisine IKEA' });
+    expect(screen.getByRole('textbox', { name: 'Titre du projet' })).not.toHaveAttribute('data-long');
+  });
+
   it('titleRef reçoit le textarea du titre', () => {
     const titleRef = createRef<HTMLTextAreaElement>();
     renderPlate({ titleRef });
@@ -143,6 +153,8 @@ describe('EtabliPlate', () => {
     expect(container.firstElementChild).toHaveAttribute('data-compact');
     const expand = screen.getByRole('button', { name: 'Agrandir la plaque pour modifier le titre' });
     expect(expand).toHaveTextContent('Monter une cuisine IKEA');
+    expect(expand).toHaveAccessibleName('Agrandir la plaque pour modifier le titre');
+    expect(expand).toHaveAccessibleDescription('Monter une cuisine IKEA');
     fireEvent.click(expand);
     expect(props.onExpand).toHaveBeenCalledTimes(1);
   });

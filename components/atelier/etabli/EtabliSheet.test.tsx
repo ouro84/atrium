@@ -107,6 +107,40 @@ describe('EtabliSheet', () => {
     expect(within(group('Catégorie')).getByRole('radio', { name: 'Cuisine' })).toHaveFocus();
   });
 
+  it('après « Changer », les flèches (choix sans pointeur) gardent la liste ouverte', () => {
+    const { props, rerender } = renderSheet({ optionsOpen: true }, { category: 'Cuisine' });
+    fireEvent.click(screen.getByRole('button', { name: 'Changer' }));
+    // Une flèche native déplace et choisit : un change sans pointerdown.
+    fireEvent.click(within(group('Catégorie')).getByRole('radio', { name: 'Sport' }));
+    expect(props.onChange).toHaveBeenCalledWith({ category: 'Sport' });
+    rerender(<EtabliSheet {...props} values={{ ...EMPTY, category: 'Sport' }} />);
+    expect(within(group('Catégorie')).getAllByRole('radio')).toHaveLength(CATEGORIES.length);
+    fireEvent.click(within(group('Catégorie')).getByRole('radio', { name: 'Voyage' }));
+    rerender(<EtabliSheet {...props} values={{ ...EMPTY, category: 'Voyage' }} />);
+    expect(within(group('Catégorie')).getAllByRole('radio')).toHaveLength(CATEGORIES.length);
+  });
+
+  it('après « Changer », le focus qui quitte le groupe replie la liste', () => {
+    renderSheet({ optionsOpen: true }, { category: 'Cuisine' });
+    fireEvent.click(screen.getByRole('button', { name: 'Changer' }));
+    const cuisine = within(group('Catégorie')).getByRole('radio', { name: 'Cuisine' });
+    const tech = within(group('Catégorie')).getByRole('radio', { name: 'Tech' });
+    fireEvent.focusOut(cuisine, { relatedTarget: tech });
+    expect(within(group('Catégorie')).getAllByRole('radio')).toHaveLength(CATEGORIES.length);
+    const toggle = screen.getByRole('button', { name: /Consignes au graveur/ });
+    fireEvent.focusOut(cuisine, { relatedTarget: toggle });
+    expect(within(group('Catégorie')).getAllByRole('radio')).toHaveLength(1);
+  });
+
+  it('après « Changer », un choix au pointeur replie la liste', () => {
+    renderSheet({ optionsOpen: true }, { category: 'Cuisine' });
+    fireEvent.click(screen.getByRole('button', { name: 'Changer' }));
+    const sport = within(group('Catégorie')).getByRole('radio', { name: 'Sport' });
+    fireEvent.pointerDown(sport);
+    fireEvent.click(sport);
+    expect(within(group('Catégorie')).getAllByRole('radio')).toHaveLength(1);
+  });
+
   it('consignes fermées : la liste entière, pas de « Changer »', () => {
     renderSheet({}, { category: 'Cuisine' });
     expect(within(group('Catégorie')).getAllByRole('radio')).toHaveLength(CATEGORIES.length);
@@ -240,7 +274,12 @@ describe('EtabliSheet', () => {
     rerender(<EtabliSheet {...props} need="Il manque : la catégorie" needAlert />);
     expect(screen.getByText('Il manque : la catégorie').closest('[data-part="need"]')).toHaveAttribute('data-alert');
     rerender(<EtabliSheet {...props} need="" />);
-    expect(container.querySelector('[data-part="need"]')).toBeNull();
+    // La région annoncée reste montée, vide : sa prochaine mise à jour sera lue.
+    const empty = container.querySelector('[data-part="need"]');
+    expect(empty).not.toBeNull();
+    expect(empty).toHaveAttribute('aria-live', 'polite');
+    expect(empty).toHaveTextContent('');
+    expect(screen.getByRole('button', { name: 'Graver la carte' })).not.toHaveAttribute('aria-describedby');
   });
 
   it('erreur de soumission en role="alert"', () => {
@@ -286,6 +325,13 @@ describe('EtabliSheet', () => {
     expect(onFocusTitle).toHaveBeenCalledTimes(1);
     rerender(<EtabliSheet {...props} values={{ ...EMPTY, title: 'Monter' }} />);
     expect(screen.getByRole('button', { name: /Titre gravé ✓/ })).toBeInTheDocument();
+  });
+
+  it('consignes ouvertes : l’en-tête masqué ne laisse aucun repère focalisable', () => {
+    const onFocusTitle = vi.fn();
+    renderSheet({ onFocusTitle, optionsOpen: true });
+    expect(screen.queryByRole('button', { name: /Titre/ })).toBeNull();
+    expect(screen.getByRole('form', { name: 'Bon de gravure' })).toBeInTheDocument();
   });
 
   it('toute interaction dans le bon prévient le conteneur (vignette mobile)', () => {

@@ -77,6 +77,27 @@ describe('Etabli.module.css', () => {
     for (const m of css.matchAll(/radial-gradient\(([^;]*)/g)) expect(m[1]).not.toMatch(/cqi/);
   });
 
+  // Chaque règle « sélecteur { déclarations } » (les blocs @media sont parcourus à plat).
+  const rules = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map(m => ({ sel: m[1].trim(), body: m[2] }));
+
+  it('l’indice de défilement (data-more) ne change aucune géométrie : pas de boucle de mesure', () => {
+    const geometric = /(^|;|\s)(padding[\w-]*|margin[\w-]*|height|min-height|max-height|flex[\w-]*|display|gap|border-width|border-top|border-top-width|line-height|font|font-size|white-space)\s*:/;
+    const offending = rules.filter(r => r.sel.includes('data-more') && geometric.test(r.body));
+    expect(offending.map(r => r.sel)).toEqual([]);
+  });
+
+  it('le titre n’est jamais rogné : le textarea défile au-delà de sa hauteur', () => {
+    const input = rules.find(r => r.sel === '.input');
+    expect(input?.body).toBeDefined();
+    expect(input?.body).not.toMatch(/overflow\s*:\s*hidden/);
+    expect(input?.body).toMatch(/overflow-y\s*:\s*auto/);
+    expect(rules.some(r => r.sel === '.input[data-long]')).toBe(true);
+  });
+
+  it('plaque de bureau : un plancher de largeur sur les écrans bas et larges', () => {
+    expect(css).toMatch(/--etabli-plate-w-desktop,\s*max\(176px,/);
+  });
+
   it('bureau en min-width: 768px, mobile d’abord', () => {
     expect(css).toMatch(/@media \(min-width: 768px\)/);
     expect(css).not.toMatch(/max-width:\s*767px/);

@@ -58,6 +58,7 @@ export function EtabliPlate({
 }: EtabliPlateProps) {
   const titleId = useId();
   const errorId = useId();
+  const mirrorId = useId();
   const hasCreature = Boolean(family || register);
   const filled = title.trim() !== '';
   const precartel = precartelText(typeLabel, rarity);
@@ -129,6 +130,7 @@ export function EtabliPlate({
               name="title"
               form={ETABLI_FORM_ID}
               rows={2}
+              data-long={title.length > 40 ? '' : undefined}
               required
               maxLength={80}
               autoComplete="off"
@@ -153,9 +155,10 @@ export function EtabliPlate({
             type="button"
             className={styles.mirror}
             aria-label="Agrandir la plaque pour modifier le titre"
+            aria-describedby={mirrorId}
             onClick={onExpand}
           >
-            <span className={filled ? styles.mirrorText : `${styles.mirrorText} ${styles.mirrorEmpty}`}>
+            <span id={mirrorId} className={filled ? styles.mirrorText : `${styles.mirrorText} ${styles.mirrorEmpty}`}>
               {filled ? title.trim() : 'sans titre'}
             </span>
           </button>
