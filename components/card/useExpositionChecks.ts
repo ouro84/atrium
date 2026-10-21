@@ -3,7 +3,7 @@
 
 import { useOptimistic, useRef, useState, useTransition } from 'react';
 import { toggleQuest, toggleQuestStep } from '@/lib/actions';
-import { applyQuestToggle, checkOutcome, toggleFor, type NextAction, type QuestToggle } from '@/lib/next-quests';
+import { applyQuestToggle, checkOutcome, checkedToastMessage, toggleFor, type NextAction, type QuestToggle } from '@/lib/next-quests';
 import { COMPLETE_CELEBRATION_MS, STAGE_CELEBRATION_MS, type CelebrationKind } from '@/components/card/celebration';
 import { STAGE_LABELS } from '@/components/card/CardBase';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -40,12 +40,17 @@ function withoutKey<T>(record: Readonly<Record<string, T>>, key: string): Record
 // optimiste vit ici, au niveau de l'Exposition, pour que le bandeau et la
 // progression de la grille bougent ensemble. Célébration et toast partent
 // après la réponse serveur : jamais de fausse célébration sur un refus.
-export function useExpositionChecks(initialCards: CardFull[]) {
+// `dormantDaysById` (RG-22) : une coche sur une carte assoupie le dit dans le toast (la revalidation
+// serveur la réveille). `pulses` (#190) : compteur par carte, incrémenté APRÈS succès serveur d'une coche
+// simple (jamais sur archivage, montée de stade, « Annuler » ni refus) ; l'Exposition le passe au montage
+// (pulsation de la couleur du type) et au cartel (étincelle du trait).
+export function useExpositionChecks(initialCards: CardFull[], dormantDaysById: Readonly<Record<string, number>> = {}) {
   const [liveCards, applyOptimistic] = useOptimistic(initialCards, applyCardToggle);
   const [, startTransition] = useTransition();
   const [pendingCardIds, setPendingCardIds] = useState<ReadonlySet<string>>(new Set());
   const [celebrations, setCelebrations] = useState<Readonly<Record<string, CelebrationKind>>>({});
   const [retained, setRetained] = useState<Retained[]>([]);
+  const [pulses, setPulses] = useState<Readonly<Record<string, number>>>({});
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const { showToast } = useToast();
 
@@ -90,6 +95,7 @@ export function useExpositionChecks(initialCards: CardFull[]) {
     const toggle = toggleFor(action, true);
     const after = applyQuestToggle(card.quests, toggle);
     const outcome = checkOutcome(card.quests, after);
+    const wakes = dormantDaysById[cardId] !== undefined ? card.name_base : undefined;
 
     run(cardId, toggle, () => {
       if (outcome.kind === 'archive') {
@@ -100,7 +106,8 @@ export function useExpositionChecks(initialCards: CardFull[]) {
         celebrate(cardId, 'stage');
         showToast(`Évolution : ${STAGE_LABELS[outcome.stage]}`);
       } else {
-        showToast('Coché', {
+        setPulses(p => ({ ...p, [cardId]: (p[cardId] ?? 0) + 1 }));
+        showToast(checkedToastMessage(action.label, wakes), {
           durationMs: UNDO_TOAST_MS,
           action: { label: 'Annuler', onClick: () => run(cardId, toggleFor(action, false), () => {}) },
         });
@@ -116,5 +123,5 @@ export function useExpositionChecks(initialCards: CardFull[]) {
     retained.map(r => r.card.id).filter(id => !liveCards.some(c => c.id === id))
   );
 
-  return { liveCards, gridCards, retainedIds, celebrations, pendingCardIds, check, celebrate };
+  return { liveCards, gridCards, retainedIds, celebrations, pendingCardIds, pulses, check, celebrate };
 }

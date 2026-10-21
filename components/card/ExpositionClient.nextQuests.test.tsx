@@ -109,7 +109,7 @@ describe('ExpositionClient — Prochaines quêtes (RG-21)', () => {
 
     await act(async () => { pending.resolve({}); });
     rerenderExpo([makeCard('a', 'Alpha', [makeQuest('a', 1, true), makeQuest('a', 2), makeQuest('a', 3)])]);
-    expect(screen.getByRole('status')).toHaveTextContent('Coché');
+    expect(screen.getByRole('status')).toHaveTextContent('Cochée : Étape 1');
 
     vi.mocked(toggleQuest).mockResolvedValueOnce({});
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Annuler' })); });
