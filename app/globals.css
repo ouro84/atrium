@@ -28,12 +28,9 @@
   --color-danger-dim: oklch(0.808 0.114 19.571);
   --color-on-danger: oklch(0.98 0.01 80);
 
-  /* ── Décor de l'atrium (issue #186, DESIGN.md §2 « The atrium decor ») ──
-     Groupe « thème » : surchargés en nuit. `veil` est posé sur l'image de fond
-     (alpha compris : `lib/contrast.ts` l'ignore, la paire de contraste ne mesure
-     que la couleur opaque). `stone-*` : plaque de la frise `RoomTitle`.
+  /* ── Frise des salles (issue #186) ──
+     Groupe « thème » : surchargés en nuit. `stone-*` : plaque de la frise `RoomTitle`.
      `engrave` : texte gravé sur cette plaque (>= 4,5:1 sur stone-hi et stone-mid). */
-  --color-veil: oklch(0.93 0.02 78 / 0.62);
   --color-stone-hi: oklch(0.95 0.015 80);
   --color-stone-mid: oklch(0.86 0.02 76);
   --color-stone-lo: oklch(0.7 0.025 70);
@@ -214,16 +211,11 @@
   --container-page: 112.5rem; /* 1800px */
 }
 
-/* ── Décor de l'atrium : variables NON couleur, jour (issue #186) ───────────
-   Lues uniquement par components/ui/AtriumBackdrop.module.css, jamais par un
+/* ── Mur et air des salles : variables NON couleur, jour ─────────────────────
+   Lues par les CSS Modules de components/salle/ (Wall, Air, Grain…), jamais par un
    composant. Surchargées en nuit dans les deux blocs ci-dessous (à l'identique,
-   vérifié par lib/__tests__/atrium-decor.test.ts). Hors `@layer`, comme eux.
-   - --atrium-image : fond (public/atrium/). Chemin absolu : l'url() relatif d'une
-     variable personnalisée se résout selon la feuille qui la lit.
-   - --atrium-leaf  : opacité des ombres de feuillage (jour seulement).
-   - --atrium-sun   : couleur du rai de lumière (jour seulement).
-   - --atrium-moon  : couleur des reflets d'eau (nuit seulement).
-   - --atrium-spot  : opacité des spots (nuit seulement).
+   vérifié par components/salle/Wall.test.tsx et salle-materials.test.ts). Hors
+   `@layer`, comme eux. Ce bloc reste le PREMIER bloc :root du fichier (les tests lisent le premier).
    Variables NON couleur des salles (Cabinet des feuilles, PR 0a), surchargées en
    nuit dans les deux blocs ci-dessous à l'identique (salle-materials.test.ts) :
    - --mat-*-opacity, --mat-crown-hi, --mat-plate-glow : des nombres (grain,
@@ -234,13 +226,9 @@
      déclarée : une salle qui déplace la verrière les pose sur :root, jamais sur un
      descendant ;
    - --mat-ink : masque d'encre des tampons, jour seulement (fixe dans les deux thèmes).
-   url() toujours absolues (/salles/…), comme --atrium-image. */
+   url() toujours absolues (/salles/…) : l'url() relatif d'une variable personnalisée
+   se résout selon la feuille qui la lit. */
 :root {
-  --atrium-image: url('/atrium/day.webp');
-  --atrium-leaf: 0.34;
-  --atrium-sun: oklch(1 0.05 85 / 0.5);
-  --atrium-moon: oklch(0.85 0.04 240 / 0);
-  --atrium-spot: 0;
   --mat-plaster-opacity: 0.12;
   --mat-badigeon-opacity: 0.34;
   --mat-grain-opacity: 0.34;
@@ -289,7 +277,6 @@
   --color-danger: oklch(0.72 0.17 25);
   --color-danger-dim: oklch(0.52 0.14 25);
   --color-on-danger: oklch(0.18 0.02 25);
-  --color-veil: oklch(0.13 0.012 60 / 0.55);
   --color-stone-hi: oklch(0.5 0.015 65);
   --color-stone-mid: oklch(0.4 0.014 62);
   --color-stone-lo: oklch(0.24 0.012 60);
@@ -330,11 +317,6 @@
   --color-mat-rule-strong: oklch(0.93 0.015 80 / 0.28);
   --color-mat-shadow: oklch(0.06 0.01 55 / 0.5);
   --color-mat-shadow-deep: oklch(0.06 0.01 55 / 0.72);
-  --atrium-image: url('/atrium/night.webp');
-  --atrium-leaf: 0;
-  --atrium-sun: oklch(1 0 0 / 0);
-  --atrium-moon: oklch(0.85 0.04 240 / 0.09);
-  --atrium-spot: 1;
   --mat-plaster-opacity: 0.17;
   --mat-badigeon-opacity: 0.2;
   --mat-grain-opacity: 0.2;
@@ -362,7 +344,6 @@
     --color-danger: oklch(0.72 0.17 25);
     --color-danger-dim: oklch(0.52 0.14 25);
     --color-on-danger: oklch(0.18 0.02 25);
-    --color-veil: oklch(0.13 0.012 60 / 0.55);
     --color-stone-hi: oklch(0.5 0.015 65);
     --color-stone-mid: oklch(0.4 0.014 62);
     --color-stone-lo: oklch(0.24 0.012 60);
@@ -403,11 +384,6 @@
     --color-mat-rule-strong: oklch(0.93 0.015 80 / 0.28);
     --color-mat-shadow: oklch(0.06 0.01 55 / 0.5);
     --color-mat-shadow-deep: oklch(0.06 0.01 55 / 0.72);
-    --atrium-image: url('/atrium/night.webp');
-    --atrium-leaf: 0;
-    --atrium-sun: oklch(1 0 0 / 0);
-    --atrium-moon: oklch(0.85 0.04 240 / 0.09);
-    --atrium-spot: 1;
     --mat-plaster-opacity: 0.17;
     --mat-badigeon-opacity: 0.2;
     --mat-grain-opacity: 0.2;

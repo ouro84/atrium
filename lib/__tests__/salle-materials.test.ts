@@ -6,7 +6,7 @@ import { blockBody, stripComments } from './css-blocks';
 // Variables NON couleur des matières des salles (Cabinet des feuilles, PR 0a) : opacités, verrière
 // `--mat-sky`, masque d'encre `--mat-ink`. `extractColorTokens` ne voit que `--color-*` : la parité
 // jour/nuit de ces variables se vérifie ici, textuellement (l'identité des deux blocs nuit est gardée
-// par atrium-decor.test.ts).
+// par components/salle/Wall.test.tsx).
 
 const css = readFileSync(join(process.cwd(), 'app', 'globals.css'), 'utf8');
 const day = blockBody(css, ':root {');

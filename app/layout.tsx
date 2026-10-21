@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import { Cinzel, Alegreya_Sans, Geist_Mono } from 'next/font/google';
 import { AppNav } from '@/components/ui/AppNav';
-import { AtriumBackdrop } from '@/components/ui/AtriumBackdrop';
+import { Wall } from '@/components/salle/Wall';
 import { IdlePause } from '@/components/ui/IdlePause';
 import { UpdateToast } from '@/components/ui/UpdateToast';
 import { ToastProvider } from '@/components/ui/ToastProvider';
@@ -73,7 +73,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <ToastProvider persistent={<UpdateToast />}>
           {user && (
             <>
-              <AtriumBackdrop />
+              <Wall />
               <IdlePause />
               <AppNav email={user.email ?? ''} firstName={metadata.first_name} lastName={metadata.last_name} />
             </>
