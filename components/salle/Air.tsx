@@ -11,9 +11,19 @@ import styles from './Air.module.css';
 
 export type { AirLayer, AirZone } from '@/lib/salle-air';
 
+/** Jeux de zones déjà signalés (clé = zones sérialisées) : un avertissement par jeu, pas par rendu. */
+const warnedZoneSets = new Set<string>();
+
+function warnOverBudget(zones: readonly AirZone[]): void {
+  const key = JSON.stringify(zones);
+  if (warnedZoneSets.has(key)) return;
+  warnedZoneSets.add(key);
+  airBudgetWarnings(zones).forEach(w => console.warn(w));
+}
+
 export function Air({ zones }: { zones: readonly AirZone[] }) {
   if (zones.length === 0) return null;
-  if (process.env.NODE_ENV !== 'production') airBudgetWarnings(zones).forEach(w => console.warn(w));
+  if (process.env.NODE_ENV !== 'production') warnOverBudget(zones);
 
   // Les zones `sun` alternent les deux images du soleil du tilleul, dans leur ordre de déclaration.
   const sunRank = (i: number) => zones.slice(0, i).filter(z => z.layer === 'sun').length;

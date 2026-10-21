@@ -66,6 +66,16 @@ describe('Air', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/téléphone/));
   });
 
+  it('avertit une seule fois par jeu de zones, pas à chaque rendu', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const zones = Array.from({ length: 4 }, () => ({ ...leaves, period: 11.3 }));
+    const { rerender } = render(<Air zones={zones} />);
+    rerender(<Air zones={[...zones]} />);
+    cleanup();
+    render(<Air zones={zones.map(z => ({ ...z }))} />);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
   it('n’avertit pas dans le budget', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(<Air zones={[leaves, lamp]} />);
