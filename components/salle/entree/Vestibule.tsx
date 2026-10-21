@@ -20,7 +20,7 @@ export function Vestibule({ closed }: { closed: boolean }) {
     ['Horaires', closed ? 'réouverture avec le réseau' : 'de jour comme de nuit'],
   ];
   return (
-    <div className="relative z-[1] flex flex-1 flex-col items-center justify-center gap-3 px-6 pt-[52px] pb-[18px] text-center md:flex-[1.25] md:flex-row md:gap-14 md:px-12 md:py-20 md:text-left">
+    <div className="relative z-[1] flex flex-1 flex-col items-center justify-center gap-3 px-6 pt-8 pb-3 text-center md:flex-[1.25] md:flex-row md:gap-14 md:px-12 md:py-20 md:text-left">
       <HungSheet closed={closed} />
       <div className="relative z-[1] flex flex-col items-center md:items-start">
         <Logo size={32} className="mb-3 text-primary" />

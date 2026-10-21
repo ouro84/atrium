@@ -5,7 +5,8 @@
    s'ouvre), aucun `overflow: hidden` sur un ancêtre du formulaire (le champ focalisé doit rester
    atteignable ; l'air est écrêté par `overflow: clip` sur sa propre couche).
    Dégradé de la porte : calque STATIQUE, de `--color-mat-cimaise` à alpha croissante, posé sur le
-   mur. Il est à z-index -2 dans le contexte du RoomShell (la porte n'est PAS isolée), donc SOUS
+   mur, FIXE plein viewport (borné à la porte, il dessinerait un rectangle dans les gouttières du
+   RoomShell). Il est à z-index -2 dans le contexte du RoomShell (la porte n'est PAS isolée), donc SOUS
    l'air (z-index -1) : il ne ternit pas la lumière. Les calques d'air sont des enfants du
    RoomShell, jamais de `.door`. */
 
@@ -18,7 +19,7 @@
 
 .door::before {
   content: "";
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: -2;
   pointer-events: none;
@@ -34,6 +35,13 @@
   position: relative;
   z-index: 2;
   padding: 14px 12px;
+}
+
+/* Gouttières verticales du RoomShell : py-8 (4rem en tout) sous sm, py-12 (6rem) dès sm. */
+@media (width >= 40rem) {
+  .door {
+    min-height: calc(100dvh - 6rem);
+  }
 }
 
 @media (width >= 48rem) {
