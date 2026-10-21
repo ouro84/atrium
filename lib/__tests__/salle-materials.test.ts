@@ -17,7 +17,7 @@ const nightAuto = blockBody(
 );
 
 const VARYING = ['plaster-opacity', 'badigeon-opacity', 'grain-opacity', 'cloth-opacity', 'scallop-opacity',
-  'crown-hi', 'wash-opacity', 'plate-glow', 'daylight', 'sky'].map(n => `--mat-${n}`);
+  'crown-hi', 'wash-opacity', 'plate-glow', 'daylight', 'sky', 'crown-img'].map(n => `--mat-${n}`);
 
 const decl = (body: string, name: string): string | undefined =>
   new RegExp(`${name}\\s*:\\s*([^;]+);`).exec(stripComments(body))?.[1].replace(/\s+/g, ' ').trim();
@@ -34,6 +34,13 @@ describe('matières des salles : variables --mat-* de globals.css', () => {
   });
 
   it('la verrière s’éteint la nuit', () => expect(decl(nightExplicit, '--mat-sky')).toBe('none'));
+
+  // Couronne de la feuille accrochée de l'Entrée (salles 0b, consommée par la PR 4) : carreau de
+  // soleil le jour, couronne de projecteur la nuit.
+  it('--mat-crown-img : carreau de soleil le jour, couronne la nuit', () => {
+    expect(decl(day, '--mat-crown-img')).toBe("url('/salles/lumiere/verriere-tilleul.webp')");
+    expect(decl(nightExplicit, '--mat-crown-img')).toBe("url('/salles/lumiere/crown.webp')");
+  });
 
   it('la verrière du jour empile trois fois verriere.webp', () =>
     expect(decl(day, '--mat-sky')?.match(/url\('\/salles\/lumiere\/verriere\.webp'\)/g)).toHaveLength(3));

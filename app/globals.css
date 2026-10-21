@@ -193,6 +193,7 @@
   --radius-pill: 9999px;
 
   /* ── Z-index scale ──────────────────────────────────── */
+  --z-air: -1; /* couches d'air des salles : sous le contenu d'un RoomShell isolé, au-dessus du mur */
   --z-dropdown: 10;
   --z-sticky: 20;
   --z-modal-backdrop: 30;
@@ -225,7 +226,12 @@
      var(--sky-size), var(--sky-size3) se résolvent ICI, sur :root, là où elle est
      déclarée : une salle qui déplace la verrière les pose sur :root, jamais sur un
      descendant ;
-   - --mat-ink : masque d'encre des tampons, jour seulement (fixe dans les deux thèmes).
+   - --mat-ink : masque d'encre des tampons, jour seulement (fixe dans les deux thèmes) ;
+   - --mat-crown-img (salles 0b) : couronne de la feuille accrochée de l'Entrée, carreau de
+     soleil le jour, couronne de projecteur la nuit.
+   Air des salles (salles 0b, components/salle/Air.module.css) : --air-day vaut `block` le jour
+   et `none` la nuit, --air-night l'inverse ; le thème atteint les couches d'air par ces deux
+   variables, jamais par data-theme.
    url() toujours absolues (/salles/…) : l'url() relatif d'une variable personnalisée
    se résout selon la feuille qui la lit. */
 :root {
@@ -245,6 +251,9 @@
     radial-gradient(ellipse 60% 70% at 100% 100%, color-mix(in oklch, var(--color-mat-cimaise) 34%, transparent), transparent 72%),
     linear-gradient(180deg, color-mix(in oklch, var(--color-mat-cimaise) 20%, transparent) 0, color-mix(in oklch, var(--color-mat-cimaise) 16%, transparent) 30%, color-mix(in oklch, var(--color-mat-cimaise) 32%, transparent) 100%);
   --mat-ink: url('/salles/tex/ink.webp');
+  --mat-crown-img: url('/salles/lumiere/verriere-tilleul.webp');
+  --air-day: block;
+  --air-night: none;
 }
 
 /* ── Thème nuit (issue #185, PR D) ──────────────────────────────────────────
@@ -327,6 +336,9 @@
   --mat-plate-glow: 0.62;
   --mat-daylight: oklch(0.99 0.035 85 / 0);
   --mat-sky: none;
+  --mat-crown-img: url('/salles/lumiere/crown.webp');
+  --air-day: none;
+  --air-night: block;
   color-scheme: dark;
 }
 
@@ -394,6 +406,9 @@
     --mat-plate-glow: 0.62;
     --mat-daylight: oklch(0.99 0.035 85 / 0);
     --mat-sky: none;
+    --mat-crown-img: url('/salles/lumiere/crown.webp');
+    --air-day: none;
+    --air-night: block;
     color-scheme: dark;
   }
 }
