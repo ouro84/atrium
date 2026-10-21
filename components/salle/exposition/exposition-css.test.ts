@@ -80,3 +80,22 @@ describe('CSS Modules de components/salle/exposition', () => {
     });
   });
 });
+
+describe('Hang.module.css : colonnes pilotées par le conteneur (règle des 220 px)', () => {
+  const hang = css('Hang.module.css');
+
+  it('le conteneur est inline-size', () => expect(hang).toMatch(/container-type:\s*inline-size/));
+
+  it.each(['600px', '904px', '1448px'])('seuil de conteneur %s', threshold =>
+    expect(hang).toMatch(new RegExp(`@container\\s*\\(min-width:\\s*${threshold}\\)`)));
+
+  it('aucun column-count ni grid-template-columns (un grid fixe à 5 colonnes casserait la règle)', () => {
+    expect(hang).not.toMatch(/column-count/);
+    expect(hang).not.toMatch(/grid-template-columns/);
+  });
+
+  it('le carrousel est un scroll-snap sous 768 px', () => {
+    expect(hang).toMatch(/scroll-snap-type:\s*x mandatory/);
+    expect(hang).toMatch(/scroll-snap-align:\s*center/);
+  });
+});

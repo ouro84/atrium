@@ -1,0 +1,67 @@
+/* Navigation du carrousel mobile de l'Exposition (#190). Statique : aucune animation. Le repère « 2 / 5 »
+   est posé sur une étiquette de papier (--color-surface) pour rester lisible sur le mur, jour et nuit.
+   Pastille : disque de 14 px dans une zone de 44 px ; le remplissage est un conic-gradient statique à
+   la proportion de quêtes cochées (--p entre 0 et 1), la pastille actuelle est cerclée. */
+
+.nav {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-top: 12px;
+}
+
+.where {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.count {
+  min-width: 4.5rem;
+  padding: 3px 12px;
+  border-radius: 99px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 0 0 1px var(--color-mat-rule);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dot:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -4px;
+}
+
+.disc {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--t) 60%, var(--color-ink));
+  background: conic-gradient(var(--t) calc(var(--p) * 360deg), var(--color-surface) 0);
+}
+
+.dot[aria-current='true'] .disc {
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--t) 60%, var(--color-ink)),
+    0 0 0 4px var(--color-surface),
+    0 0 0 5.5px var(--color-ink);
+}

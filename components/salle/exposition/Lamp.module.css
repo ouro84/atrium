@@ -9,7 +9,8 @@
    - mouvement réduit : la lumière est FIGÉE à ≈ 85 % de la crête, jamais éteinte. */
 
 /* Racine sans hauteur : porte la visée (--lx, --ls, --lo) et la respiration (--d, --dl). Posée sous
-   le passe-partout (z-index 0 contre 1). Le sommet du feston se place à --apex au-dessus du carton. */
+   le passe-partout (z-index 0 contre 1). Le sommet du feston de nuit se place à --apex au-dessus du carton,
+   celui du carreau de jour à --apex-sun (posés par Hang.module.css). */
 .lamp {
   position: absolute;
   top: 0;
@@ -52,7 +53,7 @@
   left: -10%;
   width: 120%;
   aspect-ratio: 1050 / 750;
-  margin-top: calc(-6% - var(--apex, 56px));
+  margin-top: calc(-6% - var(--apex-sun, var(--apex, 56px)));
   transform-origin: 50% 20%;
 }
 
@@ -71,7 +72,7 @@
   .sun {
     left: -46%;
     width: 192%;
-    margin-top: calc(-2% - var(--apex, 56px));
+    margin-top: calc(-2% - var(--apex-sun, var(--apex, 56px)));
   }
 }
 

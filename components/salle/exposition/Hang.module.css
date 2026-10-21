@@ -1,0 +1,89 @@
+/* Accrochage de l'Exposition (#190) : UNE structure DOM, carrousel sous 768 px et colonnes dès 768 px.
+   Téléphone : le <ul> est un scroller (scroll-snap), une carte courante centrée, la voisine se devine
+   (78 % de la largeur laisse ≈ 36 px de la suivante à 375 px). Bureau : flex-wrap centré, colonnes
+   pilotées par le CONTENEUR (container query), jamais par la fenêtre : la carte = emplacement moins 44 px
+   de passe-partout et ne descend JAMAIS sous 220 px (seuil du mode compact de CardBase, 219,98 px).
+   Seuils : un emplacement fait au moins 264 px, soit
+     2 colonnes dès 600 px   = 2 × 264 + 1 × 40 + 2 × 16
+     3 colonnes dès 904 px   = 3 × 264 + 2 × 40 + 2 × 16
+     5 colonnes dès 1448 px  = 5 × 264 + 4 × 24 + 2 × 16
+   (16 px = marge intérieure du <ul>). Entre deux seuils la dernière rangée est centrée : à 1440 px
+   d'écran, 3 + 2 colonnes. Aucun gabarit de grille fixe : un grid à 5 colonnes casserait la règle. */
+
+.hangWrap {
+  position: relative;
+  container-type: inline-size;
+}
+
+.hang {
+  --gap: 40px;
+  --cols: 1;
+  --slot-w: clamp(17.5rem, 78cqw, 19rem);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  /* Centre la première et la dernière carte dans le scroller. */
+  padding: 0 calc((100cqw - var(--slot-w)) / 2);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.hang::-webkit-scrollbar {
+  display: none;
+}
+
+/* Le scroller écrête overflow-y : la lampe (qui monte de --apex au-dessus du carton) doit tenir dans
+   ce padding. */
+.slot {
+  --apex: 32px;
+  --apex-sun: 44px;
+  position: relative;
+  flex: 0 0 var(--slot-w);
+  padding-top: calc(var(--apex-sun) + 24px);
+  scroll-snap-align: center;
+}
+
+@media (width >= 48rem) {
+  .hang {
+    --cols: 1;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 96px var(--gap);
+    /* La lampe ne remonte jamais sur l'en-tête : le titre reste lisible au-dessus. */
+    padding: 96px 16px 0;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+
+  .slot {
+    --apex: 60px;
+    --apex-sun: 84px;
+    flex: 0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));
+    padding-top: 0;
+    scroll-snap-align: none;
+  }
+
+  @container (min-width: 600px) {
+    .hang {
+      --cols: 2;
+    }
+  }
+
+  @container (min-width: 904px) {
+    .hang {
+      --cols: 3;
+    }
+  }
+
+  @container (min-width: 1448px) {
+    .hang {
+      --cols: 5;
+      --gap: 24px;
+    }
+  }
+}
