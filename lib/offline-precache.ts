@@ -8,10 +8,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BILLET_GRAIN_IDS } from './billet-grain';
 import { grainPlacement } from './salle-grain';
 
-/** Ids de grain du billet : talon et corps tombent sur la MÊME variante de papier (un seul fichier précaché ; suffixe -4 choisi pour cela, voir le test). */
-export const BILLET_GRAIN_IDS = { stub: 'entree-talon-4', body: 'entree-billet-4' } as const;
+export { BILLET_GRAIN_IDS };
 
 /** Préfixe de la révision de /offline : à bumper si app/offline/page.tsx ou components/salle/entree/ change. */
 export const OFFLINE_REVISION_BASE = 'offline-v2';
