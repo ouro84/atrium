@@ -21,7 +21,7 @@ Un projet manuel (bricolage, jardinage) laisse peu de traces : une fois terminé
 
 ### RG-23 — Journal photo
 
-- **Statut :** ajout, modification de légende et suppression autorisés en `HAND` **et** en `ARCHIVED` (exception explicite à la lecture seule du Panthéon, RG-06), **jamais en `DECK`** (RG-03). Vérifié côté serveur.
+- **Statut :** ajout, modification de légende et suppression autorisés en `HAND` **et** en `ARCHIVED` (exception explicite à la lecture seule du Panthéon, RG-06), **jamais en `DECK`** (RG-03). Vérifié côté serveur. En `DECK`, le journal se consulte depuis la fiche de la Réserve (lecture non gardée par statut, `listCardPhotos`), sans ajout, légende ni suppression (#192).
 - **Quota :** **12 photos max par carte**, vérifié côté serveur. Une sélection qui dépasse le quota restant est tronquée : « 12 photos max — {n} ignorées ».
 - **Format :** compression côté client en WebP, 1600 px max (grand côté), repli JPEG si le navigateur n'encode pas le WebP. Une image que le navigateur ne sait pas décoder (ex. HEIC sur Chrome desktop) est rejetée avant l'envoi.
 - **Légende :** optionnelle, ≤ 280 caractères, éditable après coup.
