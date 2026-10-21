@@ -6,6 +6,8 @@ import { getInitials, AVATAR_CLASSES } from '@/lib/profile';
 import { updateProfile, updatePassword } from '@/lib/profile-actions';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
+import { ChevronDownIcon } from './profil-icons';
+import { useIsDesktop } from './useIsDesktop';
 
 type IdentiteClientProps = {
   email: string;
@@ -18,6 +20,11 @@ export function IdentiteClient({ email, createdAt, firstName, lastName }: Identi
   const [profileError, setProfileError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  // Mot de passe : replié sur téléphone, ouvert d'emblée sur bureau (colonne de droite) ; dès que
+  // l'utilisateur ouvre ou ferme, son choix prime sur la requête média.
+  const isDesktop = useIsDesktop();
+  const [userOpen, setUserOpen] = useState<boolean | null>(null);
+  const open = userOpen ?? isDesktop;
 
   const initials = getInitials(firstName, lastName, email);
   const memberSince = new Date(createdAt).toLocaleDateString('fr-FR', {
@@ -56,44 +63,51 @@ export function IdentiteClient({ email, createdAt, firstName, lastName }: Identi
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex items-center gap-4">
-        <span
-          className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-full font-display text-lg font-semibold ${AVATAR_CLASSES}`}
-        >
-          {initials}
-        </span>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <p className="break-words text-sm text-ink">{email}</p>
-          <p className="text-xs text-muted">Membre depuis {memberSince}</p>
+    <div className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:items-start md:gap-9">
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex items-center gap-4">
+          <span
+            className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-full font-display text-lg font-semibold ${AVATAR_CLASSES}`}
+          >
+            {initials}
+          </span>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <p className="min-w-0 text-sm text-ink [overflow-wrap:anywhere]">{email}</p>
+            <p className="text-xs text-muted">Membre depuis {memberSince}</p>
+          </div>
         </div>
+
+        <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4">
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field label="Prénom" id="firstName">
+              {control => <Input {...control} name="firstName" defaultValue={firstName} disabled={isPending} />}
+            </Field>
+            <Field label="Nom" id="lastName">
+              {control => <Input {...control} name="lastName" defaultValue={lastName} disabled={isPending} />}
+            </Field>
+          </div>
+          {profileError && (
+            <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">
+              {profileError}
+            </p>
+          )}
+          <Button type="submit" disabled={isPending} className="w-fit">
+            Enregistrer
+          </Button>
+        </form>
       </div>
 
-      <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4">
-        <div className="flex flex-wrap gap-3">
-          <Field label="Prénom" id="firstName">
-            {control => <Input {...control} name="firstName" defaultValue={firstName} disabled={isPending} />}
-          </Field>
-          <Field label="Nom" id="lastName">
-            {control => <Input {...control} name="lastName" defaultValue={lastName} disabled={isPending} />}
-          </Field>
-        </div>
-        {profileError && (
-          <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
-            {profileError}
-          </p>
-        )}
-        <Button type="submit" disabled={isPending} className="w-fit">
-          Enregistrer
-        </Button>
-      </form>
-
-      <details>
-        <summary className="flex min-h-11 w-fit cursor-pointer items-center text-sm font-semibold text-ink">
+      <details
+        open={open}
+        onToggle={e => setUserOpen(e.currentTarget.open)}
+        className="group min-w-0 md:border-l md:border-mat-rule md:pl-7"
+      >
+        <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
+          <ChevronDownIcon className="transition-[rotate] duration-200 group-open:rotate-180 motion-reduce:transition-none" />
           Changer le mot de passe
         </summary>
         <form onSubmit={handlePasswordSubmit} className="mt-2 flex flex-col gap-4">
-          <div className="flex flex-wrap gap-3">
+          <div className="grid gap-3">
             <Field label="Nouveau mot de passe" id="password">
               {control => (
                 <Input {...control} name="password" type="password" autoComplete="new-password" disabled={isPending} />
@@ -106,7 +120,7 @@ export function IdentiteClient({ email, createdAt, firstName, lastName }: Identi
             </Field>
           </div>
           {passwordError && (
-            <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
+            <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">
               {passwordError}
             </p>
           )}
