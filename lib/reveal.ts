@@ -4,8 +4,11 @@
 // selon la phase, et les images que la carte affichera au stade de base (à
 // précharger avant de la dévoiler, pour qu'aucune créature ne surgisse après).
 
-import type { Card } from '@/types';
+import type { Card, CardRarity } from '@/types';
 import { decorUrlFor } from '@/lib/card-decor';
+
+/** Indice affiché sur le cartel avant que la carte soit connue (l'établi le fournit). */
+export type RevealHint = { typeLabel: string; rarity?: CardRarity };
 
 /** Plafond d'attente de l'illustration de base, compté depuis l'arrivée du cardId. */
 export const REVEAL_ART_TIMEOUT_MS = 45_000;

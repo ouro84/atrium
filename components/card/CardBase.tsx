@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import type { Card, CardStage, CardType } from '@/types';
 import { getShineTier } from '@/lib/card-evolution';
 import { decorUrlFor } from '@/lib/card-decor';
+import { TYPE_LABELS } from '@/lib/card-types';
 import { texturePlacementStyle } from '@/lib/texture-placement';
 import type { HoloMode } from '@/lib/holo-motion';
 import { useHoloMotion } from './useHoloMotion';
@@ -50,14 +51,8 @@ export const TYPE_INK_VAR: Record<CardType, string> = {
   LIGHTNING: 'var(--color-type-lightning-ink)',
 };
 
-export const TYPE_LABELS: Record<CardType, string> = {
-  METAL:     'Métal',
-  EARTH:     'Terre',
-  PLANT:     'Plante',
-  FIRE:      'Feu',
-  WATER:     'Eau',
-  LIGHTNING: 'Foudre',
-};
+// Défini dans lib/card-types.ts (logique pure sans composant client), réexporté ici.
+export { TYPE_LABELS };
 
 export const STAGE_LABELS: Record<CardStage, string> = {
   base: 'Base',
