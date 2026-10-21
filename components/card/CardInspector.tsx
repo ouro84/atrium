@@ -16,6 +16,7 @@ import { isSplitEligible, SPLIT_MESSAGES } from '@/lib/quest-split';
 import { isSent } from '@/lib/dodojo/send';
 import { DODOJO_MESSAGES, type DodojoStatus } from '@/lib/dodojo/shared';
 import { deleteCardDescription } from '@/lib/journal';
+import { inspectorRules, INSPECTOR_MESSAGES } from '@/lib/inspector-rules';
 import {
   applyQuestEdit, editConfirmation, editImpact, isStageRise, isTempId, missingReachableStages, EDIT_MESSAGES,
   type EditConfirmation, type EditResult, type MissingStage, type QuestEditOp,
@@ -143,7 +144,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
         setDeleteError(result.error);
         return;
       }
-      showToast('Carte supprimée');
+      showToast(INSPECTOR_MESSAGES.deleted);
     });
   }
 
@@ -184,6 +185,8 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   // optimiste) sort du mode édition d'elle-même.
   // RG-03 / RG-06 : seules les cartes HAND non complétées se cochent ou s'éditent.
   const canEdit = card.status === 'HAND' && !readOnly;
+  // #192 : actions de la fiche (Exposer, Supprimer) déduites du seul statut.
+  const rules = inspectorRules(card.status);
   const isEditing = editing && canEdit;
   // RG-24 : une prévisualisation dont la quête n'est plus éligible (cochée,
   // découpée, supprimée, carte sortie de HAND) est fermée pour de bon — sinon
@@ -418,15 +421,29 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
           <span className="font-display text-xs font-medium uppercase tracking-wider text-muted">
             Inspecteur
           </span>
-          <Button
-            ref={closeButtonRef}
-            variant="quiet"
-            onClick={onClose}
-            aria-label="Fermer l'inspecteur"
-            className="min-w-11 px-0!"
-          >
-            &#x2715;
-          </Button>
+          <div className="flex items-center gap-1">
+            {/* RG-06 (#192, #193) : la suppression d'une carte DECK ou ARCHIVED ne
+                se lance que d'ici ; rien n'est rendu en HAND (aucune entrée). */}
+            <QuestActionsMenu
+              label={card.name_base}
+              ariaLabel={INSPECTOR_MESSAGES.menuLabel}
+              items={
+                rules.canDelete
+                  ? [{ id: 'delete', label: INSPECTOR_MESSAGES.deleteItem, tone: 'danger', onSelect: () => setConfirmingDelete(true) }]
+                  : []
+              }
+              disabled={deletePending}
+            />
+            <Button
+              ref={closeButtonRef}
+              variant="quiet"
+              onClick={onClose}
+              aria-label="Fermer l'inspecteur"
+              className="min-w-11 px-0!"
+            >
+              &#x2715;
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
@@ -583,11 +600,6 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
             </p>
           )}
 
-          {card.status === 'ARCHIVED' && (
-            <Button variant="quiet" tone="danger" onClick={() => setConfirmingDelete(true)} disabled={deletePending}>
-              {deletePending ? 'Suppression en cours…' : 'Supprimer'}
-            </Button>
-          )}
           {deleteError && (
             <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
               {deleteError}
