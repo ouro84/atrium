@@ -1,7 +1,7 @@
 // components/card/CardInspector.tsx
 'use client';
 
-import { useEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react';
+import { useEffect, useId, useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { CardBase, TYPE_COLOR_VAR, STAGE_LABELS } from '@/components/card/CardBase';
 import { CardBack } from '@/components/card/CardBack';
@@ -24,14 +24,14 @@ import {
 import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
 import { applyQuestToggle, type QuestToggle } from '@/lib/next-quests';
 import { celebrationClass, COMPLETE_CELEBRATION_MS, STAGE_CELEBRATION_MS, type CelebrationKind } from '@/components/card/celebration';
-import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard } from '@/lib/actions';
+import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard, pickCard } from '@/lib/actions';
 import {
   addQuest, updateQuest, deleteQuest, addQuestStep, updateQuestStep, deleteQuestStep, generateMissingStage,
 } from '@/lib/quest-edit-actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog } from '@/components/ui/Dialog';
-import { Button } from '@/components/ui/Button';
+import { Button, buttonClasses } from '@/components/ui/Button';
 import type { Card, CardStage, Quest, Material } from '@/types';
 import styles from './CardInspector.module.css';
 
@@ -52,6 +52,8 @@ interface CardInspectorProps {
   photoCount?: number;
   /** RG-25 : état de la connexion Dodojo et URL de Dodojo (Exposition seulement). */
   dodojo?: { status: DodojoStatus; url: string };
+  /** RG-01 : l'Exposition compte déjà MAX_HAND cartes. Lu seulement pour une carte DECK ; défaut false. */
+  expositionFull?: boolean;
 }
 
 interface FlipStyle extends CSSProperties {
@@ -87,7 +89,7 @@ const SHOWN_AS_IS = new Set<string>([EDIT_MESSAGES.notInHand, EDIT_MESSAGES.maxQ
 // timeout Vercel pendant la génération).
 const STAGE_GENERATION_FAILED = 'Génération du stade indisponible — réessaie plus tard.';
 
-export function CardInspector({ card, quests, materials, onClose, onCompleted, archivedNotice, dormantDays, onRemiser, photoCount, dodojo }: CardInspectorProps) {
+export function CardInspector({ card, quests, materials, onClose, onCompleted, archivedNotice, dormantDays, onRemiser, photoCount, dodojo, expositionFull = false }: CardInspectorProps) {
   const [isPending, startTransition] = useTransition();
   const [flipped, setFlipped] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -103,6 +105,11 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   const [deletePending, startDeleteTransition] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // #192 : « Exposer » depuis la fiche d'une carte DECK (RG-01, RG-02).
+  const [exposePending, startExposeTransition] = useTransition();
+  const [exposeError, setExposeError] = useState<string | null>(null);
+  const exposingRef = useRef(false);
+  const fullReasonId = useId();
   const [confirmingRegenerate, setConfirmingRegenerate] = useState(false);
   const [editing, setEditing] = useState(false);
   const [pendingEdit, setPendingEdit] = useState<{ op: QuestEditOp; confirmation: EditConfirmation } | null>(null);
@@ -145,6 +152,30 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
         return;
       }
       showToast(INSPECTOR_MESSAGES.deleted);
+    });
+  }
+
+  // Pas de `disabled` ni d'`aria-disabled` pendant l'envoi (ils dessineraient
+  // l'état « indisponible » du Button) : la garde est ici. Succès : la carte
+  // quitte la Réserve à la revalidation et le parent démonte la fiche.
+  function handleExpose() {
+    if (expositionFull || exposingRef.current) return;
+    exposingRef.current = true;
+    setExposeError(null);
+    startExposeTransition(async () => {
+      let result: { error?: string };
+      try {
+        result = await pickCard(card.id);
+      } catch (error) {
+        console.error('[CardInspector] pickCard failed', error);
+        result = { error: 'Erreur base de données' };
+      }
+      exposingRef.current = false;
+      if (result.error) {
+        setExposeError(result.error);
+        return;
+      }
+      showToast(INSPECTOR_MESSAGES.exposed);
     });
   }
 
@@ -550,6 +581,42 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
               {questsCompleted}/{questsTotal} quêtes &middot; {progress}%
             </span>
           </div>
+
+          {/* RG-03 / RG-01 (#192) : une carte DECK ne se coche pas ; « Exposer » est
+              son action principale, indisponible et expliquée si l'Exposition est pleine. */}
+          {rules.canExpose && (
+            <div className="flex flex-col gap-2 rounded-md bg-surface px-3 py-3">
+              {expositionFull ? (
+                <>
+                  <p id={fullReasonId} className="text-sm text-ink">{INSPECTOR_MESSAGES.fullReason}</p>
+                  <Button
+                    aria-label={INSPECTOR_MESSAGES.exposeFullLabel(card.name_base)}
+                    aria-disabled="true"
+                    aria-describedby={fullReasonId}
+                    locked
+                    onClick={handleExpose}
+                  >
+                    {INSPECTOR_MESSAGES.exposeFull}
+                  </Button>
+                  <Link href="/exposition" className={buttonClasses({ variant: 'secondary' })}>
+                    {INSPECTOR_MESSAGES.seeExposition}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-muted">{INSPECTOR_MESSAGES.frozenNote(questsCompleted, questsTotal)}</p>
+                  <Button aria-label={INSPECTOR_MESSAGES.exposeLabel(card.name_base)} onClick={handleExpose}>
+                    {exposePending ? INSPECTOR_MESSAGES.exposePending : INSPECTOR_MESSAGES.expose}
+                  </Button>
+                </>
+              )}
+              {exposeError && (
+                <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
+                  {exposeError}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Retry illustrations (best-effort, issue #25) */}
           {(['base', 'nv1', 'nv2'] as const)

@@ -11,7 +11,7 @@ import { render, screen, cleanup, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/lib/actions', () => ({ pauseCard: vi.fn() }));
+vi.mock('@/lib/actions', () => ({ pauseCard: vi.fn(), pickCard: vi.fn() }));
 vi.mock('./useCardImagePoll', () => ({
   useCardImagePoll: () => ({ ready: true, card: null, skip: vi.fn() }),
 }));
