@@ -1,7 +1,8 @@
 // components/card/QuestActionsMenu.tsx
-// Menu « ⋯ » d'une quête ou d'une sous-étape (issue #162) : coquille partagée
-// par les actions de quête (envoi Dodojo RG-25, découpage IA RG-24). Ne sait
-// rien des actions : chaque entrée apporte son libellé et son onSelect.
+// Menu « ⋯ » (issue #162) : coquille partagée par les actions de quête (envoi
+// Dodojo RG-25, découpage IA RG-24) et, depuis #192, par le menu de carte de
+// l'inspecteur et le menu du cartel de l'Exposition. Ne sait rien des actions :
+// chaque entrée apporte son libellé et son onSelect.
 'use client';
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
@@ -10,6 +11,10 @@ export interface QuestMenuItem {
   id: string;
   label: string;
   onSelect: () => void;
+  /** `danger` : entrée destructive (ex. « Supprimer… »), texte `text-danger`. */
+  tone?: 'neutral' | 'danger';
+  /** Nom accessible du `menuitem` ; le texte visible reste `label`. */
+  ariaLabel?: string;
 }
 
 interface QuestActionsMenuProps {
@@ -18,9 +23,16 @@ interface QuestActionsMenuProps {
   items: QuestMenuItem[];
   /** Action en cours (ex. envoi Dodojo) : le bouton « ⋯ » est inerte. */
   disabled?: boolean;
+  /** Nom complet du bouton et du menu ; remplace `Actions : {label}`. */
+  ariaLabel?: string;
+  /** Classes de couleur du déclencheur (fond sombre ou matière) ; remplace `text-muted hover:bg-surface hover:text-ink`. */
+  triggerClassName?: string;
 }
 
-export function QuestActionsMenu({ label, items, disabled = false }: QuestActionsMenuProps) {
+const TRIGGER_COLOR = 'text-muted hover:bg-surface hover:text-ink';
+
+export function QuestActionsMenu({ label, items, disabled = false, ariaLabel, triggerClassName }: QuestActionsMenuProps) {
+  const name = ariaLabel ?? `Actions : ${label}`;
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -83,13 +95,13 @@ export function QuestActionsMenu({ label, items, disabled = false }: QuestAction
       <button
         ref={triggerRef}
         type="button"
-        aria-label={`Actions : ${label}`}
+        aria-label={name}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         disabled={disabled}
         onClick={() => setOpen(value => !value)}
-        className="flex h-11 w-11 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+        className={`flex h-11 w-11 items-center justify-center rounded-md ${triggerClassName ?? TRIGGER_COLOR} transition-colors disabled:cursor-not-allowed disabled:opacity-50`}
       >
         <span aria-hidden="true">⋯</span>
       </button>
@@ -97,7 +109,7 @@ export function QuestActionsMenu({ label, items, disabled = false }: QuestAction
         <div
           id={menuId}
           role="menu"
-          aria-label={`Actions : ${label}`}
+          aria-label={name}
           onKeyDown={onMenuKeyDown}
           className="absolute right-0 top-full z-10 mt-1 w-56 rounded-md border border-surface-raised bg-surface p-1 shadow-lg"
         >
@@ -109,8 +121,9 @@ export function QuestActionsMenu({ label, items, disabled = false }: QuestAction
               }}
               type="button"
               role="menuitem"
+              aria-label={item.ariaLabel}
               onClick={() => select(item)}
-              className="flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm text-ink transition-colors hover:bg-surface-raised"
+              className={`flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm ${item.tone === 'danger' ? 'text-danger' : 'text-ink'} transition-colors hover:bg-surface-raised`}
             >
               {item.label}
             </button>
