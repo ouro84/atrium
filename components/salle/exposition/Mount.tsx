@@ -4,7 +4,9 @@
 // (jamais dans un `article` : e2e/card-rarity-visuals.spec.ts compte les animations de `main article`).
 // Attributs propres au montage : data-mat (rareté), data-dormant, data-current ; jamais data-rarity,
 // data-stage, data-shine ni data-status (réservés à CardBase, lus par les e2e).
-// Sans hook ni directive : utilisable côté serveur comme côté client.
+// 'use client' : il lit les tables de couleur de type de CardBase (module client), qu'un composant
+// serveur (loading.tsx, via FreeSlot) ne pourrait pas déréférencer.
+'use client';
 
 import type { CSSProperties, ReactNode } from 'react';
 import { TYPE_COLOR_VAR, TYPE_INK_VAR } from '@/components/card/CardBase';
