@@ -156,15 +156,18 @@ const ROOT_ATTRS = ['step', 'rar', 'static', 'reduced', 'turning'] as const;
 export class EngravingEngine {
   private readonly refs: EngravingRefs;
   private readonly reduced: boolean;
+  // Entrée continue (l'établi a déjà posé crop, ombre, feston et réglure) : aucun fondu d'entrée.
+  private readonly continuous: boolean;
   private readonly S: PlateState;
   private readonly probe: HTMLElement;
   private readonly px1: CanvasRenderingContext2D | null;
   private readonly hit: CanvasRenderingContext2D | null;
   private dead = false;
 
-  constructor(refs: EngravingRefs, opts: { reduced: boolean }) {
+  constructor(refs: EngravingRefs, opts: { reduced: boolean; continuous?: boolean }) {
     this.refs = refs;
     this.reduced = opts.reduced;
+    this.continuous = opts.continuous ?? false;
     const now = performance.now();
     this.S = {
       now,
@@ -289,13 +292,22 @@ export class EngravingEngine {
     const known = S.info !== null;
     if (!known) R.root.dataset.step = 'composing';
     const F = S.anims;
-    this.animate(R.crop, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' }, F);
-    this.animate(R.shadow, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' }, F);
-    this.animate(R.feston, [{ opacity: 0 }, { opacity: 1 }], { duration: 1400, easing: 'ease-out' }, F);
-    if (this.reduced) {
+    if (this.continuous) {
+      // Entrée continue : les quatre éléments d'entrée restent visibles, rien ne fond.
+      R.crop.style.opacity = '1';
+      R.shadow.style.opacity = '1';
+      R.feston.style.opacity = '1';
+      R.iGuide.style.opacity = '1';
       R.iGuide.style.transform = 'none';
     } else {
-      this.animate(R.iGuide, [{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 1100, delay: 500, easing: EASE_IO }, F);
+      this.animate(R.crop, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' }, F);
+      this.animate(R.shadow, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' }, F);
+      this.animate(R.feston, [{ opacity: 0 }, { opacity: 1 }], { duration: 1400, easing: 'ease-out' }, F);
+      if (this.reduced) {
+        R.iGuide.style.transform = 'none';
+      } else {
+        this.animate(R.iGuide, [{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 1100, delay: 500, easing: EASE_IO }, F);
+      }
     }
     if (known) {
       if (!S.static) {

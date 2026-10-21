@@ -49,6 +49,18 @@ describe('RevealLabClient', () => {
     expect(desktop).toHaveClass('z-[var(--z-modal)]');
   });
 
+  it('contrôles « Indice » et « Entrée » : l’indice paraît dans le cartel pendant l’attente', () => {
+    const { container } = render(<RevealLabClient />);
+    expect(container.querySelector('[data-hint]')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Indice'), { target: { value: 'type-rarity' } });
+    // UR / Feu par défaut
+    expect(container.querySelector('[data-hint]')).toHaveTextContent('UR — Expert · Feu');
+    fireEvent.change(screen.getByLabelText('Indice'), { target: { value: 'type' } });
+    expect(container.querySelector('[data-hint]')).toHaveTextContent(/^Feu$/);
+    fireEvent.change(screen.getByLabelText('Entrée'), { target: { value: 'continuous' } });
+    expect(screen.getByLabelText('Entrée')).toHaveValue('continuous');
+  });
+
   it('scénario par défaut : attente, dévoilement, état final', async () => {
     const { container } = render(<RevealLabClient />);
     expect(scene(container)).toHaveAttribute('data-phase', 'waiting');
@@ -60,11 +72,11 @@ describe('RevealLabClient', () => {
     expect(scene(container)).toHaveAttribute('data-step', 'final');
   });
 
-  it('carte connue, illustration en retard : « L’illustration est peinte… »', () => {
+  it('carte connue, illustration en retard : statut nommé', () => {
     render(<RevealLabClient />);
     fireEvent.change(screen.getByLabelText('Illustration prête'), { target: { value: '5000' } });
     advance(DATA_DELAY_MS);
-    expect(screen.getByRole('status')).toHaveTextContent('L’illustration est peinte…');
+    expect(screen.getByRole('status')).toHaveTextContent(/^L’illustration de .+ est peinte…$/);
   });
 
   it('« Rejouer » repart de l’attente', async () => {

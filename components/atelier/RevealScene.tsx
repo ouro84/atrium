@@ -11,8 +11,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { CardBack } from '@/components/card/CardBack';
 import { CardBase, TYPE_LABELS } from '@/components/card/CardBase';
 import { getStage } from '@/lib/card-evolution';
-import { STATUS_COPY, cartelText, dateText } from '@/lib/engraving/timeline';
-import type { RevealPhase } from '@/lib/reveal';
+import { STATUS_COPY, cartelText, dateText, paintingStatus } from '@/lib/engraving/timeline';
+import type { RevealHint, RevealPhase } from '@/lib/reveal';
 import type { Card } from '@/types';
 import { CabinetWall } from './CabinetWall';
 import { EngravingEngine, type EngravingInfo, type EngravingRefs } from './engraving/engine';
@@ -25,6 +25,10 @@ export interface RevealSceneProps {
   reducedMotion?: boolean;
   onUnveilEnd: () => void;
   onSkipToEnd: () => void;
+  /** Indice de cartel avant que la carte existe (type, rareté forcée) : fondu vers le vrai cartel. */
+  hint?: RevealHint;
+  /** `continuous` : l'établi a déjà posé la plaque, la scène n'en refait pas l'entrée en fondu. */
+  entrance?: 'fade' | 'continuous';
 }
 
 function systemPrefersReducedMotion(): boolean {
@@ -53,7 +57,7 @@ const CROP_MARKS = [
   ['cmBl', 'cmH'], ['cmBl', 'cmV'], ['cmBr', 'cmH'], ['cmBr', 'cmV'],
 ] as const;
 
-export function RevealScene({ card, phase, reducedMotion, onUnveilEnd, onSkipToEnd }: RevealSceneProps) {
+export function RevealScene({ card, phase, reducedMotion, onUnveilEnd, onSkipToEnd, hint, entrance }: RevealSceneProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const festonRef = useRef<HTMLDivElement>(null);
   const festonInRef = useRef<HTMLElement>(null);
@@ -74,9 +78,9 @@ export function RevealScene({ card, phase, reducedMotion, onUnveilEnd, onSkipToE
 
   // Dernières props, lues par le moteur et par la promesse du dévoilement : un parent qui
   // recrée onUnveilEnd à chaque rendu ne relance rien. Mises à jour avant les autres effets.
-  const latest = useRef({ card, phase, reducedMotion, onUnveilEnd });
+  const latest = useRef({ card, phase, reducedMotion, onUnveilEnd, entrance });
   useLayoutEffect(() => {
-    latest.current = { card, phase, reducedMotion, onUnveilEnd };
+    latest.current = { card, phase, reducedMotion, onUnveilEnd, entrance };
   });
 
   const runRef = useRef<EngineRun | null>(null);
@@ -107,7 +111,7 @@ export function RevealScene({ card, phase, reducedMotion, onUnveilEnd, onSkipToE
       shade: el(shadeRef, 'shade'),
     };
     const reduced = latest.current.reducedMotion ?? systemPrefersReducedMotion();
-    const engine = new EngravingEngine(refs, { reduced });
+    const engine = new EngravingEngine(refs, { reduced, continuous: latest.current.entrance === 'continuous' });
     const run: EngineRun = { engine, knownId: null, unveilStarted: false, unveilRunning: false, finalized: false };
     runRef.current = run;
     engine.waiting('composing');
@@ -158,7 +162,7 @@ export function RevealScene({ card, phase, reducedMotion, onUnveilEnd, onSkipToE
   const [entryDate] = useState(() => dateText(new Date()));
 
   const shown = card !== null && phase !== 'waiting';
-  const statusText = card === null ? STATUS_COPY.composing : STATUS_COPY.painting;
+  const statusText = card === null ? STATUS_COPY.composing : paintingStatus(card.name_base);
   // La première ligne d'état paraît telle quelle ; les suivantes entrent d'un fondu.
   const [firstStatus] = useState(statusText);
 
@@ -222,9 +226,17 @@ export function RevealScene({ card, phase, reducedMotion, onUnveilEnd, onSkipToE
             <span ref={sealRef} className={styles.seal} aria-hidden="true">
               <i className={styles.sealD} />
             </span>
-            <p ref={iTextRef} className={styles.iText}>
-              {card ? cartelText(card.rarity, TYPE_LABELS[card.type]) : null}
-            </p>
+            {/* Le vrai cartel (moteur) et l'indice (React, fondu par CSS sur data-step) se superposent. */}
+            <div className={styles.iTexts}>
+              {hint && (
+                <p data-hint="" aria-hidden={card !== null} className={styles.iHint}>
+                  {hint.rarity ? cartelText(hint.rarity, hint.typeLabel) : hint.typeLabel}
+                </p>
+              )}
+              <p ref={iTextRef} className={styles.iText}>
+                {card ? cartelText(card.rarity, TYPE_LABELS[card.type]) : null}
+              </p>
+            </div>
           </div>
           <p ref={dateRef} className={styles.date}>
             {shown ? entryDate : null}

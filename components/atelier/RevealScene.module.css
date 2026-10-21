@@ -287,12 +287,32 @@
   align-items: center;
   gap: 10px;
 }
-.iText {
+.iTexts {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+}
+.iTexts > * {
+  grid-area: 1 / 1;
+}
+.iText,
+.iHint {
   margin: 0;
   white-space: nowrap;
   font: 600 0.95rem/1.4 var(--font-display);
   letter-spacing: 0.1em;
   color: var(--reveal-i-ink);
+  opacity: 0;
+}
+/* Indice de cartel (type, rareté forcée) : lisible dès l'attente, cède la place au vrai cartel
+   quand la carte est connue (le moteur fait entrer iText à +700 ms). */
+.iHint {
+  color: var(--color-reveal-status);
+  opacity: 1;
+  transition: opacity 500ms ease-out 400ms;
+}
+.scene[data-step='painting'] .iHint,
+.scene[data-step='final'] .iHint {
   opacity: 0;
 }
 /* Cachet gravé : deux cercles et un losange au trait, sans aplat ni reflet. */
