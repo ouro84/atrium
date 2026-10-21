@@ -84,7 +84,9 @@ test('Panthéon : ajout autorisé, puis la suppression de la carte purge ses pho
   await expect(page.getByRole('button', { name: 'Ouvrir la photo 1' })).toBeVisible();
   expect(await listJournalObjects(userId, cardId)).toHaveLength(1);
 
-  await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
+  // #192 / #193 : la suppression de la carte passe par le menu « Actions de la carte » de la fiche.
+  await page.getByRole('dialog', { name: /Inspecteur/ }).getByRole('button', { name: 'Actions de la carte' }).click();
+  await page.getByRole('menuitem', { name: 'Supprimer…' }).click();
   const confirm = page.getByRole('alertdialog');
   await expect(confirm).toContainText('ainsi que sa photo du journal.');
   await Promise.all([serverAction(page, '/pantheon'), confirm.getByRole('button', { name: 'Supprimer définitivement' }).click()]);

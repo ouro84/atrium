@@ -24,13 +24,13 @@
 
 ### US-02 — Exposer une carte
 **Given** l'Exposition contient moins de 5 cartes et l'utilisateur est sur l'écran Réserve
-**When** il clique sur "Exposer" sur une carte en `DECK`
+**When** il ouvre une carte en `DECK` (fiche en lecture seule) et clique sur « Exposer »
 **Then** le statut de la carte passe à `HAND` → elle disparaît de la Réserve → elle apparaît dans l'Exposition → ses quêtes et sous-étapes redeviennent cochables (fin du gel RG-03) → son matériel reste **informatif, en lecture seule** (pas d'acquisition à cocher ; la colonne `materials.is_acquired` est inutilisée) → `last_activity_at` est remise à maintenant (RG-22).
 
 ### US-03 — Exposition pleine
 **Given** l'Exposition contient exactement 5 cartes
 **When** l'utilisateur est sur l'écran Réserve
-**Then** "Exposer" est désactivé → un message indique « Exposition pleine — libère une place » avec un lien vers l'Exposition → sur l'Exposition, les cartes assoupies (RG-22) signalent les candidates à remiser. Aucune mise en avant générique des 5 cartes.
+**Then** dans la fiche, « Exposer » est indisponible et dessiné (« Exposer · complet », cadenas) avec sa raison écrite au-dessus et un lien vers l'Exposition → la grille n'affiche qu'un message « Exposition pleine — libère une place » avec un lien vers l'Exposition → sur l'Exposition, les cartes assoupies (RG-22) signalent les candidates à remiser. Aucune mise en avant générique des 5 cartes.
 
 ### US-04 — Progression et évolution
 **Given** une carte est en `HAND` et l'utilisateur coche une quête dans l'Inspecteur de carte
@@ -63,8 +63,8 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 * **RG-01 — Limite de l'Exposition :** L'état `HAND` ne peut contenir que 5 cartes simultanément au maximum.
 * **RG-01a — Placement à la génération (issue #104) :** Une carte nouvellement générée est placée directement en `HAND` si l'Exposition contient moins de 5 cartes actives au moment de la génération, sinon elle part en `DECK` (Réserve) — comportement RG-02 inchangé pour le cas plein.
 * **RG-02 — Exposition pleine :** Pour exposer une carte de la Réserve quand l'Exposition est pleine, l'utilisateur doit d'abord libérer un emplacement en **remisant une carte** (HAND → DECK) ou en **la complétant** (HAND → ARCHIVED à 100%). Il n'y a pas d'autre option — pas de suppression depuis l'Exposition.
-* **RG-03 — Gel de la Réserve :** Une carte en état `DECK` a ses quêtes et son matériel gelés. Aucune interaction possible sans l'exposer. Garantie **côté serveur** (pas seulement par l'UI — correctif [#156](https://github.com/ouro84/atrium/issues/156)).
-* **RG-06 — Suppression :** Une carte ne peut être supprimée définitivement **que depuis la Réserve** (`DECK`) **ou le Panthéon** (`ARCHIVED`). Une carte en `HAND` (Exposition, projet actif) ne peut jamais être supprimée — RG-02 impose de la remiser ou de la compléter, pas de la supprimer. Une confirmation explicite est requise avant toute suppression (action définitive, sans corbeille). Une carte `ARCHIVED` est en lecture seule (aucune action de progression), sauf pour le journal photo (RG-23).
+* **RG-03 — Gel de la Réserve :** Une carte en état `DECK` a ses quêtes et son matériel gelés. Aucune interaction possible sans l'exposer. Garantie **côté serveur** (pas seulement par l'UI — correctif [#156](https://github.com/ouro84/atrium/issues/156)). La fiche d'une carte `DECK` s'ouvre depuis la Réserve en lecture seule : cases désactivées, ni édition, ni découpage, ni régénération complète ; seules « Exposer » et « Supprimer » y agissent ([#192](https://github.com/ouro84/atrium/issues/192)).
+* **RG-06 — Suppression :** Une carte ne peut être supprimée définitivement **que depuis la Réserve** (`DECK`) **ou le Panthéon** (`ARCHIVED`). Une carte en `HAND` (Exposition, projet actif) ne peut jamais être supprimée — RG-02 impose de la remiser ou de la compléter, pas de la supprimer. Une confirmation explicite est requise avant toute suppression (action définitive, sans corbeille). La suppression se lance depuis le menu « ⋯ » de la fiche (Réserve, Panthéon), puis confirmation. Une carte `ARCHIVED` est en lecture seule (aucune action de progression), sauf pour le journal photo (RG-23).
 * **RG-07 — Sous-étapes de quête :** Une quête peut avoir 0..N sous-étapes (`quest_steps`), proposées par le LLM à la génération ou ajoutées ensuite (RG-19, RG-24).
   * **Avec sous-étapes :** `quests.is_completed` est **dérivé** — la quête est complète si et seulement si toutes ses sous-étapes sont cochées. C'est réversible : décocher une sous-étape décoche la quête. La quête n'est pas cochable directement.
   * **Sans sous-étape :** la quête se coche manuellement (comportement d'origine).
@@ -150,7 +150,7 @@ Non retenues : liste d'achats / matériel interactif (le matériel reste informa
 * **RG-22 — Activité et cartes assoupies** *(implémentée, #160)* **:** `cards.last_activity_at` est mise à jour à chaque coche ou décoche, édition (RG-19, RG-24), ajout de photo (RG-23), synchro Dodojo (RG-26) et passage `DECK` → `HAND` ; initialisée à la création. Une carte `HAND` sans activité depuis **14 jours** est **assoupie** : désaturation légère, badge « Assoupie · N j », « Remiser » mis en avant dans l'inspecteur. Aucune action automatique, aucune notification ; `prefers-reduced-motion` respecté.
 
 ### Mémoire du projet
-* **RG-23 — Journal photo :** Onglet « Journal » de l'inspecteur (Exposition et Panthéon). Ajout, légende et suppression en `HAND` et en `ARCHIVED`, jamais en `DECK`. **12 photos max** par carte, légende optionnelle (≤ 280 caractères), compression côté client (WebP, 1600 px max). Bucket privé, URL signées, RLS par propriétaire. Supprimer la carte supprime ses photos ; la régénérer les conserve.
+* **RG-23 — Journal photo :** Onglet « Journal » de l'inspecteur (Exposition et Panthéon ; consultable sans écriture depuis la Réserve). Ajout, légende et suppression en `HAND` et en `ARCHIVED`, jamais en `DECK`. **12 photos max** par carte, légende optionnelle (≤ 280 caractères), compression côté client (WebP, 1600 px max). Bucket privé, URL signées, RLS par propriétaire. Supprimer la carte supprime ses photos ; la régénérer les conserve.
 
 ### Assistance IA
 * **RG-24 — Découpage IA** *(implémentée, #162)* **:** Sur une quête non cochée et sans sous-étape d'une carte `HAND`, le LLM propose **2 à 5** sous-étapes dans une prévisualisation éditable ; rien n'est enregistré avant validation par l'utilisateur.

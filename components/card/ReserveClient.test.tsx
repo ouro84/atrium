@@ -1,26 +1,52 @@
 // @vitest-environment jsdom
 // components/card/ReserveClient.test.tsx
-// Grille Réserve : état empty, bouton Exposer (désactivé si pleine) + toast,
-// bouton Supprimer présent par carte (issue #102).
+// Grille Réserve : état empty, frise, tri, filtre, groupement ; depuis #192 la
+// grille n'a plus de boutons : « Consulter {nom} » ouvre la fiche en lecture
+// seule (CardInspector), où vivent « Exposer » et « Supprimer… ».
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/lib/actions', () => ({ pickCard: vi.fn(), deleteCard: vi.fn() }));
+vi.mock('@/lib/journal-actions', () => ({
+  listCardPhotos: vi.fn(async () => ({ photos: [] })),
+  preparePhotoUpload: vi.fn(),
+  addPhoto: vi.fn(),
+  updatePhotoCaption: vi.fn(),
+  deletePhoto: vi.fn(),
+}));
+vi.mock('@/lib/photo-compress', () => ({ compressPhoto: vi.fn() }));
+vi.mock('@/lib/supabase/client', () => ({ createClient: vi.fn() }));
+vi.mock('@/lib/actions', () => ({
+  toggleQuest: vi.fn(),
+  toggleQuestStep: vi.fn(),
+  regenerateCardImage: vi.fn(),
+  regenerateCard: vi.fn(),
+  deleteCard: vi.fn(),
+  pickCard: vi.fn(),
+}));
+vi.mock('@/lib/dodojo-send-actions', () => ({ sendToDodojo: vi.fn() }));
+vi.mock('@/lib/quest-edit-actions', () => ({
+  addQuest: vi.fn(),
+  updateQuest: vi.fn(),
+  deleteQuest: vi.fn(),
+  addQuestStep: vi.fn(),
+  updateQuestStep: vi.fn(),
+  deleteQuestStep: vi.fn(),
+  generateMissingStage: vi.fn(),
+  splitQuest: vi.fn(),
+}));
+vi.mock('@/lib/quest-split-client', () => ({ requestQuestSplit: vi.fn() }));
 vi.mock('./useCardImagePoll', () => ({
   useCardImagePoll: () => ({ ready: true, card: null, skip: vi.fn() }),
 }));
 
 import { ReserveClient } from './ReserveClient';
-import { pickCard, deleteCard } from '@/lib/actions';
 import { ToastProvider } from '@/components/ui/ToastProvider';
-import type { Card } from '@/types';
+import type { ReserveCard } from '@/types';
 
-type CardWithProgress = Card & { questsTotal: number; questsCompleted: number };
-
-function makeCard(id: string, name: string, overrides: Partial<CardWithProgress> = {}): CardWithProgress {
+function makeCard(id: string, name: string, overrides: Partial<ReserveCard> = {}): ReserveCard {
   return {
     id,
     status: 'DECK',
@@ -28,12 +54,17 @@ function makeCard(id: string, name: string, overrides: Partial<CardWithProgress>
     rarity: 'SSR',
     hp: 40,
     image_prompt_base: 'a monster',
+    image_url_base: 'https://example.test/art.png',
     name_base: name,
     lore_base: 'Lore',
     attack_1_name: 'Frappe',
     attack_1_dmg: 20,
-    questsTotal: 1,
-    questsCompleted: 0,
+    name_nv1: 'N1',
+    name_nv2: 'N2',
+    quests: [
+      { id: `${id}-q1`, card_id: id, title: 'Quête unique', instruction_details: '', sequence_order: 1, is_completed: false },
+    ],
+    materials: [],
     ...overrides,
   };
 }
@@ -72,41 +103,6 @@ describe('ReserveClient', () => {
   it('#186 : la frise annonce « 1 carte » au singulier', () => {
     renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
     expect(screen.getByText('1 carte')).toBeInTheDocument();
-  });
-
-  it('un bouton Exposer et un bouton Supprimer par carte', () => {
-    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
-    expect(screen.getByRole('button', { name: 'Exposer Alpha' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Supprimer Alpha' })).toBeInTheDocument();
-  });
-
-  it('Exposition pleine → bouton Exposer désactivé, message affiché', () => {
-    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={true} />);
-    expect(screen.getByRole('button', { name: "Exposition pleine — impossible d'exposer" })).toBeDisabled();
-    expect(screen.getByText(/Exposition pleine — libère une place/)).toBeInTheDocument();
-  });
-
-  it('issue #102 : cliquer Exposer appelle pickCard et affiche un toast', async () => {
-    (pickCard as ReturnType<typeof vi.fn>).mockResolvedValue({});
-    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Exposer Alpha' }));
-
-    expect(pickCard).toHaveBeenCalledWith('c1');
-    expect(await screen.findByRole('status')).toHaveTextContent('Carte exposée en Exposition');
-  });
-
-  it('D2 (#156) : Exposer en échec → toast d’erreur, jamais le toast de succès', async () => {
-    (pickCard as ReturnType<typeof vi.fn>).mockResolvedValue({
-      error: "Exposition pleine — libère un emplacement avant d'exposer.",
-    });
-    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Exposer Alpha' }));
-
-    const toast = await screen.findByRole('status');
-    expect(toast).toHaveTextContent("Exposition pleine — libère un emplacement avant d'exposer.");
-    expect(toast).not.toHaveTextContent('Carte exposée en Exposition');
   });
 
   it('issue #105 : trie par rareté (SR < SSR < UR < LR)', async () => {
@@ -165,62 +161,71 @@ describe('ReserveClient', () => {
     expect(screen.getByRole('heading', { name: 'Jardinage' })).toBeInTheDocument();
   });
 
-  it('RG-23 : la confirmation de suppression annonce les photos du journal', () => {
+  it('#192 : aucun bouton Exposer ni Supprimer dans la grille', () => {
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Gelée')]} expositionFull={false} />);
+    expect(screen.queryByRole('button', { name: /^Exposer/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Supprimer/ })).not.toBeInTheDocument();
+  });
+
+  it('#192 : « Consulter Gelée » ouvre la fiche, la carte DECK n’est pas un bouton (E-08)', () => {
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Gelée')]} expositionFull={false} />);
+    expect(screen.getByRole('button', { name: 'Consulter Gelée' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Gelée — / })).not.toBeInTheDocument();
+  });
+
+  it('#192 : « Consulter » est un bouton superposé, frère de la carte (jamais un enveloppant)', () => {
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Gelée')]} expositionFull={false} />);
+    const open = screen.getByRole('button', { name: 'Consulter Gelée' });
+    const card = screen.getByRole('article', { name: /^Gelée — / });
+    expect(open).toBeEmptyDOMElement();
+    expect(open.contains(card)).toBe(false);
+    expect(open.parentElement).toBe(card.closest('li'));
+    expect(open.parentElement).toHaveClass('relative');
+    expect(open).toHaveClass('absolute', 'inset-0');
+  });
+
+  it('#192 : ouvrir puis fermer la fiche', async () => {
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Gelée')]} expositionFull={false} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Consulter Gelée' }));
+    expect(screen.getByRole('dialog', { name: 'Inspecteur : Gelée' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: "Fermer l'inspecteur" }));
+    expect(screen.queryByRole('dialog', { name: 'Inspecteur : Gelée' })).not.toBeInTheDocument();
+  });
+
+  it('#192 : Exposition pleine + fiche ouverte → « Exposer Gelée · complet », un seul bandeau de grille', async () => {
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Gelée')]} expositionFull={true} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Consulter Gelée' }));
+
+    expect(screen.getByRole('button', { name: 'Exposer Gelée · complet' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getAllByText('Exposition pleine — libère une place.', { exact: false })).toHaveLength(1);
+  });
+
+  it('RG-23 : la confirmation de suppression (menu de la fiche) annonce les photos du journal', async () => {
     renderWithToast(
-      <ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} photoCountById={{ c1: 3 }} />
+      <ReserveClient initialCards={[makeCard('c1', 'Gelée')]} expositionFull={false} photoCountById={{ c1: 2 }} />
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Consulter Gelée' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Actions de la carte' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Supprimer…' }));
 
-    expect(screen.getByRole('alertdialog')).toHaveTextContent(
-      'La carte et sa progression seront perdues, ainsi que ses 3 photos du journal.'
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('ses 2 photos du journal');
+  });
+
+  it('#192 : la carte quitte la liste fiche ouverte → la fiche se démonte (Review Focus 4)', async () => {
+    const { rerender } = renderWithToast(
+      <ReserveClient initialCards={[makeCard('c1', 'Gelée'), makeCard('c2', 'Autre')]} expositionFull={false} />
     );
-  });
+    await userEvent.click(screen.getByRole('button', { name: 'Consulter Gelée' }));
+    expect(screen.getByRole('dialog', { name: 'Inspecteur : Gelée' })).toBeInTheDocument();
 
-  it('RG-23 : carte sans photo → texte d’origine', () => {
-    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
-
-    expect(screen.getByRole('alertdialog')).toHaveTextContent(
-      'Cette action est définitive. La carte et sa progression seront perdues.'
+    rerender(
+      <ToastProvider>
+        <ReserveClient initialCards={[makeCard('c2', 'Autre')]} expositionFull={false} />
+      </ToastProvider>
     );
-  });
 
-  it('clic sur Supprimer ouvre une confirmation, n\'appelle pas deleteCard avant confirmation', async () => {
-    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
-
-    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-    expect(deleteCard).not.toHaveBeenCalled();
-  });
-
-  it('confirmer la suppression appelle deleteCard', async () => {
-    (deleteCard as ReturnType<typeof vi.fn>).mockResolvedValue({});
-    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement' }));
-
-    expect(deleteCard).toHaveBeenCalledWith('c1');
-  });
-
-  it('annuler la confirmation ne supprime rien', async () => {
-    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
-
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(deleteCard).not.toHaveBeenCalled();
-  });
-
-  it('échec de suppression → toast d\'erreur affiché', async () => {
-    (deleteCard as ReturnType<typeof vi.fn>).mockResolvedValue({ error: 'Erreur base de données' });
-    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer Alpha' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement' }));
-
-    expect(await screen.findByRole('status')).toHaveTextContent('Erreur base de données');
+    expect(screen.queryByRole('dialog', { name: /Inspecteur/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Gelée')).not.toBeInTheDocument();
   });
 });

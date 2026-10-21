@@ -1,6 +1,7 @@
 // e2e/touch-targets.spec.ts
 // Cibles tactiles ≥44x44px sur mobile (issue #40) : onglets de nav (#189), fermeture
-// Inspecteur, Remiser, Exposer, Supprimer ; puis (issue #187) onglets de stade,
+// Inspecteur, Remiser, actions de la fiche de la Réserve (Exposer, menu « Actions de
+// la carte » et son entrée « Supprimer… », #192) ; puis (issue #187) onglets de stade,
 // filtres de la Réserve et libellés de sous-étape. Viewport 390x844 = celui de
 // l'audit UI/UX du 06/07/2026 qui a mesuré les tailles fautives.
 import { test, expect } from '@playwright/test';
@@ -43,11 +44,20 @@ test.describe('mobile (390x844)', () => {
     expect(box?.height).toBeGreaterThanOrEqual(MIN_SIZE);
   });
 
-  test('boutons Exposer et Supprimer (Réserve) ≥44px de hauteur', async ({ page }) => {
+  test('actions de la fiche (Réserve) ≥44px', async ({ page }) => {
     await page.goto('/reserve');
-    const exposer = await page.getByRole('button', { name: 'Exposer Cible tactile DECK' }).boundingBox();
-    const supprimer = await page.getByRole('button', { name: 'Supprimer Cible tactile DECK' }).boundingBox();
+    await page.getByRole('button', { name: 'Consulter Cible tactile DECK' }).click();
+    const inspector = page.getByRole('dialog', { name: 'Inspecteur : Cible tactile DECK' });
+    const exposer = await inspector.getByRole('button', { name: 'Exposer Cible tactile DECK' }).boundingBox();
     expect(exposer?.height).toBeGreaterThanOrEqual(MIN_SIZE);
+
+    const menu = inspector.getByRole('button', { name: 'Actions de la carte' });
+    const menuBox = await menu.boundingBox();
+    expect(menuBox?.width).toBeGreaterThanOrEqual(MIN_SIZE);
+    expect(menuBox?.height).toBeGreaterThanOrEqual(MIN_SIZE);
+
+    await menu.click();
+    const supprimer = await page.getByRole('menuitem', { name: 'Supprimer…' }).boundingBox();
     expect(supprimer?.height).toBeGreaterThanOrEqual(MIN_SIZE);
   });
 

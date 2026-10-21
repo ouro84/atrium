@@ -49,9 +49,11 @@ test('carte assoupie : badge, puis réveil par une coche du bandeau', async ({ p
 test('carte exposée depuis la Réserve après 60 j : pas assoupie', async ({ page }) => {
   await seedCard(userId, { status: 'DECK', name_base: 'Projet ressorti', last_activity_at: daysAgo(60) });
   await page.goto('/reserve');
+  // #192 : « Exposer » vit dans la fiche en lecture seule de la Réserve.
+  await page.getByRole('button', { name: 'Consulter Projet ressorti' }).click();
   await Promise.all([
     serverAction(page, '/reserve'),
-    page.getByRole('button', { name: 'Exposer Projet ressorti' }).click(),
+    page.getByRole('dialog', { name: /Inspecteur/ }).getByRole('button', { name: 'Exposer Projet ressorti' }).click(),
   ]);
 
   await page.goto('/exposition');

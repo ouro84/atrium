@@ -16,7 +16,7 @@ vi.mock('@/lib/journal-actions', () => ({
 }));
 vi.mock('@/lib/photo-compress', () => ({ compressPhoto: vi.fn() }));
 vi.mock('@/lib/supabase/client', () => ({ createClient: vi.fn() }));
-vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn(), regenerateCard: vi.fn() }));
+vi.mock('@/lib/actions', () => ({ toggleQuest: vi.fn(), regenerateCard: vi.fn(), pickCard: vi.fn() }));
 vi.mock('@/lib/quest-edit-actions', () => ({
   addQuest: vi.fn(),
   updateQuest: vi.fn(),

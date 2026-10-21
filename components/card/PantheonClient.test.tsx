@@ -21,6 +21,7 @@ vi.mock('@/lib/actions', () => ({
   toggleQuestStep: vi.fn(),
   regenerateCardImage: vi.fn(),
   regenerateCard: vi.fn(),
+  pickCard: vi.fn(),
 }));
 
 import { PantheonClient, groupByRarity, RARITY_SECTION_ORDER } from './PantheonClient';

@@ -2,13 +2,11 @@
 import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { ReserveClient } from '@/components/card/ReserveClient';
-import type { Card } from '@/types';
+import type { Card, Material, Quest, QuestStep, ReserveCard } from '@/types';
 import { MAX_HAND } from '@/lib/hand';
 import { countPhotosByCard } from '@/lib/journal';
 
-type CardWithProgress = Card & { questsTotal: number; questsCompleted: number };
-
-async function getReserveData(): Promise<{ cards: CardWithProgress[]; expositionCount: number; photoCountById: Record<string, number> }> {
+async function getReserveData(): Promise<{ cards: ReserveCard[]; expositionCount: number; photoCountById: Record<string, number> }> {
   const supabase = await createClient();
 
   const [
@@ -25,31 +23,36 @@ async function getReserveData(): Promise<{ cards: CardWithProgress[]; exposition
   if (!reserveCards?.length) return { cards: [], expositionCount: expositionCount ?? 0, photoCountById: {} };
 
   const cardIds = reserveCards.map(c => c.id);
-  const { data: quests, error: questsError } = await supabase
-    .from('quests')
-    .select('card_id, is_completed')
-    .in('card_id', cardIds);
-  if (questsError) throw new Error(questsError.message);
 
-  // RG-23 : nombre de photos du journal, annoncé dans la confirmation de suppression.
-  const { data: photos, error: photosError } = await supabase
-    .from('card_photos')
-    .select('card_id')
-    .in('card_id', cardIds);
+  // #192 : la fiche en lecture seule montre quêtes (avec sous-étapes) et matériel ;
+  // RG-23 : nombre de photos du journal (onglet « Journal (n) », confirmation de suppression).
+  const [
+    { data: quests, error: questsError },
+    { data: materials, error: materialsError },
+    { data: photos, error: photosError },
+  ] = await Promise.all([
+    supabase
+      .from('quests')
+      .select('*, quest_steps(*)')
+      .in('card_id', cardIds)
+      .order('sequence_order')
+      .order('sequence_order', { foreignTable: 'quest_steps' }),
+    supabase.from('materials').select('*').in('card_id', cardIds),
+    supabase.from('card_photos').select('card_id').in('card_id', cardIds),
+  ]);
+  if (questsError) throw new Error(questsError.message);
+  if (materialsError) throw new Error(materialsError.message);
   if (photosError) throw new Error(photosError.message);
 
-  const questMap = new Map<string, { total: number; completed: number }>();
-  for (const q of quests ?? []) {
-    const entry = questMap.get(q.card_id) ?? { total: 0, completed: 0 };
-    entry.total++;
-    if (q.is_completed) entry.completed++;
-    questMap.set(q.card_id, entry);
-  }
+  const questsWithSteps = (quests ?? []).map(q => {
+    const { quest_steps, ...rest } = q as Quest & { quest_steps?: QuestStep[] };
+    return { ...(rest as Quest), steps: quest_steps ?? [] };
+  });
 
-  const cards: CardWithProgress[] = reserveCards.map(c => ({
+  const cards: ReserveCard[] = reserveCards.map(c => ({
     ...(c as Card),
-    questsTotal: questMap.get(c.id)?.total ?? 0,
-    questsCompleted: questMap.get(c.id)?.completed ?? 0,
+    quests: questsWithSteps.filter(q => q.card_id === c.id),
+    materials: (materials ?? []).filter(m => m.card_id === c.id) as Material[],
   }));
 
   return { cards, expositionCount: expositionCount ?? 0, photoCountById: countPhotosByCard(photos ?? []) };

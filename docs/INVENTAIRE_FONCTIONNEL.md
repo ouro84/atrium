@@ -72,9 +72,9 @@
 | Exposition | Ajouter / modifier une quête | **N'existe pas** : quêtes figées à la création *(constat #148 — **livré #158**, RG-19)* | RG-04b | — | user | 🔧 | Feature A de #149 (édition des quêtes) — livrée par #158 (`lib/quest-edit-actions.ts`, mode édition de `CardInspector`). |
 | Exposition | « Générer l'illustration (stade) » | Relance l'image d'un stade (re-résolution du design) | RG-13 | `regenerateCardImage` (`lib/actions.ts:184`) | user | ✅ | — |
 | Exposition | « Régénérer toute la carte » | Si `origin_title` et 0 quête cochée : **supprime la carte** puis `createCardRecord` ; statut recalculé ; **sans confirmation** | RG-04c | `regenerateCard` (`lib/actions.ts:267`) | user | 🔧 | Contourne RG-06 (supprime une carte `HAND`) et action destructive sans confirmation. Voir §4. |
-| Panthéon | « Supprimer » | Seulement si `ARCHIVED`, avec `ConfirmDialog` | RG-06 | `deleteCardAction` → `deleteCard` (`lib/actions.ts:242`) | user | ✅ | — |
+| Réserve / Panthéon | « Supprimer » | Menu « ⋯ » de la fiche (Réserve et Panthéon), avec `ConfirmDialog` ; jamais en `HAND` | RG-06 | `deleteCard` (`lib/actions.ts`) | user | ✅ | #192, #193. |
 | Exposition / Panthéon | Voir le matériel | Liste en **lecture seule** (`is_acquired` affiché barré) | US-02 | — | user | ✅ | Décision #149 : le matériel reste informatif ; US-02 (« matériel interactif ») est retirée de la spec. |
-| Panthéon | Lecture seule | Inspecteur sans action de progression pour `ARCHIVED` (garde client, `CardInspector.tsx:107`) | RG-06 | — | user | ✅ | Garde serveur traitée avec RG-03 (§4). |
+| Réserve / Panthéon | Lecture seule | Inspecteur sans action de progression pour `DECK` et `ARCHIVED` (garde client `canEdit`, `CardInspector.tsx`) | RG-03, RG-06 | — | user | ✅ | Garde serveur traitée avec RG-03 (§4). |
 
 ### 1.6 Réserve (`DECK`)
 
@@ -82,9 +82,9 @@
 |---|---|---|---|---|---|---|---|
 | `/reserve` | Voir ses cartes en réserve | Grille `DECK` + progression des quêtes. **Erreurs Supabase ignorées** (`app/reserve/page.tsx:11-22`) | RG-03 | — | user | 🔧 | Une erreur réseau affiche une Réserve vide au lieu d'un état d'erreur. Voir §4. |
 | `/reserve` | Trier / filtrer / grouper | Tri (date, rareté, catégorie), filtre catégorie, case « Grouper par catégorie » | — | — | user | ✅ | Logique dupliquée avec le Panthéon (voir §3). |
-| `/reserve` | « Exposer » | `DECK` → `HAND` ; désactivé si Exposition pleine ; toast de succès **toujours** affiché | RG-01, RG-02 | `exposeCardAction` → `pickCard` (`lib/actions.ts:23`) | user | 🔧 | Wrapper qui avale l'erreur + `pickCard` ne vérifie pas le résultat de l'update. Voir §4. |
-| `/reserve` | « Supprimer » | Avec `ConfirmDialog` | RG-06 | `deleteCardAction` | user | ✅ | — |
-| `/reserve` | Ouvrir une carte | **Impossible** : cartes non cliquables (gel) | RG-03 | — | user | ✅ | Conforme à RG-03. |
+| `/reserve` | « Exposer » | Depuis la fiche (#192) : `DECK` → `HAND` ; « Exposer · complet » indisponible et expliqué si Exposition pleine ; refus serveur affiché en alerte, toast seulement en cas de succès | RG-01, RG-02 | `pickCard` (`lib/actions.ts`), appelé par `CardInspector` | user | ✅ | Wrapper `void` supprimé et résultat de l'update vérifié (#156). |
+| `/reserve` | « Supprimer » | Depuis la fiche (#192) : menu « ⋯ » « Actions de la carte », puis `ConfirmDialog` | RG-06 | `deleteCard`, appelé par `CardInspector` | user | ✅ | — |
+| `/reserve` | Ouvrir une carte | Fiche en lecture seule (RG-03) : bouton « Consulter {nom} » qui enveloppe la carte ; cases désactivées, ni édition, ni découpage, ni régénération complète ; journal consultable sans écriture (#192) | RG-03 | — | user | ✅ | La carte elle-même reste non cliquable (`CardBase`). |
 
 ### 1.7 Panthéon (`ARCHIVED`)
 

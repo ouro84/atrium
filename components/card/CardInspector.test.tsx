@@ -24,6 +24,7 @@ vi.mock('@/lib/actions', () => ({
   regenerateCardImage: vi.fn(),
   regenerateCard: vi.fn(),
   deleteCard: vi.fn(),
+  pickCard: vi.fn(),
 }));
 
 vi.mock('@/lib/dodojo-send-actions', () => ({ sendToDodojo: vi.fn() }));
@@ -44,7 +45,7 @@ vi.mock('@/components/card/useDodojoSend', async importOriginal => ({
 }));
 
 import { CardInspector } from './CardInspector';
-import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard } from '@/lib/actions';
+import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard, pickCard } from '@/lib/actions';
 import { addQuest, updateQuest, deleteQuest, deleteQuestStep, generateMissingStage, splitQuest } from '@/lib/quest-edit-actions';
 import { requestQuestSplit } from '@/lib/quest-split-client';
 import { isQuestSendingToDodojo } from '@/components/card/useDodojoSend';
@@ -181,7 +182,8 @@ describe('CardInspector', () => {
     const inspector = screen.getByRole('dialog', { name: /Inspecteur/ });
     const inspectorRoot = inspector.closest('[data-dialog-root]') as HTMLElement;
 
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Actions de la carte' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Supprimer…' }));
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(inspectorRoot).toHaveAttribute('inert');
 
@@ -788,44 +790,76 @@ describe('CardInspector — holo de l’aperçu (issues #111 puis #153, PR b)', 
   });
 });
 
-describe('CardInspector — suppression (RG-06 assoupli, Panthéon)', () => {
-  it('carte HAND → pas de bouton Supprimer', () => {
+describe('CardInspector — suppression par le menu de la fiche (RG-06, #192 #193)', () => {
+  async function openDelete() {
+    await userEvent.click(screen.getByRole('button', { name: 'Actions de la carte' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Supprimer…' }));
+  }
+
+  it('carte HAND → ni menu « Actions de la carte » ni « Supprimer… »', () => {
     renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
-    expect(screen.queryByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Actions de la carte' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Supprimer/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Supprimer…' })).not.toBeInTheDocument();
   });
 
-  it('carte ARCHIVED → bouton Supprimer ouvre une confirmation, appelle deleteCard après confirmation', async () => {
-    const archived: Card = { ...CARD, status: 'ARCHIVED' };
-    renderWithToast(<CardInspector card={archived} quests={[]} materials={[]} onClose={vi.fn()} />);
+  it.each([
+    ['ARCHIVED', 'Achevée'],
+    ['DECK', 'Gelée'],
+  ] as const)('carte %s → menu, « Supprimer… », confirmation, deleteCard après validation, toast', async (status, name) => {
+    renderWithToast(<CardInspector card={{ ...CARD, status, name_base: name }} quests={[]} materials={[]} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
-    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    await openDelete();
+    expect(screen.getByRole('alertdialog', { name: `Supprimer ${name} ?` })).toBeInTheDocument();
     expect(deleteCard).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement' }));
     expect(deleteCard).toHaveBeenCalledWith('card-1');
+    expect(await screen.findByText('Carte supprimée')).toBeInTheDocument();
   });
 
-  it('annuler la confirmation ne supprime rien', async () => {
-    const archived: Card = { ...CARD, status: 'ARCHIVED' };
-    renderWithToast(<CardInspector card={archived} quests={[]} materials={[]} onClose={vi.fn()} />);
+  it('annuler la confirmation ne supprime rien, le focus revient au menu', async () => {
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={[]} materials={[]} onClose={vi.fn()} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    await openDelete();
     await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(deleteCard).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Actions de la carte' })).toHaveFocus();
   });
 
-  it('échec de suppression → message d\'erreur affiché', async () => {
+  it('échec de suppression → message d’erreur affiché, inspecteur ouvert', async () => {
     (deleteCard as unknown as Mock).mockResolvedValue({ error: 'Erreur base de données' });
-    const archived: Card = { ...CARD, status: 'ARCHIVED' };
-    renderWithToast(<CardInspector card={archived} quests={[]} materials={[]} onClose={vi.fn()} />);
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={[]} materials={[]} onClose={vi.fn()} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    await openDelete();
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Erreur base de données');
+    expect(screen.getByRole('dialog', { name: /Inspecteur/ })).toBeInTheDocument();
+  });
+
+  it('Échap menu ouvert → seul le menu se ferme, focus au déclencheur (Review Focus 3)', async () => {
+    const onClose = vi.fn();
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'DECK' }} quests={[]} materials={[]} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions de la carte' }));
+    expect(screen.getByRole('menu', { name: 'Actions de la carte' })).toBeInTheDocument();
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Actions de la carte' }));
+  });
+
+  it('photoCount → la confirmation annonce les photos du journal', async () => {
+    renderWithToast(
+      <CardInspector card={{ ...CARD, status: 'DECK' }} quests={[]} materials={[]} onClose={vi.fn()} photoCount={2} />
+    );
+    await openDelete();
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('ses 2 photos du journal');
   });
 });
 
@@ -1296,12 +1330,13 @@ describe('Journal photo (RG-23, issue #161)', () => {
     expect(await screen.findByLabelText('Ajouter des photos')).toBeInTheDocument();
   });
 
-  it('suppression d’une carte ARCHIVED : la confirmation annonce les photos', () => {
+  it('suppression d’une carte ARCHIVED : la confirmation annonce les photos', async () => {
     renderWithToast(
       <CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={[]} materials={[]} onClose={vi.fn()} photoCount={2} />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Actions de la carte' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Supprimer…' }));
 
     expect(screen.getByRole('alertdialog')).toHaveTextContent('ainsi que ses 2 photos du journal.');
   });
@@ -1648,5 +1683,177 @@ describe('Échap imbriqués : seul l’élément ouvert se ferme, jamais l’ins
 
     expect(screen.queryByRole('region', { name: /^Découpage de/ })).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+const DECK_CARD: Card = { ...CARD, status: 'DECK', name_base: 'Gelée' };
+
+describe('Réserve — fiche gelée (RG-03, #192)', () => {
+  const frozenQuests = () => [
+    quest({ id: 'q1', sequence_order: 1, title: 'Sans étape' }),
+    quest({
+      id: 'q2', sequence_order: 2, title: 'Avec étapes',
+      steps: [
+        step({ id: 's1', quest_id: 'q2', sequence_order: 1, label: 'Étape 1' }),
+        step({ id: 's2', quest_id: 'q2', sequence_order: 2, label: 'Étape 2' }),
+      ],
+    }),
+  ];
+  const inspector = () => screen.getByRole('dialog', { name: 'Inspecteur : Gelée' });
+
+  it('toutes les cases sont désactivées ; un clic ne coche rien', () => {
+    renderWithToast(<CardInspector card={DECK_CARD} quests={frozenQuests()} materials={[]} onClose={vi.fn()} />);
+    const boxes = within(inspector()).getAllByRole('checkbox');
+    expect(boxes.length).toBeGreaterThanOrEqual(4);
+    for (const box of boxes) expect(box).toBeDisabled();
+
+    fireEvent.click(within(inspector()).getByRole('checkbox', { name: 'Sans étape' }));
+    fireEvent.click(within(inspector()).getByRole('checkbox', { name: 'Étape 1' }));
+    expect(toggleQuest).not.toHaveBeenCalled();
+    expect(toggleQuestStep).not.toHaveBeenCalled();
+  });
+
+  it('ni « Modifier les quêtes », ni menu « ⋯ » de quête (Dodojo, découpage)', () => {
+    renderWithToast(
+      <CardInspector
+        card={DECK_CARD}
+        quests={frozenQuests()}
+        materials={[]}
+        onClose={vi.fn()}
+        dodojo={{ status: 'connected', url: 'https://dodojo.vercel.app' }}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Modifier les quêtes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Actions : / })).not.toBeInTheDocument();
+  });
+
+  it('« Régénérer toute la carte » absent en DECK, présent en HAND (Review Focus 5)', () => {
+    const { unmount } = renderWithToast(
+      <CardInspector card={{ ...DECK_CARD, origin_title: 'Projet' }} quests={frozenQuests()} materials={[]} onClose={vi.fn()} />
+    );
+    expect(screen.queryByRole('button', { name: 'Régénérer toute la carte' })).not.toBeInTheDocument();
+    unmount();
+
+    renderWithToast(
+      <CardInspector card={{ ...DECK_CARD, status: 'HAND', origin_title: 'Projet' }} quests={frozenQuests()} materials={[]} onClose={vi.fn()} />
+    );
+    expect(screen.getByRole('button', { name: 'Régénérer toute la carte' })).toBeInTheDocument();
+  });
+
+  it('« Générer l’illustration (Base) » reste proposé sans image (RG-13)', () => {
+    renderWithToast(<CardInspector card={DECK_CARD} quests={frozenQuests()} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: "Générer l'illustration (Base)" })).toBeInTheDocument();
+  });
+
+  it('10 quêtes, 0 cochée → 3 onglets de stade, Nv. 1 et Nv. 2 désactivés', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}` }));
+    renderWithToast(<CardInspector card={DECK_CARD} quests={ten} materials={[]} onClose={vi.fn()} />);
+    const tabs = within(screen.getByRole('tablist', { name: 'Stade affiché' })).getAllByRole('tab');
+    expect(tabs).toHaveLength(3);
+    expect(tabs[0]).not.toBeDisabled();
+    expect(tabs[1]).toBeDisabled();
+    expect(tabs[2]).toBeDisabled();
+  });
+
+  it('journal consultable sans ajout (RG-23)', async () => {
+    const { listCardPhotos } = await import('@/lib/journal-actions');
+    renderWithToast(<CardInspector card={DECK_CARD} quests={frozenQuests()} materials={[]} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Journal (0)' }));
+    await waitFor(() => expect(listCardPhotos).toHaveBeenCalledWith('card-1'));
+    expect(await screen.findByText("Aucune photo. Garde une trace de l'avancement.")).toBeInTheDocument();
+    expect(screen.queryByLabelText('Ajouter des photos')).not.toBeInTheDocument();
+  });
+});
+
+describe('Réserve — Exposer depuis la fiche (RG-01, RG-02, #192)', () => {
+  const twoQuests = () => [
+    quest({ id: 'q1', sequence_order: 1, title: 'Q1' }),
+    quest({ id: 'q2', sequence_order: 2, title: 'Q2' }),
+  ];
+  const FULL_REASON = 'L’Exposition est pleine (5 sur 5) : remise d’abord une carte pour exposer celle-ci.';
+
+  beforeEach(() => {
+    (pickCard as unknown as Mock).mockResolvedValue({});
+  });
+
+  it('Exposition non pleine → note de gel, « Exposer Gelée » appelle pickCard, toast', async () => {
+    renderWithToast(<CardInspector card={DECK_CARD} quests={twoQuests()} materials={[]} onClose={vi.fn()} />);
+    const expose = screen.getByRole('button', { name: 'Exposer Gelée' });
+    expect(expose).not.toHaveAttribute('aria-disabled');
+    expect(expose).not.toBeDisabled();
+    expect(screen.getByText(/En Réserve, ses quêtes sont gelées\..*\(0 sur 2\)\./)).toBeInTheDocument();
+
+    await userEvent.click(expose);
+
+    expect(pickCard).toHaveBeenCalledWith('card-1');
+    expect(await screen.findByText('Carte exposée en Exposition')).toBeInTheDocument();
+  });
+
+  it('refus serveur (Exposition devenue pleine) → alerte, pas de toast, fiche ouverte (Review Focus 1)', async () => {
+    (pickCard as unknown as Mock).mockResolvedValue({ error: "Exposition pleine — libère un emplacement avant d'exposer." });
+    renderWithToast(<CardInspector card={DECK_CARD} quests={twoQuests()} materials={[]} onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Exposer Gelée' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Exposition pleine — libère un emplacement avant d'exposer.");
+    expect(screen.queryByText('Carte exposée en Exposition')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Inspecteur : Gelée' })).toBeInTheDocument();
+  });
+
+  it('pickCard rejette → alerte « Erreur base de données »', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    (pickCard as unknown as Mock).mockRejectedValue(new Error('network'));
+    renderWithToast(<CardInspector card={DECK_CARD} quests={twoQuests()} materials={[]} onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Exposer Gelée' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur base de données');
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('double clic pendant l’envoi → un seul appel, libellé « Exposition en cours… » (Review Focus 2)', async () => {
+    (pickCard as unknown as Mock).mockImplementation(() => new Promise(() => {}));
+    renderWithToast(<CardInspector card={DECK_CARD} quests={twoQuests()} materials={[]} onClose={vi.fn()} />);
+    const expose = screen.getByRole('button', { name: 'Exposer Gelée' });
+
+    fireEvent.click(expose);
+    fireEvent.click(expose);
+
+    expect(pickCard).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Exposition en cours…')).toBeInTheDocument();
+    expect(expose).not.toBeDisabled();
+    expect(expose).not.toHaveAttribute('aria-disabled');
+    expect(expose).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('au repos, « Exposer Gelée » n’est pas aria-busy', () => {
+    renderWithToast(<CardInspector card={DECK_CARD} quests={twoQuests()} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Exposer Gelée' })).not.toHaveAttribute('aria-busy');
+  });
+
+  it('Exposition pleine → « Exposer Gelée · complet » indisponible avec sa raison, lien vers l’Exposition', async () => {
+    renderWithToast(<CardInspector card={DECK_CARD} quests={twoQuests()} materials={[]} onClose={vi.fn()} expositionFull />);
+    const full = screen.getByRole('button', { name: 'Exposer Gelée · complet' });
+    expect(full).toHaveAttribute('aria-disabled', 'true');
+    expect(full).toHaveAccessibleDescription(FULL_REASON);
+    expect(full).toHaveTextContent('Exposer · complet');
+    expect(screen.getByRole('link', { name: 'Voir l’Exposition' })).toHaveAttribute('href', '/exposition');
+    expect(screen.queryByText(/En Réserve, ses quêtes sont gelées/)).not.toBeInTheDocument();
+
+    await userEvent.click(full);
+    expect(pickCard).not.toHaveBeenCalled();
+  });
+
+  it.each(['ARCHIVED', 'HAND'] as const)('carte %s → aucun bouton Exposer', status => {
+    renderWithToast(
+      <CardInspector card={{ ...DECK_CARD, status }} quests={twoQuests()} materials={[]} onClose={vi.fn()} expositionFull={status === 'ARCHIVED'} />
+    );
+    expect(screen.queryByRole('button', { name: /^Exposer/ })).not.toBeInTheDocument();
+  });
+
+  it('carte HAND sans expositionFull → aucune note de gel', () => {
+    renderWithToast(<CardInspector card={{ ...DECK_CARD, status: 'HAND' }} quests={twoQuests()} materials={[]} onClose={vi.fn()} />);
+    expect(screen.queryByText(/En Réserve, ses quêtes sont gelées/)).not.toBeInTheDocument();
   });
 });

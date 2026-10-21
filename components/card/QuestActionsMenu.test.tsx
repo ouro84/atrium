@@ -85,3 +85,58 @@ describe('QuestActionsMenu', () => {
     expect(trigger()).toBeDisabled();
   });
 });
+
+describe('QuestActionsMenu — nom complet, déclencheur stylable, entrées nommées et danger (#192)', () => {
+  it('ariaLabel remplace « Actions : {label} » sur le bouton et le menu', async () => {
+    render(<QuestActionsMenu label="x" ariaLabel="Actions de la carte" items={items()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions de la carte' }));
+    expect(screen.getByRole('menu', { name: 'Actions de la carte' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Actions : x')).not.toBeInTheDocument();
+  });
+
+  it('entrée tone danger → text-danger ; sans tone → text-ink', async () => {
+    render(
+      <QuestActionsMenu
+        label="x"
+        items={[
+          { id: 'other', label: 'Autre', onSelect: vi.fn() },
+          { id: 'delete', label: 'Supprimer…', tone: 'danger', onSelect: vi.fn() },
+        ]}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Actions : x' }));
+    const danger = screen.getByRole('menuitem', { name: 'Supprimer…' });
+    expect(danger).toHaveClass('text-danger');
+    expect(danger).not.toHaveClass('text-ink');
+    expect(screen.getByRole('menuitem', { name: 'Autre' })).toHaveClass('text-ink');
+  });
+
+  it('triggerClassName remplace les classes de couleur du déclencheur, taille et nom inchangés', () => {
+    const { unmount } = render(<QuestActionsMenu label="x" items={items()} />);
+    const plain = screen.getByRole('button', { name: 'Actions : x' });
+    expect(plain).toHaveClass('text-muted', 'h-11', 'w-11');
+    unmount();
+
+    render(<QuestActionsMenu label="x" items={items()} triggerClassName="text-mat-plate-ink" />);
+    const styled = screen.getByRole('button', { name: 'Actions : x' });
+    expect(styled).toHaveClass('text-mat-plate-ink', 'h-11', 'w-11');
+    expect(styled).not.toHaveClass('text-muted');
+    expect(styled).not.toHaveClass('hover:text-ink');
+  });
+
+  it('ariaLabel d’entrée → nom du menuitem, texte visible = label', async () => {
+    render(
+      <QuestActionsMenu
+        label="x"
+        items={[
+          { id: 'remiser', label: 'Remiser', ariaLabel: 'Remiser Alpha', onSelect: vi.fn() },
+          { id: 'other', label: 'Autre', onSelect: vi.fn() },
+        ]}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Actions : x' }));
+    const named = screen.getByRole('menuitem', { name: 'Remiser Alpha' });
+    expect(named).toHaveTextContent(/^Remiser$/);
+    expect(screen.getByRole('menuitem', { name: 'Autre' })).not.toHaveAttribute('aria-label');
+  });
+});

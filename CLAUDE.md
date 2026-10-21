@@ -172,12 +172,12 @@ Détail complet dans `SPECS_FONCTIONNELLES.md`.
 - **RG-01** : Max 5 cartes en état `HAND` simultanément.
 - **RG-01a** : Carte générée → `HAND` s'il reste de la place, sinon `DECK`.
 - **RG-02** : Exposition pleine → obligation de remiser ou de compléter une carte avant d'en exposer une nouvelle. Jamais de suppression depuis l'Exposition (RG-06).
-- **RG-03** : Carte en `DECK` → quêtes et matériel gelés, aucune interaction possible.
+- **RG-03** : Carte en `DECK` → quêtes et matériel gelés, aucune interaction possible. Depuis #192, la Réserve ouvre la fiche (`CardInspector`) en lecture seule par « Consulter {nom} » : seules « Exposer » et « Supprimer… » (menu « Actions de la carte ») y agissent, actions déduites du statut par `lib/inspector-rules.ts` ; détail : `components/card/CLAUDE.md`.
 - **RG-04** : Stade (Base/Nv1/Nv2) calculé sur quêtes cochées (absolu). Pas de 4e stade : 100% déclenche l'archivage, pas un changement de stade.
 - **RG-04a** : Rareté = difficulté technique (SR→LR), indépendante du nombre de quêtes. **Overridable** : saisie utilisateur à l'Atelier → valeur forcée, LLM = fallback (issue #20). Pilote aussi l'habillage Holo (UR) / Holo Suprême (LR), indépendant du stade (issue #53).
 - **RG-04b** : Nombre de quêtes = granularité du projet (3–15), indépendant de la rareté.
 - **RG-05** : HP fixes, indexés sur le temps estimé (10 HP = 1h). **Overridable** : durée saisie à l'Atelier → `hp = round(durée × 10)` forcé, LLM = fallback (issue #20).
-- **RG-06** : Suppression seulement depuis `DECK` ou `ARCHIVED`, avec confirmation. `ARCHIVED` = lecture seule (sauf journal photo, RG-23).
+- **RG-06** : Suppression seulement depuis `DECK` ou `ARCHIVED`, avec confirmation. `ARCHIVED` = lecture seule (sauf journal photo, RG-23). Depuis #192, la suppression se lance **uniquement** depuis le menu « ⋯ » de la fiche (Réserve, Panthéon), jamais depuis une grille.
 - **RG-07** : Une quête peut avoir 0..N sous-étapes (`quest_steps`). Avec sous-étapes → `is_completed` **dérivé** (toutes cochées ⇔ quête complète, réversible). Sans sous-étape → comportement manuel inchangé.
 - **RG-04c** : Type (élément) déterminé par la catégorie via le référentiel `categories`, jamais par le LLM.
 - **RG-09** : Référentiel des catégories scopé par utilisateur (`public.categories`, RLS propriétaire, seed automatique à l'inscription), géré via la section Catégories de `/profil`.
