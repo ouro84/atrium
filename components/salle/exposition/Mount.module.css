@@ -1,0 +1,170 @@
+/* Passe-partout de l'Exposition (#190 ; prototype d/boucle-11 salles.css §10). Le carton est en jetons
+   --color-mat-* (jour et nuit par leurs valeurs, aucune règle de thème). Chrome du montage : 12 px de
+   carton + 5 px de biseau + 5 px de fond = 22 px par côté, soit 44 px de large (la carte = emplacement
+   moins 44 px : voir Hang.module.css pour la règle des 220 px). */
+
+.mount {
+  position: relative;
+}
+
+.mat {
+  position: relative;
+  z-index: 1;
+  padding: 12px 12px 18px;
+  background-color: var(--color-mat-board);
+  /* Deux ombres portées : celle du projecteur (nette, courte) et celle de la salle (large, douce). */
+  box-shadow:
+    0 0 0 1px var(--color-mat-rule),
+    0 10px 7px -6px var(--color-mat-shadow-spot),
+    0 30px 46px -20px var(--color-mat-shadow-sky);
+}
+
+/* La même lumière sur la face du carton, plus forte en haut (statique). Dégradé radial en % de l'élément. */
+.mat::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 90% 55% at 50% 0%,
+    var(--color-mat-ambient) 0%,
+    color-mix(in oklch, var(--color-mat-ambient) 45%, transparent) 45%,
+    transparent 100%
+  );
+}
+
+/* Biseau : la fenêtre est un creux, faces bas et droite éclairées, faces haut et gauche à l'ombre. */
+.bevel {
+  position: relative;
+  z-index: 1;
+  display: block;
+  border: 5px solid;
+  border-color: var(--color-mat-board-core-shade) var(--color-mat-board-core-lit) var(--color-mat-board-core-lit) var(--color-mat-board-core-shade);
+  background: var(--color-mat-board-backing);
+  padding: 5px;
+}
+
+/* Rareté : même géométrie (les feuilles restent alignées), matière différente. UR : carton perle et
+   double passe-partout. LR : carton laqué sombre, âme du biseau claire. */
+[data-mat='ur'] .mat {
+  background-color: var(--color-mat-board-ur);
+}
+
+[data-mat='ur'] .bevel {
+  background: var(--color-mat-board-ur-fillet);
+}
+
+[data-mat='lr'] .mat {
+  background-color: var(--color-mat-board-lr);
+}
+
+[data-mat='lr'] .mat::after {
+  background: radial-gradient(
+    ellipse 90% 55% at 50% 0%,
+    color-mix(in oklch, var(--color-mat-ambient) 50%, transparent) 0%,
+    transparent 70%
+  );
+}
+
+[data-mat='lr'] .bevel {
+  border-color: color-mix(in oklch, var(--color-mat-board-lr-core) 70%, var(--color-mat-board-lr))
+    var(--color-mat-board-lr-core) var(--color-mat-board-lr-core)
+    color-mix(in oklch, var(--color-mat-board-lr-core) 70%, var(--color-mat-board-lr));
+  background: var(--color-mat-board-lr);
+}
+
+/* Assoupie : le projecteur est éteint, le carton reste dans l'ombre de la salle (plus d'éclat en haut,
+   plus d'ombre nette). Rien ne touche la carte : ni voile, ni flou, ni désaturation. */
+[data-dormant='true'] .mat {
+  background-color: var(--color-mat-board-off);
+  box-shadow:
+    0 0 0 1px var(--color-mat-rule-strong),
+    0 30px 46px -20px var(--color-mat-shadow-sky);
+}
+
+[data-dormant='true'][data-mat='ur'] .mat {
+  background-color: var(--color-mat-board-ur-off);
+}
+
+[data-dormant='true'][data-mat='lr'] .mat {
+  background-color: var(--color-mat-board-lr-off);
+}
+
+[data-dormant='true'] .mat::after {
+  background: none;
+}
+
+/* Réaction à la coche : un éclat de la couleur du type autour de la fenêtre, joué une fois. */
+.glow {
+  position: absolute;
+  inset: 8px 8px 14px;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    0 0 0 3px var(--t),
+    0 0 28px 3px var(--t);
+}
+
+.glow[data-pulse='true'] {
+  animation: glowPulse 1.2s ease-out;
+}
+
+/* Fiche de constat collée sur le haut du passe-partout, hors de la carte, par une charnière de toile
+   gommée. z-index de l'échelle --z-* : sous la barre d'onglets (--z-sticky). */
+.slip {
+  position: absolute;
+  top: -17px;
+  left: 50%;
+  z-index: var(--z-dropdown);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px 6px 11px;
+  translate: -50% 0;
+  rotate: -2deg;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 1px var(--color-mat-rule-strong),
+    1px 3px 0 -1px var(--color-mat-shadow),
+    2px 8px 12px -6px var(--color-mat-shadow-deep);
+}
+
+.slip::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 38px;
+  height: 15px;
+  translate: -50% 0;
+  rotate: 3deg;
+  background: color-mix(in oklch, var(--color-mat-board) 72%, transparent) url('/salles/tex/cloth-2.webp') center / 64px 64px;
+  box-shadow: 0 0 0 0.5px var(--color-mat-rule-strong);
+  clip-path: polygon(0 8%, 6% 0, 14% 6%, 24% 0, 36% 5%, 50% 0, 63% 6%, 76% 0, 88% 5%, 100% 0, 98% 52%, 100% 100%, 86% 94%, 72% 100%, 58% 95%, 44% 100%, 30% 94%, 16% 100%, 4% 95%, 2% 50%);
+}
+
+.slip svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+@keyframes glowPulse {
+  0% { opacity: 0; }
+  18% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+/* Mouvement réduit : pas de pulsation (le toast nommé et les traits du cartel disent la coche). */
+@media (prefers-reduced-motion: reduce) {
+  .glow {
+    display: none;
+  }
+}

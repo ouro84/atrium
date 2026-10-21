@@ -1,0 +1,177 @@
+/* Projecteur de l'Exposition (#190 ; prototype d/boucle-11 salles.css §10 bis). Images pré-rendues
+   à canal alpha (public/salles/lumiere/, scripts/salles/gen-lumieres.mjs) : aucune fausse lumière.
+   Règles de coût (gardes lib/__tests__/idle-budget.test.ts et exposition-css.test.ts) :
+   - seules opacity, translate, rotate, scale s'animent, keyframes en littéral (aucun var()) ;
+   - jamais filter, backdrop-filter ni mix-blend-mode sur une règle animée ;
+   - le thème arrive par --air-day / --air-night (display, app/globals.css), aucune règle ne lit
+     data-theme ; la boîte du thème absent est en display: none (pas seulement transparente : une
+     couche invisible animée coûte quand même) ;
+   - mouvement réduit : la lumière est FIGÉE à ≈ 85 % de la crête, jamais éteinte. */
+
+/* Racine sans hauteur : porte la visée (--lx, --ls, --lo) et la respiration (--d, --dl). Posée sous
+   le passe-partout (z-index 0 contre 1). Le sommet du feston se place à --apex au-dessus du carton. */
+.lamp {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.spot,
+.sun {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  translate: var(--lx, 0) 0;
+  scale: var(--ls, 1);
+}
+
+/* Nuit : le feston du projecteur de plafond, cône de lumière coupé par le mur. */
+.spot {
+  display: var(--air-night, none);
+  left: -21%;
+  width: 142%;
+  aspect-ratio: 600 / 860;
+  margin-top: calc(-35.4% - var(--apex, 56px));
+  transform-origin: 50% 17%;
+}
+
+.fest {
+  position: absolute;
+  inset: 0;
+  background: url('/salles/lumiere/scallop.webp') center / 100% 100% no-repeat;
+  opacity: calc(var(--mat-scallop-opacity) * var(--lo, 1));
+}
+
+/* Jour : le carreau de soleil de la verrière, posé deux fois pour la densité. */
+.sun {
+  display: var(--air-day, block);
+  left: -10%;
+  width: 120%;
+  aspect-ratio: 1050 / 750;
+  margin-top: calc(-6% - var(--apex, 56px));
+  transform-origin: 50% 20%;
+}
+
+.pane {
+  position: absolute;
+  inset: 0;
+  background-image: url('/salles/lumiere/verriere.webp'), url('/salles/lumiere/verriere.webp');
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: var(--lo, 1);
+}
+
+/* Téléphone de jour : le carreau est plus large que la feuille, ses croisillons se lisent dans les marges. */
+@media (width < 48rem) {
+  .sun {
+    left: -46%;
+    width: 192%;
+    margin-top: calc(-2% - var(--apex, 56px));
+  }
+}
+
+/* Couronnes : la couche qui respire. Deux animations déphasées (opacité, dérive), jamais de point mort commun. */
+.crownNight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 42%;
+  background: url('/salles/lumiere/crown.webp') center top / 100% 100% no-repeat;
+  opacity: 0;
+  animation:
+    crownBreathe var(--d, 9s) ease-in-out var(--dl, 0s) infinite alternate,
+    crownDrift calc(var(--d, 9s) * 1.37) ease-in-out var(--dl, 0s) infinite alternate;
+}
+
+/* Jour : la couronne est un second carreau pommelé du tilleul, un nuage passe devant le soleil
+   (opacité seule, pas de dérive, pour ne pas dédoubler les croisillons). */
+.crownSun {
+  position: absolute;
+  inset: 0;
+  background-image: url('/salles/lumiere/verriere-tilleul.webp'), url('/salles/lumiere/verriere-tilleul.webp');
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  animation: sunCloudSoft var(--d, 9s) ease-in-out var(--dl, 0s) infinite alternate;
+}
+
+.crownSun[data-variant='2'] {
+  background-image: url('/salles/lumiere/verriere-tilleul-2.webp'), url('/salles/lumiere/verriere-tilleul-2.webp');
+}
+
+@media (width >= 48rem) {
+  /* Bureau de jour : le carreau fixe descend à 0,3 pour que le nuage passe vraiment (boucle 11). */
+  .pane {
+    opacity: 0.3;
+  }
+
+  .crownSun {
+    animation-name: sunCloud;
+  }
+
+  .crownNight {
+    animation-name: crownBreathe, crownDriftWide;
+  }
+}
+
+/* Téléphone : une seule carte est à l'écran, les couronnes des autres sont en pause. */
+@media (width < 48rem) {
+  .lamp[data-paused='true'] .crownNight,
+  .lamp[data-paused='true'] .crownSun {
+    animation-play-state: paused;
+  }
+}
+
+/* Hors onglet : doublon volontaire de la règle d'Air (0b), inoffensif. */
+:global(html[data-idle='paused']) .crownNight,
+:global(html[data-idle='paused']) .crownSun {
+  animation-play-state: paused;
+}
+
+@keyframes crownBreathe {
+  from { opacity: 0; }
+  to { opacity: 0.85; }
+}
+
+@keyframes crownDrift {
+  from { translate: -10px -22px; }
+  to { translate: 10px 22px; }
+}
+
+@keyframes crownDriftWide {
+  from { translate: -16px -34px; }
+  to { translate: 16px 34px; }
+}
+
+@keyframes sunCloud {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sunCloudSoft {
+  from { opacity: 0; }
+  to { opacity: 0.85; }
+}
+
+/* Mouvement réduit : plus rien ne bouge, la lumière reste posée à un bel instant (≈ 85 % de la crête). */
+@media (prefers-reduced-motion: reduce) {
+  .crownNight,
+  .crownSun {
+    animation: none;
+  }
+
+  .crownNight {
+    opacity: 0.72;
+  }
+
+  .crownSun {
+    opacity: 0.85;
+  }
+}
