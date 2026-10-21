@@ -1,0 +1,29 @@
+/* Primitive Button : état indisponible DESSINÉ (salles 0b ; spec §6, prototype d/boucle-11
+   salles.css §8 `.btn[disabled]`). Jamais une opacité : papier `surface`, texte `muted`
+   (>= 4,5:1, paire muted/surface de design-contrast.test.ts), filet en tirets `border-input`.
+   S'applique à `disabled` (hors `aria-busy="true"`, qui garde son aspect pendant une action en
+   cours) et à `aria-disabled="true"` (patron « double tap » : le bouton reste focusable).
+   CSS NON superposé : il l'emporte sur les utilitaires de `@layer utilities` (bg-primary,
+   hover:opacity-90…) sans dépendre de l'ordre des variantes. Survol inclus : rien n'y change. */
+
+.button:disabled:not([aria-busy='true']),
+.button:disabled:not([aria-busy='true']):hover,
+.button[aria-disabled='true'],
+.button[aria-disabled='true']:hover {
+  background-color: var(--color-surface);
+  color: var(--color-muted);
+  border: 1px dashed var(--color-border-input);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.button[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* Cadenas (prop `locked`) : décoratif, à la couleur du texte. */
+.lock {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
