@@ -84,25 +84,27 @@ export function ReserveClient({
 
   // #192 : la grille n'a plus de boutons d'action ; « Exposer » et « Supprimer »
   // vivent dans la fiche en lecture seule. La carte DECK reste non cliquable
-  // (CardBase, RG-03) : c'est ce bouton qui l'enveloppe et ouvre la fiche.
+  // (CardBase, RG-03) : un bouton vide, FRÈRE de la carte et superposé à elle
+  // (absolute inset-0), ouvre la fiche. Jamais un bouton qui enveloppe la carte :
+  // HTML invalide, et le titre, la progression et le statut seraient aplatis
+  // dans le nom du bouton pour les lecteurs d'écran.
   function renderCard(card: ReserveCard) {
     const questsTotal = card.quests.length;
     const questsCompleted = card.quests.filter(q => q.is_completed).length;
     return (
-      <li key={card.id} className="flex flex-col gap-3">
+      <li key={card.id} className="relative flex flex-col gap-3">
+        <PendingCardArt
+          card={card}
+          questsCompleted={questsCompleted}
+          questsTotal={questsTotal}
+          stage={getStage(questsCompleted, questsTotal)}
+        />
         <button
           type="button"
           aria-label={`Consulter ${card.name_base}`}
           onClick={() => setSelectedId(card.id)}
-          className="block w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          <PendingCardArt
-            card={card}
-            questsCompleted={questsCompleted}
-            questsTotal={questsTotal}
-            stage={getStage(questsCompleted, questsTotal)}
-          />
-        </button>
+          className="absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        />
       </li>
     );
   }

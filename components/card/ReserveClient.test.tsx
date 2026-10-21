@@ -173,6 +173,17 @@ describe('ReserveClient', () => {
     expect(screen.queryByRole('button', { name: /^Gelée — / })).not.toBeInTheDocument();
   });
 
+  it('#192 : « Consulter » est un bouton superposé, frère de la carte (jamais un enveloppant)', () => {
+    renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Gelée')]} expositionFull={false} />);
+    const open = screen.getByRole('button', { name: 'Consulter Gelée' });
+    const card = screen.getByRole('article', { name: /^Gelée — / });
+    expect(open).toBeEmptyDOMElement();
+    expect(open.contains(card)).toBe(false);
+    expect(open.parentElement).toBe(card.closest('li'));
+    expect(open.parentElement).toHaveClass('relative');
+    expect(open).toHaveClass('absolute', 'inset-0');
+  });
+
   it('#192 : ouvrir puis fermer la fiche', async () => {
     renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Gelée')]} expositionFull={false} />);
     await userEvent.click(screen.getByRole('button', { name: 'Consulter Gelée' }));
