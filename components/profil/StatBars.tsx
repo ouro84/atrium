@@ -1,5 +1,7 @@
 // components/profil/StatBars.tsx
 // Barres horizontales HTML (#196) : la valeur est toujours écrite en texte, la barre est décorative.
+// Chaque ligne : nom à gauche, valeur à droite, piste fine sur sa propre ligne (lisible à 320 px,
+// sans largeur de libellé fixe).
 
 export interface StatBarItem {
   key: string;
@@ -11,17 +13,17 @@ export function StatBars({ label, items }: { label: string; items: StatBarItem[]
   const max = Math.max(0, ...items.map(item => item.value));
 
   return (
-    <ul aria-label={label} className="flex flex-col gap-2">
+    <ul aria-label={label} className="flex flex-col gap-2.5">
       {items.map(item => {
-        // Minimum visuel de 2 % pour qu'une petite valeur reste visible ; rien à 0.
+        // Minimum visuel de 2 % pour qu'une petite valeur reste visible ; rien à 0 ni sans maximum.
         const width = item.value > 0 && max > 0 ? Math.max(2, (item.value / max) * 100) : 0;
         return (
-          <li key={item.key} className="flex items-center gap-3 text-sm">
-            <span className="w-28 shrink-0 break-words text-muted sm:w-40">{item.label}</span>
-            <span aria-hidden="true" className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-primary/15">
-              <span className="block h-full rounded-full bg-primary" style={{ width: `${width}%` }} />
+          <li key={item.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 text-sm">
+            <span className="min-w-0 text-ink [overflow-wrap:anywhere]">{item.label}</span>
+            <span className="font-mono text-muted">{item.value}</span>
+            <span aria-hidden="true" className="col-span-2 block h-1.5 bg-mat-rule">
+              <span className="block h-full bg-ink" style={{ width: `${width}%` }} />
             </span>
-            <span className="w-8 shrink-0 text-right font-mono text-ink">{item.value}</span>
           </li>
         );
       })}

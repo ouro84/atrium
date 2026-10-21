@@ -97,4 +97,12 @@ describe('ThemeSetting', () => {
     expect(screen.getByRole('button', { name: 'Auto' }).querySelector('svg')).toBeNull();
     expect(container.querySelectorAll('svg')).toHaveLength(1);
   });
+
+  it('T-09 : le bouton actif n’est pas un primaire (le thème n’est pas une action) et porte border-ink', () => {
+    render(<ThemeSetting initialTheme="dark" />);
+    const active = screen.getByRole('button', { name: 'Nuit' });
+    expect(active.className).not.toMatch(/(?:^|\s)bg-primary(?:\s|$)/);
+    expect(active).toHaveClass('border-ink');
+    expect(screen.getByRole('button', { name: 'Auto' })).not.toHaveClass('border-ink');
+  });
 });
