@@ -162,6 +162,7 @@
   --color-reveal-ink-stone: color-mix(in oklch, var(--color-card-ink) 85%, var(--color-card-stone-lo)); /* encre SR */
   --color-reveal-desk: color-mix(in oklch, var(--color-scrim) 74%, var(--color-card-gold-lo)); /* écritoire de l'établi : haut de la feuille */
   --color-reveal-desk-2: color-mix(in oklch, var(--color-scrim) 64%, var(--color-card-gold-lo)); /* écritoire : survol d'une option */
+  --color-reveal-desk-mid: color-mix(in oklch, var(--color-scrim) 79%, var(--color-card-gold-lo)); /* écritoire : milieu de la feuille */
   --color-reveal-desk-dim: color-mix(in oklch, var(--color-scrim) 85%, var(--color-card-gold-lo)); /* écritoire : bas de la feuille */
   --color-reveal-desk-field: color-mix(in oklch, var(--color-scrim) 88%, var(--color-card-gold-lo)); /* écritoire : fond de champ */
   --color-reveal-desk-rule: color-mix(in oklch, var(--color-on-scrim) 16%, transparent); /* écritoire : filet */
