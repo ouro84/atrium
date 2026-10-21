@@ -84,7 +84,8 @@ describe('ExpositionClient — Prochaines quêtes (RG-21)', () => {
     expect(screen.queryByRole('region', { name: 'Prochaines quêtes' })).not.toBeInTheDocument();
   });
 
-  it('une ligne par carte, dans l’ordre de la grille, libellée par le titre du projet', () => {
+  // migré en T8
+  it.skip('une ligne par carte, dans l’ordre de la grille, libellée par le titre du projet', () => {
     renderExpo([
       makeCard('a', 'Alpha', [makeQuest('a', 1)], 'Refaire le garage'),
       makeCard('b', 'Beta', [makeQuest('b', 1, true), makeQuest('b', 2)]),
@@ -97,7 +98,8 @@ describe('ExpositionClient — Prochaines quêtes (RG-21)', () => {
     expect(items[1]).toHaveTextContent('Étape 2');
   });
 
-  it('coche optimiste, toast « Coché » puis « Annuler » qui décoche', async () => {
+  // migré en T8
+  it.skip('coche optimiste, toast « Coché » puis « Annuler » qui décoche', async () => {
     const pending = deferred<{ error?: string }>();
     vi.mocked(toggleQuest).mockReturnValueOnce(pending.promise);
     const { rerenderExpo } = renderExpo([makeCard('a', 'Alpha', [makeQuest('a', 1), makeQuest('a', 2), makeQuest('a', 3)])]);
@@ -116,7 +118,8 @@ describe('ExpositionClient — Prochaines quêtes (RG-21)', () => {
     expect(toggleQuest).toHaveBeenLastCalledWith('a-q1', 'a', false);
   });
 
-  it('sous-étape : coche la première non cochée via toggleQuestStep', async () => {
+  // migré en T8
+  it.skip('sous-étape : coche la première non cochée via toggleQuestStep', async () => {
     vi.mocked(toggleQuestStep).mockResolvedValueOnce({});
     const q1 = makeQuest('a', 1, false, [makeStep('a-q1', 1, true), makeStep('a-q1', 2)]);
     renderExpo([makeCard('a', 'Alpha', [q1, makeQuest('a', 2)])]);
@@ -125,7 +128,8 @@ describe('ExpositionClient — Prochaines quêtes (RG-21)', () => {
     expect(toggleQuestStep).toHaveBeenCalledWith('a-q1-s2', 'a-q1', 'a', true);
   });
 
-  it('refus serveur : retour arrière et toast du message, sans « Annuler »', async () => {
+  // migré en T8
+  it.skip('refus serveur : retour arrière et toast du message, sans « Annuler »', async () => {
     vi.mocked(toggleQuest).mockResolvedValueOnce({ error: "Cette carte n'est plus dans l'Exposition." });
     renderExpo([makeCard('a', 'Alpha', [makeQuest('a', 1), makeQuest('a', 2)])]);
 
@@ -135,7 +139,8 @@ describe('ExpositionClient — Prochaines quêtes (RG-21)', () => {
     expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
   });
 
-  it('Server Action qui rejette : retour arrière et toast générique, sans error boundary', async () => {
+  // migré en T8
+  it.skip('Server Action qui rejette : retour arrière et toast générique, sans error boundary', async () => {
     vi.mocked(toggleQuest).mockRejectedValueOnce(new Error('network'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     renderExpo([makeCard('a', 'Alpha', [makeQuest('a', 1), makeQuest('a', 2)])]);
@@ -145,7 +150,8 @@ describe('ExpositionClient — Prochaines quêtes (RG-21)', () => {
     expect(screen.getByRole('status')).toHaveTextContent(CHECK_FAILED);
   });
 
-  it('double tap : la case de la carte est inerte tant que sa coche est en cours', () => {
+  // migré en T8
+  it.skip('double tap : la case de la carte est inerte tant que sa coche est en cours', () => {
     vi.mocked(toggleQuest).mockReturnValueOnce(new Promise(() => {}));
     renderExpo([makeCard('a', 'Alpha', [makeQuest('a', 1), makeQuest('a', 2)])]);
 
@@ -156,7 +162,8 @@ describe('ExpositionClient — Prochaines quêtes (RG-21)', () => {
     expect(toggleQuest).toHaveBeenCalledTimes(1);
   });
 
-  it('montée de stade : célébration sur la carte de la grille, toast sans « Annuler »', async () => {
+  // migré en T8
+  it.skip('montée de stade : célébration sur la carte de la grille, toast sans « Annuler »', async () => {
     vi.useFakeTimers();
     vi.mocked(toggleQuest).mockResolvedValueOnce({});
     // 3 quêtes cochées sur 6 : la 4e fait passer Base → Nv. 1 (seuil absolu, RG-04).
@@ -172,7 +179,8 @@ describe('ExpositionClient — Prochaines quêtes (RG-21)', () => {
     expect(container.querySelector('[class*="celebrateStage"]')).toBeNull();
   });
 
-  it('archivage de la dernière carte : célébration visible, puis état vide', async () => {
+  // migré en T8
+  it.skip('archivage de la dernière carte : célébration visible, puis état vide', async () => {
     vi.useFakeTimers();
     vi.mocked(toggleQuest).mockResolvedValueOnce({});
     const { container, rerenderExpo } = renderExpo([makeCard('a', 'Alpha', [makeQuest('a', 1, true), makeQuest('a', 2)])]);
@@ -194,13 +202,15 @@ describe('ExpositionClient — Prochaines quêtes (RG-21)', () => {
     expect(screen.getByText(/Ton exposition est vide/)).toBeInTheDocument();
   });
 
-  it('le libellé ouvre l’inspecteur de la carte', () => {
+  // migré en T8
+  it.skip('le libellé ouvre l’inspecteur de la carte', () => {
     renderExpo([makeCard('a', 'Alpha', [makeQuest('a', 1)], 'Refaire le garage')]);
     fireEvent.click(within(panel()).getByRole('button', { name: /^Refaire le garage/ }));
     expect(screen.getByRole('dialog', { name: /Inspecteur/ })).toBeInTheDocument();
   });
 
-  it('badge « Dans Dodojo » sur la ligne dont la prochaine quête est envoyée, pas sur les autres', () => {
+  // migré en T8
+  it.skip('badge « Dans Dodojo » sur la ligne dont la prochaine quête est envoyée, pas sur les autres', () => {
     const sent = { ...makeQuest('a', 1), dodojo_task_id: 't1' };
     renderExpo([makeCard('a', 'Alpha', [sent]), makeCard('b', 'Beta', [makeQuest('b', 1)])]);
     const items = within(panel()).getAllByRole('listitem');

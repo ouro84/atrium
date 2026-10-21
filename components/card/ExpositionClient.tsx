@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { PendingCardArt } from '@/components/card/PendingCardArt';
 import { CardInspector } from '@/components/card/CardInspector';
 import { TYPE_COLOR_VAR } from '@/components/card/CardBase';
-import { NextQuestsPanel, type NextQuestRow } from '@/components/card/NextQuestsPanel';
+import { NextQuestsOpener, NextQuestsSheet, type NextQuestRow } from '@/components/salle/exposition/NextQuestsSheet';
 import { useExpositionChecks } from '@/components/card/useExpositionChecks';
 import { useDodojoReturn } from '@/components/card/useDodojoReturn';
 import { celebrationClass } from '@/components/card/celebration';
@@ -72,6 +72,7 @@ export function ExpositionClient({
   // d'un snapshot figé au moment du clic, qui faisait revenir la coche en
   // arrière une fois la Server Action résolue.
   const [snapshot, setSnapshot] = useState<CardFull | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   // Carte dont la dernière coche ou édition a été acceptée par le serveur, avec
   // ses quêtes finales. Le snapshot date d'AVANT cette opération : sans ce
   // marqueur, useOptimistic retomberait dessus une fois l'action résolue et la
@@ -80,7 +81,7 @@ export function ExpositionClient({
   const [completed, setCompleted] = useState<{ id: string; quests: Quest[] } | null>(null);
   const [, startTransition] = useTransition();
   const { showToast } = useToast();
-  const checks = useExpositionChecks(initialCards);
+  const checks = useExpositionChecks(initialCards, dormantDaysById);
   // RG-26 : stades courants (pour rejouer une célébration de stade manquée).
   const stages = Object.fromEntries(
     initialCards.map(card => [card.id, getStage(card.quests.filter(q => q.is_completed).length, card.quests.length)])
@@ -133,13 +134,20 @@ export function ExpositionClient({
             className="mb-8"
             title="Exposition"
             meta={`${initialCards.length}/${MAX_HAND} cartes actives`}
-          />
+          >
+            {rows.length > 0 && <NextQuestsOpener expanded={sheetOpen} onClick={() => setSheetOpen(true)} />}
+          </RoomHead>
 
-          <NextQuestsPanel
+          <NextQuestsSheet
+            open={sheetOpen && rows.length > 0}
+            onClose={() => setSheetOpen(false)}
             rows={rows}
             pendingCardIds={checks.pendingCardIds}
             onCheck={row => checks.check(row.cardId, row.action)}
-            onOpen={setSelectedId}
+            onOpenCard={id => {
+              setSheetOpen(false);
+              setSelectedId(id);
+            }}
           />
 
           <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" role="list">

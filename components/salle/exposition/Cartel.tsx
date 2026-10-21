@@ -10,7 +10,7 @@
 import type { CSSProperties } from 'react';
 import { TYPE_COLOR_VAR, TYPE_INK_VAR } from '@/components/card/CardBase';
 import { QuestActionsMenu, type QuestMenuItem } from '@/components/card/QuestActionsMenu';
-import type { NextQuestRow } from '@/components/card/NextQuestsPanel';
+import type { NextQuestRow } from '@/components/salle/exposition/NextQuestsSheet';
 import { Grain } from '@/components/salle/Grain';
 import { checkAriaLabel } from '@/lib/next-quests';
 import type { Card } from '@/types';

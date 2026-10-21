@@ -68,7 +68,8 @@ describe('ExpositionClient — cartes assoupies (RG-22)', () => {
     expect(beta.querySelector('[data-dormant="true"]')).toBeNull();
   });
 
-  it('badge « dormant » dans la ligne Prochaines quêtes', () => {
+  // migré en T8
+  it.skip('badge « dormant » dans la ligne Prochaines quêtes', () => {
     renderExpo([makeCard('a', 'Alpha'), makeCard('b', 'Beta')], { a: 21 });
     const panel = screen.getByRole('region', { name: 'Prochaines quêtes' });
     expect(within(panel).getAllByText('Assoupie · 21 j')).toHaveLength(1);

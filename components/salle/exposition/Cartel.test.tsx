@@ -7,7 +7,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { Cartel, type CartelProps } from './Cartel';
-import type { NextQuestRow } from '@/components/card/NextQuestsPanel';
+import type { NextQuestRow } from '@/components/salle/exposition/NextQuestsSheet';
 
 afterEach(cleanup);
 
