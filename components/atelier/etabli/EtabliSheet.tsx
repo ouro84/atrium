@@ -127,6 +127,7 @@ export function EtabliSheet({
   // Un choix au pointeur replie la liste rouverte par « Changer » ; une flèche (qui déplace ET
   // choisit, sans pointeur) la laisse ouverte : on ne replie qu'au départ du focus hors du groupe.
   const pointerPickRef = useRef(false);
+  const pointerResetRef = useRef<number | null>(null);
   const [moreHint, setMoreHint] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
 
@@ -172,7 +173,27 @@ export function EtabliSheet({
     return () => observer.disconnect();
   }, [measure]);
 
+  useEffect(
+    () => () => {
+      if (pointerResetRef.current !== null) window.clearTimeout(pointerResetRef.current);
+    },
+    []
+  );
+
+  // Fin du geste au pointeur : le drapeau tombe après le clic (et son change), jamais avant.
+  function endPointerPick() {
+    if (pointerResetRef.current !== null) window.clearTimeout(pointerResetRef.current);
+    pointerResetRef.current = window.setTimeout(() => {
+      pointerPickRef.current = false;
+      pointerResetRef.current = null;
+    }, 0);
+  }
+
   function handleCatsBlur(e: FocusEvent<HTMLFieldSetElement>) {
+    // Un clic sur une autre catégorie peut faire perdre le focus au radio coché vers rien
+    // (Safari ne focalise pas un radio cliqué) AVANT le clic : replier ici démonterait l'option
+    // visée et perdrait le choix. Le pointerdown précède toujours ce blur ; le change replie.
+    if (pointerPickRef.current) return;
     const next = e.relatedTarget;
     if (next instanceof Node && e.currentTarget.contains(next)) return;
     setShowCats(false);
@@ -268,8 +289,12 @@ export function EtabliSheet({
               ref={catsRef}
               className={styles.cats}
               onPointerDown={() => {
+                if (pointerResetRef.current !== null) window.clearTimeout(pointerResetRef.current);
+                pointerResetRef.current = null;
                 pointerPickRef.current = true;
               }}
+              onPointerUp={endPointerPick}
+              onPointerCancel={endPointerPick}
               onKeyDown={() => {
                 pointerPickRef.current = false;
               }}

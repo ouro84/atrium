@@ -141,6 +141,23 @@ describe('EtabliSheet', () => {
     expect(within(group('Catégorie')).getAllByRole('radio')).toHaveLength(1);
   });
 
+  it('après « Changer », un clic qui fait perdre le focus avant le choix (relatedTarget null) ne perd pas le choix', () => {
+    const { props, rerender } = renderSheet({ optionsOpen: true }, { category: 'Cuisine' });
+    fireEvent.click(screen.getByRole('button', { name: 'Changer' }));
+    const cuisine = within(group('Catégorie')).getByRole('radio', { name: 'Cuisine' });
+    const sport = within(group('Catégorie')).getByRole('radio', { name: 'Sport' });
+    // Safari ne focalise pas un radio cliqué : le radio coché perd le focus vers rien, avant le clic.
+    fireEvent.pointerDown(sport);
+    fireEvent.focusOut(cuisine, { relatedTarget: null });
+    expect(within(group('Catégorie')).getAllByRole('radio')).toHaveLength(CATEGORIES.length);
+    fireEvent.click(sport);
+    expect(props.onChange).toHaveBeenCalledWith({ category: 'Sport' });
+    rerender(<EtabliSheet {...props} values={{ ...EMPTY, category: 'Sport' }} />);
+    const radios = within(group('Catégorie')).getAllByRole('radio');
+    expect(radios).toHaveLength(1);
+    expect(radios[0]).toHaveAccessibleName('Sport');
+  });
+
   it('consignes fermées : la liste entière, pas de « Changer »', () => {
     renderSheet({}, { category: 'Cuisine' });
     expect(within(group('Catégorie')).getAllByRole('radio')).toHaveLength(CATEGORIES.length);

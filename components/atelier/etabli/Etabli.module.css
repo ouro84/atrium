@@ -1291,24 +1291,29 @@ button.titleCue:hover {
   min-width: 0;
   min-height: 18px;
 }
+/* Sur une ligne, quoi qu'il arrive (la hauteur de la rangée ne bouge jamais) : un texte plus long
+   rétrécit avec une ellipse, après l'indice (qui cède le premier). Le texte entier reste dans la
+   région annoncée. */
 .need {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 8px;
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
   min-height: 18px;
   margin: 0;
+  overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
   font: 500 14px / 1.2 var(--font-body);
   color: var(--e-muted);
 }
 /* Sans indice, ce qui manque se centre (décalage horizontal seul, hauteur inchangée). */
 .status:not(:has(.moreHint)) .need {
-  flex-basis: 100%;
-  justify-content: center;
+  margin: 0 auto;
 }
 .needMark {
-  flex: none;
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: 0.05em;
   width: 7px;
   height: 7px;
   border: 1.5px dashed var(--e-mark);
@@ -1323,7 +1328,7 @@ button.titleCue:hover {
   background: var(--e-mark-hi);
 }
 .moreHint {
-  flex: 0 1 auto;
+  flex: 0 4 auto;
   min-width: 0;
   margin: 0 0 0 auto;
   overflow: hidden;
