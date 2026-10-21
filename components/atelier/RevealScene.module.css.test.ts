@@ -53,6 +53,13 @@ describe('RevealScene.module.css', () => {
     }
   });
 
+  it('l’indice de cartel est masqué à tout data-step posé hors composing, sans transition en mouvement réduit', () => {
+    expect(css).toMatch(/\.scene\[data-step\]:not\(\[data-step='composing'\]\) \.iHint \{\s*opacity: 0;/);
+    expect(css).not.toMatch(/\.scene\[data-step='(painting|final)'\] \.iHint/);
+    expect(css).toMatch(/\.scene\[data-reduced\] \.iHint \{\s*transition: none;/);
+    expect(css.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\r?\n\}/)?.[1]).toMatch(/\.iHint \{\s*transition: none;/);
+  });
+
   it('aucune animation infinie', () => {
     expect(css).not.toMatch(/infinite/);
     expect(wall).not.toMatch(/infinite/);

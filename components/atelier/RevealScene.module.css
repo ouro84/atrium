@@ -304,16 +304,22 @@
   color: var(--reveal-i-ink);
   opacity: 0;
 }
-/* Indice de cartel (type, rareté forcée) : lisible dès l'attente, cède la place au vrai cartel
-   quand la carte est connue (le moteur fait entrer iText à +700 ms). */
+/* Indice de cartel (type, rareté forcée) : lisible dès l'attente (et avant que le moteur ait posé
+   data-step), cède la place au vrai cartel dès que la carte est connue. Le moteur fait entrer
+   iText à +700 ms sur 600 ms (engine.ts, cardKnown) : l'indice part à +200 ms sur 600 ms, il
+   finit à +800 ms et croise le fondu d'entrée de iText, sans creux. Masqué à tout data-step posé
+   autre que composing (painting, unveiling, final), jamais seulement painting et final : le
+   dévoilement ne doit pas le rallumer sur le vrai cartel. */
 .iHint {
   color: var(--color-reveal-status);
   opacity: 1;
-  transition: opacity 500ms ease-out 400ms;
+  transition: opacity 600ms ease-out 200ms;
 }
-.scene[data-step='painting'] .iHint,
-.scene[data-step='final'] .iHint {
+.scene[data-step]:not([data-step='composing']) .iHint {
   opacity: 0;
+}
+.scene[data-reduced] .iHint {
+  transition: none;
 }
 /* Cachet gravé : deux cercles et un losange au trait, sans aplat ni reflet. */
 .seal {
@@ -398,6 +404,9 @@
   .festonIn::after,
   .stIn {
     animation: none;
+  }
+  .iHint {
+    transition: none;
   }
 }
 
