@@ -11,6 +11,7 @@ vi.mock('@/lib/dodojo-actions', () => ({
 }));
 
 import { DodojoClient } from './DodojoClient';
+import { isPrimary } from './test-helpers';
 import { connectDodojo, disconnectDodojo, syncDodojoNow } from '@/lib/dodojo-actions';
 
 const URL_DODOJO = 'https://dodojo.vercel.app';
@@ -124,5 +125,28 @@ describe('DodojoClient — Synchroniser maintenant', () => {
   it('absent ou à reconnecter : pas de bouton', () => {
     render(<DodojoClient status="absent" oauthError={false} dodojoUrl={URL_DODOJO} />);
     expect(screen.queryByRole('button', { name: 'Synchroniser maintenant' })).not.toBeInTheDocument();
+  });
+});
+
+describe('DodojoClient — feuillet (#196, PR 5)', () => {
+  it('connecté : « Synchroniser maintenant » est le seul bouton primaire', () => {
+    render(<DodojoClient status="connected" oauthError={false} dodojoUrl={URL_DODOJO} />);
+    expect(screen.getByText('Connecté à Dodojo.')).toBeInTheDocument();
+    expect(screen.getAllByRole('button').filter(isPrimary).map(b => b.textContent)).toEqual([
+      'Synchroniser maintenant',
+    ]);
+  });
+
+  it('absent : la phrase d’aide de l’intro n’est plus répétée, « Connecter Dodojo » reste le seul primaire', () => {
+    render(<DodojoClient status="absent" oauthError={false} dodojoUrl={URL_DODOJO} />);
+    expect(screen.queryByText(/Envoie tes quêtes dans Dodojo/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button').filter(isPrimary).map(b => b.textContent)).toEqual(['Connecter Dodojo']);
+  });
+
+  it('une erreur à très long mot passe à la ligne sans élargir le feuillet', async () => {
+    vi.mocked(connectDodojo).mockResolvedValue({ error: 'x'.repeat(80) });
+    render(<DodojoClient status="absent" oauthError={false} dodojoUrl={URL_DODOJO} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Connecter Dodojo' }));
+    expect((await screen.findByRole('alert')).className).toContain('[overflow-wrap:anywhere]');
   });
 });

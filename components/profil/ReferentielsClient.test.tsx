@@ -151,3 +151,29 @@ describe('ReferentielsClient — actions par ligne', () => {
     expect(deleteCategory).toHaveBeenCalledWith('cat-1');
   });
 });
+
+describe('ReferentielsClient — cas limites (#196, PR 5)', () => {
+  it('compte sans catégorie : phrase d’état vide, pas de liste, formulaire d’ajout utilisable', () => {
+    render(<ReferentielsClient initialCategories={[]} />);
+    expect(screen.getByText('Aucune catégorie pour l’instant.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Catégories' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/actives? sur/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Nom')).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Ajouter' })).toBeEnabled();
+  });
+
+  it('un nom de 60 caractères sans espace passe à la ligne (min-w-0 break-words)', () => {
+    const name = 'B'.repeat(60);
+    render(<ReferentielsClient initialCategories={[{ ...CATEGORIES[0], name }]} />);
+    const node = screen.getByText(name);
+    expect(node).toHaveClass('min-w-0', 'break-words');
+  });
+
+  it('suppression : nom accessible « Supprimer <nom> », icône masquée, cible 44 x 44', () => {
+    render(<ReferentielsClient initialCategories={CATEGORIES} />);
+    const button = screen.getByRole('button', { name: 'Supprimer Bricolage' });
+    expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(button.textContent).toBe('');
+    expect(button).toHaveClass('min-h-11', 'min-w-11');
+  });
+});
