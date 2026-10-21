@@ -377,3 +377,53 @@ describe('mur des salles : texte sur le mur assombri (salles 0b)', () => {
     expect(contrastRatioRgb(srgb(tokenValue(tokens, fg)), darkenedWall(tokens))).toBeGreaterThanOrEqual(TEXT_MIN);
   });
 });
+
+// ── Écritoire de l'établi (#194, PR c) ──────────────────────────────────────────
+// Le bon de l'Atelier est un écritoire sombre du cabinet : fonds opaques = `scrim` mêlé à l'or
+// sombre de la LR (`card-gold-lo`), fixes jour et nuit (jamais surchargés). Le filet
+// (`reveal-desk-rule`) est translucide et non porteur de texte : pas de paire, seulement la
+// déclaration. Les fonds sont calculés ici comme `color-mix` opaques ; le dégradé de la feuille
+// va de `desk` (haut) à `desk-dim` (bas), les deux fonds sont donc contrôlés.
+describe('écritoire de l’établi : jetons reveal-desk-* / reveal-mark-* (#194)', () => {
+  const DESK_TOKENS = [
+    'desk', 'desk-2', 'desk-dim', 'desk-field', 'desk-rule', 'desk-muted', 'mark', 'mark-hi',
+  ] as const;
+
+  const t = (name: string): string => tokenValue(dayTokens, name);
+  const color = (name: string): Rgb => srgb(t(name));
+  const deskMix = (scrimWeight: number): Rgb => mixOklch(t('scrim'), t('card-gold-lo'), scrimWeight);
+  const desk = deskMix(0.74);
+  const desk2 = deskMix(0.64); // survol : le fond le plus clair, donc le pire cas du texte clair
+  const deskDim = deskMix(0.85);
+  const deskField = deskMix(0.88);
+  // reveal-desk-muted = color-mix(in oklch, on-scrim 74%, card-gold-lo)
+  const deskMuted = mixOklch(t('on-scrim'), t('card-gold-lo'), 0.74);
+
+  it.each(DESK_TOKENS)('jeton --color-reveal-%s déclaré', name => {
+    expect(dayTokens[`reveal-${name}`], `--color-reveal-${name}`).toBeDefined();
+  });
+
+  const cases: ReadonlyArray<readonly [label: string, fg: Rgb, bg: Rgb, min: number]> = [
+    ['texte (on-scrim) sur desk', color('on-scrim'), desk, TEXT_MIN],
+    ['texte (on-scrim) sur desk-2 (survol)', color('on-scrim'), desk2, TEXT_MIN],
+    ['texte (on-scrim) sur desk-dim', color('on-scrim'), deskDim, TEXT_MIN],
+    ['texte (on-scrim) sur desk-field', color('on-scrim'), deskField, TEXT_MIN],
+    ['texte secondaire (desk-muted) sur desk', deskMuted, desk, TEXT_MIN],
+    ['texte secondaire (desk-muted) sur desk-2 (survol)', deskMuted, desk2, TEXT_MIN],
+    ['texte secondaire (desk-muted) sur desk-field', deskMuted, deskField, TEXT_MIN],
+    ['marque et erreur (mark-hi) sur desk', color('card-gold-hi'), desk, TEXT_MIN],
+    ['marque et erreur (mark-hi) sur desk-2 (survol)', color('card-gold-hi'), desk2, TEXT_MIN],
+    ['marque et erreur (mark-hi) sur desk-field', color('card-gold-hi'), deskField, TEXT_MIN],
+    ['losange (mark, non-texte) sur desk', color('card-gold'), desk, NON_TEXT_MIN],
+    ['losange (mark, non-texte) sur desk-2 (survol)', color('card-gold'), desk2, NON_TEXT_MIN],
+  ];
+
+  it.each(cases)('%s', (_label, fg, bg, min) => {
+    expect(contrastRatioRgb(fg, bg)).toBeGreaterThanOrEqual(min);
+  });
+
+  it('mark et mark-hi restent des alias de l’or de la LR, pas des copies littérales', () => {
+    expect(dayTokens['reveal-mark']).toMatch(/card-gold\)/);
+    expect(dayTokens['reveal-mark-hi']).toMatch(/card-gold-hi\)/);
+  });
+});
