@@ -55,8 +55,8 @@
   --color-mat-cimaise: oklch(0.6 0.072 60);
   --color-mat-cimaise-line: oklch(0.5 0.066 54);
   --color-mat-rail: oklch(0.7 0.05 66);
-  --color-mat-wall-edge: oklch(0.42 0.03 62 / 0.2);
-  --color-mat-wall-floor: oklch(0.42 0.03 62 / 0.12);
+  --color-mat-wall-edge: oklch(0.42 0.03 62 / 0.14);
+  --color-mat-wall-floor: oklch(0.42 0.03 62 / 0.09);
   --color-mat-ambient: oklch(1 0.025 85 / 0.55);
   --color-mat-shadow-spot: oklch(0.22 0.04 50 / 0.44);
   --color-mat-shadow-sky: oklch(0.22 0.04 50 / 0.3);
