@@ -605,7 +605,11 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
               ) : (
                 <>
                   <p className="text-sm text-muted">{INSPECTOR_MESSAGES.frozenNote(questsCompleted, questsTotal)}</p>
-                  <Button aria-label={INSPECTOR_MESSAGES.exposeLabel(card.name_base)} onClick={handleExpose}>
+                  <Button
+                    aria-label={INSPECTOR_MESSAGES.exposeLabel(card.name_base)}
+                    aria-busy={exposePending || undefined}
+                    onClick={handleExpose}
+                  >
                     {exposePending ? INSPECTOR_MESSAGES.exposePending : INSPECTOR_MESSAGES.expose}
                   </Button>
                 </>

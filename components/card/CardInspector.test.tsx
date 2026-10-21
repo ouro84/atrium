@@ -1824,6 +1824,12 @@ describe('Réserve — Exposer depuis la fiche (RG-01, RG-02, #192)', () => {
     expect(await screen.findByText('Exposition en cours…')).toBeInTheDocument();
     expect(expose).not.toBeDisabled();
     expect(expose).not.toHaveAttribute('aria-disabled');
+    expect(expose).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('au repos, « Exposer Gelée » n’est pas aria-busy', () => {
+    renderWithToast(<CardInspector card={DECK_CARD} quests={twoQuests()} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Exposer Gelée' })).not.toHaveAttribute('aria-busy');
   });
 
   it('Exposition pleine → « Exposer Gelée · complet » indisponible avec sa raison, lien vers l’Exposition', async () => {
