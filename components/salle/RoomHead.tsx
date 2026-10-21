@@ -4,7 +4,7 @@
 // existent, `children` dans un bloc latéral (intro, statut) à filet sur bureau. Un `<header>` dans
 // `<main>` n'est pas un landmark `banner`. Sans hook ni directive : utilisable côté serveur.
 
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { RoomTitle } from '@/components/ui/RoomTitle';
 import styles from './RoomHead.module.css';
 
@@ -22,7 +22,8 @@ export function RoomHead({
   return (
     <header className={[styles.head, className].filter(Boolean).join(' ')}>
       <RoomTitle title={title} subtitle={meta} className={styles.titles} />
-      {children != null && <div className={styles.aside}>{children}</div>}
+      {/* Children.toArray écarte false, null et undefined : `{cond && <p/>}` faux ne laisse aucun bloc vide. */}
+      {Children.toArray(children).length > 0 && <div className={styles.aside}>{children}</div>}
     </header>
   );
 }

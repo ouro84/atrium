@@ -39,6 +39,11 @@ describe('RoomHead', () => {
     expect(container.querySelector('header')!.children).toHaveLength(1);
   });
 
+  it('children faux (rendu conditionnel {cond && …}) : aucun bloc latéral vide', () => {
+    const { container } = render(<RoomHead title="x">{false}</RoomHead>);
+    expect(container.querySelector('header')!.children).toHaveLength(1);
+  });
+
   it('transmet className au header', () => {
     const { container } = render(<RoomHead title="Panthéon" className="mb-8" />);
     expect(container.querySelector('header')).toHaveClass('mb-8');
