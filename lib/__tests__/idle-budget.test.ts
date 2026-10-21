@@ -7,7 +7,8 @@ import { stripComments } from './css-blocks';
 // de chaque CSS Module de components/salle/** (jsdom n'applique pas le CSS) :
 //   1. un @keyframes (ou @-webkit-keyframes) n'anime que opacity, translate, rotate, scale ;
 //   2. une règle qui porte une animation (autre que `none`) ne déclare ni filter, ni backdrop-filter,
-//      ni mix-blend-mode, y compris dans un @media, un @supports ou un @container ;
+//      ni mix-blend-mode, y compris dans un @media, un @supports, un @container ou du CSS imbriqué
+//      (`&:hover { … }`) : le CSS est lu en arbre (comptage d'accolades), pas par blocs feuilles ;
 //   3. un module qui anime contient un bloc @media (prefers-reduced-motion: reduce).
 // La mesure réelle (couches, écarts, images/s) se fait à la main : scripts/salles/measure-idle.mjs.
 
@@ -37,45 +38,81 @@ function blockEnd(css: string, open: number): number {
   throw new Error('bloc CSS non fermé');
 }
 
+interface CssLevel {
+  /** Déclarations directes du bloc (hors blocs imbriqués). */
+  decls: Array<[prop: string, value: string]>;
+  /** Blocs enfants : règles imbriquées (nesting CSS) et at-rules. */
+  children: Array<{ prelude: string; body: string }>;
+}
+
+/**
+ * Découpe un corps de bloc en déclarations directes et blocs enfants, par comptage d'accolades :
+ * le CSS imbriqué (`.a { animation: …; filter: …; &:hover { … } }`) garde ainsi ses déclarations.
+ */
+function parseLevel(src: string): CssLevel {
+  let decls = '';
+  let buf = '';
+  const children: CssLevel['children'] = [];
+  for (let i = 0; i < src.length; ) {
+    if (src[i] === '{') {
+      const end = blockEnd(src, i);
+      const cut = Math.max(buf.lastIndexOf(';'), buf.lastIndexOf('}')) + 1;
+      decls += buf.slice(0, cut) + ';';
+      children.push({ prelude: buf.slice(cut).trim(), body: src.slice(i + 1, end - 1) });
+      buf = '';
+      i = end;
+    } else {
+      buf += src[i++];
+    }
+  }
+  return { decls: declarations(decls + buf), children };
+}
+
+const animates = (decls: CssLevel['decls']): boolean =>
+  decls.some(([prop, value]) => ANIMATION_PROPS.has(prop) && value.toLowerCase() !== 'none');
+const stopsAnimation = (decls: CssLevel['decls']): boolean =>
+  decls.some(([prop, value]) => ANIMATION_PROPS.has(prop) && value.toLowerCase() === 'none');
+
 /** Violations du budget d'idle dans un CSS (vide si conforme). */
 function auditIdleCss(source: string): string[] {
+  const css = stripComments(source);
   const violations: string[] = [];
-  let css = stripComments(source);
+  let moving = 0;
 
-  // (2) @keyframes et @-webkit-keyframes : propriétés animées autorisées seulement, puis retrait.
-  let keyframes = 0;
-  const kfRe = /@(?:-webkit-)?keyframes\s+([^\s{]+)\s*\{/g;
-  let rest = '';
-  let cursor = 0;
-  for (let m = kfRe.exec(css); m; m = kfRe.exec(css)) {
-    const open = m.index + m[0].length - 1;
-    const end = blockEnd(css, open);
-    keyframes++;
-    for (const leaf of css.slice(open + 1, end - 1).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      for (const [prop] of declarations(leaf[2])) {
-        if (!KEYFRAME_PROPS.has(prop)) violations.push(`@keyframes ${m[1]} anime ${prop}`);
+  // (2) @keyframes et @-webkit-keyframes, où qu'ils soient : propriétés animées autorisées seulement.
+  const auditKeyframes = (name: string, body: string): void => {
+    moving++;
+    for (const step of parseLevel(body).children) {
+      for (const [prop] of parseLevel(step.body).decls) {
+        if (!KEYFRAME_PROPS.has(prop)) violations.push(`@keyframes ${name} anime ${prop}`);
       }
     }
-    rest += css.slice(cursor, m.index);
-    cursor = end;
-    kfRe.lastIndex = end;
-  }
-  css = rest + css.slice(cursor);
+  };
 
-  // (3) règles animées : aucun filtre ni fusion, même imbriquées dans un @media / @supports / @container.
-  let animated = 0;
-  for (const leaf of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const decls = declarations(leaf[2]);
-    const isAnimated = decls.some(([prop, value]) => ANIMATION_PROPS.has(prop) && value.toLowerCase() !== 'none');
-    if (!isAnimated) continue;
-    animated++;
-    for (const [prop] of decls) {
-      if (FORBIDDEN_ON_ANIMATED.has(prop)) violations.push(`${leaf[1].trim()} : ${prop} sur une règle animée`);
+  // (3) règles animées : aucun filtre ni fusion. Prudence sur le CSS imbriqué : un bloc imbriqué
+  // (état `&:hover`, `@media`, `@supports`, `@container`, descendant) sous une règle animée hérite de
+  // son statut, et une animation imbriquée sous une règle qui porte un filtre est refusée aussi.
+  const walk = (body: string, label: string, inherited: boolean, parentForbidden: string[]): void => {
+    const { decls, children } = parseLevel(body);
+    const own = animates(decls);
+    const isAnimated = own || (inherited && !stopsAnimation(decls));
+    if (own) moving++;
+    const forbidden = decls.map(([prop]) => prop).filter(prop => FORBIDDEN_ON_ANIMATED.has(prop));
+    if (isAnimated) {
+      for (const prop of [...forbidden, ...(own ? parentForbidden : [])]) {
+        violations.push(`${label || '(racine)'} : ${prop} sur une règle animée`);
+      }
     }
-  }
+    for (const child of children) {
+      const kf = /^@(?:-webkit-)?keyframes\s+(\S+)/.exec(child.prelude);
+      if (kf) auditKeyframes(kf[1], child.body);
+      else walk(child.body, label ? `${label} ${child.prelude}` : child.prelude, isAnimated, [...parentForbidden, ...forbidden]);
+    }
+  };
+  walk(css, '', false, []);
 
   // (4) mouvement réduit obligatoire dès qu'il y a du mouvement.
-  if ((keyframes > 0 || animated > 0) && !/@media[^{]*prefers-reduced-motion\s*:\s*reduce/.test(css)) {
+  if (moving > 0 && !/@media[^{]*prefers-reduced-motion\s*:\s*reduce/.test(css)) {
     violations.push('module animé sans bloc @media (prefers-reduced-motion: reduce)');
   }
   return violations;
@@ -97,7 +134,13 @@ describe('auditIdleCss (fixtures)', () => {
     ['animation-name + mix-blend-mode dans un @supports', `@keyframes k { to { opacity: 1; } } @supports (scale: 1) { .a { animation-name: k; mix-blend-mode: screen; } } ${RM}`],
     ['backdrop-filter sur une règle animée', `@keyframes k { to { opacity: 1; } } .a { animation: k 9s; backdrop-filter: blur(4px); } ${RM}`],
     ['animation sans bloc prefers-reduced-motion', '@keyframes k { to { opacity: 1; } } .a { animation: k 9s; }'],
+    ['nesting + filter (déclarations à côté d’un bloc imbriqué)', `@keyframes k { to { opacity: 1; } } .a { animation: k 9s; filter: blur(2px); &:hover { opacity: 1; } } ${RM}`],
+    ['filter dans un @media imbriqué sous une règle animée', `@keyframes k { to { opacity: 1; } } .a { animation: k 9s; @media (width >= 48rem) { filter: blur(2px); } } ${RM}`],
+    ['animation imbriquée sous une règle qui porte un filter', `@keyframes k { to { opacity: 1; } } .a { filter: blur(2px); &:hover { animation: k 9s; } } ${RM}`],
+    ['@keyframes dans un @media qui anime transform', `@media (width >= 48rem) { @keyframes k { to { transform: scale(2); } } } ${RM}`],
   ])('%s : violation', (_label, css) => expect(auditIdleCss(css).length).toBeGreaterThan(0));
+  it('nesting conforme : règle animée avec un état imbriqué sans filtre', () =>
+    expect(auditIdleCss(`@keyframes k { to { opacity: 1; } } .a { animation: k 9s; opacity: 0.9; &:hover { scale: 1.02; } } ${RM}`)).toEqual([]));
   it('animation: none à côté d’un filter : conforme', () =>
     expect(auditIdleCss('.a { animation: none; filter: blur(1px); }')).toEqual([]));
 });
