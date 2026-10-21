@@ -169,6 +169,8 @@
   --color-reveal-desk-muted: color-mix(in oklch, var(--color-on-scrim) 74%, var(--color-card-gold-lo)); /* écritoire : texte secondaire */
   --color-reveal-mark: var(--color-card-gold); /* écritoire : losange du choix */
   --color-reveal-mark-hi: var(--color-card-gold-hi); /* écritoire : filet d'or, erreur */
+  --color-reveal-press: oklch(0.4 0.15 350); /* écritoire : bouton « Graver la carte », = primary de JOUR, fixe */
+  --color-reveal-on-press: oklch(0.98 0.01 80); /* écritoire : texte du bouton, = on-primary de JOUR, fixe */
 
   /* ── Palette de types (unique, identique jour et nuit) ──
      Aplat, bordure ou lueur uniquement : jamais un texte sur le fond de

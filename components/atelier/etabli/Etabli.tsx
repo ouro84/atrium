@@ -101,6 +101,7 @@ export function Etabli({ categories }: { categories: Category[] }) {
   const sheetSlotRef = useRef<HTMLDivElement>(null);
   // Garde synchrone de la soumission : Entrée puis clic dans le même instant ne partent qu'une fois.
   const busyRef = useRef(false);
+  const focusSubmitRef = useRef(false);
   // Vignette au pointeur : la plaque ne se réduit qu'à la fin du geste (après le clic) : réduire au
   // pointerdown déplacerait le bon sous le doigt et le clic tomberait ailleurs.
   const pointerActiveRef = useRef(false);
@@ -181,7 +182,7 @@ export function Etabli({ categories }: { categories: Category[] }) {
       setTitleError(missing.includes('title') ? TITLE_ERROR : null);
       setCategoryError(missing.includes('category') ? CATEGORY_ERROR : null);
       if (missing[0] === 'title') focusTitle();
-      else sheetSlotRef.current?.querySelector<HTMLInputElement>('input[name="category"]')?.focus();
+      else focusCategory();
       return;
     }
     busyRef.current = true;
@@ -196,11 +197,29 @@ export function Etabli({ categories }: { categories: Category[] }) {
     setReveal(next);
   }
 
+  /** Premier radio de catégorie ; sans catégorie active, le lien vers le Profil (seul moyen de corriger). */
+  function focusCategory() {
+    const slot = sheetSlotRef.current;
+    const target =
+      slot?.querySelector<HTMLInputElement>('input[name="category"]') ??
+      slot?.querySelector<HTMLAnchorElement>('a[href="/profil"]');
+    target?.focus();
+  }
+
   const handleRevealError = useCallback((message: string) => {
     busyRef.current = false;
+    focusSubmitRef.current = true;
     setReveal(null);
     setSubmitError(message);
   }, []);
+
+  // Retour d'un échec : le bouton était masqué quand le dialogue s'est ouvert, le dialogue ne lui
+  // rend donc pas le focus. Cet effet passe après le démontage du dialogue (et de son retour de focus).
+  useEffect(() => {
+    if (reveal !== null || !focusSubmitRef.current) return;
+    focusSubmitRef.current = false;
+    sheetSlotRef.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+  }, [reveal]);
 
   const goToRoom = useCallback(
     (status: 'HAND' | 'DECK') => {

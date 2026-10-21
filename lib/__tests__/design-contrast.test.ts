@@ -387,6 +387,7 @@ describe('mur des salles : texte sur le mur assombri (salles 0b)', () => {
 describe('écritoire de l’établi : jetons reveal-desk-* / reveal-mark-* (#194)', () => {
   const DESK_TOKENS = [
     'desk', 'desk-2', 'desk-mid', 'desk-dim', 'desk-field', 'desk-rule', 'desk-muted', 'mark', 'mark-hi',
+    'press', 'on-press',
   ] as const;
 
   const t = (name: string): string => tokenValue(dayTokens, name);
@@ -419,7 +420,21 @@ describe('écritoire de l’établi : jetons reveal-desk-* / reveal-mark-* (#194
     ['marque et erreur (mark-hi) sur desk-field', color('card-gold-hi'), deskField, TEXT_MIN],
     ['losange (mark, non-texte) sur desk', color('card-gold'), desk, NON_TEXT_MIN],
     ['losange (mark, non-texte) sur desk-2 (survol)', color('card-gold'), desk2, NON_TEXT_MIN],
+    // Bouton « Graver la carte » : aplat fixe (= primary de jour) et le haut éclairci de son dégradé.
+    ['texte du bouton (on-press) sur press', color('reveal-on-press'), color('reveal-press'), TEXT_MIN],
+    [
+      'texte du bouton (on-press) sur le haut du dégradé (press 90 % + oculus)',
+      color('reveal-on-press'),
+      mixOklch(t('reveal-press'), t('card-oculus'), 0.9),
+      TEXT_MIN,
+    ],
+    ['anneau de focus (mark-hi) sur desk-dim', color('card-gold-hi'), deskDim, NON_TEXT_MIN],
   ];
+
+  it('press et on-press reprennent les valeurs de JOUR de primary et on-primary (fixes jour et nuit)', () => {
+    expect(dayTokens['reveal-press']).toBe(dayTokens['primary']);
+    expect(dayTokens['reveal-on-press']).toBe(dayTokens['on-primary']);
+  });
 
   it.each(cases)('%s', (_label, fg, bg, min) => {
     expect(contrastRatioRgb(fg, bg)).toBeGreaterThanOrEqual(min);

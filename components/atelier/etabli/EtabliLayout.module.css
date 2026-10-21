@@ -108,7 +108,9 @@
 /* ==== Tablette et bureau ================================================================== */
 @media (min-width: 768px) {
   .root {
-    /* AppNav : py-3 + bouton de 44 px + filet de 1 px. */
+    /* 69 px = hauteur de la barre du haut au bureau, components/ui/AppNav.tsx (py-3 + bouton de
+       44 px + filet de 1 px), mesurée au navigateur. La PR « salles 0b » restyle AppNav :
+       revoir cette valeur avec elle. */
     --etabli-nav-h: 4.3125rem;
     /* La plaque laisse au bon au moins 360 px à côté d'elle, et tient sous le titre. */
     --etabli-plate-w-desktop: max(176px, min(400px, calc((100dvh - 400px) * 5 / 7), calc(100vw - 460px)));

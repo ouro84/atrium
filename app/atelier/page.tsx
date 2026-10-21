@@ -11,11 +11,13 @@ export const metadata: Metadata = { title: 'Atelier' };
 export default async function AtelierPage() {
   const supabase = await createClient();
 
-  const { data: categories } = await supabase
+  const { data: categories, error } = await supabase
     .from('categories')
     .select('*')
     .eq('is_active', true)
     .order('name');
+  // Une lecture en échec n'est pas « aucune catégorie active » : elle va à error.tsx.
+  if (error) throw new Error(error.message);
 
   return <Etabli categories={(categories ?? []) as Category[]} />;
 }

@@ -98,6 +98,15 @@ describe('Etabli.module.css', () => {
     expect(css).toMatch(/--etabli-plate-w-desktop,\s*max\(176px,/);
   });
 
+  it('« Graver la carte » est fixe jour et nuit : jetons reveal-press, jamais primary (surchargé en nuit)', () => {
+    const engrave = rules.filter(r => r.sel === '.engrave').map(r => r.body).join('\n');
+    expect(engrave).toMatch(/var\(--color-reveal-press\)/);
+    expect(engrave).toMatch(/color:\s*var\(--color-reveal-on-press\)/);
+    expect(css).not.toMatch(/var\(--color-(on-)?primary\)/);
+    const focus = rules.find(r => r.sel === '.engrave:focus-visible');
+    expect(focus?.body).toMatch(/outline:\s*2px solid var\(--color-card-gold-hi\)/);
+  });
+
   it('bureau en min-width: 768px, mobile d’abord', () => {
     expect(css).toMatch(/@media \(min-width: 768px\)/);
     expect(css).not.toMatch(/max-width:\s*767px/);

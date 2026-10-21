@@ -185,6 +185,8 @@ describe('Etabli — champs requis', () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.getByText(/Choisis une catégorie/)).toBeInTheDocument();
+    // Aucun radio : le focus va au lien vers le Profil, seul moyen de corriger.
+    expect(screen.getByRole('link', { name: 'Profil' })).toHaveFocus();
   });
 });
 
@@ -234,6 +236,8 @@ describe('Etabli — POST /api/generate', { timeout: 15000 }, () => {
 
     await userEvent.click(within(categoryGroup()).getByRole('radio', { name: 'Tech' }));
     await userEvent.type(titleField(), 'Etagère{Enter}');
+    // Entrée dans le titre soumet à elle seule.
+    expect(fetchMock).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Graver la carte', hidden: true }));
     fireEvent.submit(screen.getByRole('form', { name: 'Bon de gravure', hidden: true }));
 
@@ -294,6 +298,8 @@ describe('Etabli — échec de génération', { timeout: 15000 }, () => {
 
     const response = await lastOverlayProps!.request;
     expect(response).toEqual({ error: 'Quota épuisé' });
+    // Le dialogue du reveal a pris le focus : au démontage, il ne le rend pas (bouton masqué à l'ouverture).
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
     act(() => lastOverlayProps!.onError('Quota épuisé'));
 
     expect(screen.queryByTestId('reveal-overlay')).not.toBeInTheDocument();
@@ -306,6 +312,8 @@ describe('Etabli — échec de génération', { timeout: 15000 }, () => {
     expect(within(screen.getByRole('group', { name: 'Registre' })).getByRole('radio', { name: 'Impassible' })).toBeChecked();
     expect(screen.getByLabelText('Un mot au graveur')).toHaveValue('Cuisine de 12 m²');
     expect(push).not.toHaveBeenCalled();
+    // Le focus revient au bouton (il était masqué à l'ouverture du dialogue : rien d'autre ne le rend).
+    expect(submitButton()).toHaveFocus();
   });
 
   it('réponse en erreur sans message : « Erreur inconnue »', async () => {
