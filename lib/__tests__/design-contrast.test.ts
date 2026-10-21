@@ -88,6 +88,46 @@ const FIXED_TEXT_PAIRS: readonly Pair[] = [
   ),
 ];
 
+/** Jetons de matière des salles (Cabinet des feuilles, #190-#197, PR 0a) : le contrat exact. */
+const MAT_TOKENS = ['board', 'board-core-lit', 'board-core-shade', 'board-backing', 'board-ur', 'board-ur-fillet',
+  'board-lr', 'board-lr-core', 'board-off', 'board-ur-off', 'board-lr-off', 'cimaise', 'cimaise-line', 'rail',
+  'wall-edge', 'wall-floor', 'ambient', 'shadow-spot', 'shadow-sky', 'folder', 'folder-edge', 'tissue',
+  'tissue-fold', 'tissue-edge', 'sheet-1', 'sheet-2', 'sheet-3', 'sheet-4', 'plate', 'plate-2', 'plate-ink',
+  'plate-muted', 'plate-rule', 'rake', 'cover', 'cover-ink', 'stamp', 'stamp-ht', 'rule', 'rule-strong',
+  'shadow', 'shadow-deep'].map(n => `mat-${n}`);
+/** Matières sans surcharge nuit : même valeur dans les deux thèmes. */
+const MAT_FIXED = ['plate-ink', 'plate-muted', 'plate-rule', 'rake', 'cover-ink', 'stamp-ht'].map(n => `mat-${n}`);
+
+/** Texte posé sur une matière des salles (#190-#197) : planchers opaques, jour et nuit. */
+const MATERIAL_TEXT_PAIRS: readonly Pair[] = [
+  ...['mat-board', 'mat-board-ur', 'mat-folder', 'mat-sheet-1', 'mat-sheet-2', 'mat-sheet-3', 'mat-sheet-4']
+    .flatMap((bg): Pair[] => [['ink', bg], ['muted', bg]]),
+  ['primary', 'mat-board'], ['primary', 'mat-folder'],
+  ['mat-plate-ink', 'mat-plate'], ['mat-plate-ink', 'mat-plate-2'],
+  ['mat-plate-muted', 'mat-plate'], ['mat-plate-muted', 'mat-plate-2'],
+  ['mat-cover-ink', 'mat-cover'],
+];
+
+/**
+ * Tampons (#193, #197) : imprimés à leur opacité réelle sous le masque --mat-ink, donc testés
+ * COMPOSÉS sur leur fond (décision du propriétaire 2026-10-21), jamais à pleine opacité.
+ *
+ * STAMP_ALPHA, mesuré sur le prototype (d/boucle-11/salles.css:767-776, pantheon.html:22-23) : les
+ * règles `.stamp` et `.seal` ne posent aucune `opacity` (facteur 1) ; leur masque empile `--mat-ink`
+ * sur une couche pleine à 0,7 (`linear-gradient(rgb(0 0 0 / 0.7) …)`, composition `add`), donc la
+ * couverture vaut 0,7 + 0,3 × alpha(ink.webp). Alpha de `ink.webp` (`sharp().stats()`) : moyenne
+ * 233,94 / 255 = 0,917, minimum 86 / 255 = 0,337 → couverture moyenne 0,975, minimale 0,80.
+ * La valeur testée est le plancher garanti par la couche pleine, 0,7 : elle reste sous la couverture
+ * minimale réelle (le test n'est jamais plus indulgent que l'écran) et ne dépend pas d'`ink.webp`.
+ */
+const STAMP_ALPHA = 0.7;
+const STAMP_COMPOSED_PAIRS: readonly Pair[] = [
+  ...['mat-board', 'mat-folder', 'mat-sheet-1', 'mat-sheet-2', 'mat-sheet-3', 'mat-sheet-4']
+    .map((bg): Pair => ['mat-stamp', bg]),
+  ['mat-stamp-ht', 'mat-plate'], ['mat-stamp-ht', 'mat-plate-2'],
+  ['mat-stamp', 'surface'], // tampon du billet de l'Entrée (PR 4), posé sur le papier `surface`
+];
+
 function tokenValue(tokens: Record<string, string>, name: string): string {
   const value = tokens[name];
   if (!value) throw new Error(`Jeton --color-${name} absent`);
@@ -106,6 +146,16 @@ function describePairs(
     });
     it.each(nonTextPairs)('non-texte %s sur %s >= 3:1', (fg, bg) => {
       expect(contrastRatio(tokenValue(tokens, fg), tokenValue(tokens, bg))).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+    });
+  });
+}
+
+function describeComposedPairs(title: string, tokens: Record<string, string>, pairs: readonly Pair[]): void {
+  describe(title, () => {
+    it.each(pairs)('%s composé à STAMP_ALPHA sur %s >= 4,5:1', (fg, bg) => {
+      const back = srgb(tokenValue(tokens, bg));
+      const ink = compositeOver(srgb(tokenValue(tokens, fg)), STAMP_ALPHA, back);
+      expect(contrastRatioRgb(ink, back)).toBeGreaterThanOrEqual(TEXT_MIN);
     });
   });
 }
@@ -171,6 +221,14 @@ describe('design-contrast : garde-fous du calcul', () => {
 
 describePairs('thème jour', dayTokens, THEME_TEXT_PAIRS, THEME_NON_TEXT_PAIRS);
 describePairs('jetons fixes (carte, types)', dayTokens, FIXED_TEXT_PAIRS);
+describePairs('matières des salles, jour', dayTokens, MATERIAL_TEXT_PAIRS);
+describeComposedPairs('tampons composés, jour', dayTokens, STAMP_COMPOSED_PAIRS);
+
+describe('matières des salles : contrat des jetons (PR 0a)', () => {
+  it('jetons de matière : exactement ceux du contrat', () => {
+    expect(Object.keys(dayTokens).filter(k => k.startsWith('mat-')).sort()).toEqual([...MAT_TOKENS].sort());
+  });
+});
 
 // ── Thème nuit (issue #185, PR D) ───────────────────────────────────────────
 // Deux blocs identiques dans globals.css : `:root[data-theme="dark"]` (choix
@@ -214,6 +272,15 @@ describe('thème nuit : structure', () => {
 });
 
 describePairs('thème nuit', nightTokens, THEME_TEXT_PAIRS, THEME_NON_TEXT_PAIRS);
+describePairs('matières des salles, nuit', nightTokens, MATERIAL_TEXT_PAIRS);
+describeComposedPairs('tampons composés, nuit', nightTokens, STAMP_COMPOSED_PAIRS);
+
+describe('matières des salles : surcharges nuit (PR 0a)', () => {
+  it('matières : surchargées en nuit sauf les six fixes', () => {
+    expect(Object.keys(nightOverrides).filter(k => k.startsWith('mat-')).sort())
+      .toEqual(MAT_TOKENS.filter(n => !MAT_FIXED.includes(n)).sort());
+  });
+});
 
 // ── Dos de carte : texte composé comme CardBack.module.css (#215, PR c) ─────────
 // Chaque fond = couche translucide de la tablette ou du fond de niche posée sur le pire fond opaque de la

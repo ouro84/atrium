@@ -39,6 +39,57 @@
   --color-stone-lo: oklch(0.7 0.025 70);
   --color-engrave: oklch(0.3 0.03 55);
 
+  /* ── Matières des salles (Cabinet des feuilles, #190-#197, PR 0a) ──
+     Groupe « thème » : surchargées en nuit dans les deux blocs nuit, sauf plate-ink,
+     plate-muted, plate-rule, rake, cover-ink, stamp-ht (fixes : posés sur la planche
+     et la couverture, sombres dans les deux thèmes). Table de référence : plan
+     docs/superpowers/plans/2026-10-21-salles-0a-matieres.md. Lues par les CSS Modules
+     de components/salle/ et les utilitaires Tailwind (bg-mat-*, text-mat-*…).
+     stamp et stamp-ht : testés COMPOSÉS à l'opacité réelle du tampon sous --mat-ink
+     (design-contrast.test.ts, describeComposedPairs). */
+  --color-mat-board: oklch(0.96 0.012 82);
+  --color-mat-board-core-lit: oklch(0.995 0.004 85);
+  --color-mat-board-core-shade: oklch(0.86 0.016 76);
+  --color-mat-board-backing: oklch(0.9 0.016 78);
+  --color-mat-board-ur: oklch(0.9 0.008 250);
+  --color-mat-board-ur-fillet: oklch(0.42 0.02 250);
+  --color-mat-board-lr: oklch(0.2 0.012 55);
+  --color-mat-board-lr-core: oklch(0.82 0.03 80);
+  --color-mat-board-off: oklch(0.8 0.022 72);
+  --color-mat-board-ur-off: oklch(0.76 0.01 250);
+  --color-mat-board-lr-off: oklch(0.16 0.01 55);
+  --color-mat-cimaise: oklch(0.6 0.072 60);
+  --color-mat-cimaise-line: oklch(0.5 0.066 54);
+  --color-mat-rail: oklch(0.7 0.05 66);
+  --color-mat-wall-edge: oklch(0.42 0.03 62 / 0.2);
+  --color-mat-wall-floor: oklch(0.42 0.03 62 / 0.12);
+  --color-mat-ambient: oklch(1 0.025 85 / 0.55);
+  --color-mat-shadow-spot: oklch(0.22 0.04 50 / 0.44);
+  --color-mat-shadow-sky: oklch(0.22 0.04 50 / 0.3);
+  --color-mat-folder: oklch(0.935 0.02 80);
+  --color-mat-folder-edge: oklch(0.82 0.026 74);
+  --color-mat-tissue: oklch(0.99 0.006 85 / 0.55);
+  --color-mat-tissue-fold: oklch(0.995 0.004 85 / 0.75);
+  --color-mat-tissue-edge: oklch(1 0 0 / 0.8);
+  --color-mat-sheet-1: oklch(0.975 0.01 85);
+  --color-mat-sheet-2: oklch(0.965 0.018 88);
+  --color-mat-sheet-3: oklch(0.958 0.006 75);
+  --color-mat-sheet-4: oklch(0.952 0.02 78);
+  --color-mat-plate: oklch(0.21 0.012 60);
+  --color-mat-plate-2: oklch(0.23 0.02 48);
+  --color-mat-plate-ink: oklch(0.97 0.01 82);
+  --color-mat-plate-muted: oklch(0.8 0.02 75);
+  --color-mat-plate-rule: oklch(0.97 0.01 82 / 0.18);
+  --color-mat-rake: oklch(0.92 0.06 83 / 0.16);
+  --color-mat-cover: oklch(0.44 0.024 58);
+  --color-mat-cover-ink: oklch(0.96 0.01 80);
+  --color-mat-stamp: oklch(0.34 0.14 350);
+  --color-mat-stamp-ht: oklch(0.78 0.14 350);
+  --color-mat-rule: oklch(0.25 0.02 55 / 0.16);
+  --color-mat-rule-strong: oklch(0.25 0.02 55 / 0.32);
+  --color-mat-shadow: oklch(0.14 0.015 55 / 0.2);
+  --color-mat-shadow-deep: oklch(0.14 0.015 55 / 0.34);
+
   /* ── Voile et texte de voile (modales, visionneuse, plein écran) ──
      Identiques en jour et en nuit : ne s'inversent jamais. Usage avec les
      modificateurs d'opacité Tailwind (`bg-scrim/40`, `text-on-scrim/70`). */
@@ -216,6 +267,42 @@
   --color-stone-mid: oklch(0.4 0.014 62);
   --color-stone-lo: oklch(0.24 0.012 60);
   --color-engrave: oklch(0.97 0.012 80);
+  --color-mat-board: oklch(0.25 0.012 60);
+  --color-mat-board-core-lit: oklch(0.45 0.02 70);
+  --color-mat-board-core-shade: oklch(0.17 0.01 58);
+  --color-mat-board-backing: oklch(0.16 0.01 58);
+  --color-mat-board-ur: oklch(0.3 0.008 250);
+  --color-mat-board-ur-fillet: oklch(0.6 0.02 250);
+  --color-mat-board-lr: oklch(0.13 0.008 55);
+  --color-mat-board-lr-core: oklch(0.62 0.03 80);
+  --color-mat-board-off: oklch(0.19 0.01 58);
+  --color-mat-board-ur-off: oklch(0.22 0.008 250);
+  --color-mat-board-lr-off: oklch(0.1 0.006 55);
+  --color-mat-cimaise: oklch(0.165 0.011 58);
+  --color-mat-cimaise-line: oklch(0.12 0.01 58);
+  --color-mat-rail: oklch(0.26 0.014 60);
+  --color-mat-wall-edge: oklch(0.08 0.01 55 / 0.55);
+  --color-mat-wall-floor: oklch(0.08 0.01 55 / 0.35);
+  --color-mat-ambient: oklch(0.8 0.09 78 / 0.2);
+  --color-mat-shadow-spot: oklch(0.04 0.01 55 / 0.72);
+  --color-mat-shadow-sky: oklch(0.04 0.01 55 / 0.4);
+  --color-mat-folder: oklch(0.255 0.014 64);
+  --color-mat-folder-edge: oklch(0.33 0.016 66);
+  --color-mat-tissue: oklch(0.95 0.01 85 / 0.2);
+  --color-mat-tissue-fold: oklch(0.95 0.01 85 / 0.42);
+  --color-mat-tissue-edge: oklch(0.95 0.01 85 / 0.45);
+  --color-mat-sheet-1: oklch(0.245 0.012 60);
+  --color-mat-sheet-2: oklch(0.235 0.015 66);
+  --color-mat-sheet-3: oklch(0.25 0.008 72);
+  --color-mat-sheet-4: oklch(0.24 0.016 56);
+  --color-mat-plate: oklch(0.155 0.01 60);
+  --color-mat-plate-2: oklch(0.17 0.016 48);
+  --color-mat-cover: oklch(0.15 0.01 56);
+  --color-mat-stamp: oklch(0.8 0.14 350);
+  --color-mat-rule: oklch(0.93 0.015 80 / 0.13);
+  --color-mat-rule-strong: oklch(0.93 0.015 80 / 0.28);
+  --color-mat-shadow: oklch(0.06 0.01 55 / 0.5);
+  --color-mat-shadow-deep: oklch(0.06 0.01 55 / 0.72);
   --atrium-image: url('/atrium/night.webp');
   --atrium-leaf: 0;
   --atrium-sun: oklch(1 0 0 / 0);
@@ -243,6 +330,42 @@
     --color-stone-mid: oklch(0.4 0.014 62);
     --color-stone-lo: oklch(0.24 0.012 60);
     --color-engrave: oklch(0.97 0.012 80);
+    --color-mat-board: oklch(0.25 0.012 60);
+    --color-mat-board-core-lit: oklch(0.45 0.02 70);
+    --color-mat-board-core-shade: oklch(0.17 0.01 58);
+    --color-mat-board-backing: oklch(0.16 0.01 58);
+    --color-mat-board-ur: oklch(0.3 0.008 250);
+    --color-mat-board-ur-fillet: oklch(0.6 0.02 250);
+    --color-mat-board-lr: oklch(0.13 0.008 55);
+    --color-mat-board-lr-core: oklch(0.62 0.03 80);
+    --color-mat-board-off: oklch(0.19 0.01 58);
+    --color-mat-board-ur-off: oklch(0.22 0.008 250);
+    --color-mat-board-lr-off: oklch(0.1 0.006 55);
+    --color-mat-cimaise: oklch(0.165 0.011 58);
+    --color-mat-cimaise-line: oklch(0.12 0.01 58);
+    --color-mat-rail: oklch(0.26 0.014 60);
+    --color-mat-wall-edge: oklch(0.08 0.01 55 / 0.55);
+    --color-mat-wall-floor: oklch(0.08 0.01 55 / 0.35);
+    --color-mat-ambient: oklch(0.8 0.09 78 / 0.2);
+    --color-mat-shadow-spot: oklch(0.04 0.01 55 / 0.72);
+    --color-mat-shadow-sky: oklch(0.04 0.01 55 / 0.4);
+    --color-mat-folder: oklch(0.255 0.014 64);
+    --color-mat-folder-edge: oklch(0.33 0.016 66);
+    --color-mat-tissue: oklch(0.95 0.01 85 / 0.2);
+    --color-mat-tissue-fold: oklch(0.95 0.01 85 / 0.42);
+    --color-mat-tissue-edge: oklch(0.95 0.01 85 / 0.45);
+    --color-mat-sheet-1: oklch(0.245 0.012 60);
+    --color-mat-sheet-2: oklch(0.235 0.015 66);
+    --color-mat-sheet-3: oklch(0.25 0.008 72);
+    --color-mat-sheet-4: oklch(0.24 0.016 56);
+    --color-mat-plate: oklch(0.155 0.01 60);
+    --color-mat-plate-2: oklch(0.17 0.016 48);
+    --color-mat-cover: oklch(0.15 0.01 56);
+    --color-mat-stamp: oklch(0.8 0.14 350);
+    --color-mat-rule: oklch(0.93 0.015 80 / 0.13);
+    --color-mat-rule-strong: oklch(0.93 0.015 80 / 0.28);
+    --color-mat-shadow: oklch(0.06 0.01 55 / 0.5);
+    --color-mat-shadow-deep: oklch(0.06 0.01 55 / 0.72);
     --atrium-image: url('/atrium/night.webp');
     --atrium-leaf: 0;
     --atrium-sun: oklch(1 0 0 / 0);
