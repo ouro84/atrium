@@ -19,7 +19,12 @@ test('expose une carte, coche la quête, la carte rejoint le Panthéon', async (
   // 1. Réserve → exposition
   await page.goto('/reserve');
   await expect(page.getByText('Carte à finir')).toBeVisible();
-  await page.getByRole('button', { name: 'Exposer Carte à finir' }).click();
+  // #192 : « Exposer » vit dans la fiche en lecture seule de la Réserve.
+  await page.getByRole('button', { name: 'Consulter Carte à finir' }).click();
+  await page
+    .getByRole('dialog', { name: 'Inspecteur : Carte à finir' })
+    .getByRole('button', { name: 'Exposer Carte à finir' })
+    .click();
 
   // La Server Action pickCard est asynchrone (DB write + revalidate). On attend que
   // la carte quitte la Réserve avant de naviguer, pour éviter que le goto() n'interrompe
