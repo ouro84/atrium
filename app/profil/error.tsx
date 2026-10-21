@@ -1,7 +1,7 @@
 'use client';
 
-import { RouteError } from '@/components/ui/RouteError';
+import { ProfilError } from '@/components/profil/ProfilError';
 
 export default function Error(props: { error: Error & { digest?: string }; reset: () => void }) {
-  return <RouteError {...props} />;
+  return <ProfilError {...props} />;
 }

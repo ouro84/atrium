@@ -96,3 +96,24 @@
     box-shadow: 0 1px 0 color-mix(in oklch, var(--color-mat-cover-ink) 22%, transparent);
   }
 }
+
+/* Squelette de chargement (ProfilSkeleton) : blocs qui respirent en opacité seulement, un nombre
+   fini d'itérations (pas de boucle infinie) ; figés en mouvement réduit. */
+.skel {
+  display: block;
+  background-color: var(--color-surface-raised);
+  border-radius: 2px;
+  animation: carnet-skel 1.4s ease-in-out 0s 24 alternate;
+}
+
+@keyframes carnet-skel {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
+    opacity: 0.8;
+  }
+}
