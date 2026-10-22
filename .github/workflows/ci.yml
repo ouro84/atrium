@@ -44,6 +44,12 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    # Image officielle Playwright : Chromium et ses dépendances système sont déjà dans l'image, donc plus
+    # d'installation `--with-deps` de Playwright (apt-get sur azure.archive.ubuntu.com : 11 min pour 23 Mo le 2026-10-22).
+    # Le tag DOIT suivre la version de @playwright/test du package-lock (lib/__tests__/ci-playwright-image.test.ts).
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble
+      options: --ipc=host
     needs: test
     # Uniquement sur PR : le push sur main a déjà été validé par la PR.
     if: github.event_name == 'pull_request'
@@ -74,7 +80,9 @@ jobs:
 
       - run: npm ci
 
-      - run: npx playwright install --with-deps chromium
+      # Filet : sans effet quand l'image contient déjà le navigateur ; sinon télécharge Chromium
+      # depuis cdn.playwright.dev (pas d'apt).
+      - run: npx playwright install chromium
 
       - run: npm run build
 
