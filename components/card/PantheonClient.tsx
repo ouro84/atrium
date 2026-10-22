@@ -135,7 +135,7 @@ export function PantheonClient({
       <RoomShell salle="pantheon" air={airZones}>
         <div ref={rootRef}>
           <RoomHead
-            className="mb-8"
+            className="mb-6 md:mb-8"
             title="Panthéon"
             meta={total > 0 ? `${total} carte${plural} terminée${plural}` : undefined}
           >
@@ -155,7 +155,7 @@ export function PantheonClient({
             <PantheonEmptyBody />
           ) : (
             <>
-              <div className="mb-8 flex flex-wrap items-center gap-3">
+              <div className="mb-6 flex flex-wrap items-center gap-3 md:mb-8">
                 <label className="flex items-center gap-2 text-xs text-muted">
                   Trier par
                   <Select

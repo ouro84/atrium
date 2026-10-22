@@ -41,7 +41,7 @@ export function Planche({ card, catalogueNo, onOpen }: PlancheProps) {
       style={paper as CSSProperties}
     >
       <Grain id={`planche-${card.id}`} kind="paper" />
-      <div className={`${styles.zone} flex justify-center p-5 md:p-7`}>
+      <div className={`${styles.zone} flex justify-center px-5 pb-3 pt-4 md:p-7`}>
         <div className={`${styles.cardWrap} w-full max-w-[268px] md:max-w-[290px]`}>
           <CardBase
             card={card}
