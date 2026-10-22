@@ -30,6 +30,8 @@
 /* Téléphone : la rangée défile, et ça se voit : le dernier onglet visible se fond dans le mur. */
 @media (width < 48rem) {
   .cats {
+    /* La largeur du fondu : en fin de défilement le dernier onglet s'arrête avant lui, pleinement opaque. */
+    padding-inline-end: 44px;
     -webkit-mask-image: linear-gradient(90deg, var(--color-ink) 0, var(--color-ink) calc(100% - 44px), transparent 100%);
     mask-image: linear-gradient(90deg, var(--color-ink) 0, var(--color-ink) calc(100% - 44px), transparent 100%);
   }

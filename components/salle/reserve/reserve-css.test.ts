@@ -102,3 +102,12 @@ describe('Sleeve.module.css : le bouton d’ouverture est au-dessus de la pochet
     expect(sleeve).toMatch(/\.open:hover\s*~\s*\.pocket/);
   });
 });
+
+describe('ReserveFilters.module.css : le fondu ne masque pas le dernier onglet en fin de défilement', () => {
+  it('sous 48rem, .cats réserve 44 px de fin (la largeur du fondu)', () => {
+    const filters = css('ReserveFilters.module.css');
+    const phone = filters.match(/@media \(width < 48rem\)\s*\{[\s\S]*?\n\}/);
+    expect(phone, 'bloc téléphone').not.toBeNull();
+    expect(phone![0]).toMatch(/padding-inline-end:\s*44px/);
+  });
+});
