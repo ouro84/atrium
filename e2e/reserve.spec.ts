@@ -130,6 +130,8 @@ test.describe('très petit écran (320px)', () => {
       origin_title: `${'Restaurer le four à pain du jardin '.repeat(4)}${'x'.repeat(60)}`.slice(0, 200),
     });
     await seedCard(userId, { name_base: 'Autre', status: 'DECK', category: 'Maison', origin_title: 'x'.repeat(200) });
+    // Un nom de catégorie très long : l'onglet de la chemise s'abrège, il ne fait pas défiler la page.
+    await seedCard(userId, { name_base: 'Longue catégorie', status: 'DECK', category: `Catégorie ${'très longue '.repeat(8)}`.trim() });
     await page.goto('/reserve');
     await waitForHydratedReserve(page);
   await waitForHydratedReserve(page);

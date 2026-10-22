@@ -110,7 +110,7 @@ export function SortMenu({ value, onChange }: { value: ReserveSortKey; onChange:
         aria-label={`Trier par : ${current.label}`}
         onClick={() => setOpen(v => !v)}
         onKeyDown={onTriggerKeyDown}
-        className="min-w-11 bg-mat-folder! border-mat-folder-edge! px-2.5! md:px-3.5!"
+        className="min-w-11 bg-mat-folder! border-mat-folder-edge! hover:bg-mat-folder-edge! px-2.5! md:px-3.5!"
       >
         <SortIcon />
         <span className="hidden md:inline">{current.label}</span>

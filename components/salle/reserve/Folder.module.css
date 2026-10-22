@@ -29,6 +29,10 @@
 }
 
 .heading {
+  /* Un nom de catégorie très long ne doit pas déborder de l'écran : l'onglet est borné, le nom s'abrège. */
+  max-width: min(60vw, 20rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin: 0;
   font-size: 1.0625rem;
   line-height: 1.2;
@@ -61,7 +65,9 @@
   display: flex;
   gap: 14px;
   margin: 0 -14px 0 0;
-  padding: 6px 14px 6px 0;
+  /* 4 px à gauche : l'anneau de focus de la première pochette (décalé de 2 px) n'est pas rogné par overflow-x. */
+  padding: 6px 14px 6px 4px;
+  scroll-padding-inline-start: 4px;
   list-style: none;
   overflow-x: auto;
   overscroll-behavior-x: contain;
