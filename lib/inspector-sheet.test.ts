@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   stageNote, stageState, unreachableNote, invariantNote, lockedQuestHint, partitionQuests,
-  doneSummary, progressLabel, achievementLine, FROZEN_MESSAGES, NEXT_QUEST_LABEL, READ_ONLY_NOTE,
+  doneSummary, progressLabel, progressUnit, achievementLine, FROZEN_MESSAGES, NEXT_QUEST_LABEL, READ_ONLY_NOTE,
   SHEET_STAGE_LABELS, type StageNoteContext,
 } from './inspector-sheet';
 import { formatAchievedDate } from './pantheon-plaque';
@@ -67,6 +67,9 @@ describe('textes', () => {
   it('libellés', () => {
     expect(doneSummary(1)).toBe('1 quête terminée'); expect(doneSummary(4)).toBe('4 quêtes terminées');
     expect(progressLabel(5, 5)).toBe('5 / 5 quêtes cochées');
+    expect(progressUnit(5)).toBe('quêtes cochées');
+    expect(progressUnit(1)).toBe('quête cochée');
+    expect(progressLabel(0, 1)).toBe(`0 / 1 ${progressUnit(1)}`);
   });
   it('messages', () => {
     expect(FROZEN_MESSAGES).toEqual({ deck: 'Gelées tant que la carte est en Réserve.',

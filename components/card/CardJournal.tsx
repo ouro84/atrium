@@ -66,9 +66,11 @@ interface CardJournalProps {
   /** HAND ou ARCHIVED (RG-23) ; jamais vrai pour une carte en Réserve. */
   canEdit: boolean;
   onCountChange?: (count: number) => void;
+  /** Visionneuse ouverte ou fermée (#195) : la fiche met sa lumière en pause dessous. */
+  onViewerOpenChange?: (open: boolean) => void;
 }
 
-export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps) {
+export function CardJournal({ cardId, canEdit, onCountChange, onViewerOpenChange }: CardJournalProps) {
   const { showToast } = useToast();
   const [photos, setPhotos] = useState<JournalPhoto[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -252,6 +254,12 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
     focusAfterRemoveRef.current = [...others.slice(index), ...others.slice(0, index).reverse()];
     dropTiles(t => t.key === tile.key);
   }
+
+  // #195 : la visionneuse réellement affichée (une liste rechargée plus courte la démonte aussi).
+  const viewerShown = viewerIndex !== null && photos !== null && photos[viewerIndex] !== undefined;
+  useEffect(() => {
+    onViewerOpenChange?.(viewerShown);
+  }, [viewerShown, onViewerOpenChange]);
 
   if (photos === null && loadError === null) {
     return <p role="status" className="text-sm text-muted">Chargement du journal…</p>;

@@ -61,14 +61,27 @@
   align-items: start;
 }
 
-/* Boîte de lumière : couvre la carte et sa colonne, porte <Air> (posé sous le contenu, --z-air
-   dans le contexte isolé de .sheet). Jamais l'en-tête : il est hors de la grille. */
+/* Boîte de lumière : porte <Air> (posé sous le contenu, --z-air dans le contexte isolé de .sheet).
+   Elle couvre la colonne de la carte et DÉBORDE dans la marge de la fiche (gauche, haut) et dans la
+   gouttière, jusqu'au bord de la colonne de texte et jamais au-delà : Air coupe ce qui dépasse, le
+   halo se voit autour de la carte sans passer sous un texte. Jamais l'en-tête (hors de la grille).
+   Géométrie miroir de SHEET_LIGHT_BOX (inspector-air.ts, vérifiée par inspector-air.test.ts) :
+   téléphone = marge 14 px + carte 206 px + gouttière 10 px, marge haute 14 px, écart bas 8 px. */
 .sheetLight {
   position: relative;
   grid-row: 1 / 3;
-  grid-column: 1 / -1;
+  grid-column: 1 / 2;
   align-self: stretch;
+  margin: -14px -10px -8px -14px;
   pointer-events: none;
+}
+
+/* Lumière de la fiche en pause sous un plein écran, une visionneuse ou une confirmation
+   (data-paused posé par CardInspector) et sous tout Dialog empilé au-dessus de l'inspecteur
+   (dialog-stack rend inerte la racine de l'inspecteur). Spécificité (0,3,0) > `.air > span[data-air]`. */
+.sheetLight[data-paused] [data-air],
+:global([inert]) .sheetLight [data-air] {
+  animation-play-state: paused;
 }
 
 .sheetCard {
@@ -159,9 +172,12 @@
     row-gap: 14px;
   }
 
+  /* Bureau : marge 28 px + carte 272 px + gouttière 26 px ; marge haute 26 px ; rangées de la
+     carte seulement (les outils, rangée 4, ont du texte). */
   .sheetLight {
     grid-row: 1 / 4;
     grid-column: 1 / 2;
+    margin: -26px -26px 0 -28px;
   }
 
   .sheetTools {

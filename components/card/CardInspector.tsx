@@ -27,7 +27,7 @@ import {
   type EditConfirmation, type EditResult, type MissingStage, type QuestEditOp,
 } from '@/lib/quest-edit';
 import { getStage, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
-import { achievementLine, partitionQuests, progressLabel } from '@/lib/inspector-sheet';
+import { achievementLine, progressUnit } from '@/lib/inspector-sheet';
 import { achievedYear } from '@/lib/pantheon-plaque';
 import { applyQuestToggle, getNextAction, type QuestToggle } from '@/lib/next-quests';
 import { COMPLETE_CELEBRATION_MS, STAGE_CELEBRATION_MS, type CelebrationKind } from '@/components/card/celebration';
@@ -136,6 +136,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   >(null);
   const [contentTab, setContentTab] = useState<'quests' | 'journal'>('quests');
   const [journalOpened, setJournalOpened] = useState(false);
+  const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
   if (contentTab === 'journal' && !journalOpened) setJournalOpened(true);
   const [journalCount, setJournalCount] = useState(photoCount ?? 0);
   const [trackedPhotoCount, setTrackedPhotoCount] = useState(photoCount);
@@ -202,7 +203,6 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   const questsCompleted = optimisticQuests.filter(q => q.is_completed).length;
   const questsTotal = optimisticQuests.length;
   const stage = getStage(questsCompleted, questsTotal);
-  const progressText = progressLabel(questsCompleted, questsTotal).slice(`${questsCompleted} / ${questsTotal} `.length);
   const typeColorStyle = { '--card-type-color': TYPE_COLOR_VAR[card.type] } as CSSProperties;
 
   const [viewStage, setViewStage] = useState<CardStage>(stage);
@@ -432,7 +432,11 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
     });
   }
 
-  const openCount = partitionQuests(optimisticQuests, doneAtOpen).open.length;
+  // Quêtes encore à faire : une quête cochée pendant la visite garde sa place (partition figée)
+  // mais n'est plus comptée « ouverte ».
+  const openCount = optimisticQuests.filter(q => !q.is_completed).length;
+  // #195 : la lumière de la fiche se fige sous un plein écran, une visionneuse ou une confirmation.
+  const lightPaused = fullscreen || photoViewerOpen || confirmingDelete || confirmingRegenerate || pendingEdit !== null;
 
   // #195 : une action principale par état, choisie ici (InspectorAction est présentationnel).
   const nextAction = canEdit && !isEditing ? getNextAction(optimisticQuests) : null;
@@ -500,7 +504,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
         <div className="flex-1 overflow-y-auto px-3.5 pb-7 pt-3.5 md:px-7 md:pb-10 md:pt-[26px]">
           <div className={styles.sheet}>
             {/* Lumière de la table d'étude (#195) : sous la carte et sa colonne, jamais dans l'en-tête. */}
-            <div className={styles.sheetLight} aria-hidden="true">
+            <div className={styles.sheetLight} aria-hidden="true" data-paused={lightPaused ? '' : undefined}>
               <Air zones={INSPECTOR_AIR} />
             </div>
 
@@ -521,7 +525,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
               <div>
                 <p id="inspector-progress" className="leading-tight text-muted">
                   <span className="font-display text-lg tracking-[0.02em] text-ink">{questsCompleted} / {questsTotal}</span>{' '}
-                  <span className="text-xs">{progressText}</span>
+                  <span className="text-xs">{progressUnit(questsTotal)}</span>
                 </p>
                 {questsTotal > 0 && (
                   <div className="mt-1.5 flex gap-0.5" aria-hidden="true" style={typeColorStyle}>
@@ -723,7 +727,13 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                 className={styles.sheetPanel}
                 hidden={contentTab !== 'journal'}
               >
-                <CardJournal key={card.id} cardId={card.id} canEdit={journalEditable} onCountChange={setJournalCount} />
+                <CardJournal
+                  key={card.id}
+                  cardId={card.id}
+                  canEdit={journalEditable}
+                  onCountChange={setJournalCount}
+                  onViewerOpenChange={setPhotoViewerOpen}
+                />
               </div>
             )}
           </div>

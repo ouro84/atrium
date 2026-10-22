@@ -1,44 +1,58 @@
 // components/card/inspector/inspector-air.ts
 // Lumière de la fiche de conservation (#195 ; verdict boucle 11, défauts 4 et 8 ; consigne :
 // sur téléphone RETIRER plutôt qu'ajouter). Zones déclarées en longueurs RELATIVES à la boîte
-// `.sheetLight` de la grille (carte et sa colonne : téléphone = rangées carte + outils sur toute la
-// largeur ; bureau = rangées carte, note, action et outils), jamais à la page ; la boîte coupe ce qui
-// dépasse (`overflow: hidden` de Air), donc rien ne monte au-dessus du haut de la fiche. Posées
-// SOUS le contenu (contexte isolé de `.sheet`, --z-air) : la carte et le texte sont peints
-// par-dessus. Aucune zone dans l'en-tête : « ⋯ » et « × » ne sont jamais devant une lumière.
-//   1. `sun` — soleil du tilleul (boucle 12) derrière la colonne de la carte, bureau de jour
-//      seulement (`mobile: null` : aucune lumière animée sur téléphone de jour, décision §10.12).
-//   2. `lamp` — lampe de la table d'étude derrière la carte, la nuit, bureau et téléphone ; sur
-//      téléphone, cadrée sur la colonne de la carte (elle s'arrête avant « Retourner / Agrandir »).
+// `.sheetLight` (CardInspector.module.css), jamais à la page. La boîte couvre la colonne de la
+// carte ET déborde dans la marge de la fiche (gauche, haut) et dans la gouttière, jusqu'au bord de
+// la colonne de texte, jamais au-delà : Air coupe ce qui dépasse (`overflow: hidden`), donc la
+// lumière ne passe jamais sous la progression, les onglets, la note, l'action ni les outils, et
+// rien ne monte au-dessus du haut de la fiche (l'en-tête est hors de la grille). Le cœur de chaque
+// image est derrière la carte (peinte par-dessus) : seul son halo se voit, dans la marge et la
+// gouttière, comme la lampe `.s-desk` du prototype.
+//   1. `sun` — soleil du tilleul (boucle 12), bureau de jour seulement (`mobile: null` : aucune
+//      lumière animée sur téléphone de jour, décision §10.12).
+//   2. `lamp` — lampe de la table d'étude, la nuit, bureau et téléphone.
 // Au plus une couche animée par thème et par largeur. `delay` est POSITIF (Air l'écrit en
-// animation-delay négatif) ; périodes premières entre elles. Valeurs de départ, à valider par
+// animation-delay négatif) ; périodes premières entre elles. Visée par left/top/width/height
+// (variables d'Air), jamais par un translate ou un scale statique. Valeurs à valider par
 // scripts/salles/measure-idle.mjs et sur capture (spec §9).
 
 import type { AirZone } from '@/lib/salle-air';
 
+/**
+ * Géométrie nominale (px) de la boîte `.sheetLight`, miroir de CardInspector.module.css (marges
+ * négatives et colonnes de la grille ; vérifié par inspector-air.test.ts). Hauteur nominale : la
+ * carte seule (la colonne de droite peut l'allonger, la lumière s'étire avec elle).
+ * - téléphone : marge 14 px + carte 206 px + gouttière 10 px ; marge haute 14 px, écart bas 8 px ;
+ * - bureau : marge 28 px + carte 272 px + gouttière 26 px ; marge haute 26 px.
+ */
+export const SHEET_LIGHT_BOX = {
+  phone: { width: 230, height: 310, card: { left: 14, right: 220, top: 14, bottom: 302 }, textColumnLeft: 230 },
+  desktop: { width: 326, height: 407, card: { left: 28, right: 300, top: 26, bottom: 407 }, textColumnLeft: 326 },
+} as const;
+
 export const INSPECTOR_AIR: readonly AirZone[] = [
   {
     layer: 'sun',
-    x: '-8%',
-    y: '18%',
-    w: '62%',
-    h: '90%',
-    lo: 0.12,
-    hi: 0.85,
+    x: '-30%',
+    y: '-10%',
+    w: '160%',
+    h: '120%',
+    lo: 0.15,
+    hi: 0.9,
     period: 7.3,
     delay: 2.1,
     mobile: null,
   },
   {
     layer: 'lamp',
-    x: '-10%',
-    y: '-6%',
-    w: '58%',
-    h: '96%',
-    lo: 0.15,
-    hi: 0.6,
+    x: '-25%',
+    y: '-15%',
+    w: '150%',
+    h: '120%',
+    lo: 0.2,
+    hi: 0.7,
     period: 8.9,
     delay: 3.7,
-    mobile: { x: '-14%', y: '-8%', w: '72%', h: '116%', lo: 0.2, hi: 0.8, period: 7.1, delay: 2.2 },
+    mobile: { x: '-40%', y: '-20%', w: '180%', h: '140%', lo: 0.25, hi: 0.85, period: 7.1, delay: 2.2 },
   },
 ];

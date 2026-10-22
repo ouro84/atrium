@@ -2277,3 +2277,42 @@ describe('CardInspector — fiche de conservation : lumière (#195)', () => {
     expect(document.documentElement).not.toHaveAttribute('data-modal-open');
   });
 });
+
+describe('CardInspector — fiche de conservation : correctifs de revue (#195)', () => {
+  const lightBox = () => document.body.querySelector('[class*="_sheetLight_"]') as HTMLElement;
+
+  it('la lumière de la fiche se met en pause sous le plein écran', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    expect(lightBox()).not.toHaveAttribute('data-paused');
+    fireEvent.click(screen.getByRole('button', { name: /^Agrandir/ }));
+    expect(lightBox()).toHaveAttribute('data-paused');
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer la vue plein écran' }));
+    expect(lightBox()).not.toHaveAttribute('data-paused');
+  });
+
+  it('la lumière de la fiche se met en pause sous une confirmation', async () => {
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'DECK' }} quests={[]} materials={[]} onClose={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions de la carte' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Supprimer…' }));
+    expect(lightBox()).toHaveAttribute('data-paused');
+  });
+
+  it('« Quêtes ouvertes · n » ne compte que les quêtes non cochées ; la quête cochée garde sa place', async () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Q1' }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Q2' }),
+    ];
+    // Coche en cours (promesse résolue en fin de test) : l'état optimiste porte la quête cochée.
+    let resolve: (value: object) => void = () => {};
+    (toggleQuest as unknown as Mock).mockImplementation(() => new Promise(r => { resolve = r; }));
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const region = screen.getByRole('region', { name: 'Quêtes' });
+    expect(within(region).getByText('Quêtes ouvertes · 2')).toBeInTheDocument();
+    const cb = screen.getByRole('checkbox', { name: 'Q1' });
+    fireEvent.click(cb);
+    expect(cb).toBeChecked();
+    expect(within(region).getByText('Quêtes ouvertes · 1')).toBeInTheDocument();
+    expect(cb.closest('details')).toBeNull();
+    await act(async () => resolve({}));
+  });
+});

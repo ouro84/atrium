@@ -113,8 +113,13 @@ export function doneSummary(n: number): string {
   return `${n} ${plural(n, 'quête terminée', 'quêtes terminées')}`;
 }
 
+/** Unité de la progression (« quêtes cochées »), affichée à part du compte « n / N ». */
+export function progressUnit(total: number): string {
+  return total > 1 ? 'quêtes cochées' : 'quête cochée';
+}
+
 export function progressLabel(done: number, total: number): string {
-  return `${done} / ${total} ${total > 1 ? 'quêtes cochées' : 'quête cochée'}`;
+  return `${done} / ${total} ${progressUnit(total)}`;
 }
 
 /** « Le 14 sept. 2026, en 42 jours. » ; date seule sans création lisible ; `null` sans archivage lisible. */

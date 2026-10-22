@@ -414,3 +414,19 @@ describe('CardJournal — fiche de conservation (#195)', () => {
     expect(input.closest('label')!.className).not.toMatch(/opacity/);
   });
 });
+
+describe('CardJournal — visionneuse signalée à la fiche (#195)', () => {
+  it('onViewerOpenChange suit l’ouverture et la fermeture de la visionneuse', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [photo(1)] });
+    const onViewerOpenChange = vi.fn();
+    render(
+      <ToastProvider>
+        <CardJournal cardId="c1" canEdit onViewerOpenChange={onViewerOpenChange} />
+      </ToastProvider>
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir la photo 1' }));
+    expect(onViewerOpenChange).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer la visionneuse' }));
+    expect(onViewerOpenChange).toHaveBeenLastCalledWith(false);
+  });
+});
