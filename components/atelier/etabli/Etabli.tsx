@@ -268,7 +268,7 @@ export function Etabli({ categories }: { categories: Category[] }) {
       data-opts={optionsOpen ? '' : undefined}
     >
       <div className={styles.cabinet} data-etabli-cabinet="" aria-hidden="true">
-        <CabinetWall />
+        <CabinetWall still className={styles.cabinetWall} />
       </div>
 
       {/* Monté et masqué pendant le reveal : un échec de génération rend toute la saisie. Pendant la

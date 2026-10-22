@@ -11,12 +11,17 @@
    animé en CSS : les fondus et le trajet sont posés par EtabliHandoff (Web Animations, transform
    et opacity seuls). Couleurs : aucune ici. */
 
+/* Pendant le trajet, le calque prend les clics : un clic sur la barre du haut ou d'onglets
+   démonterait l'établi alors que /api/generate continue (carte créée sans reveal). Au clavier, la
+   pile des dialogues rend inerte tout le reste de body (EtabliHandoff.tsx). À l'arrivée, le calque
+   repasse en pointer-events: none (style posé par EtabliHandoff) : il reste au-dessus de l'overlay
+   le temps de son fondu et ne doit pas lui prendre « Passer ». */
 .layer {
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-modal) + 1);
   overflow: hidden;
-  pointer-events: none;
+  pointer-events: auto;
   color: var(--color-on-scrim);
 }
 

@@ -362,6 +362,13 @@
   text-align: center;
   color: var(--color-card-gold-hi);
 }
+/* La copie de la passation (still) est un DOM neuf, monté dans le portail d'EtabliHandoff : les
+   marques déjà gravées sur l'établi ne se regravent pas au départ du trajet (sans cette règle,
+   elles disparaissaient puis se re-frappaient pendant ~400 ms). */
+.stage[data-still] :is(.pill, .pvValue, .gly svg, .rar) {
+  animation: none;
+}
+
 /* La copie de la passation (still, EtabliHandoff) : le titre gravé, en texte, avec la boîte et
    la police du champ (la plaque ne change pas d'aspect quand elle quitte l'établi). */
 .stillTitle {

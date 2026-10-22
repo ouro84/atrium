@@ -127,6 +127,13 @@ describe('RevealScene.module.css', () => {
     expect(scaleSteps(handoff)).toEqual(scaleSteps(css));
   });
 
+  it('passation de l’établi : le calque prend les clics pendant le trajet (barres comprises)', () => {
+    // Un clic sur la navigation démonterait l'établi pendant que /api/generate continue.
+    const layer = handoff.match(/\.layer\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(layer).toMatch(/pointer-events:\s*auto/);
+    expect(layer).toMatch(/z-index:\s*calc\(var\(--z-modal\) \+ 1\)/);
+  });
+
   it('petits écrans : carte entière et bouton visible à chaque palier de hauteur', () => {
     // Colonne au plus large (--reveal-cw = 320px) : 320 × 1,4 + 14 + 72 = 534 px, centrée à
     // H/2 − 28 px ; le bouton (44 px) est posé 12 px sous le cartel. Pour une hauteur H :

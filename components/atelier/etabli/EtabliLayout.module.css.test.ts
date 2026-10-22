@@ -37,6 +37,14 @@ describe('EtabliLayout.module.css', () => {
     expect(rule('.cabinet')).toMatch(/z-index:\s*-1/);
   });
 
+  it('le cabinet commence sous la barre du haut, son mur garde la géométrie de l’écran entier', () => {
+    // Plein écran, le cabinet (dans la racine positionnée et isolée) masquait l'en-tête d'AppNav.
+    expect(rule('.cabinet')).toMatch(/inset:\s*var\(--etabli-nav-h\) 0 0/);
+    expect(rule('.cabinet')).toMatch(/overflow:\s*hidden/);
+    expect(rule('.cabinet .cabinetWall')).toMatch(/top:\s*calc\(-1 \* var\(--etabli-nav-h\)\)/);
+    expect(rule('.root')).toMatch(/--etabli-nav-h:\s*0px/);
+  });
+
   it('la salle tient dans l’écran moins la barre d’onglets, et le bon a une piste définie', () => {
     expect(rule('.room')).toMatch(/var\(--app-bottom-inset, 0px\)/);
     expect(rule('.room')).toMatch(/minmax\(0, 1fr\)/);

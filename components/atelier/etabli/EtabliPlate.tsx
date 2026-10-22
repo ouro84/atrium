@@ -13,7 +13,7 @@
 
 import { useId, type KeyboardEvent, type Ref } from 'react';
 import type { CardRarity, CardType } from '@/types';
-import { RARITY_LABELS } from '@/lib/rarity';
+import { cartelText } from '@/lib/engraving/timeline';
 import { PunchGlyph } from './glyphs';
 import styles from './Etabli.module.css';
 
@@ -41,8 +41,9 @@ export interface EtabliPlateProps {
 
 /** Ce que le cartel dira à la soumission (bureau, sous la plaque). */
 function precartelText(typeLabel: string | null, rarity: CardRarity | ''): string | null {
-  if (!typeLabel) return rarity ? `${RARITY_LABELS[rarity]} · type à venir` : null;
-  return rarity ? `${RARITY_LABELS[rarity]} · ${typeLabel}` : typeLabel;
+  if (!rarity) return typeLabel;
+  // Le même libellé que le cartel de la scène (lib/engraving/timeline.ts).
+  return cartelText(rarity, typeLabel ?? 'type à venir');
 }
 
 export function EtabliPlate({

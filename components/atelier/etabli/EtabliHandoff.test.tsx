@@ -175,6 +175,39 @@ describe('EtabliHandoff', () => {
     expect(onDone).toHaveBeenCalledOnce();
   });
 
+  it('pendant le trajet, rien d’autre n’est atteignable : le reste de body est inerte, le calque prend les clics', () => {
+    stubAnimate();
+    const nav = document.createElement('header');
+    nav.innerHTML = '<a href="/exposition">Exposition</a>';
+    document.body.appendChild(nav);
+    try {
+      const { onArrived } = renderHandoff();
+      const layer = document.body.querySelector<HTMLElement>('[data-etabli-handoff]')!;
+      // Clavier : la barre (et le conteneur du rendu) sont inertes, pas le calque.
+      expect(nav).toHaveAttribute('inert');
+      expect(layer).not.toHaveAttribute('inert');
+      // Pointeur : pointer-events: auto vient du CSS (EtabliHandoff.module.css), aucun style ne l'éteint.
+      expect(layer.style.pointerEvents).toBe('');
+
+      // Arrivée : l'overlay monte dessous, le calque ne doit plus lui prendre « Passer ».
+      finish(anims.find(a => a.target === document.body.querySelector('[data-handoff-part="plate"]'))!);
+      expect(onArrived).toHaveBeenCalledOnce();
+      expect(layer.style.pointerEvents).toBe('none');
+
+      // Démontage : la page redevient atteignable.
+      cleanup();
+      expect(nav).not.toHaveAttribute('inert');
+    } finally {
+      nav.remove();
+    }
+  });
+
+  it('mouvement réduit : arrivée immédiate, le calque laisse aussitôt passer les clics', () => {
+    renderHandoff({ reducedMotion: true });
+    const layer = document.body.querySelector<HTMLElement>('[data-etabli-handoff]')!;
+    expect(layer.style.pointerEvents).toBe('none');
+  });
+
   it('démontage pendant le trajet : les animations sont annulées, aucun rappel', () => {
     stubAnimate();
     const { onArrived } = renderHandoff();

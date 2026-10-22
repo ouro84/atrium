@@ -9,8 +9,12 @@
    - Bureau (≥ 1280 px) : titre à gauche, plaque au centre de l'écran, bon à droite ; environ 90 px
      restent sous la plaque pour « le cartel dira ».
    La hauteur de la barre du haut (AppNav, bureau) est --etabli-nav-h. Le cabinet est un calque
-   fixe sous le contenu (z-index -1 dans le contexte isolé de la racine), donc au-dessus du décor de
-   l'app (AtriumBackdrop, ou le mur des salles) sans dépendre de lui.
+   fixe sous le contenu (z-index -1 dans le contexte isolé de la racine), donc au-dessus du mur des
+   salles sans dépendre de lui. Il commence sous la barre du haut : la racine positionnée et isolée
+   peint au-dessus de l'en-tête d'AppNav (ni collant ni positionné depuis salles 0b), un cabinet
+   plein écran le masquerait (liens invisibles mais cliquables). Le mur qu'il porte garde, lui, la
+   géométrie de l'écran entier (remonté de --etabli-nav-h, rogné par le cabinet) : le décor est
+   cadré comme celui de la scène du reveal, il ne bouge pas à la soumission.
    Couleurs : jetons uniquement, fixes jour et nuit (le cabinet est toujours dans l'ombre). Rien ne
    s'anime ici. */
 
@@ -23,11 +27,15 @@
 
 .cabinet {
   position: fixed;
-  inset: 0;
+  inset: var(--etabli-nav-h) 0 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
   background: var(--color-reveal-wall);
+}
+/* Le mur (CabinetWall) : cadré sur l'écran entier, comme dans la scène et la passation. */
+.cabinet .cabinetWall {
+  top: calc(-1 * var(--etabli-nav-h));
 }
 
 .room {

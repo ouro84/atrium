@@ -67,6 +67,12 @@
   opacity: 0.68;
 }
 
+/* Mur immobile (établi, passation) : l'atelier reste à l'état de repos, la première image de la
+   respiration (scale(1), aucune translation) ; la scène, montée dessous, part de cette image-là. */
+.wall[data-still] .room {
+  animation: none;
+}
+
 /* Mouvement réduit : rien ne tourne. */
 :global([data-reduced]) .room {
   animation: none;

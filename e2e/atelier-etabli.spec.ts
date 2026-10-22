@@ -39,6 +39,53 @@ async function undersizedTargets(page: Page): Promise<string[]> {
   }, MIN_SIZE);
 }
 
+test.describe('bureau (1440x900) : barre du haut', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  // Le cabinet est un calque fixe dans la racine positionnée et isolée de l'établi ; l'en-tête
+  // d'AppNav n'est plus positionné (salles 0b). Plein écran, le cabinet le recouvrait : liens
+  // invisibles mais cliquables. Chaque lien doit être l'élément du dessus en son centre.
+  test('la barre du haut reste visible au-dessus du cabinet, qui commence sous elle', async ({ page }) => {
+    await page.goto('/atelier');
+    await expect(page.getByRole('heading', { level: 1, name: 'Atelier' })).toBeVisible();
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    await expect(nav).toBeVisible();
+
+    const report = await page.evaluate(() => {
+      // Le cabinet est en pointer-events: none, que le test de hit ignore (c'est pourquoi les liens
+      // restaient cliquables sous lui) : on le rend « touchable » le temps de la mesure, pour que
+      // elementsFromPoint suive l'ordre de peinture réel.
+      const probe = document.createElement('style');
+      probe.textContent = '[data-etabli-cabinet], [data-etabli-cabinet] * { pointer-events: auto !important; }';
+      document.head.appendChild(probe);
+      const navEl = document.querySelector('nav[aria-label="Navigation principale"]')!;
+      const header = navEl.closest('header') ?? navEl;
+      const links = [...navEl.querySelectorAll<HTMLAnchorElement>('a[href]')];
+      const covered = links
+        .filter(link => {
+          const r = link.getBoundingClientRect();
+          const top = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)[0];
+          return !(top && link.contains(top));
+        })
+        .map(link => link.getAttribute('href'));
+      probe.remove();
+      const cabinet = document.querySelector('[data-etabli-cabinet]')!.getBoundingClientRect();
+      return {
+        links: links.length,
+        covered,
+        cabinetTop: cabinet.top,
+        navBottom: header.getBoundingClientRect().bottom,
+        scrolls: document.documentElement.scrollHeight > document.documentElement.clientHeight,
+      };
+    });
+
+    expect(report.links).toBeGreaterThanOrEqual(5);
+    expect(report.covered).toEqual([]);
+    expect(report.cabinetTop).toBeGreaterThanOrEqual(report.navBottom - 0.5);
+    expect(report.scrolls).toBe(false);
+  });
+});
+
 for (const viewport of VIEWPORTS) {
   test.describe(viewport.label, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });

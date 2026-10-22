@@ -16,6 +16,12 @@
 // Mouvement réduit : aucun trajet, la plaque est d'emblée à sa place ; le calque paraît en fondu
 // de 200 ms et `onArrived` est appelé aussitôt. Sans Web Animations (jsdom), tout se résout
 // immédiatement.
+// Rien n'est atteignable pendant le trajet : un clic ou un lien suivi démonterait l'établi alors
+// que /api/generate continue (carte créée sans reveal). Au pointeur, le calque prend les clics
+// (`pointer-events: auto`) ; au clavier, il entre dans la pile des dialogues (dialog-stack), qui
+// rend inerte tout autre enfant de body (barres de navigation comprises). À l'arrivée, le Dialog
+// de RevealOverlay se pose au-dessus dans la pile, et le calque repasse en `pointer-events: none`
+// pour ne pas prendre « Passer » pendant son propre fondu. Il quitte la pile au démontage.
 
 'use client';
 
@@ -23,6 +29,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { RevealHint } from '@/lib/reveal';
 import { STATUS_COPY, cartelText } from '@/lib/engraving/timeline';
+import { pushDialog, removeDialog } from '@/components/ui/dialog-stack';
 import { CabinetWall } from '../CabinetWall';
 import scene from '../RevealScene.module.css';
 import styles from './EtabliHandoff.module.css';
@@ -88,6 +95,15 @@ export function EtabliHandoff({ from, plate, hint, reducedMotion, onArrived, onD
   // Une seule arrivée et une seule fin, même si StrictMode rejoue l'effet.
   const calledRef = useRef({ arrived: false, done: false });
 
+  // Le reste de la page est inerte tant que le calque est monté (déclaré avant l'effet du trajet :
+  // en mouvement réduit, l'arrivée est immédiate et le Dialog du reveal doit se poser au-dessus).
+  useLayoutEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return;
+    pushDialog(layer);
+    return () => removeDialog(layer);
+  }, []);
+
   useLayoutEffect(() => {
     const layer = layerRef.current;
     const slot = slotRef.current;
@@ -100,6 +116,8 @@ export function EtabliHandoff({ from, plate, hint, reducedMotion, onArrived, onD
     const arrive = () => {
       if (!alive || calledRef.current.arrived) return;
       calledRef.current.arrived = true;
+      // L'overlay monte dessous : ses boutons doivent recevoir les clics pendant le fondu du calque.
+      layer.style.pointerEvents = 'none';
       latest.current.onArrived();
     };
     const done = () => {
@@ -231,7 +249,7 @@ export function EtabliHandoff({ from, plate, hint, reducedMotion, onArrived, onD
   return createPortal(
     <div ref={layerRef} className={styles.layer} data-etabli-handoff="" aria-hidden="true">
       <div ref={wallRef} className={styles.wall} data-handoff-part="wall">
-        <CabinetWall />
+        <CabinetWall still />
       </div>
 
       {/* Le fantôme : la colonne de la scène, à l'état d'arrivée de l'entrée continue. */}

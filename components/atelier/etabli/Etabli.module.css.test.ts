@@ -107,6 +107,15 @@ describe('Etabli.module.css', () => {
     expect(focus?.body).toMatch(/outline:\s*2px solid var\(--color-card-gold-hi\)/);
   });
 
+  it('la copie de la passation (still) ne regrave pas ses marques : aucune frappe rejouée', () => {
+    const still = rules.find(r => r.sel === '.stage[data-still] :is(.pill, .pvValue, .gly svg, .rar)');
+    expect(still?.body).toMatch(/animation:\s*none/);
+    // Toute frappe (@keyframes stamp) de la plaque doit être couverte par cette règle ; `.chip` est
+    // dans le bon, jamais dans la copie. Une nouvelle frappe sur la plaque fait échouer ce test.
+    const stamped = rules.filter(r => /animation:\s*stamp\b/.test(r.body)).map(r => r.sel).sort();
+    expect(stamped).toEqual(['.chip', '.gly svg', '.pill', '.pvValue', '.rar']);
+  });
+
   it('bureau en min-width: 768px, mobile d’abord', () => {
     expect(css).toMatch(/@media \(min-width: 768px\)/);
     expect(css).not.toMatch(/max-width:\s*767px/);
