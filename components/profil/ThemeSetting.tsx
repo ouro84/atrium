@@ -51,10 +51,7 @@ export function ThemeSetting({ initialTheme }: { initialTheme: Theme }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted">
-        Auto suit le réglage de ton appareil. Le choix est mémorisé sur cet appareil.
-      </p>
-      <div role="group" aria-label="Thème" aria-busy={isPending} className="flex max-w-md gap-2">
+      <div role="group" aria-label="Thème" aria-busy={isPending} className="grid max-w-md grid-cols-3 gap-1.5">
         {OPTIONS.map(({ value, label }) => {
           const active = theme === value;
           return (
@@ -64,10 +61,10 @@ export function ThemeSetting({ initialTheme }: { initialTheme: Theme }) {
               aria-pressed={active}
               onClick={() => choose(value)}
               disabled={isPending}
-              className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors disabled:opacity-50 ${
+              className={`flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors disabled:opacity-50 ${
                 active
-                  ? 'border-primary bg-primary text-on-primary'
-                  : 'border-border-input bg-surface text-ink hover:border-primary'
+                  ? 'border-ink bg-surface text-ink'
+                  : 'border-border-input text-muted hover:border-ink'
               }`}
             >
               {active && (

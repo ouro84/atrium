@@ -16,7 +16,7 @@ colors:
   danger: "oklch(0.5 0.2 27)"
   danger-dim: "oklch(0.808 0.114 19.571)"
   on-danger: "oklch(0.98 0.01 80)"
-  # Gravure (#186), surchargée en nuit aussi : filets gravés du Profil
+  # Gravure (#186), surchargée en nuit aussi : jeton conservé, plus utilisé (ex-filets gravés du Profil)
   engrave: "oklch(0.3 0.03 55)"
   scrim: "oklch(0.14 0.015 55)"
   on-scrim: "oklch(0.98 0.01 80)"
@@ -70,6 +70,8 @@ rounded:
   sm: "4px"
   md: "8px"
   card: "10px"
+  cover: "6px"
+  sheet: "2px"
   pill: "9999px"
 components:
   button-primary:
@@ -373,7 +375,7 @@ The way in is a **perforated entry ticket** in front of a **vestibule**: one she
 - **Destructive actions:** `Button variant="quiet" tone="danger"` (see Buttons); there is no raw `text-red-*` anywhere.
 
 ### Room head (RoomHead, RoomTitle)
-- **Role:** the head of Exposition, Réserve and Panthéon (salles 0b, prototype `d/boucle-11` §9); the Profil uses `RoomTitle` alone until its room PR. `components/salle/RoomHead.tsx` (`RoomHead({ title, meta?, children?, className? })`, a `<header>`, not a `banner` landmark inside `<main>`) renders `components/ui/RoomTitle.tsx` then, when given, `children` in a side block (a status, an intro). The Atelier keeps its own heading ([#194](https://github.com/ouro84/atrium/issues/194)); on the Panthéon the gradient hero stays until [#193](https://github.com/ouro84/atrium/issues/193).
+- **Role:** the head of Exposition, Réserve and Panthéon (salles 0b, prototype `d/boucle-11` §9); the Profil's head is a `RoomHead` aligned on the notebook (`mb-6`, `md:px-[22px]`). `components/salle/RoomHead.tsx` (`RoomHead({ title, meta?, children?, className? })`, a `<header>`, not a `banner` landmark inside `<main>`) renders `components/ui/RoomTitle.tsx` then, when given, `children` in a side block (a status, an intro). The Atelier keeps its own heading ([#194](https://github.com/ouro84/atrium/issues/194)); on the Panthéon the gradient hero stays until [#193](https://github.com/ouro84/atrium/issues/193).
 - **Style:** **wall text**, no plaque, no texture, no blend: the room line (`meta`, a `<p>` in italic `ink`, 13 px then 15 px from `48rem`) sits **above** the title (Cinzel 600, `letter-spacing: 0.08em`, `line-height: 1.05`, 28 px then 52 px from `48rem`, `ink` on the wall). From `48rem` the head is a row aligned at the bottom (`gap: 2.5rem`) and the side block takes the rest, after a `1px` `mat-rule-strong` rule on its left (`padding-left: 1.5rem`). Counters: Exposition "n/5 cartes actives", Réserve "n carte(s)", Panthéon "n carte(s) terminée(s)"; empty and error states show the title alone.
 - **Rule:** the `h1` text is exactly the room name (`Exposition`, `Réserve`, `Panthéon`, `Profil`), one per page: the e2e specs find it by role and name. Static: no animation.
 
@@ -392,13 +394,17 @@ The way in is a **perforated entry ticket** in front of a **vestibule**: one she
 - **Card:** an **inverted ink tile** (salles 0b, prototype `d/boucle-11` §14): `bg-ink text-void`, `rounded-md`, `min-h-[52px]`, message on the left (`flex-1 text-left`), a soft `mat-shadow-deep` drop; it enters with `toast-in` (opacity + translation, 0.3 s, `ToastProvider.module.css`, none under reduced motion). The action stays a `quiet` `Button` (44 px), underlined in `void` (`text-void!`, purple would be unreadable on ink). `void` on `ink` is the symmetric of the `ink`/`void` pair, ≥ 4.5:1 in both themes. `UpdateToast` keeps its own look.
 - **State pages:** `loading.tsx` (`RouteLoading`: pulsing logo in `text-primary` and « Chargement… », `motion-safe` only), `error.tsx` (`RouteError`: « Cette salle n'a pas pu s'ouvrir » and a primary « Réessayer »), `not-found.tsx` (« Salle introuvable », link back to the Exposition) and `global-error.tsx` (own `<html>`, day theme, « Atrium est indisponible »). All use the `font-display` heading + `text-muted` paragraph + one primary button pattern.
 
-### Profil (`/profil`, issue #196)
-- **Structure:** under the room title (`RoomTitle`, wall text), one column (`max-w-3xl`) of six titled sections in a fixed order: Identité, Statistiques, Apparence, Catégories, Dodojo, Session. Each is a `ProfilSection` (`components/profil/ProfilSection.tsx`): `<section aria-labelledby>` + `h2` in Cinzel; the page layout is `ProfilLayout`. The accessible names « Statistiques », « Apparence » and « Dodojo » are exact (e2e find the regions by name).
-- **No panel:** content sits straight on the wall; a thin engraved rule (`border-t border-engrave/25`) opens each section, with generous spacing (`gap-10`, `pt-8`). A translucent sheet behind the column is added only if captures show a legibility defect.
-- **One primary per section:** at most one `Button variant="primary"` visible per section and per state. Identité: « Enregistrer » is the primary, the password change is folded in a `<details>` « Changer le mot de passe » with a `secondary` button. Catégories: « Ajouter ». Dodojo: « Connecter Dodojo » or « Synchroniser maintenant ». Session: `secondary`.
+### Profil (`/profil`, issue #196): the member's notebook
+- **Structure:** `RoomShell salle="profil"` + `RoomHead` (title `Profil`, room line « Le carnet du membre »), then a notebook: a cloth cover (`--color-mat-cover`, `Grain kind="cloth"`, `max-w-[1080px]`, radius `cover` 6 px, `overflow-x: clip` because `hidden` would break the sticky contents) holding six sheets of paper in a fixed order: Identité, Statistiques, Apparence, Catégories, Dodojo, Session. `components/profil/profil-sections.ts` (`PROFIL_SECTIONS`) is the single source of order, titles, heading ids, Roman numerals, one-sentence intros and anchors. The accessible region names « Identité », « Statistiques », « Apparence », « Catégories », « Dodojo » and « Session » are exact (e2e find them by name).
+- **A sheet** (`ProfilSection`, radius `sheet` 2 px; `cover` and `sheet` are notebook-only radii from the prototype, deliberately outside `radius-sm`/`md`): paper `--color-mat-sheet-1…4` picked by a hash of its id, a paper grain, a ring and a soft shadow; the title is Cinzel with a `3px double` rule under it (`mat-rule-strong`); the Roman numeral is a folio in the top-right corner on phones and sits left of the title from `md` (decorative, outside the `h2`); an italic one-line intro follows. Body text on a sheet is `ink` / `muted` / `danger` / `primary`, checked on the four papers in `lib/__tests__/design-contrast.test.ts`.
+- **Contents:** a tab-like row on the cloth, sticky at `top: 1rem` from `md` (the top bar is neither sticky nor blurred), hidden below `md` (the sheets simply follow each other). Links are 44 px tall; the numeral is `aria-hidden`, so the link name is the title alone.
+- **Light:** `PROFIL_AIR`, under the content (§2 air rule). Day: two lime-tree sun patches in the margins on desktop, **no zone at all on phones** (we remove light there, we never add motion); night: the lamp beside the notebook and drifting dust (phones: smaller, over the head). Never more than two layers visible per theme on desktop, three on phones. The window halo of the prototype is not ported (the wall already carries the skylight).
+- **One primary per section:** at most one `Button variant="primary"` visible per sheet and per state. Identité: « Enregistrer »; the password change is a `<details>` « Changer le mot de passe » with a `secondary` button, **closed on phones and open on desktop** (second column). Catégories: « Ajouter ». Dodojo: « Connecter Dodojo » or « Synchroniser maintenant » (« Déconnecter » is `quiet` `danger`). Session: `secondary`.
 - **Avatar:** always purple (`AVATAR_CLASSES` = `bg-primary text-on-primary`, `lib/profile.ts`), on the profile and in `AppNav`; never a type colour.
-- **Statistiques:** a single view, no tabs. Three key figures in Cinzel (cartes créées, cartes archivées, h investies), then HTML horizontal bars (`StatBars`) by rarity (SR→LR) and by category. The bar is decorative (`aria-hidden`, `bg-primary` on a `bg-primary/15` track), the value is always written as text at the end of the row. No archived card: the figures show 0 and a sentence replaces the bars.
-- **Catégories:** one responsive list, mobile and desktop (no table). Row = name (`min-w-0 break-words`, `text-muted` when inactive), type chip (`bg-type-x` fill + `text-type-x-ink` + `TYPE_ICONS` icon), « active » switch, « Supprimer » (`quiet` `danger`). The switch is a `role="switch"` button, a 44 × 44 px target outside the `Button` primitive (it is a state control, not an action).
+- **Apparence:** a three-column group « Thème »; the active choice is `border-ink bg-surface` with a tick (never a primary: a theme is a setting, not an action), the others `border-border-input text-muted`.
+- **Statistiques:** a single view, no tabs. Three key figures on `bg-surface` cards (cartes créées, cartes archivées, h investies; a left column of 220 px from `md`), then thin HTML bars (`StatBars`) by rarity (SR→LR) and by category: name on the left, value in mono on the right, a 6 px track (`mat-rule`) filled with `ink` on its own line, so it reads at 320 px. The bar is decorative (`aria-hidden`, 2 % minimum when non-zero, 0 without a maximum: never `NaN%`), the value is always text. No archived card: the figures show 0 and a sentence replaces the bars.
+- **Catégories:** one responsive list (no table); empty account: « Aucune catégorie pour l'instant. » instead of the counter and the list, the add form stays. Row = name (`min-w-0 break-words`, bold; `text-muted` when inactive), type chip, « active » switch (`role="switch"`, 44 × 44 px target, outside `Button`), a `quiet` `danger` icon button named « Supprimer <nom> » (`min-h-11 min-w-11`). The add form follows the list (name, element, « Ajouter »; one column on phones, `1fr 180px auto` from `md`).
+- **Loading and error:** `ProfilSkeleton` (the cloth, four empty sheets with breathing blocks, `role="status"` « Chargement du profil… », `aria-busy`) and `ProfilError` (a `role="alert"` paper « Le carnet n'a pas pu s'ouvrir », one « Réessayer »). Neither mounts any air: no light passes over a message.
 
 ## 6. Do's and Don'ts
 

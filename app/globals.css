@@ -29,8 +29,8 @@
   --color-on-danger: oklch(0.98 0.01 80);
 
   /* ── Gravure (issue #186) ──
-     Groupe « thème » : surchargé en nuit. `engrave` : filets gravés du Profil
-     (border-engrave/25), >= 4,5:1 sur void. */
+     Groupe « thème » : surchargé en nuit. `engrave` : jeton conservé, plus utilisé
+     (ex-filets gravés du Profil, remplacés par le carnet), >= 4,5:1 sur void. */
   --color-engrave: oklch(0.3 0.03 55);
 
   /* ── Matières des salles (Cabinet des feuilles, #190-#197, PR 0a) ──

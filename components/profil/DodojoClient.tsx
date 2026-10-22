@@ -8,6 +8,7 @@ import { connectDodojo, disconnectDodojo, syncDodojoNow } from '@/lib/dodojo-act
 import { DODOJO_MESSAGES, type DodojoStatus } from '@/lib/dodojo/shared';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Button } from '@/components/ui/Button';
+import { LinkIcon } from './profil-icons';
 
 interface DodojoClientProps {
   status: DodojoStatus;
@@ -68,7 +69,7 @@ export function DodojoClient({
   }
 
   const loginHint = (
-    <p className="text-sm text-muted">
+    <p className="bg-surface px-3 py-2.5 text-sm leading-snug text-muted ring-1 ring-mat-rule [overflow-wrap:anywhere]">
       {DODOJO_MESSAGES.loginHint}{' '}
       <a href={dodojoUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">
         Ouvrir Dodojo
@@ -80,13 +81,18 @@ export function DodojoClient({
     <div className="flex flex-col gap-4">
       {status === 'connected' && (
         <>
-          <p className="text-sm text-ink">Connecté à Dodojo.</p>
-          <Button onClick={syncNow} disabled={isPending} className="w-fit">
-            {DODOJO_MESSAGES.syncNow}
-          </Button>
-          <Button variant="secondary" onClick={() => setConfirming(true)} disabled={isPending} className="w-fit">
-            Déconnecter
-          </Button>
+          <p className="flex items-center gap-2.5 text-ink">
+            <LinkIcon className="shrink-0 text-primary" />
+            <b className="font-bold">Connecté à Dodojo.</b>
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={syncNow} disabled={isPending}>
+              {DODOJO_MESSAGES.syncNow}
+            </Button>
+            <Button variant="quiet" tone="danger" onClick={() => setConfirming(true)} disabled={isPending}>
+              Déconnecter
+            </Button>
+          </div>
         </>
       )}
 
@@ -102,18 +108,22 @@ export function DodojoClient({
 
       {status === 'absent' && (
         <>
-          <p className="text-sm text-muted">Envoie tes quêtes dans Dodojo et rapatrie leurs coches.</p>
           <Button onClick={connect} disabled={isPending} className="w-fit">
+            <LinkIcon />
             Connecter Dodojo
           </Button>
           {loginHint}
         </>
       )}
 
-      {syncMessage && <p role="status" className="text-sm text-ink">{syncMessage}</p>}
+      {syncMessage && (
+        <p role="status" className="text-sm text-ink [overflow-wrap:anywhere]">
+          {syncMessage}
+        </p>
+      )}
 
       {error && (
-        <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
+        <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">
           {error}
         </p>
       )}

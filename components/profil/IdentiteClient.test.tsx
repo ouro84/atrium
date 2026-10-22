@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach, type Mock } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
@@ -24,7 +24,23 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+/** jsdom n'a pas matchMedia : on le simule, sans écouteur actif. */
+function stubDesktop(matches: boolean) {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn().mockImplementation((query: string) => ({
+      matches,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
+}
 
 describe('IdentiteClient — affichage', () => {
   it('I-01 : affiche les initiales et l’email', () => {
@@ -105,3 +121,69 @@ describe('IdentiteClient — hiérarchie des actions (#196)', () => {
     expect(screen.queryByText(/catégories actives/)).not.toBeInTheDocument();
   });
 });
+
+describe('IdentiteClient — mot de passe ouvert sur bureau seulement (#196, PR 5)', () => {
+  const passwordDetails = () =>
+    screen.getByText('Changer le mot de passe', { selector: 'summary' }).closest('details') as HTMLDetailsElement;
+
+  it('ouvert d’emblée quand la requête bureau correspond', () => {
+    stubDesktop(true);
+    render(<IdentiteClient {...PROPS} />);
+    expect(passwordDetails()).toHaveAttribute('open');
+  });
+
+  it('fermé quand la requête bureau ne correspond pas', () => {
+    stubDesktop(false);
+    render(<IdentiteClient {...PROPS} />);
+    expect(passwordDetails()).not.toHaveAttribute('open');
+  });
+
+  it('le choix de l’utilisateur prime sur la requête média', async () => {
+    stubDesktop(true);
+    render(<IdentiteClient {...PROPS} />);
+    await userEvent.click(screen.getByText('Changer le mot de passe', { selector: 'summary' }));
+    await waitFor(() => expect(passwordDetails()).not.toHaveAttribute('open'));
+  });
+
+  it('un email de 60 caractères sans espace passe à la ligne sans élargir la colonne', () => {
+    const email = `${'a'.repeat(54)}@b.fr`;
+    render(<IdentiteClient {...PROPS} email={email} />);
+    const node = screen.getByText(email);
+    expect(node.className).toContain('[overflow-wrap:anywhere]');
+    expect(node.className).toContain('min-w-0');
+  });
+
+  it('l’ouverture posée par React (bureau) n’est pas un choix de l’utilisateur : la requête média reprend la main', async () => {
+    let matches = false;
+    const listeners = new Set<() => void>();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        get matches() {
+          return matches;
+        },
+        media: query,
+        addEventListener: (_: string, cb: () => void) => listeners.add(cb),
+        removeEventListener: (_: string, cb: () => void) => listeners.delete(cb),
+      })),
+    );
+    render(<IdentiteClient {...PROPS} />);
+    expect(passwordDetails()).not.toHaveAttribute('open');
+
+    // Passage sur bureau : React ouvre le details, ce qui déclenche un événement toggle.
+    act(() => {
+      matches = true;
+      listeners.forEach(cb => cb());
+    });
+    await waitFor(() => expect(passwordDetails()).toHaveAttribute('open'));
+    await new Promise(resolve => setTimeout(resolve, 20)); // laisse passer l'événement toggle
+
+    // Retour sur téléphone : personne n'a ouvert à la main, le details doit se refermer.
+    act(() => {
+      matches = false;
+      listeners.forEach(cb => cb());
+    });
+    await waitFor(() => expect(passwordDetails()).not.toHaveAttribute('open'));
+  });
+});
+
