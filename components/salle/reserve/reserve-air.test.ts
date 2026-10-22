@@ -47,9 +47,23 @@ describe('RESERVE_AIR', () => {
     }
   });
 
-  it('lampe de bureau : géométrie de la boucle 11 pour lamp.webp (pas d’ovale étiré 616 × 200)', () => {
-    const lamp = RESERVE_AIR.find(z => z.layer === 'lamp');
-    expect(lamp).toMatchObject({ x: 'calc(100% - 37.5rem)', w: '32.5rem', y: '5.75rem', hi: 0.75 });
+  it('lampe de bureau : à l’aspect de lamp.webp, centrée sur le haut du RoomShell, à droite de l’intro (défaut 10 : plus d’ovale)', () => {
+    const lamp = RESERVE_AIR.find(z => z.layer === 'lamp')!;
+    const w = parseFloat(lamp.w);
+    const h = parseFloat(lamp.h);
+    // lamp.webp fait 512 × 448 : étirée en 520 × 200 elle se lisait en ovale flottant à bord net.
+    expect(w / h).toBeCloseTo(512 / 448, 2);
+    // Centre sur le bord haut : Air coupe la moitié haute, il reste une nappe sans contour fermé.
+    expect(parseFloat(lamp.y)).toBeCloseTo(-h / 2, 5);
+    expect(lamp.x).toBe('max(calc(100% - 31rem), 47rem)');
+    expect(lamp.hi).toBe(0.72);
+  });
+
+  it('poussière de bureau : au cœur de la nappe de la lampe (même axe vertical)', () => {
+    const lamp = RESERVE_AIR.find(z => z.layer === 'lamp')!;
+    const motes = RESERVE_AIR.find(z => z.layer === 'motes')!;
+    const offset = (parseFloat(lamp.w) - parseFloat(motes.w)) / 2;
+    expect(motes.x).toBe(`max(calc(100% - ${31 - offset}rem), ${47 + offset}rem)`);
   });
 
   it('téléphone : les zones restent à droite du h1 et du surtitre (x ≥ 11rem) et ne descendent pas sur l’intro', () => {

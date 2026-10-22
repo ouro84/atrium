@@ -55,16 +55,33 @@ describe.each([false, true])('entreeAir(closed = %s)', closed => {
 });
 
 describe('crête de la lampe', () => {
-  it('ouvert : 0,6 sur bureau, 0,3 sur téléphone', () => {
+  it('ouvert : 0,66 sur bureau, 0,4 sur téléphone', () => {
     const lamp = zoneOf(entreeAir(false), 'lamp');
-    expect(lamp.hi).toBe(0.6);
-    expect(lamp.mobile).toMatchObject({ hi: 0.3 });
+    expect(lamp.hi).toBe(0.66);
+    expect(lamp.mobile).toMatchObject({ hi: 0.4 });
   });
 
-  it('fermé : 0,4 sur bureau (le musée est fermé), toujours 0,3 sur téléphone', () => {
+  it('fermé : 0,44 sur bureau (le musée est fermé), toujours 0,4 sur téléphone', () => {
     const lamp = zoneOf(entreeAir(true), 'lamp');
-    expect(lamp.hi).toBe(0.4);
-    expect(lamp.mobile).toMatchObject({ hi: 0.3 });
+    expect(lamp.hi).toBe(0.44);
+    expect(lamp.mobile).toMatchObject({ hi: 0.4 });
+  });
+
+  it('bureau : la lampe et la poussière tombent d’en haut, au-dessus du vestibule (jamais sous le texte du mur)', () => {
+    const zones = entreeAir(false);
+    const lamp = zoneOf(zones, 'lamp');
+    // Boîte centrée sur le haut de la porte (−h/2), jamais plus bas que 545 px au-dessus du milieu.
+    expect(lamp.y).toBe(`min(-${parseInt(lamp.h, 10) / 2}px, calc(50% - 545px))`);
+    // À l'aspect de lamp.webp (512 × 448) : jamais étirée en ovale.
+    expect(parseInt(lamp.w, 10) / parseInt(lamp.h, 10)).toBeCloseTo(512 / 448, 1);
+    expect(zoneOf(zones, 'motes').y).toBe('min(0px, calc(50% - 440px))');
+  });
+
+  it('téléphone : la lampe éclaire la feuille accrochée et s’arrête au-dessus du logo (262 px)', () => {
+    const lamp = { ...zoneOf(entreeAir(false), 'lamp'), ...zoneOf(entreeAir(false), 'lamp').mobile };
+    // Course d'animation : +10 px de dérive, ×1,1 de pulsation autour du centre.
+    const bottom = parseInt(lamp.y, 10) + parseInt(lamp.h, 10) * 1.05 + 10;
+    expect(bottom).toBeLessThanOrEqual(262);
   });
 
   it('feuillage : crête 0,55', () => {

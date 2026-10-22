@@ -57,6 +57,23 @@ describe.each(VARIANTS)('pantheonAirZones(%s)', variant => {
   });
 });
 
+describe('lampe de nuit (défaut 10 du verdict boucle 11 : plus d’ovale à bord net)', () => {
+  it.each(VARIANTS)('%s : boîte peu étirée, centrée sur le haut du RoomShell, poussière au cœur de la nappe', variant => {
+    const zones = pantheonAirZones(variant);
+    const lamp = zones.find(z => z.layer === 'lamp')!;
+    const motes = zones.find(z => z.layer === 'motes')!;
+    const w = parseFloat(lamp.w);
+    const h = parseFloat(lamp.h);
+    // lamp.webp fait 512 × 448 ; l'ancienne boîte (34 % × 9 rem) l'étirait à plus de 3 : 1.
+    expect(lamp.w).toMatch(/rem$/);
+    expect(w / h).toBeLessThanOrEqual(1.6);
+    expect(parseFloat(lamp.y)).toBeCloseTo(-h / 2, 5);
+    expect(lamp.x).toBe('max(calc(100% - 37rem), 47rem)');
+    const offset = (w - parseFloat(motes.w)) / 2;
+    expect(motes.x).toBe(`max(calc(100% - ${37 - offset}rem), ${47 + offset}rem)`);
+  });
+});
+
 describe('couches par variante', () => {
   it('nominal : deux sun, une lamp, une motes, aucune leaves', () => {
     const layers = pantheonAirZones('nominal').map(z => z.layer);

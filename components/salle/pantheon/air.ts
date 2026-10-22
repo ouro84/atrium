@@ -34,21 +34,27 @@ export function airVariantFor(cards: Array<{ rarity: CardRarity }>): PantheonAir
 
 const SUN_X = 'max(66%, 47rem)';
 
+// Nuit : la lampe de cimaise tombe d'en haut sur le mur libre. Boîte proche de l'aspect de lamp.webp
+// (512 × 448 ; étirée en 34 % × 9 rem elle se lisait en ovale à bord net, défaut 10 du verdict boucle 11)
+// et CENTRÉE sur le haut du RoomShell : Air coupe la moitié haute, il reste une nappe qui descend de la
+// barre du haut, sans contour fermé. La poussière dérive au cœur de cette nappe.
+const LAMP: AirZone = { layer: 'lamp', x: 'max(calc(100% - 37rem), 47rem)', y: '-10.625rem', w: '34rem', h: '21.25rem', lo: 0.05, hi: 0.72, period: 9.3, delay: 3.1, mobile: null };
+const MOTES: AirZone = { layer: 'motes', x: 'max(calc(100% - 28.125rem), 55.875rem)', y: '1rem', w: '16.25rem', h: '6rem', lo: 0.4, hi: 0.95, period: 10.7, delay: 5.6, mobile: null };
+
 const NOMINAL: readonly AirZone[] = [
   // Jour : la tache de soleil du tilleul tombe sur le mur libre, à droite de l'en-tête ; deux tirages se relaient.
   { layer: 'sun', x: SUN_X, y: '0.5rem', w: '30%', h: '11rem', lo: 0.05, hi: 0.95, period: 7.3, delay: 1.8, mobile: null },
   { layer: 'sun', x: SUN_X, y: '0.5rem', w: '30%', h: '11rem', lo: 0, hi: 0.9, period: 8.1, delay: 4.7, mobile: null },
-  // Nuit : la lampe de cimaise respire au-dessus de la première rangée, dans la marge.
-  { layer: 'lamp', x: 'max(64%, 47rem)', y: '0.5rem', w: '34%', h: '9rem', lo: 0.1, hi: 0.8, period: 9.3, delay: 3.1, mobile: null },
-  // Nuit : la poussière dérive dans sa lumière.
-  { layer: 'motes', x: 'max(70%, 48rem)', y: '1rem', w: '24%', h: '6rem', lo: 0.4, hi: 0.95, period: 10.7, delay: 5.6, mobile: null },
+  // Nuit : la lampe de cimaise et la poussière qui dérive dans sa lumière.
+  LAMP,
+  MOTES,
 ];
 
 const HORS_TEXTE: readonly AirZone[] = [
   // Jour : la bande d'ombre du tilleul reste dans la marge ; jamais sur une planche sombre.
   { layer: 'leaves', x: SUN_X, y: '0.5rem', w: '30%', h: '11rem', lo: 0, hi: 0.6, period: 7.3, delay: 1.8, mobile: null },
-  { layer: 'lamp', x: 'max(64%, 47rem)', y: '0.5rem', w: '34%', h: '9rem', lo: 0.1, hi: 0.8, period: 9.3, delay: 3.1, mobile: null },
-  { layer: 'motes', x: 'max(70%, 48rem)', y: '1rem', w: '24%', h: '6rem', lo: 0.4, hi: 0.95, period: 10.7, delay: 5.6, mobile: null },
+  LAMP,
+  MOTES,
 ];
 
 export function pantheonAirZones(variant: PantheonAirVariant): AirZone[] {
