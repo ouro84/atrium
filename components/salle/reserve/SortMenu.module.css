@@ -1,0 +1,49 @@
+/* Menu de tri de la Réserve (#191 ; prototype d/boucle-11 salles.css `.menu`, reserve.html `.sort`) : petit
+   feuillet de papier fort sous le bouton, aligné à droite. Statique, jetons seuls. Texte `ink` sur la chemise
+   (paire gardée par design-contrast.test.ts). */
+
+.menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: var(--z-dropdown);
+  width: max-content;
+  min-width: 13.5rem;
+  margin-top: 4px;
+  padding: 4px;
+  border-radius: 6px;
+  background-color: var(--color-mat-folder);
+  color: var(--color-ink);
+  box-shadow:
+    0 0 0 1px var(--color-mat-folder-edge),
+    0 14px 24px -12px var(--color-mat-shadow-deep);
+}
+
+.item {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover {
+  background-color: var(--color-mat-folder-edge);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* Entrée cochée : graisse et filet pourpre à gauche. */
+.item[aria-checked='true'] {
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--color-primary);
+}
