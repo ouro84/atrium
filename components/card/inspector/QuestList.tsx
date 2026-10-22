@@ -107,7 +107,7 @@ function QuestRow({
       <div className="flex items-start gap-0.5">
         <label
           className={[
-            'flex min-h-11 min-w-0 flex-1 items-start gap-2.5 px-1 py-2.5 transition-colors',
+            'flex min-h-11 min-w-0 flex-1 items-start gap-2.5 px-1 py-2 transition-colors md:py-2.5',
             hasSteps ? 'cursor-default' : 'cursor-pointer hover:bg-surface',
           ].join(' ')}
         >

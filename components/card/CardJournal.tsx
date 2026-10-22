@@ -283,7 +283,7 @@ export function CardJournal({ cardId, canEdit, onCountChange, onViewerOpenChange
     <div className="flex flex-col gap-3">
       {/* Fiche de conservation (#195) : l'ajout est une action SECONDAIRE de la fiche. */}
       <div className="flex min-h-11 items-center justify-between gap-3">
-        <h2 className="text-sm font-bold text-muted">
+        <h2 className="font-body text-sm font-bold tracking-normal text-muted">
           Journal · {photos.length} {photos.length > 1 ? 'photos' : 'photo'}
         </h2>
       {canEdit && (

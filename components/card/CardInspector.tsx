@@ -633,7 +633,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
               )}
             </div>
 
-            <div role="tablist" aria-label="Contenu de la carte" className={`${styles.sheetTabs} mt-1.5 flex gap-1 border-b border-mat-rule-strong md:mt-4`}>
+            <div role="tablist" aria-label="Contenu de la carte" className={`${styles.sheetTabs} flex gap-1 border-b border-mat-rule-strong md:mt-4`}>
               {([
                 ['quests', 'Quêtes'],
                 ['journal', `Journal (${journalCount})`],
@@ -665,8 +665,8 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
               <div id="inspector-panel-quests" role="tabpanel" aria-labelledby="inspector-tab-quests" className={`${styles.sheetPanel} flex flex-col gap-6`}>
               {/* Quests */}
               <section aria-label="Quêtes">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-muted">
+                <div className="mb-1 flex items-center justify-between md:mb-2">
+                  <h2 className="font-body text-sm font-bold tracking-normal text-muted">
                     {openCount > 0 ? `Quêtes ouvertes · ${openCount}` : 'Quêtes'}
                   </h2>
                   {canEdit && !isEditing && (

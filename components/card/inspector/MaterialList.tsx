@@ -8,7 +8,7 @@ import type { Material } from '@/types';
 export function MaterialList({ materials }: { materials: Material[] }) {
   return (
     <section aria-label="Matériaux">
-      <h2 className="flex min-h-11 items-center text-sm font-bold text-muted">Matériaux</h2>
+      <h2 className="flex min-h-11 items-center font-body text-sm font-bold tracking-normal text-muted">Matériaux</h2>
       {materials.length === 0 ? (
         <p className="text-sm text-muted">Aucun matériau requis.</p>
       ) : (
