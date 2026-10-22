@@ -179,7 +179,7 @@ Non retenues : liste d'achats / matériel interactif (le matériel reste informa
 * **Illustrations (RG-10 à RG-17) :** `image_prompt_base` (requis, `creature_identity` fusionnée), `image_prompt_nv1`, `image_prompt_nv2`, `image_url_base`, `image_url_nv1`, `image_url_nv2` (bucket public `card-art`)
 * **Origine (saisie Atelier, sert à la régénération) :** `origin_title`, `origin_rarity_override`, `origin_duration_hours`, `origin_comment`, `origin_creature_family`, `origin_creature_register`
 * `created_at` : TIMESTAMPTZ
-* `archived_at` : TIMESTAMPTZ — date d'archivage (tri du Panthéon)
+* `archived_at` : TIMESTAMPTZ — date d'archivage (tri du Panthéon, date d'achèvement affichée sur la plaque ; la durée du projet = `archived_at − created_at`, calculée à l'affichage, jamais stockée)
 * `last_activity_at` : TIMESTAMPTZ NOT NULL, défaut `now()` — créée par [#158](https://github.com/ouro84/atrium/issues/158) (migration `20261013120000_cards_last_activity_at.sql`), mise à jour par l'édition des quêtes (RG-19), les coches, le passage `DECK` → `HAND` et la régénération complète ([#160](https://github.com/ouro84/atrium/issues/160), RG-22)
 
 ### 2. Table `quests`
