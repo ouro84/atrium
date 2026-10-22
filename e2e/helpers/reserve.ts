@@ -22,8 +22,17 @@ function serverAction(page: Page, path: string) {
   );
 }
 
+/**
+ * Attend l'hydratation de la salle : le conteneur des chemises pose `data-hydrated="true"` seulement une fois
+ * React monté. Un clic avant ce signal part dans le vide (le HTML serveur n'a aucun gestionnaire).
+ */
+export async function waitForHydratedReserve(page: Page): Promise<void> {
+  await expect(page.locator('main [data-reserve-body][data-hydrated="true"]')).toBeVisible();
+}
+
 /** Ouvre la fiche d'une carte de la Réserve (clic sur « Consulter {nom} ») et renvoie le dialogue. */
 export async function openReserveCard(page: Page, name: string): Promise<Locator> {
+  await waitForHydratedReserve(page);
   await page.getByRole('button', { name: INSPECTOR_NAMES.open(name) }).click();
   const inspector = page.getByRole('dialog', { name: INSPECTOR_NAMES.dialog(name) });
   await expect(inspector).toBeVisible();

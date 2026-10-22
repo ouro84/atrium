@@ -5,7 +5,7 @@
 // horizontal à 320 px avec un projet très long. Session = compte A (storageState).
 import { test, expect } from '@playwright/test';
 import { seedCard, setQuestsCompleted, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
-import { INSPECTOR_NAMES } from './helpers/reserve';
+import { INSPECTOR_NAMES, waitForHydratedReserve } from './helpers/reserve';
 
 let userId: string;
 
@@ -34,6 +34,7 @@ async function seedThreeCategories(): Promise<void> {
 test('une chemise par catégorie, la plus garnie en premier', async ({ page }) => {
   await seedThreeCategories();
   await page.goto('/reserve');
+  await waitForHydratedReserve(page);
   await expect(page.locator(FOLDER_TITLES)).toHaveText(['Jardinage', 'Maison', 'Tech']);
 });
 
@@ -46,6 +47,7 @@ test('projet et avancement lisibles dans la chemise, sans ouvrir la fiche', asyn
   });
   await setQuestsCompleted(cardId, 1);
   await page.goto('/reserve');
+  await waitForHydratedReserve(page);
 
   await expect(page.getByText('1 quête sur 2')).toBeVisible();
   await expect(page.getByLabel('Stades')).toBeVisible();
@@ -58,6 +60,7 @@ test('projet et avancement lisibles dans la chemise, sans ouvrir la fiche', asyn
 test('aucun bouton Exposer ni Supprimer dans la salle, fiche fermée', async ({ page }) => {
   await seedThreeCategories();
   await page.goto('/reserve');
+  await waitForHydratedReserve(page);
   await expect(page.getByRole('button', { name: INSPECTOR_NAMES.open('Jardin A') })).toBeVisible();
   await expect(page.locator('main').getByRole('button', { name: /^(Exposer|Supprimer)/ })).toHaveCount(0);
 });
@@ -65,6 +68,7 @@ test('aucun bouton Exposer ni Supprimer dans la salle, fiche fermée', async ({ 
 test('l’onglet d’une catégorie masque les autres chemises, « Toutes » les rend', async ({ page }) => {
   await seedThreeCategories();
   await page.goto('/reserve');
+  await waitForHydratedReserve(page);
   await expect(page.locator(FOLDER_TITLES)).toHaveCount(3);
 
   await page.getByRole('radio', { name: 'Maison' }).click();
@@ -81,6 +85,8 @@ test.describe('Exposition pleine', () => {
     }
     await seedThreeCategories();
     await page.goto('/reserve');
+    await waitForHydratedReserve(page);
+  await waitForHydratedReserve(page);
 
     const notice = page.getByText('Exposition pleine — libère une place.');
     await expect(notice).toHaveCount(1);
@@ -96,6 +102,8 @@ test.describe('mobile (375px)', () => {
   test('une seule rangée de filtres avant la première carte', async ({ page }) => {
     await seedThreeCategories();
     await page.goto('/reserve');
+    await waitForHydratedReserve(page);
+  await waitForHydratedReserve(page);
 
     const sort = page.getByRole('button', { name: /^Trier par/ });
     const firstTab = page.getByRole('radio').first();
@@ -123,6 +131,8 @@ test.describe('très petit écran (320px)', () => {
     });
     await seedCard(userId, { name_base: 'Autre', status: 'DECK', category: 'Maison', origin_title: 'x'.repeat(200) });
     await page.goto('/reserve');
+    await waitForHydratedReserve(page);
+  await waitForHydratedReserve(page);
     await expect(page.getByRole('button', { name: INSPECTOR_NAMES.open('Long projet') })).toBeVisible();
 
     const hasHorizontalScroll = await page.evaluate(

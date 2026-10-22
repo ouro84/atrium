@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CardInspector } from '@/components/card/CardInspector';
 import { RoomHead } from '@/components/salle/RoomHead';
 import { RoomShell } from '@/components/salle/RoomShell';
+import { useHydrated } from '@/components/salle/exposition/useHydrated';
 import { Folder } from '@/components/salle/reserve/Folder';
 import { FullNotice } from '@/components/salle/reserve/FullNotice';
 import { ReserveEmpty } from '@/components/salle/reserve/ReserveEmpty';
@@ -38,6 +39,8 @@ export function ReserveClient({
   expositionFull: boolean;
   photoCountById?: Record<string, number>;
 }) {
+  // Signal e2e : `data-hydrated` n'apparaît qu'une fois React monté (un clic avant part dans le vide).
+  const hydrated = useHydrated();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = initialCards.find(c => c.id === selectedId) ?? null;
   const [filter, setFilter] = useState(FILTER_ALL);
@@ -91,7 +94,7 @@ export function ReserveClient({
       <>
         <RoomShell salle="reserve">
           <RoomHead className="mb-8" title="Réserve" />
-          <div ref={bodyRef}>
+          <div ref={bodyRef} data-reserve-body data-hydrated={hydrated ? 'true' : undefined}>
             <ReserveEmpty />
           </div>
         </RoomShell>
@@ -120,6 +123,8 @@ export function ReserveClient({
 
         <div
           ref={bodyRef}
+          data-reserve-body
+          data-hydrated={hydrated ? 'true' : undefined}
           className="flex flex-col gap-[46px] pt-8 lg:flex-row lg:flex-wrap lg:items-start lg:gap-x-7 lg:gap-y-[58px]"
         >
           {folders.map(folder => (

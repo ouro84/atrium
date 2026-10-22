@@ -82,6 +82,14 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(() => cleanup());
 
 describe('ReserveClient', () => {
+  it('signal e2e : le conteneur des chemises (et celui de l’état vide) pose data-hydrated après l’hydratation', () => {
+    const { container, unmount } = renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
+    expect(container.querySelector('[data-reserve-body][data-hydrated="true"]')).not.toBeNull();
+    unmount();
+    const empty = renderWithToast(<ReserveClient initialCards={[]} expositionFull={false} />);
+    expect(empty.container.querySelector('[data-reserve-body][data-hydrated="true"]')).not.toBeNull();
+  });
+
   it('US-03 : Exposition pleine → message et lien vers /exposition, un seul message', () => {
     renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={true} />);
     expect(screen.getAllByText(/Exposition pleine — libère une place/)).toHaveLength(1);
