@@ -12,20 +12,32 @@
 // sinon les octets diffèrent. Deux exécutions donnent des fichiers identiques octet pour octet avec le
 // `sharp` du package-lock. Ne jamais éditer les WebP à la main : relancer ce script.
 //
+// Poids (#154, PR 1) : scallop, leaves et verriere sont d'abord écrits à l'ANCIEN encodage (celui que les
+// compositions relisent, donc leurs entrées ne changent pas d'un octet), puis une PASSE FINALE les réécrit
+// au nouvel encodage (`WEBP_*` de lib.mjs) depuis leur tampon brut, sans second encodage avec perte.
+// verriere-tilleul*, wash : jamais relus, écrits une seule fois au nouvel encodage. Ne pas déplacer
+// la passe finale avant les compositions.
+//
 // Usage :
 //   node scripts/salles/gen-lumieres.mjs [outDir]    # défaut : public/salles/lumiere
 
 import sharp from 'sharp';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boxBlur, clamp, light as lightTo, mulberry32, smooth } from './lib.mjs';
+import { boxBlur, clamp, light as lightTo, mulberry32, smooth, WEBP_LEAVES, WEBP_SCALLOP, WEBP_VERRIERE, WEBP_WASH } from './lib.mjs';
 
 const DEFAULT_OUT = fileURLToPath(new URL('../../public/salles/lumiere', import.meta.url));
 const OUT = process.argv[2] ?? DEFAULT_OUT;
 mkdirSync(OUT, { recursive: true });
-const light = (name, W, H, fn, col) => lightTo(OUT, name, W, H, fn, col);
+const light = (name, W, H, fn, col, webp) => lightTo(OUT, name, W, H, fn, col, webp);
 const file = name => join(OUT, name);
+// Relecture par tampon, pas par chemin : sous Windows `sharp(chemin)` garde le fichier ouvert (mappé)
+// jusqu'au ramasse-miettes, et la passe finale ne pourrait plus le réécrire.
+const read = name => readFileSync(file(name));
+
+// Tampons bruts des fichiers relus par une composition, à ré-encoder en dernier (passe finale).
+const finals = [];
 
 // 1. Halo rond (lumière de salle, reflet mobile du hors-texte).
 async function halo() {
@@ -54,7 +66,7 @@ async function wash() {
     const body = Math.pow(1 - smooth(0, 1, d), 1.7);
     const hot = Math.exp(-Math.pow((x - 260) / 150, 2) - Math.pow((y - 190) / 120, 2));
     return 0.8 * body + 0.22 * hot;
-  }, [255, 243, 219]);
+  }, [255, 243, 219], WEBP_WASH);
 }
 
 // Flaque d'une lampe de table vue d'en haut (idle de nuit) : plateau large, chute adoucie en courbe en S, tramée.
@@ -79,18 +91,20 @@ async function scallop(name, W, H, opt) {
     E[y * W + x] = e; if (e > max) max = e;
   }
   // Bords de l'image : la lumière s'éteint avant le cadre, jamais de coupure nette.
-  await light(name, W, H, (x, y) => {
+  // Écrit SANS perte : crown() le relit ; la passe finale le ré-encode ensuite.
+  const raw = await light(name, W, H, (x, y) => {
     const v = Math.log(1 + k * E[y * W + x] / max) / Math.log(1 + k);
     const ex = 1 - smooth(0.62, 1, Math.abs(x - W / 2) / (W / 2)), ey = 1 - smooth(0.6, 1, y / H);
     return v * ex * ey;
   }, col);
+  finals.push({ name, raw, W, H, webp: WEBP_SCALLOP });
 }
 
 // 2. La couronne du feston (le haut, le plus lumineux), lue depuis scallop.webp écrit.
 // Recadrée à 42 % de la hauteur, éteinte en douceur sur son dernier tiers (smoothstep) : aucune coupure visible.
 // Alpha ×1,7 : le surcroît de lumière au pic.
 async function crown() {
-  const { data, info } = await sharp(file('scallop.webp')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp(read('scallop.webp')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const W = info.width, H = Math.round(info.height * 0.42), out = Buffer.alloc(W * H * 4);
   for (let y = 0; y < H; y++) { const f = 1 - smooth(0.58, 1, y / H); for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; out[i] = data[i]; out[i + 1] = data[i + 1]; out[i + 2] = data[i + 2]; out[i + 3] = Math.round(Math.min(255, data[i + 3] * 1.7) * f); } }
   await sharp(out, { raw: { width: W, height: H, channels: 4 } }).webp({ lossless: true }).toFile(file('crown.webp'));
@@ -100,7 +114,8 @@ async function crown() {
 // Feuilles = petites ellipses tournées, groupées en rameaux ; lumière du ciel = source large, donc pénombre forte :
 // la couverture est floutée (trois passes de flou de boîte), puis posée dans une enveloppe à bord très doux.
 // Encodée sans perte EN MÉMOIRE (comme le fichier intermédiaire du prototype), puis re-teintée
-// (teinte-tilleul.cjs : encre bleutée désaturée 44, 52, 68, alpha d'origine conservé) et écrite une seule fois.
+// (teinte-tilleul.cjs : encre bleutée désaturée 44, 52, 68, alpha d'origine conservé), écrite à l'ancien
+// encodage (les compositions la relisent), puis ré-encodée par la passe finale.
 async function leaves(name, W, H, seed, opt) {
   const r = mulberry32(seed); let cov = new Float32Array(W * H);
   const clusters = Array.from({ length: opt.clusters }, () => [r() * W, r() * H, 50 + r() * 70]);
@@ -128,7 +143,9 @@ async function leaves(name, W, H, seed, opt) {
   // teinte-tilleul.cjs
   const { data, info } = await sharp(lossless).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   for (let i = 0; i < data.length; i += 4) { data[i] = 44; data[i + 1] = 52; data[i + 2] = 68; }
+  // Ancien encodage : les compositions relisent ce fichier. La passe finale le ré-encode depuis `data`.
   await sharp(data, { raw: info }).webp({ quality: 82, alphaQuality: 90 }).toFile(file(name));
+  finals.push({ name, raw: data, W, H, webp: WEBP_LEAVES });
 }
 
 // 4. La tache de la verrière de jour, PRÉ-RENDUE : une verrière de 3 × 2 carreaux, projetée en biais sur le mur
@@ -169,7 +186,11 @@ async function verriere() {
     out[i * 4] = 255; out[i * 4 + 1] = 246; out[i * 4 + 2] = 222;
     out[i * 4 + 3] = Math.max(0, Math.min(255, Math.round(0.66 * a * (data[i * 4 + 3] / 255) + (a > 4 ? n : 0))));
   }
-  await sharp(out, { raw: { width: info.width, height: info.height, channels: 4 } }).resize(1050, 750).webp({ quality: 72, alphaQuality: 80 }).toFile(file('verriere.webp'));
+  // Ancien encodage : verriere-tilleul* et soleil-tilleul* relisent ce fichier. La passe finale le ré-encode
+  // depuis le tampon redimensionné.
+  const raw = await sharp(out, { raw: { width: info.width, height: info.height, channels: 4 } }).resize(1050, 750).raw().toBuffer();
+  await sharp(raw, { raw: { width: 1050, height: 750, channels: 4 } }).webp({ quality: 72, alphaQuality: 80 }).toFile(file('verriere.webp'));
+  finals.push({ name: 'verriere.webp', raw, W: 1050, H: 750, webp: WEBP_VERRIERE });
 }
 
 // Tirages de l'ombre du tilleul dans le carreau (partagés par verriere-tilleul et soleil-tilleul).
@@ -178,7 +199,7 @@ const TILLEUL = [
   { suffix: '-2', w: 980, h: 700, left: 20, top: 40, rot: 180, flop: true },
 ];
 async function leavesFor(vr) {
-  let l = sharp(file('leaves.webp')).resize(vr.w, vr.h, { fit: 'fill' });
+  let l = sharp(read('leaves.webp')).resize(vr.w, vr.h, { fit: 'fill' });
   if (vr.rot) l = l.rotate(vr.rot); if (vr.flop) l = l.flop();
   return l.ensureAlpha().raw().toBuffer();
 }
@@ -187,7 +208,7 @@ async function leavesFor(vr) {
 // L'ombre retire de la lumière : alpha(sortie) = alpha(verrière) × (1 − 0,85 × alpha(feuilles)). Rien hors du carreau.
 async function verriereTilleul() {
   const W = 1050, H = 750;
-  const v = await sharp(file('verriere.webp')).ensureAlpha().raw().toBuffer();
+  const v = await sharp(read('verriere.webp')).ensureAlpha().raw().toBuffer();
   for (const vr of TILLEUL) {
     const lb = await leavesFor(vr);
     const out = Buffer.from(v);
@@ -196,7 +217,7 @@ async function verriereTilleul() {
       if (lx >= 0 && ly >= 0 && lx < vr.w && ly < vr.h) la = lb[(ly * vr.w + lx) * 4 + 3] / 255;
       const i = (y * W + x) * 4; out[i + 3] = Math.round(v[i + 3] * (1 - 0.85 * la));
     }
-    await sharp(out, { raw: { width: W, height: H, channels: 4 } }).webp({ quality: 82, alphaQuality: 90 }).toFile(file(`verriere-tilleul${vr.suffix}.webp`));
+    await sharp(out, { raw: { width: W, height: H, channels: 4 } }).webp(WEBP_VERRIERE).toFile(file(`verriere-tilleul${vr.suffix}.webp`));
   }
 }
 
@@ -204,7 +225,7 @@ async function verriereTilleul() {
 // l'ombre pommelée du tilleul (bleu-gris). Hors du carreau : rien (alpha 0). Recadrée sur le carreau.
 async function soleilTilleul() {
   const W = 1050, H = 750;
-  const v = await sharp(file('verriere.webp')).ensureAlpha().raw().toBuffer();
+  const v = await sharp(read('verriere.webp')).ensureAlpha().raw().toBuffer();
   let vmax = 0; for (let i = 3; i < v.length; i += 4) if (v[i] > vmax) vmax = v[i];
   const warm = [255, 230, 178], cool = [56, 64, 82];
   for (const vr of TILLEUL) {
@@ -233,4 +254,6 @@ await leaves('leaves.webp', 640, 460, 5511, { clusters: 34, leaves: 2300, size: 
 await verriere();
 await verriereTilleul();
 await soleilTilleul();
+// Passe finale : plus aucune composition ne relit les fichiers, on peut les alléger.
+for (const { name, raw, W, H, webp } of finals) await sharp(raw, { raw: { width: W, height: H, channels: 4 } }).webp(webp).toFile(file(name));
 console.log(`lumières des salles écrites dans ${OUT}`);
