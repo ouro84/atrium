@@ -39,7 +39,7 @@ const THEME_TEXT_PAIRS: readonly Pair[] = [
   ['danger', 'surface'],
   ['on-danger', 'danger'],
   ['on-scrim', 'scrim'],
-  // Gravure (issue #186) : filets gravés du Profil, posés sur le mur (void).
+  // Gravure (issue #186) : jeton conservé, plus utilisé (le carnet du Profil, #196 PR 5, n'a plus de filet gravé).
   ['engrave', 'void'],
 ];
 

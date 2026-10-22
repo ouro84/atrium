@@ -16,7 +16,7 @@ colors:
   danger: "oklch(0.5 0.2 27)"
   danger-dim: "oklch(0.808 0.114 19.571)"
   on-danger: "oklch(0.98 0.01 80)"
-  # Gravure (#186), surchargée en nuit aussi : filets gravés du Profil
+  # Gravure (#186), surchargée en nuit aussi : jeton conservé, plus utilisé (ex-filets gravés du Profil)
   engrave: "oklch(0.3 0.03 55)"
   scrim: "oklch(0.14 0.015 55)"
   on-scrim: "oklch(0.98 0.01 80)"
