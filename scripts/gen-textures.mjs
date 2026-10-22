@@ -11,7 +11,7 @@
 // Qualité WebP retenue par mesure (issue #154), par texture : la plus basse qui tient, contre le PNG
 // d'origine en luminance, un écart moyen absolu <= 1,5, un 99,9e centile <= 10 (échelle 0-255) et une
 // couture (bord gauche/droit, haut/bas) <= 2x celle du PNG. stone est la plus exigeante : sa couture
-// source est presque nulle (0,37), un WebP en dessous de 93 la dépasse. À remesurer si le tirage change.
+// source est presque nulle (0,37), un WebP en dessous de 93 la dépasse ; q95 retenue pour garder de la marge (0,63 contre 0,74). À remesurer si le tirage change.
 // Ne pas éditer les WebP à la main : relancer ce script.
 //
 // Usage :
@@ -63,7 +63,7 @@ const save = async (name, W, H, fn, { ss = 1, out = W, quality } = {}) => {
     const ridge = 1 - Math.abs(vein(vu, vv) * 2 - 1);
     const veins = Math.pow(ridge, 14);
     return 0.62 + (n - 0.5) * 0.28 - veins * 0.22;
-  }, { quality: 93 });
+  }, { quality: 95 });
 }
 
 // Bois — 1024², fibres anisotropes + anneaux déformés (étagères), raccordable.
