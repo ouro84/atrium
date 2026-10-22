@@ -99,7 +99,12 @@ export function IdentiteClient({ email, createdAt, firstName, lastName }: Identi
 
       <details
         open={open}
-        onToggle={e => setUserOpen(e.currentTarget.open)}
+        onToggle={e => {
+          // Seul un écart avec l'état rendu est un geste de l'utilisateur : l'ouverture posée par React
+          // (requête média) déclenche aussi `toggle` et ne doit pas figer le choix.
+          const next = e.currentTarget.open;
+          if (next !== open) setUserOpen(next);
+        }}
         className="group min-w-0 md:border-l md:border-mat-rule md:pl-7"
       >
         <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
