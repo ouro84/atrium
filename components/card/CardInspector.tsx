@@ -1,7 +1,7 @@
 // components/card/CardInspector.tsx
 'use client';
 
-import { useEffect, useId, useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react';
+import { useEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { STAGE_LABELS, TYPE_COLOR_VAR, getStageContent } from '@/components/card/CardBase';
 import { CardFullscreen } from '@/components/card/CardFullscreen';
@@ -12,6 +12,7 @@ import { InspectorCard } from '@/components/card/inspector/InspectorCard';
 import { InspectorHeader } from '@/components/card/inspector/InspectorHeader';
 import { StageTabs } from '@/components/card/inspector/StageTabs';
 import { StageNote } from '@/components/card/inspector/StageNote';
+import { InspectorAction, type InspectorActionProps } from '@/components/card/inspector/InspectorAction';
 import { QuestList } from '@/components/card/inspector/QuestList';
 import { MaterialList } from '@/components/card/inspector/MaterialList';
 import { isQuestSendingToDodojo } from '@/components/card/useDodojoSend';
@@ -24,8 +25,9 @@ import {
   type EditConfirmation, type EditResult, type MissingStage, type QuestEditOp,
 } from '@/lib/quest-edit';
 import { getStage, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
-import { progressLabel } from '@/lib/inspector-sheet';
-import { applyQuestToggle, type QuestToggle } from '@/lib/next-quests';
+import { achievementLine, progressLabel } from '@/lib/inspector-sheet';
+import { achievedYear } from '@/lib/pantheon-plaque';
+import { applyQuestToggle, getNextAction, type QuestToggle } from '@/lib/next-quests';
 import { COMPLETE_CELEBRATION_MS, STAGE_CELEBRATION_MS, type CelebrationKind } from '@/components/card/celebration';
 import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard, pickCard } from '@/lib/actions';
 import {
@@ -34,7 +36,7 @@ import {
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog } from '@/components/ui/Dialog';
-import { Button, buttonClasses } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import type { Card, CardStage, Quest, Material } from '@/types';
 import styles from './CardInspector.module.css';
 
@@ -108,7 +110,6 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   const [exposePending, startExposeTransition] = useTransition();
   const [exposeError, setExposeError] = useState<string | null>(null);
   const exposingRef = useRef(false);
-  const fullReasonId = useId();
   const [confirmingRegenerate, setConfirmingRegenerate] = useState(false);
   const [editing, setEditing] = useState(false);
   const [pendingEdit, setPendingEdit] = useState<{ op: QuestEditOp; confirmation: EditConfirmation } | null>(null);
@@ -425,6 +426,33 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
     });
   }
 
+  // #195 : une action principale par état, choisie ici (InspectorAction est présentationnel).
+  const nextAction = canEdit && !isEditing ? getNextAction(optimisticQuests) : null;
+  const actionProps: InspectorActionProps = rules.canExpose
+    ? {
+        kind: 'expose',
+        cardName: card.name_base,
+        done: questsCompleted,
+        total: questsTotal,
+        full: expositionFull,
+        pending: exposePending,
+        onExpose: handleExpose,
+      }
+    : card.status === 'ARCHIVED'
+      ? { kind: 'achieved', line: achievementLine(card), year: achievedYear(card.archived_at) }
+      : nextAction
+        ? {
+            kind: 'next',
+            next: nextAction,
+            pending: isPending,
+            onCheck: () => {
+              if (nextAction.kind === 'step') handleToggleStep(nextAction.stepId, nextAction.questId, false);
+              else handleToggleQuest(nextAction.questId, false);
+            },
+            dormant: card.status === 'HAND' && dormantDays !== undefined && onRemiser ? { days: dormantDays, onRemiser } : null,
+          }
+        : { kind: 'none' };
+
   return (
     <>
       {/* Dialogue modal (#187) : focus initial sur « Fermer », Échap, piège de Tab, fond inerte.
@@ -573,63 +601,19 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
             </div>
 
             <div className={styles.sheetAct}>
-              {/* RG-03 / RG-01 (#192) : une carte DECK ne se coche pas ; « Exposer » est
-                  son action principale, indisponible et expliquée si l'Exposition est pleine. */}
-              {rules.canExpose && (
-                <div className="flex flex-col gap-2 rounded-md bg-surface px-3 py-3">
-                  {expositionFull ? (
-                    <>
-                      <p id={fullReasonId} className="text-sm text-ink">{INSPECTOR_MESSAGES.fullReason}</p>
-                      <Button
-                        aria-label={INSPECTOR_MESSAGES.exposeFullLabel(card.name_base)}
-                        aria-disabled="true"
-                        aria-describedby={fullReasonId}
-                        locked
-                        onClick={handleExpose}
-                      >
-                        {INSPECTOR_MESSAGES.exposeFull}
-                      </Button>
-                      <Link href="/exposition" className={buttonClasses({ variant: 'secondary' })}>
-                        {INSPECTOR_MESSAGES.seeExposition}
-                      </Link>
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-sm text-muted">{INSPECTOR_MESSAGES.frozenNote(questsCompleted, questsTotal)}</p>
-                      <Button
-                        aria-label={INSPECTOR_MESSAGES.exposeLabel(card.name_base)}
-                        aria-busy={exposePending || undefined}
-                        onClick={handleExpose}
-                      >
-                        {exposePending ? INSPECTOR_MESSAGES.exposePending : INSPECTOR_MESSAGES.expose}
-                      </Button>
-                    </>
-                  )}
-                  {exposeError && (
-                    <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">
-                      {exposeError}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {card.status === 'HAND' && dormantDays !== undefined && onRemiser && (
-                <div className="flex flex-col gap-2 rounded-md bg-surface px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm text-ink">
-                    Aucune activité depuis {dormantDays} jours. La remiser libère une place dans l’Exposition.
-                  </p>
-                  <Button onClick={onRemiser} className="flex-shrink-0">
-                    Remiser la carte
-                  </Button>
-                </div>
-              )}
-
-              {archivedNotice && (
-                <p className="rounded-md bg-surface px-3 py-2 text-sm text-ink">
+              {archivedNotice ? (
+                <p className="bg-surface px-3.5 py-3 text-sm text-ink shadow-[0_0_0_1px_var(--color-mat-rule-strong)]">
                   Projet terminé — la carte a rejoint le Panthéon.{' '}
                   <Link href="/pantheon" className="font-semibold text-primary underline-offset-2 hover:underline">
                     Voir au Panthéon
                   </Link>
+                </p>
+              ) : (
+                <InspectorAction {...actionProps} />
+              )}
+              {exposeError && (
+                <p role="alert" className="mt-2 rounded-md bg-surface px-3 py-2 text-sm text-danger">
+                  {exposeError}
                 </p>
               )}
             </div>

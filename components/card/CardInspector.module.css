@@ -177,3 +177,47 @@
     align-self: start;
   }
 }
+
+/* Fiche « Assoupie · N j » de la fiche (RG-22, #195) : même fiche de constat que l'Exposition
+   (Mount.module.css `.slip`, PR 1), posée en ligne au-dessus de l'action au lieu d'être collée au
+   carton. Statique (aucune animation), jetons seulement. */
+.slip {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 0 2px 4px;
+  padding: 6px 14px 6px 11px;
+  rotate: -2deg;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 1px var(--color-mat-rule-strong),
+    1px 3px 0 -1px var(--color-mat-shadow),
+    2px 8px 12px -6px var(--color-mat-shadow-deep);
+}
+
+.slip::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 38px;
+  height: 15px;
+  translate: -50% 0;
+  rotate: 3deg;
+  background: color-mix(in oklch, var(--color-mat-board) 72%, transparent) url('/salles/tex/cloth-2.webp') center / 64px 64px;
+  box-shadow: 0 0 0 0.5px var(--color-mat-rule-strong);
+  clip-path: polygon(0 8%, 6% 0, 14% 6%, 24% 0, 36% 5%, 50% 0, 63% 6%, 76% 0, 88% 5%, 100% 0, 98% 52%, 100% 100%, 86% 94%, 72% 100%, 58% 95%, 44% 100%, 30% 94%, 16% 100%, 4% 95%, 2% 50%);
+}
+
+.slip svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
