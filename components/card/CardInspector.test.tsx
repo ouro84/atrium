@@ -445,7 +445,7 @@ describe('CardInspector — stage switcher (issue #84)', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Base' }));
 
     expect(screen.getByRole('heading', { level: 2, name: 'Base' })).toBeInTheDocument();
-    expect(screen.getByText('5/5 quêtes · 100%')).toBeInTheDocument();
+    expect(document.getElementById('inspector-progress')).toHaveTextContent('5 / 5 quêtes cochées');
   });
 
   // issue #89 : le filtre isStageReachable ne doit pas régresser le Panthéon
@@ -1939,5 +1939,69 @@ describe('CardInspector — fiche de conservation : en-tête et carte (#195)', (
   it('voile sans flou', () => {
     renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
     expect(document.body.querySelector('[data-dialog-backdrop]')!.className).not.toMatch(/backdrop-blur/);
+  });
+});
+
+describe('CardInspector — fiche de conservation : progression et stades (#195)', () => {
+  const many = (total: number, done: number) =>
+    Array.from({ length: total }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i < done })
+    );
+
+  it('progression sans pourcentage', () => {
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={many(5, 5)} materials={[]} onClose={vi.fn()} />);
+    expect(document.getElementById('inspector-progress')).toHaveTextContent('5 / 5 quêtes cochées');
+    expect(screen.getByRole('dialog', { name: /Inspecteur/ })).not.toHaveTextContent('%');
+  });
+
+  it('note du stade affiché + invariant PV/attaques, en panneau de la tablist', () => {
+    renderWithToast(
+      <CardInspector card={{ ...CARD, name_nv1: 'Tranchefer', hp: 160 }} quests={many(11, 7)} materials={[]} onClose={vi.fn()} />
+    );
+    const panel = screen.getByRole('tabpanel', { name: 'Nv. 1' });
+    expect(panel).toHaveTextContent('Atteint à 4 quêtes.');
+    expect(panel).toHaveTextContent('Nouveau nom (Tranchefer), nouvelle illustration, nouvelle légende.');
+    expect(panel).toHaveTextContent('Les PV (160) et les attaques ne changent à aucun stade.');
+    fireEvent.click(screen.getByRole('tab', { name: 'Base' }));
+    expect(screen.getByRole('tabpanel', { name: 'Base' })).toHaveTextContent('Forme de départ, de 0 à 3 quêtes.');
+  });
+
+  it('onglets : ids, aria-controls vers le panneau de la note', () => {
+    renderWithToast(<CardInspector card={CARD} quests={many(11, 7)} materials={[]} onClose={vi.fn()} />);
+    const tab = screen.getByRole('tab', { name: 'Nv. 1' });
+    expect(tab).toHaveAttribute('id', 'inspector-stage-nv1');
+    const panelId = tab.getAttribute('aria-controls')!;
+    expect(document.getElementById(panelId)).toHaveAttribute('role', 'tabpanel');
+  });
+
+  it('stade inatteignable expliqué sans onglet (9 quêtes)', () => {
+    renderWithToast(<CardInspector card={CARD} quests={many(9, 5)} materials={[]} onClose={vi.fn()} />);
+    expect(screen.queryByRole('tab', { name: 'Nv. 2' })).toBeNull();
+    expect(screen.getByText('Pas de Nv. 2 : il faut 10 quêtes, ce projet en a 9.')).toBeInTheDocument();
+    expect(screen.getByText('Ajouter 1 quête (Modifier) le rendrait atteignable.')).toBeInTheDocument();
+  });
+
+  it('3 quêtes : pas de tablist mais la note est là', () => {
+    renderWithToast(<CardInspector card={CARD} quests={many(3, 1)} materials={[]} onClose={vi.fn()} />);
+    expect(screen.queryByRole('tablist', { name: 'Stade affiché' })).toBeNull();
+    expect(screen.getByText('Pas de Nv. 1 : il faut 4 quêtes, ce projet en a 3.')).toBeInTheDocument();
+    expect(screen.getByText('Forme de départ, de 0 à 3 quêtes.')).toBeInTheDocument();
+    expect(screen.queryByRole('tabpanel', { name: 'Base' })).toBeNull();
+  });
+
+  it('Panthéon : stade inatteignable sans indice « Modifier »', () => {
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={many(3, 3)} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByText('Pas de Nv. 1 : il faut 4 quêtes, ce projet en a 3.')).toBeInTheDocument();
+    expect(screen.queryByText(/le rendrait atteignable/)).toBeNull();
+  });
+
+  it('onglets discrets : jamais bg-primary', () => {
+    renderWithToast(<CardInspector card={CARD} quests={many(11, 7)} materials={[]} onClose={vi.fn()} />);
+    for (const tab of screen.getAllByRole('tab')) expect(tab.className).not.toMatch(/\bbg-primary\b/);
+  });
+
+  it('entretien en boutons discrets, jamais primaires', () => {
+    renderWithToast(<CardInspector card={{ ...CARD, image_url_base: null }} quests={many(3, 0)} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: "Générer l'illustration (Base)" }).className).not.toMatch(/\bbg-primary\b/);
   });
 });

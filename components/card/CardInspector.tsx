@@ -1,9 +1,9 @@
 // components/card/CardInspector.tsx
 'use client';
 
-import { useEffect, useId, useOptimistic, useRef, useState, useTransition } from 'react';
+import { useEffect, useId, useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { STAGE_LABELS, getStageContent } from '@/components/card/CardBase';
+import { STAGE_LABELS, TYPE_COLOR_VAR, getStageContent } from '@/components/card/CardBase';
 import { CardFullscreen } from '@/components/card/CardFullscreen';
 import { QuestEditor } from '@/components/card/QuestEditor';
 import { CardJournal } from '@/components/card/CardJournal';
@@ -11,6 +11,7 @@ import { QuestActionsMenu } from '@/components/card/QuestActionsMenu';
 import { InspectorCard } from '@/components/card/inspector/InspectorCard';
 import { InspectorHeader } from '@/components/card/inspector/InspectorHeader';
 import { StageTabs } from '@/components/card/inspector/StageTabs';
+import { StageNote } from '@/components/card/inspector/StageNote';
 import { QuestList } from '@/components/card/inspector/QuestList';
 import { MaterialList } from '@/components/card/inspector/MaterialList';
 import { isQuestSendingToDodojo } from '@/components/card/useDodojoSend';
@@ -22,7 +23,8 @@ import {
   applyQuestEdit, editConfirmation, editImpact, isStageRise, missingReachableStages, EDIT_MESSAGES,
   type EditConfirmation, type EditResult, type MissingStage, type QuestEditOp,
 } from '@/lib/quest-edit';
-import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
+import { getStage, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
+import { progressLabel } from '@/lib/inspector-sheet';
 import { applyQuestToggle, type QuestToggle } from '@/lib/next-quests';
 import { COMPLETE_CELEBRATION_MS, STAGE_CELEBRATION_MS, type CelebrationKind } from '@/components/card/celebration';
 import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard, pickCard } from '@/lib/actions';
@@ -193,7 +195,8 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   const questsCompleted = optimisticQuests.filter(q => q.is_completed).length;
   const questsTotal = optimisticQuests.length;
   const stage = getStage(questsCompleted, questsTotal);
-  const progress = getProgressPercent(questsCompleted, questsTotal);
+  const progressText = progressLabel(questsCompleted, questsTotal).slice(`${questsCompleted} / ${questsTotal} `.length);
+  const typeColorStyle = { '--card-type-color': TYPE_COLOR_VAR[card.type] } as CSSProperties;
 
   const [viewStage, setViewStage] = useState<CardStage>(stage);
   const [trackedStage, setTrackedStage] = useState<CardStage>(stage);
@@ -475,21 +478,45 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
             />
 
             <div className={styles.sheetSide}>
-              {/* Progress */}
-              <p className="font-mono text-xs text-muted">
-                {questsCompleted}/{questsTotal} quêtes &middot; {progress}%
-              </p>
-              <StageTabs stages={visibleStages} viewStage={viewStage} questsCompleted={questsCompleted} onSelect={setViewStage} />
+              {/* Progression : le vrai stade, jamais l'onglet affiché ; un trait par quête. */}
+              <div>
+                <p id="inspector-progress" className="leading-tight text-muted">
+                  <span className="font-display text-lg tracking-[0.02em] text-ink">{questsCompleted} / {questsTotal}</span>{' '}
+                  <span className="text-xs">{progressText}</span>
+                </p>
+                {questsTotal > 0 && (
+                  <div className="mt-1.5 flex gap-0.5" aria-hidden="true" style={typeColorStyle}>
+                    {optimisticQuests.map((q, i) => (
+                      <span
+                        key={q.id}
+                        className={`h-1 flex-1 ${i < questsCompleted ? 'bg-[var(--card-type-color)]' : 'bg-mat-rule-strong'}`}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+              <StageTabs
+                stages={visibleStages}
+                viewStage={viewStage}
+                questsCompleted={questsCompleted}
+                questsTotal={questsTotal}
+                onSelect={setViewStage}
+              />
             </div>
 
             <div className={styles.sheetNote}>
+              <StageNote
+                stage={viewStage}
+                ctx={{ card, questsCompleted, questsTotal, canEdit }}
+                panelOf={visibleStages.length > 1}
+              />
               {/* Retry illustrations (best-effort, issue #25) */}
               {(['base', 'nv1', 'nv2'] as const)
                 .filter(s => isStageUnlocked(s, questsCompleted) && !card[`image_url_${s}`])
                 .map(s => (
                   <Button
                     key={s}
-                    variant="secondary"
+                    variant="quiet"
                     onClick={() => handleRegenerateImage(s)}
                     disabled={imagePending && regeneratingStage === s}
                   >
@@ -508,7 +535,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
               {missingStages.map(s => (
                 <Button
                   key={`stage-${s}`}
-                  variant="secondary"
+                  variant="quiet"
                   onClick={() => handleGenerateStage(s)}
                   disabled={stagePending}
                 >
@@ -522,7 +549,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
               )}
 
               {canEdit && card.origin_title != null && questsCompleted === 0 && (
-                <Button variant="secondary" onClick={() => setConfirmingRegenerate(true)} disabled={regeneratePending}>
+                <Button variant="quiet" onClick={() => setConfirmingRegenerate(true)} disabled={regeneratePending}>
                   {regeneratePending ? 'Régénération en cours…' : 'Régénérer toute la carte'}
                 </Button>
               )}
