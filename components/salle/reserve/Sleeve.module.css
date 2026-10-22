@@ -40,6 +40,13 @@
   box-shadow: 0 3px 8px -4px var(--color-mat-shadow-deep);
 }
 
+/* Le bouton d'ouverture (absolute inset-0, frère AVANT la pochette) doit être peint AU-DESSUS d'elle : .pocket
+   est positionnée et vient après dans le DOM, sans z-index elle recouvrirait le bouton et intercepterait le
+   clic. Il reste sous l'onglet de chemise (.body est isolé) et sous le menu de tri. */
+.open {
+  z-index: 1;
+}
+
 /* Anneau de focus : le bouton couvre toute la pochette (cible ≥ 44 px). */
 .open:focus-visible {
   outline: 2px solid var(--color-primary);

@@ -88,3 +88,17 @@ describe('CSS Modules de components/salle/reserve', () => {
     });
   });
 });
+
+describe('Sleeve.module.css : le bouton d’ouverture est au-dessus de la pochette', () => {
+  const sleeve = css('Sleeve.module.css');
+
+  it('.open porte un z-index positif (sinon .pocket, positionné et plus tard dans le DOM, le recouvre et intercepte le clic)', () => {
+    const rule = sleeve.match(/\.open\s*\{([^}]*)\}/);
+    expect(rule, 'règle .open').not.toBeNull();
+    expect(rule![1]).toMatch(/z-index:\s*[1-9]/);
+  });
+
+  it('le survol de la pochette passe par le frère .open (sélecteur ~)', () => {
+    expect(sleeve).toMatch(/\.open:hover\s*~\s*\.pocket/);
+  });
+});
