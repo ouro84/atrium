@@ -107,7 +107,7 @@ export function IdentiteClient({ email, createdAt, firstName, lastName }: Identi
         }}
         className="group min-w-0 md:border-l md:border-mat-rule md:pl-7"
       >
-        <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
           <ChevronDownIcon className="transition-[rotate] duration-200 group-open:rotate-180 motion-reduce:transition-none" />
           Changer le mot de passe
         </summary>

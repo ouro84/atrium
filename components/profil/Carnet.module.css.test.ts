@@ -53,4 +53,13 @@ describe('Carnet.module.css', () => {
       expect(m[1].trim()).toMatch(/^var\(--z-/);
     }
   });
+
+  it('le lien du sommaire a un anneau de focus visible, en jeton, lisible sur la couverture', () => {
+    const body = rules()
+      .filter(r => r.selector === '.tocLink:focus-visible')
+      .map(r => r.body)
+      .join(';');
+    expect(body).toMatch(/outline\s*:\s*2px solid var\(--color-mat-cover-ink\)/);
+  });
 });
+
