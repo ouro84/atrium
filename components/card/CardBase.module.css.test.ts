@@ -174,7 +174,7 @@ describe('CardBase.module.css — holo dynamique (#153, PR b)', () => {
   it('textures holo en luminance dans les fusions, jamais en masque', () => {
     expect(css).not.toMatch(/mask-image:\s*url/);
     expect(css).not.toMatch(/mask:[^;]*url\(/);
-    expect(css).toMatch(/url\(['"]?\/textures\/hatch\.png/);
+    expect(css).toMatch(/url\(['"]?\/textures\/hatch\.webp/);
     expect(css).not.toMatch(/textures\/holo\//);
   });
 
@@ -200,7 +200,7 @@ describe('CardBase.module.css — holo dynamique (#153, PR b)', () => {
 
   it('SSR : hachures sur le cadre seulement (la fenêtre est exclue par un masque)', () => {
     const body = css.match(/\.rarSSR\s+\.shine\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(body).toMatch(/hatch\.png/);
+    expect(body).toMatch(/hatch\.webp/);
     expect(body).toMatch(/mask-composite:\s*exclude/);
   });
 
@@ -321,7 +321,7 @@ describe('CardBase.module.css — famille de niches (#215, PR a)', () => {
 
   it('UR : mur d’argent soleillé (guilloché de 2° centré sur la porte), sans brossage', () => {
     expect(bodiesOf('.rarUR .mat::before').join()).toMatch(/repeating-conic-gradient\(\s*from 0deg at 50% 48\.6%/);
-    expect(bodiesOf('.rarUR .mat').join()).not.toMatch(/brushed\.png/);
+    expect(bodiesOf('.rarUR .mat').join()).not.toMatch(/brushed\.webp/);
     expect(bodiesOf('.urRays').join()).toMatch(/mask-image:\s*repeating-conic-gradient/);
     expect(bodiesOf('.urRays').join()).toMatch(/opacity:\s*calc\(0\.35 \+ var\(--ur-e\) \* 0\.65\)/);
     expect(bodiesOf('.urSun').join()).toMatch(/opacity:\s*calc\(0\.6 \+ var\(--ur-e\) \* 0\.4\)/);

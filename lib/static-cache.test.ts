@@ -51,7 +51,7 @@ describe('en-têtes de cache des assets statiques', () => {
   });
 
   it('couvre les fichiers des dossiers servis', () => {
-    for (const path of ['/salles/lumiere/lamp.webp', '/decors/fire-1.webp', '/textures/stone.png', '/reveal/atelier.webp']) {
+    for (const path of ['/salles/lumiere/lamp.webp', '/decors/fire-1.webp', '/textures/stone.webp', '/reveal/atelier.webp']) {
       expect(isCovered(path), path).toBe(true);
     }
   });
