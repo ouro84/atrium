@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAT, PLAN, RARITY_LABELS, STATUS_COPY, cartelText, dateText } from './timeline'
+import { MAT, PLAN, RARITY_LABELS, STATUS_COPY, cartelText, dateText, paintingStatus } from './timeline'
 
 const RARITIES = ['SR', 'SSR', 'UR', 'LR'] as const
 
@@ -39,6 +39,10 @@ describe('textes', () => {
   })
 
   it('garde les libellés d’attente', () => {
-    expect(STATUS_COPY).toEqual({ composing: 'L’Atelier compose ta carte…', painting: 'L’illustration est peinte…' })
+    expect(STATUS_COPY).toEqual({ composing: 'L’Atelier compose ta carte…' })
+  })
+
+  it('nomme la carte dans le statut de peinture', () => {
+    expect(paintingStatus('Gelée')).toBe('L’illustration de Gelée est peinte…')
   })
 })

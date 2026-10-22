@@ -160,6 +160,17 @@
   --color-reveal-scribe: color-mix(in oklch, var(--color-card-oculus) 45%, var(--color-card-stone-hi)); /* métal sous la pointe */
   --color-reveal-lamp: var(--color-card-oculus); /* lampe d'atelier */
   --color-reveal-ink-stone: color-mix(in oklch, var(--color-card-ink) 85%, var(--color-card-stone-lo)); /* encre SR */
+  --color-reveal-desk: color-mix(in oklch, var(--color-scrim) 74%, var(--color-card-gold-lo)); /* écritoire de l'établi : haut de la feuille */
+  --color-reveal-desk-2: color-mix(in oklch, var(--color-scrim) 64%, var(--color-card-gold-lo)); /* écritoire : survol d'une option */
+  --color-reveal-desk-mid: color-mix(in oklch, var(--color-scrim) 79%, var(--color-card-gold-lo)); /* écritoire : milieu de la feuille */
+  --color-reveal-desk-dim: color-mix(in oklch, var(--color-scrim) 85%, var(--color-card-gold-lo)); /* écritoire : bas de la feuille */
+  --color-reveal-desk-field: color-mix(in oklch, var(--color-scrim) 88%, var(--color-card-gold-lo)); /* écritoire : fond de champ */
+  --color-reveal-desk-rule: color-mix(in oklch, var(--color-on-scrim) 16%, transparent); /* écritoire : filet */
+  --color-reveal-desk-muted: color-mix(in oklch, var(--color-on-scrim) 74%, var(--color-card-gold-lo)); /* écritoire : texte secondaire */
+  --color-reveal-mark: var(--color-card-gold); /* écritoire : losange du choix */
+  --color-reveal-mark-hi: var(--color-card-gold-hi); /* écritoire : filet d'or, erreur */
+  --color-reveal-press: oklch(0.4 0.15 350); /* écritoire : bouton « Graver la carte », = primary de JOUR, fixe */
+  --color-reveal-on-press: oklch(0.98 0.01 80); /* écritoire : texte du bouton, = on-primary de JOUR, fixe */
 
   /* ── Palette de types (unique, identique jour et nuit) ──
      Aplat, bordure ou lueur uniquement : jamais un texte sur le fond de
