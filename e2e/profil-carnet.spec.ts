@@ -76,9 +76,17 @@ test.describe('aucun défilement horizontal', () => {
     await page.goto('/profil');
     const section = page.getByRole('region', { name: 'Catégories' });
     try {
-      await section.getByLabel('Nom', { exact: true }).fill(name);
-      await section.getByRole('button', { name: 'Ajouter' }).click();
-      await expect(section.getByText(name)).toBeVisible();
+      // Le formulaire n'est contrôlé qu'après hydratation : rempli et soumis trop tôt, le champ est
+      // vidé par React (« Nom requis ») ou le formulaire est soumis nativement, et rien n'est ajouté.
+      // On rejoue donc remplir + valider jusqu'à ce que la ligne apparaisse ; rejouer est sans danger
+      // (si la première passe a créé la catégorie, la suivante reçoit « Ce nom existe déjà »).
+      const input = section.getByLabel('Nom', { exact: true });
+      await expect(async () => {
+        await input.fill(name);
+        await expect(input).toHaveValue(name);
+        await section.getByRole('button', { name: 'Ajouter' }).click();
+        await expect(section.getByText(name)).toBeVisible({ timeout: 3_000 });
+      }).toPass({ timeout: 20_000 });
       expect(await hasNoHorizontalScroll(page)).toBe(true);
     } finally {
       const remove = section.getByRole('button', { name: `Supprimer ${name}` });
