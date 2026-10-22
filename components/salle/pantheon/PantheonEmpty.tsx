@@ -1,16 +1,13 @@
 // components/salle/pantheon/PantheonEmpty.tsx
 // État vide du Panthéon (#193 ; prototype d/boucle-11 pantheon.html `.empty-cat`) : le catalogue est
-// encore vierge. `PantheonEmptyBody` est le corps seul (cachet muet, texte, lien vers l'Exposition) :
-// PantheonClient le pose sous son propre en-tête quand la dernière carte vient de quitter la salle ;
-// `PantheonEmpty` est la page entière (app/pantheon/page.tsx) avec son `RoomShell` et son `h1` unique.
+// encore vierge. Corps seul (cachet muet, texte, lien vers l'Exposition) : PantheonClient le pose sous son
+// propre en-tête, y compris à la page vide (app/pantheon/page.tsx rend PantheonClient avec `[]` : le
+// composant reste monté après la dernière suppression, ce qui permet le repli de focus vers le `h1`).
 // Sans directive : utilisable côté serveur comme côté client.
 
 import Link from 'next/link';
-import { RoomHead } from '@/components/salle/RoomHead';
-import { RoomShell } from '@/components/salle/RoomShell';
 import { Cachet } from '@/components/salle/pantheon/Cachet';
 import { buttonClasses } from '@/components/ui/Button';
-import { pantheonAirZones } from './air';
 
 export function PantheonEmptyBody() {
   return (
@@ -25,14 +22,5 @@ export function PantheonEmptyBody() {
         Voir l’Exposition
       </Link>
     </div>
-  );
-}
-
-export function PantheonEmpty() {
-  return (
-    <RoomShell salle="pantheon" air={pantheonAirZones('nominal')}>
-      <RoomHead className="mb-8" title="Panthéon" />
-      <PantheonEmptyBody />
-    </RoomShell>
   );
 }

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CardInspector } from '@/components/card/CardInspector';
 import { RoomHead } from '@/components/salle/RoomHead';
 import { RoomShell } from '@/components/salle/RoomShell';
+import { useHydrated } from '@/components/salle/exposition/useHydrated';
 import { airVariantFor, pantheonAirZones } from '@/components/salle/pantheon/air';
 import { PantheonEmptyBody } from '@/components/salle/pantheon/PantheonEmpty';
 import { Planche } from '@/components/salle/pantheon/Planche';
@@ -114,7 +115,10 @@ export function PantheonClient({
   const catalogueNo = useMemo(() => catalogueNumbers(initialCards), [initialCards]);
   const airZones = useMemo(() => pantheonAirZones(airVariantFor(displayCards)), [displayCards]);
 
+  const hydrated = useHydrated();
   const total = initialCards.length;
+  // Vide (aucune carte, aucune rareté comptée) : l'en-tête est celui de l'ancien état vide serveur, le titre seul.
+  const showHeadExtras = total > 0 || VALID_RARITIES.some(r => stats.byRarity[r] > 0);
   const plural = total > 1 ? 's' : '';
 
   function renderPlanche(card: CardFull) {
@@ -139,16 +143,20 @@ export function PantheonClient({
             title="Panthéon"
             meta={total > 0 ? `${total} carte${plural} terminée${plural}` : undefined}
           >
-            <div className="flex flex-wrap gap-3">
-              {VALID_RARITIES.map(r => (
-                <span key={r} className="rounded-md border border-mat-rule px-2.5 py-1 text-xs text-muted">
-                  <span className="font-mono font-semibold text-ink">{stats.byRarity[r]}</span> {r}
-                </span>
-              ))}
-            </div>
-            <p className="mt-3 hidden max-w-[34ch] text-sm text-muted md:block">
-              Le catalogue des projets menés à leur terme : chaque carte y a sa planche et sa légende.
-            </p>
+            {showHeadExtras && (
+              <div className="flex flex-wrap gap-3">
+                {VALID_RARITIES.map(r => (
+                  <span key={r} className="rounded-md border border-mat-rule px-2.5 py-1 text-xs text-muted">
+                    <span className="font-mono font-semibold text-ink">{stats.byRarity[r]}</span> {r}
+                  </span>
+                ))}
+              </div>
+            )}
+            {total > 0 && (
+              <p className="mt-3 hidden max-w-[34ch] text-sm text-muted md:block">
+                Le catalogue des projets menés à leur terme : chaque carte y a sa planche et sa légende.
+              </p>
+            )}
           </RoomHead>
 
           {total === 0 ? (
@@ -198,17 +206,17 @@ export function PantheonClient({
                 </div>
               ) : sortKey === 'rarity' ? (
                 raritySections.map(section => (
-                  <section key={section.rarity} className="mt-10 first:mt-0">
+                  <section key={section.rarity} className="mt-10 first-of-type:mt-0">
                     <h2 className="mb-4 font-display text-xs uppercase tracking-widest text-muted">
                       {RARITY_SECTION_LABELS[section.rarity]}
                     </h2>
-                    <ul className={gridClasses} role="list">
+                    <ul className={gridClasses} role="list" data-hydrated={hydrated ? 'true' : undefined}>
                       {section.cards.map(renderPlanche)}
                     </ul>
                   </section>
                 ))
               ) : (
-                <ul className={gridClasses} role="list">
+                <ul className={gridClasses} role="list" data-hydrated={hydrated ? 'true' : undefined}>
                   {displayCards.map(renderPlanche)}
                 </ul>
               )}

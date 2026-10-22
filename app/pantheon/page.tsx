@@ -2,7 +2,6 @@
 import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { PantheonClient } from '@/components/card/PantheonClient';
-import { PantheonEmpty } from '@/components/salle/pantheon/PantheonEmpty';
 import { PantheonError } from '@/components/salle/pantheon/PantheonError';
 import { computeCardStats } from '@/lib/stats';
 import { countPhotosByCard } from '@/lib/journal';
@@ -63,7 +62,8 @@ export default async function PantheonPage() {
   const { cards, error, photoCountById } = await getPantheonData();
 
   if (error) return <PantheonError />;
-  if (!cards?.length) return <PantheonEmpty />;
 
-  return <PantheonClient initialCards={cards} stats={computeCardStats(cards)} photoCountById={photoCountById} />;
+  // Collection vide : PantheonClient reste monté (même composant) et rend l'état vide, pour que le
+  // repli de focus après la toute dernière suppression (depuis l'inspecteur) s'exécute.
+  return <PantheonClient initialCards={cards ?? []} stats={computeCardStats(cards ?? [])} photoCountById={photoCountById} />;
 }

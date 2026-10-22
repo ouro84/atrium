@@ -3,7 +3,7 @@
    hors-texte), testé COMPOSÉ à 0,7 par design-contrast.test.ts. Le masque d'encre (--mat-ink, WebP
    pré-rendu, fixe jour et nuit) est adouci par une couche pleine à 70 % : l'encre reste irrégulière
    sans jamais passer sous ce plancher. AUCUNE `opacity` sur la règle : elle se composerait avec le
-   masque et ferait passer le tampon sous le seuil (garde Cachet.module.css.test.ts). Statique, sans
+   masque et ferait passer le tampon sous le seuil (garde pantheon-css.test.ts). Statique, sans
    animation. Taille et position : classes du parent (Plaque). */
 
 .cachet {

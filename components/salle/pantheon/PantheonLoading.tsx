@@ -1,7 +1,8 @@
 // components/salle/pantheon/PantheonLoading.tsx
 // État de chargement du Panthéon (#193, loading.tsx ; prototype d/boucle-11 pantheon.html `.skel`) :
-// le squelette est le catalogue lui-même, quatre planches fantômes (une feuille, une carte au gabarit
-// 5/7, trois traits de légende qui pulsent sous `motion-safe:`). `role="status"` lisible seulement par
+// le squelette est le catalogue lui-même : quatre planches fantômes (une feuille, une carte au gabarit
+// 5/7, trois traits de légende qui pulsent sous `motion-safe:`) posées dans des `div`, ni `ul` ni `li`
+// (`main [role="list"] > li`, le comptage de colonnes des specs, ne doit pas les voir). `role="status"` lisible seulement par
 // les lecteurs d'écran, `aria-busy` sur la grille. Aucune animation infinie hors `animate-pulse`.
 // Sans directive : composant serveur.
 
@@ -17,13 +18,12 @@ export function PantheonLoading() {
       <p role="status" className="sr-only">
         Chargement du Panthéon…
       </p>
-      <ul
-        role="list"
+      <div
         aria-busy="true"
         className="grid grid-cols-1 gap-7 md:grid-cols-2 md:gap-8 lg:grid-cols-3 min-[88rem]:grid-cols-4"
       >
         {SHEETS.map(i => (
-          <li
+          <div
             key={i}
             aria-hidden="true"
             className="flex flex-col bg-mat-sheet-1 shadow-[0_0_0_1px_var(--color-mat-rule)]"
@@ -36,9 +36,9 @@ export function PantheonLoading() {
               <div className="h-5 w-3/4 rounded bg-mat-rule-strong motion-safe:animate-pulse" />
               <div className="h-3.5 w-1/2 rounded bg-mat-rule motion-safe:animate-pulse" />
             </div>
-          </li>
+          </div>
         ))}
-      </ul>
+      </div>
     </RoomShell>
   );
 }

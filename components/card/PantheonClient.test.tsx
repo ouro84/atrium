@@ -327,6 +327,45 @@ describe('PantheonClient — catalogue de planches (#193)', () => {
     expect(screen.queryByText('Aucune carte dans cette catégorie.')).not.toBeInTheDocument();
   });
 
+  it('vide, aligné sur l’état vide serveur : ni puces de rareté ni intro, un seul h1, aucun sous-titre', () => {
+    const { container } = renderWithToast(<PantheonClient initialCards={[]} stats={EMPTY_STATS} />);
+    expect(screen.queryByText('SR')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Le catalogue des projets menés à leur terme/)).not.toBeInTheDocument();
+    expect(container.querySelector('header [class*="aside"]')).toBeNull();
+    expect(container.textContent).not.toMatch(/carte terminée/);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
+  it('avec des cartes : puces de rareté et intro présentes', () => {
+    const stats: CardStats = { ...EMPTY_STATS, byRarity: { SR: 2, SSR: 0, UR: 0, LR: 0 } };
+    renderWithToast(<PantheonClient initialCards={DATED} stats={stats} />);
+    expect(screen.getByText('SR')).toBeInTheDocument();
+    expect(screen.getByText(/Le catalogue des projets menés à leur terme/)).toBeInTheDocument();
+  });
+
+  it('en tri par rareté, seule la première section annule sa marge haute (first-of-type, pas first-child)', async () => {
+    renderWithToast(
+      <PantheonClient
+        initialCards={[makeCard('c1', 'Alpha', { rarity: 'LR' }), makeCard('c2', 'Beta', { rarity: 'SR' })]}
+        stats={EMPTY_STATS}
+      />
+    );
+    await userEvent.selectOptions(screen.getByLabelText('Trier par'), 'rarity');
+    const sections = document.querySelectorAll('main section, section');
+    expect(sections).toHaveLength(2);
+    for (const section of sections) {
+      expect(section).toHaveClass('first-of-type:mt-0');
+      expect(section).not.toHaveClass('first:mt-0');
+    }
+    // La section est bien la première de son type parmi ses frères (l'en-tête et les contrôles sont d'autres balises).
+    expect(sections[0].parentElement?.querySelector(':scope > section')).toBe(sections[0]);
+  });
+
+  it('la grille pose data-hydrated une fois React monté (signal des e2e, comme l’Exposition)', () => {
+    renderWithToast(<PantheonClient initialCards={DATED} stats={EMPTY_STATS} />);
+    expect(document.querySelector('[role="list"]')).toHaveAttribute('data-hydrated', 'true');
+  });
+
   it('Review Focus 4 : collection vide = l’état vide, pas le message de filtre', () => {
     renderWithToast(<PantheonClient initialCards={[]} stats={EMPTY_STATS} />);
     expect(screen.queryByText('Aucune carte dans cette catégorie.')).not.toBeInTheDocument();
