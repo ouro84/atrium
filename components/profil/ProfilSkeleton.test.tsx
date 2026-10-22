@@ -26,4 +26,10 @@ describe('ProfilSkeleton (#196, PR 5)', () => {
     expect(container.querySelectorAll('[data-grain="cloth"]')).toHaveLength(1);
     expect(container.querySelectorAll('[data-grain="paper"]').length).toBeGreaterThanOrEqual(1);
   });
+
+  it('le role=status n’est pas dans le conteneur aria-busy (sinon il n’est pas annoncé)', () => {
+    render(<ProfilSkeleton />);
+    expect(screen.getByRole('status').closest('[aria-busy="true"]')).toBeNull();
+  });
 });
+

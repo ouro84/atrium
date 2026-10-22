@@ -19,12 +19,12 @@ export function ProfilSkeleton() {
     <RoomShell salle="profil">
       <div className="mx-auto max-w-[1080px]">
         <RoomHead title="Profil" meta="Le carnet du membre" className="mb-6 md:px-[22px]" />
+        <p role="status" className="sr-only">
+          Chargement du profil…
+        </p>
         <div className={`${styles.book} -mx-2 md:mx-0`} aria-busy="true">
           <Grain id="carnet" kind="cloth" />
           <div className={styles.sheets}>
-            <p role="status" className="sr-only">
-              Chargement du profil…
-            </p>
             {SHEETS.map(sheet => (
               <div key={sheet.id} className={`${styles.sheet} px-4 py-5 md:px-8 md:py-7`} aria-hidden="true">
                 <Grain id={sheet.id} kind="paper" />
