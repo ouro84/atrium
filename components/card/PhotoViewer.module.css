@@ -1,0 +1,57 @@
+/* Visionneuse du journal (RG-23 ; fiche de conservation #195, prototype d/boucle-11
+   inspecteur.html `.v-btn`, `.ph-*`). Voile OPAQUE `scrim` posé par la classe du dialogue ;
+   commandes au filet `on-scrim` 35 %. Une flèche indisponible (première ou dernière photo) se
+   dessine par un filet en tirets et un texte `on-scrim` mêlé à 80 % au voile (≥ 4,5:1, paire
+   composée dans design-contrast.test.ts), jamais par une opacité. Jetons seulement. */
+
+.btn {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in oklch, var(--color-on-scrim) 35%, transparent);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-on-scrim);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--color-on-scrim) 10%, transparent);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--color-on-scrim);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  border-style: dashed;
+  color: color-mix(in oklch, var(--color-on-scrim) 80%, var(--color-scrim));
+  cursor: not-allowed;
+}
+
+/* Bouton d'icône de la barre haute (Fermer, Supprimer) : sans filet. */
+.icon {
+  padding: 0;
+  border-color: transparent;
+}
+
+.icon:disabled {
+  border-color: transparent;
+}
+
+.btn svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* Date sous la photo : même mélange que la flèche indisponible (paire testée). */
+.date {
+  color: color-mix(in oklch, var(--color-on-scrim) 80%, var(--color-scrim));
+}

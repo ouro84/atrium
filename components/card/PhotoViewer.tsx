@@ -1,8 +1,10 @@
 // components/card/PhotoViewer.tsx
 // Visionneuse plein écran du journal (RG-23) : swipe (pointer events) et
 // flèches entre les photos, Escape pour fermer (sauf depuis une légende modifiée
-// non enregistrée), date d'ajout, légende éditable, 🗑 avec confirmation. Pendant la confirmation, le clavier
-// appartient à ConfirmDialog (Escape ne ferme que la confirmation).
+// non enregistrée), date d'ajout, légende éditable, suppression avec confirmation. Pendant la
+// confirmation, le clavier appartient à ConfirmDialog (Escape ne ferme que la confirmation).
+// Fiche de conservation (#195) : voile OPAQUE, photo pleine largeur, légende et date dessous
+// (<figure>), flèches « Précédente » / « Suivante » sous la légende, jamais sur la photo.
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
@@ -14,6 +16,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { JournalPhoto } from '@/types';
+import styles from './PhotoViewer.module.css';
 
 const SWIPE_PX = 50;
 
@@ -164,57 +167,80 @@ export function PhotoViewer({
     });
   }
 
-  const navButton =
-    'flex min-h-11 min-w-11 items-center justify-center rounded-full bg-on-scrim/10 text-xl text-on-scrim motion-safe:transition-colors hover:bg-on-scrim/20 disabled:opacity-30';
-
   return (
     <div
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={`Photo ${index + 1} sur ${photos.length}`}
-      className="fixed inset-0 z-[var(--z-viewer)] flex flex-col bg-scrim/95 text-on-scrim"
+      className="fixed inset-0 z-[var(--z-viewer)] flex flex-col overflow-y-auto bg-scrim text-on-scrim"
     >
-      <div className="flex items-center justify-between px-4 py-2">
-        <span className="font-mono text-xs">{index + 1} / {photos.length}</span>
-        <button ref={closeRef} type="button" aria-label="Fermer la visionneuse" onClick={onClose} className={navButton}>
-          ×
+      {/* Barre haute : compteur, suppression (si modifiable), fermeture. */}
+      <div className="flex min-h-14 items-center gap-2 py-1.5 pl-4 pr-2">
+        <span className="min-w-0 flex-1 font-display text-sm tracking-[0.08em]">{index + 1} / {photos.length}</span>
+        {canEdit && (
+          <button
+            type="button"
+            aria-label="Supprimer la photo"
+            disabled={pending}
+            onClick={() => setConfirming(true)}
+            className={`${styles.btn} ${styles.icon}`}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+            </svg>
+          </button>
+        )}
+        <button ref={closeRef} type="button" aria-label="Fermer la visionneuse" onClick={onClose} className={`${styles.btn} ${styles.icon}`}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
         </button>
       </div>
 
+      {/* La photo prend toute la largeur ; légende et date juste dessous ; les flèches restent
+          sous la légende, à portée du pouce, jamais sur la photo. */}
       <div
         data-testid="photo-viewer-stage"
-        className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center px-2 select-none"
+        className="flex min-h-0 flex-1 touch-pan-y select-none flex-col justify-center md:items-center md:px-6"
         onPointerDown={e => { pointerStart.current = e.clientX; }}
         onPointerUp={e => handlePointerUp(e.clientX)}
         onPointerCancel={() => { pointerStart.current = null; }}
       >
-        <img src={photo.url} alt={photo.caption ?? ''} draggable={false} onError={onImageError} className="max-h-full max-w-full object-contain" />
-        <button
-          type="button"
-          aria-label="Photo précédente"
-          disabled={!hasPrev}
-          onClick={() => onIndexChange(index - 1)}
-          className={`absolute left-2 top-1/2 -translate-y-1/2 ${navButton}`}
-        >
-          ‹
+        <figure className="m-0 flex min-h-0 flex-col md:w-full md:max-w-[1000px]">
+          <img
+            src={photo.url}
+            alt={photo.caption ?? ''}
+            draggable={false}
+            onError={onImageError}
+            className="h-auto max-h-[calc(100dvh-300px)] w-full object-contain md:max-h-[calc(100dvh-260px)]"
+          />
+          <figcaption className="px-4 pt-3.5">
+            {photo.caption && <p className="text-base">{photo.caption}</p>}
+            <span className={`text-sm ${styles.date}`}>{formatAddedOn(photo.created_at)}</span>
+          </figcaption>
+        </figure>
+      </div>
+
+      <div className="flex justify-between gap-2 px-4 pb-2 pt-3.5 md:mx-auto md:w-full md:max-w-[1000px]">
+        <button type="button" aria-label="Photo précédente" disabled={!hasPrev} onClick={() => onIndexChange(index - 1)} className={styles.btn}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+          Précédente
         </button>
-        <button
-          type="button"
-          aria-label="Photo suivante"
-          disabled={!hasNext}
-          onClick={() => onIndexChange(index + 1)}
-          className={`absolute right-2 top-1/2 -translate-y-1/2 ${navButton}`}
-        >
-          ›
+        <button type="button" aria-label="Photo suivante" disabled={!hasNext} onClick={() => onIndexChange(index + 1)} className={styles.btn}>
+          Suivante
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
         </button>
       </div>
 
-      <div className="flex flex-col gap-2 px-4 pb-4 pt-2">
-        <p className="text-xs text-on-scrim/70">{formatAddedOn(photo.created_at)}</p>
-        {canEdit ? (
+      <div className="flex flex-col gap-2 px-4 pb-4 pt-2 md:mx-auto md:w-full md:max-w-[1000px]">
+        {canEdit && (
           <form onSubmit={handleSave} className="flex flex-col gap-2">
-            <label htmlFor="photo-caption" className="text-xs text-on-scrim/70">Légende</label>
+            <label htmlFor="photo-caption" className={`text-xs ${styles.date}`}>Légende</label>
             <textarea
               id="photo-caption"
               value={draft}
@@ -224,25 +250,12 @@ export function PhotoViewer({
               className="rounded-md bg-on-scrim/10 px-3 py-2 text-base text-on-scrim placeholder:text-on-scrim/50 md:text-sm"
             />
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-xs text-on-scrim/60">{draft.length}/{CAPTION_MAX}</span>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  aria-label="Supprimer la photo"
-                  disabled={pending}
-                  onClick={() => setConfirming(true)}
-                  className="flex min-h-11 min-w-11 items-center justify-center rounded-md bg-on-scrim/10 motion-safe:transition-colors hover:bg-danger disabled:opacity-50"
-                >
-                  🗑
-                </button>
-                <Button type="submit" disabled={pending || unchanged}>
-                  Enregistrer
-                </Button>
-              </div>
+              <span className={`font-mono text-xs ${styles.date}`}>{draft.length}/{CAPTION_MAX}</span>
+              <Button type="submit" disabled={pending || unchanged}>
+                Enregistrer
+              </Button>
             </div>
           </form>
-        ) : (
-          photo.caption && <p className="text-sm">{photo.caption}</p>
         )}
         {error && (
           <p role="alert" className="rounded-md bg-surface px-3 py-2 text-sm text-danger">{error}</p>

@@ -390,3 +390,27 @@ describe('CardJournal — focus (#177)', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Réessayer l’envoi' })));
   });
 });
+
+describe('CardJournal — fiche de conservation (#195)', () => {
+  it('« Ajouter des photos » est secondaire, vignettes datées', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [photo(1)] });
+    renderJournal();
+    const label = (await screen.findByLabelText('Ajouter des photos')).closest('label')!;
+    expect(label.className).not.toMatch(/\bbg-primary\b/);
+    expect(await screen.findByText('1 octobre 2026')).toBeInTheDocument();
+  });
+
+  it('en-tête « Journal · n photo(s) »', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: [photo(1), photo(2)] });
+    renderJournal();
+    expect(await screen.findByText('Journal · 2 photos')).toBeInTheDocument();
+  });
+
+  it('ajout indisponible (quota) : jamais l’opacité seule', async () => {
+    (listCardPhotos as Mock).mockResolvedValue({ photos: Array.from({ length: 12 }, (_, i) => photo((i % 9) + 1)).map((p, i) => ({ ...p, id: `p${i}` })) });
+    renderJournal();
+    const input = await screen.findByLabelText('Ajouter des photos');
+    expect(input).toBeDisabled();
+    expect(input.closest('label')!.className).not.toMatch(/opacity/);
+  });
+});

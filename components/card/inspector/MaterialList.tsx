@@ -1,24 +1,24 @@
 // components/card/inspector/MaterialList.tsx
-// Section « Matériaux » de la fiche (région nommée, contrat des tests). Présentationnel.
+// Section « Matériaux » de la fiche de conservation (région nommée, contrat des tests ; le
+// prototype dit « Matériel », décision #195 : le nom reste). Lignes à filet en tirets, quantité en
+// chiffres tabulaires. Présentationnel.
 
 import type { Material } from '@/types';
 
 export function MaterialList({ materials }: { materials: Material[] }) {
   return (
     <section aria-label="Matériaux">
-      <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-wider text-muted">
-        Matériaux
-      </h2>
+      <h2 className="flex min-h-11 items-center text-sm font-bold text-muted">Matériaux</h2>
       {materials.length === 0 ? (
         <p className="text-sm text-muted">Aucun matériau requis.</p>
       ) : (
-        <ul className="flex flex-col gap-1.5" role="list">
+        <ul className="flex flex-col" role="list">
           {materials.map(mat => (
-            <li key={mat.id} className="flex items-center justify-between text-sm">
+            <li key={mat.id} className="flex items-baseline justify-between gap-3 border-b border-dashed border-mat-rule-strong py-2 text-sm">
               <span className={mat.is_acquired ? 'text-muted line-through' : 'text-ink'}>
                 {mat.name}
               </span>
-              <span className="font-mono text-xs text-muted">{mat.quantity}</span>
+              <span className="flex-shrink-0 tabular-nums text-muted">{mat.quantity}</span>
             </li>
           ))}
         </ul>
