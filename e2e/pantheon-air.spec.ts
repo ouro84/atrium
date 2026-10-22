@@ -65,6 +65,7 @@ async function visibleAir(page: Page): Promise<Rect[]> {
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`bureau, ${colorScheme === 'light' ? 'jour' : 'nuit'}`, () => {
     for (const viewport of [
+      { width: 1024, height: 800 },
       { width: 1440, height: 900 },
       { width: 1800, height: 1000 },
     ]) {
@@ -78,12 +79,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
         expect(layers.length).toBeGreaterThan(0);
         expect(layers.length).toBeLessThanOrEqual(6);
 
-        // Ce que la lumière ne doit jamais toucher : planches, titre, texte et sélecteurs de l'en-tête,
+        // Ce que la lumière ne doit jamais toucher : planches, titre, texte, puces de rareté et sélecteurs de l'en-tête,
         // barre de navigation (du haut : le `header` qui contient la nav ; la barre d'onglets est cachée).
         const forbidden: Rect[] = [
           ...(await boxesOf(page.locator('h1'))),
           ...(await boxesOf(page.locator('main [role="list"] > li'))),
           ...(await boxesOf(page.locator('main header p'))),
+          ...(await boxesOf(page.locator('main header span'))),
           ...(await boxesOf(page.locator('main select'))),
           ...(await boxesOf(page.locator('header:has(nav), nav'))),
         ];
