@@ -1,5 +1,5 @@
-import { RouteLoading } from '@/components/ui/RouteLoading';
+import { ReserveSkeleton } from '@/components/salle/reserve/ReserveSkeleton';
 
 export default function Loading() {
-  return <RouteLoading />;
+  return <ReserveSkeleton />;
 }
