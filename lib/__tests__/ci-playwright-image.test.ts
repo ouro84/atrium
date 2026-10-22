@@ -28,3 +28,22 @@ describe('image Playwright des workflows CI', () => {
     expect(yml).not.toMatch(/playwright install --with-deps/);
   });
 });
+
+describe('secrets du workflow CI', () => {
+  it('les clés LLM ne sont lues que par l\'étape e2e, jamais au niveau du job', () => {
+    const yml = readFileSync(join(root, '.github', 'workflows', 'ci.yml'), 'utf8');
+    const e2eStep = yml.indexOf('- name: e2e');
+    expect(e2eStep).toBeGreaterThan(0);
+    for (const key of ['GEMINI_API_KEY', 'GLM_API_KEY', 'SUPABASE_SECRET_KEY']) {
+      const at = yml.indexOf(`${key}: `);
+      expect(at, `${key} doit figurer dans ci.yml`).toBeGreaterThan(-1);
+      expect(at, `${key} avant l'étape e2e`).toBeGreaterThan(e2eStep);
+    }
+  });
+
+  it('chaque workflow borne la durée de son job (timeout-minutes)', () => {
+    for (const file of ['ci.yml', 'smoke.yml']) {
+      expect(readFileSync(join(root, '.github', 'workflows', file), 'utf8'), file).toMatch(/timeout-minutes:\s*\d+/);
+    }
+  });
+});

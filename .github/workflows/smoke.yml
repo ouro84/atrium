@@ -11,6 +11,7 @@ on:
 jobs:
   smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # Image officielle Playwright : Chromium et ses dépendances système sont déjà dans l'image, donc plus
     # d'installation `--with-deps` de Playwright (apt-get sur azure.archive.ubuntu.com : 11 min pour 23 Mo le 2026-10-22).
     # Le tag DOIT suivre la version de @playwright/test du package-lock (lib/__tests__/ci-playwright-image.test.ts).
