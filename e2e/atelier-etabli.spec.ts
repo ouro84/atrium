@@ -52,7 +52,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByRole('heading', { level: 1, name: 'Atelier' })).toHaveCount(1);
       await expect(plate(page)).toBeVisible();
       await expect(page.getByLabel('Titre du projet')).toBeVisible();
-      await expect(categories(page).getByRole('radio').first()).toBeAttached();
+      await expect(categories(page).locator('label').first()).toBeVisible();
       await expect(page.getByRole('button', { name: 'Graver la carte' })).toBeVisible();
     });
 
@@ -73,8 +73,9 @@ for (const viewport of VIEWPORTS) {
     test('consignes ouvertes avec LR : data-rar="LR" sur la plaque', async ({ page }) => {
       await expect(plate(page)).not.toHaveAttribute('data-rar', /.+/);
       await page.getByRole('button', { name: /Consignes au graveur/ }).click();
-      // `force` : radio de 1 px masqué sous son libellé (le texte du libellé « intercepte » le clic).
-      await page.getByRole('group', { name: 'Rareté' }).getByRole('radio', { name: 'LR', exact: true }).check({ force: true });
+      const rarity = page.getByRole('group', { name: 'Rareté' });
+      await rarity.getByText('LR', { exact: true }).click();
+      await expect(rarity.getByRole('radio', { name: 'LR', exact: true })).toBeChecked();
       await expect(plate(page)).toHaveAttribute('data-rar', 'LR');
     });
 

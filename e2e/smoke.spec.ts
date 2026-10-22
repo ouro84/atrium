@@ -77,9 +77,9 @@ test('@smoke prod : formulaire avancé → rareté + PV forcés (issue #20)', as
   await page.getByLabel('Titre du projet').fill('Test smoke avancé');
   await page.getByRole('group', { name: 'Catégorie' }).getByRole('radio', { name: 'Tech', exact: true }).check();
   await page.getByRole('button', { name: /Consignes au graveur/ }).click();
-  // `force` : le radio de rareté est un input de 1 px masqué sous son libellé, Playwright y voit
-  // le texte du libellé « intercepter » le clic (qui active pourtant bien le radio).
-  await page.getByRole('group', { name: 'Rareté' }).getByRole('radio', { name: 'UR', exact: true }).check({ force: true });
+  const rarity = page.getByRole('group', { name: 'Rareté' });
+  await rarity.getByText('UR', { exact: true }).click();
+  await expect(rarity.getByRole('radio', { name: 'UR', exact: true })).toBeChecked();
   await page.getByLabel('Durée exacte, en heures').fill('5');
   await page.getByRole('button', { name: 'Graver la carte' }).click();
 
