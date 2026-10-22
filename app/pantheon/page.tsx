@@ -2,8 +2,7 @@
 import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { PantheonClient } from '@/components/card/PantheonClient';
-import { RoomHead } from '@/components/salle/RoomHead';
-import { RoomShell } from '@/components/salle/RoomShell';
+import { PantheonError } from '@/components/salle/pantheon/PantheonError';
 import { computeCardStats } from '@/lib/stats';
 import { countPhotosByCard } from '@/lib/journal';
 import type { Card, Quest, QuestStep, Material } from '@/types';
@@ -62,26 +61,9 @@ export const metadata: Metadata = { title: 'Panthéon' };
 export default async function PantheonPage() {
   const { cards, error, photoCountById } = await getPantheonData();
 
-  if (error) {
-    return (
-      <RoomShell salle="pantheon">
-        <RoomHead className="mb-8" title="Panthéon" />
-        <p role="alert" className="text-sm text-danger">Erreur de chargement. Réessaie.</p>
-      </RoomShell>
-    );
-  }
+  if (error) return <PantheonError />;
 
-  if (!cards?.length) {
-    return (
-      <RoomShell salle="pantheon">
-        <RoomHead className="mb-8" title="Panthéon" />
-        <div className="flex flex-col items-start gap-1">
-          <p className="text-sm text-muted">Aucune carte terminée pour l&apos;instant.</p>
-          <p className="text-sm text-muted">Complète toutes les quêtes d&apos;une carte pour la voir ici.</p>
-        </div>
-      </RoomShell>
-    );
-  }
-
-  return <PantheonClient initialCards={cards} stats={computeCardStats(cards)} photoCountById={photoCountById} />;
+  // Collection vide : PantheonClient reste monté (même composant) et rend l'état vide, pour que le
+  // repli de focus après la toute dernière suppression (depuis l'inspecteur) s'exécute.
+  return <PantheonClient initialCards={cards ?? []} stats={computeCardStats(cards ?? [])} photoCountById={photoCountById} />;
 }

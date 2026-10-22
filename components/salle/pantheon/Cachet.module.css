@@ -1,0 +1,29 @@
+/* Cachet de collection du Panthéon (Cabinet des feuilles, PR 3, #193 ; prototype d/boucle-11
+   pantheon.html `.seal`). Encre = jeton --color-mat-stamp (ou -stamp-ht sur le papier sombre du
+   hors-texte), testé COMPOSÉ à 0,7 par design-contrast.test.ts. Le masque d'encre (--mat-ink, WebP
+   pré-rendu, fixe jour et nuit) est adouci par une couche pleine à 70 % : l'encre reste irrégulière
+   sans jamais passer sous ce plancher. AUCUNE `opacity` sur la règle : elle se composerait avec le
+   masque et ferait passer le tampon sous le seuil (garde pantheon-css.test.ts). Statique, sans
+   animation. Taille et position : classes du parent (Plaque). */
+
+.cachet {
+  color: var(--color-mat-stamp);
+  rotate: -12deg;
+  pointer-events: none;
+  -webkit-mask:
+    var(--mat-ink) var(--ink-x, 0) var(--ink-y, 0) / 150px 150px,
+    linear-gradient(color-mix(in oklch, currentcolor 70%, transparent), color-mix(in oklch, currentcolor 70%, transparent));
+  mask:
+    var(--mat-ink) var(--ink-x, 0) var(--ink-y, 0) / 150px 150px,
+    linear-gradient(color-mix(in oklch, currentcolor 70%, transparent), color-mix(in oklch, currentcolor 70%, transparent));
+}
+
+.cachet text {
+  fill: currentcolor;
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.ht {
+  color: var(--color-mat-stamp-ht);
+}

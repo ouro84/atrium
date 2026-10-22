@@ -57,8 +57,8 @@ test('expose une carte, coche la quête, la carte rejoint le Panthéon', async (
   await expect(page.locator('main [role="list"]').getByText('Carte à finir')).toHaveCount(0);
 
   // 4. La carte apparaît au Panthéon
-  // Assertion discriminante : le texte "Aucune carte terminée..." de l'état vide
-  // matche aussi /carte.*terminée/i, donc on vérifie la carte précise + le compteur singulier.
+  // Assertion discriminante : l'état vide (« Aucune carte au Panthéon… ») n'a ni planche ni compteur,
+  // donc on vérifie la carte précise + le compteur singulier.
   await page.goto('/pantheon');
   await expect(page.getByRole('listitem', { name: 'Carte à finir' })).toBeVisible();
   await expect(page.getByText('1 carte terminée')).toBeVisible();
