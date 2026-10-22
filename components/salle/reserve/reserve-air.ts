@@ -11,6 +11,10 @@
 // `sun` (Air alterne soleil-tilleul.webp puis soleil-tilleul-2.webp). TÉLÉPHONE DE JOUR : aucune zone
 // (`mobile: null`, spec §8.3 : l'ombre passait derrière le titre ; on RETIRE, on n'ajoute pas de mouvement).
 // Nuit : la lampe de table éclaire le coin droit de la table, et la poussière dérive dans sa lumière.
+// Placement : coordonnées du prototype converties au RoomShell (le prototype compte la barre du haut de 64 px dans
+// ses `y` de bureau, l'application non) ; l'intro de RoomHead est plafonnée à 52ch comme dans le prototype, de sorte
+// que le texte s'arrête avant la zone (dès ≈ 1320 px de salle) ; sur téléphone les zones restent dans le coin haut
+// droit, à droite du h1 et du surtitre (x ≥ 11rem) et au-dessus de l'intro.
 // Budget d'idle : téléphone de jour 0 couche, de nuit 2 (lampe, poussière) ; bureau de jour 2, de nuit 2.
 
 import type { AirZone } from '@/lib/salle-air';
@@ -20,7 +24,7 @@ export const RESERVE_AIR: readonly AirZone[] = [
   {
     layer: 'sun',
     x: 'calc(100% - 32.5rem)',
-    y: '5rem',
+    y: '0.875rem',
     w: '25rem',
     h: '18rem',
     lo: 0.05,
@@ -33,7 +37,7 @@ export const RESERVE_AIR: readonly AirZone[] = [
   {
     layer: 'sun',
     x: 'calc(100% - 32.5rem)',
-    y: '5rem',
+    y: '0.875rem',
     w: '25rem',
     h: '18rem',
     lo: 0,
@@ -45,15 +49,15 @@ export const RESERVE_AIR: readonly AirZone[] = [
   // Nuit : la lampe de table, au-dessus des chemises, loin du bouton Atelier.
   {
     layer: 'lamp',
-    x: 'calc(100% - 41rem)',
-    y: '5.5rem',
-    w: '38.5rem',
+    x: 'calc(100% - 37.5rem)',
+    y: '5.75rem',
+    w: '32.5rem',
     h: '12.5rem',
-    lo: 0.42,
-    hi: 1,
+    lo: 0.32,
+    hi: 0.75,
     period: 6.7,
     delay: 3.35,
-    mobile: { x: 'calc(100% - 22rem)', y: '-2rem', w: '22rem', h: '16.8rem', lo: 0.26, hi: 0.62 },
+    mobile: { x: 'max(11rem, calc(100% - 12rem))', y: '-2.5rem', w: '12rem', h: '8rem', lo: 0.26, hi: 0.62 },
   },
   // Nuit : la poussière dérive dans la lumière de la lampe.
   {
@@ -66,6 +70,6 @@ export const RESERVE_AIR: readonly AirZone[] = [
     hi: 0.95,
     period: 8.3,
     delay: 4.1,
-    mobile: { x: 'calc(100% - 17rem)', y: '0rem' },
+    mobile: { x: 'max(11rem, calc(100% - 9rem))', y: '0rem', w: '9rem', h: '5rem' },
   },
 ];

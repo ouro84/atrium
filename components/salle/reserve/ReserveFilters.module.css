@@ -42,10 +42,7 @@
     flex: 0 1 auto;
   }
 
-  .row {
-    justify-content: space-between;
-    max-width: 68rem;
-  }
+  /* Rangée calée à gauche (tri juste après les onglets) : la bande de mur à droite reste libre pour l'air. */
 }
 
 .tab {

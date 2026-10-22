@@ -47,6 +47,19 @@ describe('RESERVE_AIR', () => {
     }
   });
 
+  it('lampe de bureau : géométrie de la boucle 11 pour lamp.webp (pas d’ovale étiré 616 × 200)', () => {
+    const lamp = RESERVE_AIR.find(z => z.layer === 'lamp');
+    expect(lamp).toMatchObject({ x: 'calc(100% - 37.5rem)', w: '32.5rem', y: '5.75rem', hi: 0.75 });
+  });
+
+  it('téléphone : les zones restent à droite du h1 et du surtitre (x ≥ 11rem) et ne descendent pas sur l’intro', () => {
+    for (const zone of RESERVE_AIR.filter(z => z.mobile)) {
+      expect(zone.mobile!.x, zone.layer).toMatch(/^max\(11rem,/);
+      const bottom = parseFloat(zone.mobile!.y ?? '0') + parseFloat(zone.mobile!.h ?? '0');
+      expect(bottom, zone.layer).toBeLessThanOrEqual(5.5);
+    }
+  });
+
   it('delay est une magnitude positive (Air l’écrit en animation-delay négatif)', () => {
     for (const zone of RESERVE_AIR) expect(zone.delay ?? 0).toBeGreaterThanOrEqual(0);
   });

@@ -105,7 +105,8 @@ export function ReserveClient({
     <>
       <RoomShell salle="reserve" air={RESERVE_AIR}>
         <RoomHead className="mb-8" title="Réserve" meta={count === 1 ? '1 carte' : `${count} cartes`}>
-          <p className="text-sm text-muted">
+          {/* Plafonné à 52ch (prototype) : le texte s'arrête avant les zones d'air de la bande de mur à droite. */}
+          <p className="max-w-[52ch] text-sm text-muted">
             Les cartes remisées reposent à plat, par catégorie. Ouvre une fiche pour la relire ou l’exposer.
           </p>
         </RoomHead>
