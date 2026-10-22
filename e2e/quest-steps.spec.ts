@@ -45,7 +45,7 @@ test('cocher toutes les sous-étapes complète la quête et archive la carte (RG
   ]);
 
   // La grille (hors inspecteur) ne montre plus la carte archivée.
-  await expect(page.locator('ul.grid').getByText('Carte à sous-étapes')).toHaveCount(0);
+  await expect(page.locator('main [role="list"]').getByText('Carte à sous-étapes')).toHaveCount(0);
 
   await page.goto('/pantheon');
   await expect(page.getByRole('listitem', { name: 'Carte à sous-étapes' })).toBeVisible();

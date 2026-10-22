@@ -105,7 +105,9 @@ test('E-07 — Remisage/reprise : HAND → DECK puis ré-exposition', async ({ p
   // Remisage depuis l'Exposition
   await page.goto('/exposition');
   await expect(page.getByText('Bascule')).toBeVisible();
-  await page.getByRole('button', { name: 'Remiser Bascule' }).click();
+  // « Remiser » est un menuitem du menu ⋯ du cartel (#190).
+  await page.getByRole('button', { name: 'Actions : Bascule' }).click();
+  await page.getByRole('menuitem', { name: 'Remiser Bascule' }).click();
   await expect(page.getByText('Bascule')).toHaveCount(0); // quitte l'Exposition
 
   // Réapparaît dans la Réserve, exposable
