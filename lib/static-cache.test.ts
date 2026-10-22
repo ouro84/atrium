@@ -27,11 +27,16 @@ function cssFiles(dir: string): string[] {
 
 describe('en-têtes de cache des assets statiques', () => {
   it('une entrée par source, avec le seul en-tête Cache-Control attendu', () => {
-    const entries = staticCacheHeaders();
+    const entries = staticCacheHeaders('production');
     expect(entries.map(e => e.source)).toEqual([...STATIC_CACHE_SOURCES]);
     for (const entry of entries) {
       expect(entry.headers).toEqual([{ key: 'Cache-Control', value: STATIC_CACHE_CONTROL }]);
     }
+  });
+
+  it('n’émet aucun en-tête hors production (next dev applique headers() aussi)', () => {
+    expect(staticCacheHeaders('development')).toEqual([]);
+    expect(staticCacheHeaders('test')).toEqual([]);
   });
 
   it('la valeur est un cache d’un jour avec revalidation en arrière-plan, sans immutable', () => {
@@ -57,16 +62,19 @@ describe('en-têtes de cache des assets statiques', () => {
   });
 
   it('couvre chaque dossier de public/ référencé par une URL absolue dans les CSS', () => {
-    const folders = ['salles', 'decors', 'textures', 'reveal'];
+    // Dossiers de public/ volontairement SANS cache d'un jour, même s'ils apparaissent dans un CSS.
+    // Aucun aujourd'hui : un dossier ajouté ici doit être justifié (ex. `dev` : outils de dev, jamais en prod).
+    const deliberatelyUncached = new Set<string>([]);
     const used = new Set<string>();
     for (const file of [...cssFiles(join(root, 'app')), ...cssFiles(join(root, 'components'))]) {
       const css = readFileSync(file, 'utf8');
-      for (const folder of folders) {
-        if (new RegExp(`url\\(\\s*['"]?/${folder}/`).test(css)) used.add(folder);
-      }
+      for (const match of css.matchAll(/url\(\s*['"]?\/([A-Za-z0-9_-]+)\//g)) used.add(match[1]);
     }
     expect(used.size).toBeGreaterThan(0);
-    for (const folder of used) expect(isCovered(`/${folder}/x.webp`), folder).toBe(true);
+    for (const folder of used) {
+      if (deliberatelyUncached.has(folder)) continue;
+      expect(isCovered(`/${folder}/x.webp`), `/${folder}/ référencé par un CSS mais sans source de cache`).toBe(true);
+    }
   });
 
   it('next.config.ts branche staticCacheHeaders dans un headers() asynchrone', () => {
