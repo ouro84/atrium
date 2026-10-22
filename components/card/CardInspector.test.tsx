@@ -2256,3 +2256,24 @@ describe('CardInspector — fiche de conservation : quêtes ouvertes d’abord (
     expect(second.className).toMatch(/line-clamp-2/);
   });
 });
+
+describe('CardInspector — fiche de conservation : lumière (#195)', () => {
+  it('lumière : jamais dans l’en-tête, montée dans la fiche', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')!;
+    expect(header.querySelector('[data-air]')).toBeNull();
+    const dialog = screen.getByRole('dialog', { name: /Inspecteur/ });
+    const air = dialog.querySelector('[data-testid="salle-air"]');
+    expect(air).not.toBeNull();
+    // La lumière vit dans la boîte de la carte et de sa colonne, jamais sur la carte elle-même.
+    expect(air!.closest('[class*="_sheetLight_"]')).not.toBeNull();
+    expect(air!.closest('[class*="_sheetCard_"]')).toBeNull();
+  });
+
+  it('pendant que la fiche est ouverte, <html> porte data-modal-open', () => {
+    const { unmount } = renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    expect(document.documentElement).toHaveAttribute('data-modal-open');
+    unmount();
+    expect(document.documentElement).not.toHaveAttribute('data-modal-open');
+  });
+});

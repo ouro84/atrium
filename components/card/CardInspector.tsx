@@ -9,6 +9,8 @@ import { QuestEditor } from '@/components/card/QuestEditor';
 import { CardJournal } from '@/components/card/CardJournal';
 import { QuestActionsMenu } from '@/components/card/QuestActionsMenu';
 import { InspectorCard } from '@/components/card/inspector/InspectorCard';
+import { INSPECTOR_AIR } from '@/components/card/inspector/inspector-air';
+import { Air } from '@/components/salle/Air';
 import { InspectorHeader } from '@/components/card/inspector/InspectorHeader';
 import { StageTabs } from '@/components/card/inspector/StageTabs';
 import { StageNote } from '@/components/card/inspector/StageNote';
@@ -497,7 +499,10 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
 
         <div className="flex-1 overflow-y-auto px-3.5 pb-7 pt-3.5 md:px-7 md:pb-10 md:pt-[26px]">
           <div className={styles.sheet}>
-            <div className={styles.sheetLight} aria-hidden="true" />
+            {/* Lumière de la table d'étude (#195) : sous la carte et sa colonne, jamais dans l'en-tête. */}
+            <div className={styles.sheetLight} aria-hidden="true">
+              <Air zones={INSPECTOR_AIR} />
+            </div>
 
             <InspectorCard
               card={card}
