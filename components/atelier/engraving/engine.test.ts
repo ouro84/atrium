@@ -171,6 +171,40 @@ describe('EngravingEngine', () => {
     engine.destroy();
   });
 
+  it('entrée continue : aucun fondu d’entrée sur crop, ombre, feston et réglure, tous visibles', () => {
+    stubCanvas(null, false);
+    const calls: Element[] = [];
+    const fn = function (this: Element): Animation {
+      calls.push(this);
+      return { playState: 'running', finished: new Promise<Animation>(() => {}), finish() {}, cancel() {} } as unknown as Animation;
+    };
+    Object.defineProperty(Element.prototype, 'animate', { value: fn, configurable: true, writable: true });
+    const refs = mountScene('SR');
+    const engine = new EngravingEngine(refs, { reduced: false, continuous: true });
+    engine.waiting('composing');
+    for (const target of [refs.crop, refs.shadow, refs.feston, refs.iGuide]) {
+      expect(calls).not.toContain(target);
+      expect(target.style.opacity).toBe('1');
+    }
+    expect(refs.iGuide.style.transform).toBe('none');
+    engine.destroy();
+  });
+
+  it('entrée par fondu (défaut) : les quatre éléments d’entrée sont animés', () => {
+    stubCanvas(null, false);
+    const calls: Element[] = [];
+    const fn = function (this: Element): Animation {
+      calls.push(this);
+      return { playState: 'running', finished: new Promise<Animation>(() => {}), finish() {}, cancel() {} } as unknown as Animation;
+    };
+    Object.defineProperty(Element.prototype, 'animate', { value: fn, configurable: true, writable: true });
+    const refs = mountScene('SR');
+    const engine = new EngravingEngine(refs, { reduced: false });
+    engine.waiting('composing');
+    for (const target of [refs.crop, refs.shadow, refs.feston, refs.iGuide]) expect(calls).toContain(target);
+    engine.destroy();
+  });
+
   it('unveil résout après PLAN[r].end avec Element.animate simulé', async () => {
     vi.useFakeTimers();
     stubCanvas(null, false);

@@ -1,0 +1,1616 @@
+/* L'établi du graveur (issue #194, PR c) : la plaque témoin (EtabliPlate) et le bon de gravure
+   (EtabliSheet). Port du prototype e3 du mini-concours, tour 8 (cascade finale : règles « Tour 5 »,
+   « Tour 6 », « r7 », « r8 » comprises), mobile d'abord (base < 768 px, bureau en min-width: 768px).
+   Mise en page en flux (grille, flex) : la page (Etabli) place la plaque et le bon ; ici, seulement
+   leur dimension et leur intérieur. La plaque se dimensionne par --etabli-plate-w (surchargeable),
+   en cqw à l'intérieur (container-type sur .stage). La vignette mobile est l'état data-compact de
+   la même plaque. Le bon défile seul (max-height: 100 % de sa piste).
+   Couleurs : jetons uniquement, fixes jour et nuit (le cabinet est toujours dans l'ombre) :
+   --color-reveal-desk* et --color-reveal-mark* (l'écritoire), --color-reveal-* (cuivre, mur),
+   card-* (matières), type-* (pastilles), scrim / on-scrim, reveal-press / reveal-on-press (le bouton, = primary de jour, fixe).
+   Mouvement : seuls transform et opacity s'animent (frappes, déroulé), rien d'infini ; tout est
+   coupé en mouvement réduit. Dégradés radiaux en %, jamais en cqi (piège #215). */
+
+.stage,
+.sheet {
+  /* L'écritoire (mapping des --e-* du prototype). */
+  --e-paper: var(--color-reveal-desk);
+  --e-paper-2: var(--color-reveal-desk-2);
+  --e-paper-mid: var(--color-reveal-desk-mid);
+  --e-paper-dim: var(--color-reveal-desk-dim);
+  --e-field: var(--color-reveal-desk-field);
+  --e-rule: var(--color-reveal-desk-rule);
+  --e-ink: var(--color-on-scrim);
+  --e-muted: var(--color-reveal-desk-muted);
+  --e-mark: var(--color-reveal-mark);
+  --e-mark-hi: var(--color-reveal-mark-hi);
+  --e-focus: var(--color-reveal-mark-hi);
+  --e-title: color-mix(in oklch, var(--color-card-gold-hi) 70%, var(--color-on-scrim));
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Matières des raretés (biseau de la plaque, échantillons du bon). */
+  --mat-free: color-mix(in oklch, var(--color-reveal-copper) 40%, var(--color-reveal-ground));
+  --mat-sr-hi: var(--color-card-stone-hi);
+  --mat-sr-lo: var(--color-card-stone-lo);
+  --mat-ssr-hi: var(--color-card-steel-hi);
+  --mat-ssr-lo: var(--color-card-steel-lo);
+  --mat-ur-hi: var(--color-card-silver-hi);
+  --mat-ur-lo: var(--color-card-silver-lo);
+  --mat-lr-hi: var(--color-card-gold-hi);
+  --mat-lr-lo: var(--color-card-gold-lo);
+}
+
+/* ==== La plaque témoin ==================================================================== */
+
+.stage {
+  --plate-w: var(--etabli-plate-w, 176px);
+  position: relative;
+  flex: none;
+  width: var(--plate-w);
+  aspect-ratio: 5 / 7;
+  container-type: inline-size;
+}
+/* Vignette (mobile) : la même plaque, réduite ; plus petite encore quand les consignes sont
+   ouvertes, pour que le bon entier tienne à l'écran. */
+.stage[data-compact] {
+  --plate-w: var(--etabli-plate-w-compact, 132px);
+  animation: vignetteIn 320ms var(--ease) both;
+}
+.stage[data-compact][data-opts] {
+  --plate-w: var(--etabli-plate-w-compact-opts, 104px);
+}
+@keyframes vignetteIn {
+  from { opacity: 0.4; transform: scale(1.12); }
+  to { opacity: 1; transform: none; }
+}
+
+/* La tache de la lampe d'atelier, sommet au-dessus de la plaque (même masque que le reveal). */
+.feston {
+  position: absolute;
+  left: 50%;
+  top: -83cqw;
+  width: 180cqw;
+  aspect-ratio: 640 / 900;
+  translate: -50% 0;
+  pointer-events: none;
+  opacity: 0.74;
+  background: var(--color-reveal-feston);
+  -webkit-mask: url('/reveal/feston.webp') center / 100% 100% no-repeat;
+  mask: url('/reveal/feston.webp') center / 100% 100% no-repeat;
+}
+.stage[data-compact] .feston {
+  display: none;
+}
+.plateShadow {
+  position: absolute;
+  left: 50%;
+  top: 2%;
+  width: 118%;
+  height: 106%;
+  translate: -50% 0;
+  background: radial-gradient(ellipse 50% 50% at 50% 52%, var(--color-reveal-shadow) 55%, transparent 100%);
+  pointer-events: none;
+}
+
+/* Le cuivre verni : un reflet oblique et la lumière de la lampe en haut. */
+.plate {
+  --bev-hi: var(--mat-free);
+  --bev-lo: var(--color-reveal-ground);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 4.6% / 3.29%;
+  background:
+    linear-gradient(115deg, transparent 32%, color-mix(in oklch, var(--color-card-oculus) 9%, transparent) 46%, transparent 60%),
+    radial-gradient(ellipse 95% 62% at 50% 0%, color-mix(in oklch, var(--color-reveal-ground) 72%, var(--color-reveal-copper)) 0%, var(--color-reveal-ground) 72%);
+  box-shadow: inset 0 0 0 1.5px var(--color-reveal-copper), 0 22px 36px -14px var(--color-reveal-shadow);
+}
+.plate[data-rar='SR'] { --bev-hi: var(--mat-sr-hi); --bev-lo: var(--mat-sr-lo); }
+.plate[data-rar='SSR'] { --bev-hi: var(--mat-ssr-hi); --bev-lo: var(--mat-ssr-lo); }
+.plate[data-rar='UR'] { --bev-hi: var(--mat-ur-hi); --bev-lo: var(--mat-ur-lo); }
+.plate[data-rar='LR'] { --bev-hi: var(--mat-lr-hi); --bev-lo: var(--mat-lr-lo); }
+
+/* Le biseau : sa matière dit la rareté choisie (anneau découpé par masque). */
+.bevel {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 3.2cqw;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(150deg, var(--bev-hi), var(--bev-lo) 55%, var(--bev-hi));
+  -webkit-mask: linear-gradient(var(--color-scrim) 0 0) content-box exclude, linear-gradient(var(--color-scrim) 0 0);
+  mask: linear-gradient(var(--color-scrim) 0 0) content-box exclude, linear-gradient(var(--color-scrim) 0 0);
+  opacity: 0.9;
+}
+.plate[data-rar='SSR'] .bevel,
+.rt[data-r='SSR'] .sw {
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 2px, color-mix(in oklch, var(--color-card-steel-lo) 55%, transparent) 2px 3px),
+    linear-gradient(150deg, var(--mat-ssr-hi), var(--mat-ssr-lo) 55%, var(--mat-ssr-hi));
+}
+.plate[data-rar='UR'] .bevel,
+.rt[data-r='UR'] .sw {
+  background-image:
+    linear-gradient(105deg, transparent 30%, color-mix(in oklch, var(--color-card-oculus) 85%, transparent) 46%, transparent 62%),
+    linear-gradient(150deg, var(--mat-ur-hi), var(--mat-ur-lo) 55%, var(--mat-ur-hi));
+}
+
+.face {
+  position: absolute;
+  inset: 3.2cqw;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  padding: 6cqw 6cqw 3cqw;
+}
+
+/* -- Coin haut : pastille du type, PV -- */
+.pTop {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4cqw;
+  min-height: 13cqw;
+  margin-bottom: -6cqw;
+}
+.pill,
+.pillEmpty {
+  display: inline-flex;
+  align-items: center;
+  height: max(22px, 11cqw);
+  padding: 0 max(9px, 4.6cqw);
+  border-radius: 999px;
+}
+.pill {
+  font: 700 max(13px, 5.6cqw) / 1 var(--font-display);
+  letter-spacing: 0.05em;
+  box-shadow: 0 2px 6px -2px var(--color-reveal-shadow);
+  animation: stamp 420ms var(--ease) both;
+}
+.pillEmpty {
+  border: 1px dashed color-mix(in oklch, var(--color-reveal-scribe) 55%, transparent);
+  font: italic 400 max(12px, 4.8cqw) / 1 var(--font-body);
+  color: color-mix(in oklch, var(--color-reveal-scribe) 82%, transparent);
+}
+@keyframes stamp {
+  from { opacity: 0; transform: scale(1.25); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Pastilles de type : aplat type-X et son encre type-X-ink (jamais une couleur de type en texte). */
+.pill[data-type='LIGHTNING'], .chip[data-type='LIGHTNING'], .opt[data-type='LIGHTNING'] { --dot: var(--color-type-lightning); --dot-ink: var(--color-type-lightning-ink); }
+.pill[data-type='METAL'], .chip[data-type='METAL'], .opt[data-type='METAL'] { --dot: var(--color-type-metal); --dot-ink: var(--color-type-metal-ink); }
+.pill[data-type='PLANT'], .chip[data-type='PLANT'], .opt[data-type='PLANT'] { --dot: var(--color-type-plant); --dot-ink: var(--color-type-plant-ink); }
+.pill[data-type='FIRE'], .chip[data-type='FIRE'], .opt[data-type='FIRE'] { --dot: var(--color-type-fire); --dot-ink: var(--color-type-fire-ink); }
+.pill[data-type='EARTH'], .chip[data-type='EARTH'], .opt[data-type='EARTH'] { --dot: var(--color-type-earth); --dot-ink: var(--color-type-earth-ink); }
+.pill[data-type='WATER'], .chip[data-type='WATER'], .opt[data-type='WATER'] { --dot: var(--color-type-water); --dot-ink: var(--color-type-water-ink); }
+.pill,
+.chip {
+  background: var(--dot);
+  color: var(--dot-ink);
+}
+
+.pv {
+  font: 700 max(13px, 6cqw) / 1.1 var(--font-display);
+  letter-spacing: 0.06em;
+  color: var(--color-reveal-scribe);
+  white-space: nowrap;
+  text-align: right;
+}
+.pvValue {
+  display: inline-block;
+  animation: stamp 360ms var(--ease) both;
+}
+.pvFree {
+  display: block;
+  font: italic 400 max(12px, 4.6cqw) / 1.2 var(--font-body);
+  letter-spacing: 0;
+  color: color-mix(in oklch, var(--color-reveal-scribe) 78%, transparent);
+}
+/* Consignes ouvertes : le coin et la fenêtre montrent où vont les réponses. */
+.stage[data-opts] .pv {
+  outline: 1px dashed color-mix(in oklch, var(--color-card-gold-hi) 75%, transparent);
+  outline-offset: 1.6cqw;
+  border-radius: 1cqw;
+}
+
+/* -- La fenêtre en arche : créature, rareté -- */
+.win {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3cqw;
+  min-height: 0;
+  margin: 2cqw 4cqw 5cqw;
+  padding: 12cqw 5cqw 4cqw;
+  border: 1px dotted color-mix(in oklch, var(--color-reveal-scribe) 42%, transparent);
+  border-radius: 50% 50% 2cqw 2cqw / 34% 34% 2cqw 2cqw;
+}
+.stage[data-opts] .win {
+  border-style: dashed;
+  border-color: color-mix(in oklch, var(--color-card-gold-hi) 75%, transparent);
+  background: color-mix(in oklch, var(--color-card-gold-hi) 6%, transparent);
+}
+.zone {
+  font: 600 max(12px, 3.8cqw) / 1.2 var(--font-display);
+  letter-spacing: 0.05em;
+  color: var(--color-card-gold-hi);
+}
+.gly {
+  display: flex;
+  gap: 6cqw;
+  color: var(--color-card-gold-hi);
+}
+.gly svg {
+  width: max(26px, 18cqw);
+  height: max(26px, 18cqw);
+  stroke-width: 1.2;
+  filter: drop-shadow(0 1px 0 var(--color-scrim));
+  animation: stamp 380ms var(--ease) both;
+}
+.creature {
+  font: italic 400 max(13px, 4.8cqw) / 1.3 var(--font-body);
+  text-align: center;
+  color: color-mix(in oklch, var(--color-reveal-scribe) 86%, transparent);
+}
+.rar {
+  display: flex;
+  align-items: center;
+  gap: 2.4cqw;
+  font: 700 max(12px, 4.8cqw) / 1 var(--font-display);
+  letter-spacing: 0.05em;
+  color: var(--bev-hi);
+  animation: stamp 380ms var(--ease) both;
+}
+.lozenge {
+  width: max(8px, 3cqw);
+  height: max(8px, 3cqw);
+  border: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+/* -- Le cartouche du titre -- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5cqw;
+}
+.label {
+  font: 600 max(12px, 4.4cqw) / 1.3 var(--font-display);
+  letter-spacing: 0.05em;
+  text-align: center;
+  color: color-mix(in oklch, var(--color-reveal-copper) 60%, var(--color-reveal-scribe));
+}
+.hint {
+  margin-top: -1cqw;
+  font: italic 400 max(13px, 4.4cqw) / 1.2 var(--font-body);
+  text-align: center;
+  color: color-mix(in oklch, var(--color-reveal-copper) 60%, var(--color-reveal-scribe));
+}
+.input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  max-height: 3.9em;
+  margin: 0;
+  padding: 1.4cqw 2cqw;
+  border: 1px solid transparent;
+  border-radius: 2cqw;
+  background: transparent;
+  outline: none;
+  resize: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--color-reveal-scribe) 40%, transparent) transparent;
+  field-sizing: content;
+  font: 600 max(16px, 7.2cqw) / 1.25 var(--font-display);
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--color-reveal-scribe);
+  caret-color: var(--color-card-gold-hi);
+  text-shadow:
+    0 -1px 0 color-mix(in oklch, var(--color-scrim) 70%, transparent),
+    0 1px 0 color-mix(in oklch, var(--color-card-oculus) 22%, transparent);
+}
+/* Titre long (plus de 40 caractères, 80 au plus) : pas de police plus petite, et quelques
+   lignes de plus ; au-delà, le champ défile, il ne rogne jamais. */
+.input[data-long] {
+  max-height: 5.2em;
+  font-size: max(16px, 5.6cqw);
+}
+.input::placeholder {
+  font: italic 400 max(16px, 5.4cqw) / 1.25 var(--font-body);
+  letter-spacing: 0;
+  color: color-mix(in oklch, var(--color-reveal-scribe) 80%, transparent);
+  opacity: 1;
+  text-shadow: none;
+}
+/* Vide, le titre se lit comme un champ : bord plein doré, fond plus creux. */
+.input:placeholder-shown {
+  border-color: color-mix(in oklch, var(--color-card-gold-hi) 55%, transparent);
+  background: color-mix(in oklch, var(--color-scrim) 40%, transparent);
+}
+.input[aria-invalid='true'] {
+  border: 2px solid var(--color-card-gold-hi);
+}
+.input:focus {
+  border-color: var(--color-card-gold-hi);
+  box-shadow: 0 0 0 1px var(--color-card-gold-hi);
+}
+.rule {
+  height: 1px;
+  background: color-mix(in oklch, var(--color-on-scrim) 55%, transparent);
+}
+.field:focus-within .rule {
+  height: 2px;
+  background: var(--color-card-gold-hi);
+}
+.field:has(.input:placeholder-shown) .rule {
+  opacity: 0;
+}
+.errSlot {
+  min-height: 1.3em;
+}
+.pErr {
+  margin: 0;
+  font: 500 max(14px, 4.4cqw) / 1.3 var(--font-body);
+  text-align: center;
+  color: var(--color-card-gold-hi);
+}
+/* La copie de la passation (still) est un DOM neuf, monté dans le portail d'EtabliHandoff : les
+   marques déjà gravées sur l'établi ne se regravent pas au départ du trajet (sans cette règle,
+   elles disparaissaient puis se re-frappaient pendant ~400 ms). */
+.stage[data-still] :is(.pill, .pvValue, .gly svg, .rar) {
+  animation: none;
+}
+
+/* La copie de la passation (still, EtabliHandoff) : le titre gravé, en texte, avec la boîte et
+   la police du champ (la plaque ne change pas d'aspect quand elle quitte l'établi). */
+.stillTitle {
+  margin: 0;
+  padding: 1.4cqw 2cqw;
+  border: 1px solid transparent;
+  overflow-wrap: anywhere;
+  font: 600 max(16px, 7.2cqw) / 1.25 var(--font-display);
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--color-reveal-scribe);
+  text-shadow:
+    0 -1px 0 color-mix(in oklch, var(--color-scrim) 70%, transparent),
+    0 1px 0 color-mix(in oklch, var(--color-card-oculus) 22%, transparent);
+}
+.stillTitle[data-long] {
+  font-size: max(16px, 5.6cqw);
+}
+
+/* -- Le miroir de la vignette : toucher la plaque rend le titre -- */
+.mirror {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin: 0;
+  padding: 0 8% 9%;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+  font: 600 14px / 1.25 var(--font-display);
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--color-reveal-scribe);
+  text-shadow: 0 1px 0 var(--color-scrim);
+}
+.mirror:focus-visible {
+  outline: 2px solid var(--color-card-gold-hi);
+  outline-offset: 3px;
+}
+.mirrorText {
+  display: -webkit-box;
+  width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.mirrorEmpty {
+  font: italic 400 14px / 1.25 var(--font-body);
+  letter-spacing: 0;
+  color: color-mix(in oklch, var(--color-reveal-scribe) 80%, transparent);
+}
+.stage[data-compact][data-opts] .mirror {
+  padding-bottom: 6%;
+  font-size: 13px;
+}
+/* En vignette, le titre passe au miroir (le cartouche sort du flux, le textarea reste monté) ;
+   la fenêtre ne garde que glyphes et rareté, au-dessus du titre miroir. */
+.stage[data-compact] .field {
+  display: none;
+}
+.stage[data-compact] .face {
+  padding-bottom: 50cqw;
+}
+.stage[data-compact] :is(.pvFree, .creature, .zone) {
+  display: none;
+}
+.stage[data-compact] .rar {
+  font-size: 13px;
+}
+/* La vignette des consignes ouvertes (104 px) : pastille et PV tiennent côte à côte. */
+.stage[data-compact] .pTop {
+  gap: 2px;
+}
+.stage[data-compact] .pill {
+  padding: 0 7px;
+}
+.stage[data-compact] .pv {
+  letter-spacing: 0.02em;
+}
+.stage[data-compact] .gly svg {
+  width: 18cqw;
+  height: 18cqw;
+}
+.stage[data-compact][data-opts] .face {
+  padding-right: 3cqw;
+  padding-left: 3cqw;
+}
+.stage[data-compact][data-opts] .pill {
+  padding: 0 6px;
+  font-size: 12px;
+}
+.stage[data-compact][data-opts] .pv {
+  outline: none;
+  font-size: 12px;
+}
+
+/* -- Traits de coupe -- */
+.crop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cm {
+  position: absolute;
+  background: var(--color-reveal-crop);
+}
+.cmH { width: 9px; height: 1px; }
+.cmV { width: 1px; height: 9px; }
+.cmTl.cmH, .cmBl.cmH { left: -13px; }
+.cmTr.cmH, .cmBr.cmH { right: -13px; }
+.cmTl.cmV, .cmTr.cmV { top: -13px; }
+.cmBl.cmV, .cmBr.cmV { bottom: -13px; }
+.cmTl.cmH, .cmTr.cmH { top: 0; }
+.cmBl.cmH, .cmBr.cmH { bottom: 0; }
+.cmTl.cmV, .cmBl.cmV { left: 0; }
+.cmTr.cmV, .cmBr.cmV { right: 0; }
+
+/* -- Ce que le cartel dira (bureau seulement, sous la plaque, hors flux) -- */
+.precartel {
+  display: none;
+}
+
+/* ==== Le bon de gravure =================================================================== */
+
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  align-self: start;
+  min-height: 0;
+  max-height: 100%;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 2px;
+  color: var(--e-ink);
+  /* Papier sous la lampe : lumière en haut, côté plaque ; les bords tombent dans l'ombre. */
+  background: radial-gradient(ellipse 120% 60% at 18% -8%, var(--e-paper) 0%, var(--e-paper-mid) 48%, var(--e-paper-dim) 100%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--color-card-oculus) 18%, transparent),
+    inset 0 0 0 1px color-mix(in oklch, var(--color-reveal-copper) 42%, transparent),
+    0 24px 40px -16px var(--color-reveal-shadow);
+}
+.sheet ::selection {
+  background: color-mix(in oklch, var(--color-card-gold) 40%, transparent);
+  color: var(--color-on-scrim);
+}
+/* Le haut défilé s'estompe sous l'en-tête. */
+.sheet::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  height: 20px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms;
+  background: linear-gradient(to bottom, var(--e-paper) 25%, transparent);
+}
+.sheet[data-top]::after {
+  opacity: 1;
+}
+.sheetBody {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--e-ink) 30%, transparent) transparent;
+}
+
+/* -- En-tête -- */
+.sheetH {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in oklch, var(--color-reveal-copper) 45%, transparent);
+}
+.sheetTitle {
+  margin: 0;
+  font: 600 17px / 1.2 var(--font-display);
+  letter-spacing: 0.1em;
+  color: var(--e-title);
+}
+.titleCue {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: -8px -6px -8px auto;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  font: italic 400 15px / 1.2 var(--font-body);
+  text-align: right;
+  color: var(--e-muted);
+}
+button.titleCue {
+  cursor: pointer;
+}
+button.titleCue:hover {
+  color: var(--e-ink);
+}
+.titleCue:focus-visible {
+  outline: 2px solid var(--e-focus);
+  outline-offset: 2px;
+}
+.titleCue[data-done] {
+  font-style: normal;
+  color: var(--e-ink);
+}
+.cueIcon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.cueLeft {
+  display: none;
+}
+
+/* -- Groupes -- */
+.grp {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.grp + .grp,
+.grp + .more,
+.more + .grp {
+  margin-top: 8px;
+}
+.legend {
+  display: block;
+  margin-bottom: 6px;
+  padding: 0;
+  font: 600 15px / 1.3 var(--font-display);
+  letter-spacing: 0.12em;
+  color: var(--e-title);
+}
+.legNote {
+  margin-left: 8px;
+  font: 400 15px / 1.3 var(--font-body);
+  letter-spacing: 0;
+  color: var(--e-ink);
+}
+
+/* -- Catégorie : une liste de radios à deux colonnes -- */
+.catGrp {
+  position: relative;
+}
+/* Légende flottante : elle quitte le bord du fieldset et entre dans son contenu, pour que l'annonce
+   du type et « Changer » (en absolu) s'alignent sur elle (la légende « rendue » est hors de la
+   boîte de remplissage). Le nom du groupe vient toujours de cette première légende. */
+.catGrp > .legend {
+  float: left;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 30px;
+  margin-bottom: 4px;
+}
+.cats,
+.emptyCats,
+.catGrp > .err {
+  clear: both;
+}
+.catAside {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+}
+.typeOut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--e-muted);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font: 700 14px / 1 var(--font-display);
+  letter-spacing: 0.05em;
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--color-scrim) 40%, transparent);
+  animation: stamp 360ms var(--ease) both;
+}
+.cats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+.opt {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 46px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--e-rule);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.opt:last-child,
+.opt:nth-last-child(2):nth-child(odd) {
+  border-bottom-color: transparent;
+}
+.opt:hover {
+  background: var(--e-paper-2);
+}
+.opt input,
+.rt input,
+.pc input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  font-size: 16px;
+}
+.dot {
+  grid-row: 1 / span 2;
+  width: 12px;
+  height: 12px;
+  margin-left: 1px;
+  border: 1.5px solid var(--e-muted);
+  transform: rotate(45deg);
+}
+.oName {
+  font-size: 17px;
+  line-height: 1.2;
+  color: var(--e-ink);
+}
+.oType {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--e-muted);
+}
+.oType::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+/* Le choix : losange d'or plein, filet d'or, la couleur du type au bord. */
+.opt:has(input:checked) {
+  background: color-mix(in oklch, var(--dot) 24%, var(--e-paper));
+  box-shadow: inset 4px 0 0 var(--dot), inset 0 0 0 1px var(--e-mark);
+}
+.opt:has(input:checked) .oName {
+  font-weight: 700;
+}
+.opt input:checked ~ .dot {
+  border-color: var(--e-mark-hi);
+  background: var(--e-mark-hi);
+}
+.opt input:focus-visible ~ .dot {
+  outline: 2px solid var(--e-focus);
+  outline-offset: 3px;
+}
+/* Consignes ouvertes : la catégorie choisie se résume à sa rangée, « Changer » à sa droite. */
+.sheet[data-collapsed] .cats {
+  grid-template-columns: 1fr;
+}
+.sheet[data-collapsed] .opt {
+  grid-template-columns: 18px auto 1fr;
+  grid-template-rows: auto;
+  min-height: 48px;
+  padding-right: 96px;
+  border-bottom-color: transparent;
+}
+.sheet[data-collapsed] .dot {
+  grid-row: 1;
+}
+.sheet[data-collapsed] .oType {
+  grid-column: 3;
+  grid-row: 1;
+  margin-left: 10px;
+}
+.sheet[data-collapsed] .catAside {
+  top: 1px;
+  min-height: 46px;
+  padding-right: 8px;
+}
+.catChange {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  cursor: pointer;
+  font: 500 15px / 1 var(--font-body);
+  color: var(--e-mark-hi);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.catChange:focus-visible {
+  outline: 2px solid var(--e-focus);
+  outline-offset: 2px;
+}
+.emptyCats {
+  margin: 4px 0 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--e-muted);
+}
+.emptyLink {
+  color: var(--e-mark-hi);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.emptyLink:focus-visible {
+  outline: 2px solid var(--e-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.err {
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: var(--e-mark-hi);
+}
+.errMark {
+  margin-right: 0.4em;
+  color: var(--e-mark);
+}
+
+/* -- Consignes au graveur -- */
+.more {
+  padding-top: 6px;
+  border-top: 1px solid var(--e-rule);
+}
+.sheet[data-opts] .grp + .more {
+  margin-top: 4px;
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  color: var(--e-ink);
+}
+.sheet[data-opts] .toggle {
+  min-height: 46px;
+}
+.toggle:hover {
+  background: var(--e-paper-2);
+}
+.toggle:focus-visible {
+  outline: 2px solid var(--e-focus);
+  outline-offset: 2px;
+}
+.toggleIcon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--e-muted);
+}
+.tText {
+  display: flex;
+  flex-direction: column;
+}
+.tTitle {
+  font: 600 15px / 1.3 var(--font-display);
+  letter-spacing: 0.12em;
+  color: var(--e-title);
+}
+.tHint {
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--e-muted);
+}
+.chev {
+  margin-left: auto;
+  transition: transform 260ms var(--ease);
+}
+.toggle[aria-expanded='true'] .chev {
+  transform: rotate(180deg);
+}
+.moreBody {
+  padding-top: 2px;
+}
+.moreBody:not([hidden]) {
+  animation: unroll 320ms var(--ease) both;
+}
+@keyframes unroll {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* -- Rareté : de vrais échantillons de métal, le sigle frappé dessus -- */
+.rars {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+.rt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 5px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 160ms var(--ease);
+}
+.rt:hover {
+  background: var(--e-paper-2);
+}
+.rt[data-r=''] {
+  border: 1px dashed var(--e-rule);
+}
+/* La lumière au milieu de l'échantillon, là où le sigle est frappé : l'encre sombre y reste
+   lisible sur toutes les matières (le prototype mettait le creux au centre, LR à 2,2:1). */
+.sw {
+  position: absolute;
+  inset: 3px;
+  border-radius: 2px;
+  background: linear-gradient(150deg, var(--lo), var(--hi) 50%, var(--lo));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--color-card-paper) 35%, transparent),
+    inset 0 -2px 3px color-mix(in oklch, var(--color-scrim) 35%, transparent);
+}
+.rt[data-r=''] .sw { display: none; }
+.rt[data-r='SR'] .sw { --hi: var(--mat-sr-hi); --lo: var(--mat-sr-lo); }
+.rt[data-r='SSR'] .sw { --hi: var(--mat-ssr-hi); --lo: var(--mat-ssr-lo); }
+.rt[data-r='UR'] .sw { --hi: var(--mat-ur-hi); --lo: var(--mat-ur-lo); }
+.rt[data-r='LR'] .sw { --hi: var(--mat-lr-hi); --lo: var(--mat-lr-lo); }
+.rt[data-r='SSR'] .sw {
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 2px, color-mix(in oklch, var(--color-card-steel-lo) 55%, transparent) 2px 3px),
+    linear-gradient(150deg, var(--mat-ssr-lo), var(--mat-ssr-hi) 50%, var(--mat-ssr-lo));
+}
+.rt[data-r='UR'] .sw {
+  background-image:
+    linear-gradient(105deg, transparent 30%, color-mix(in oklch, var(--color-card-oculus) 85%, transparent) 46%, transparent 62%),
+    linear-gradient(150deg, var(--mat-ur-lo), var(--mat-ur-hi) 50%, var(--mat-ur-lo));
+}
+.rtL {
+  position: relative;
+  z-index: 1;
+  font: 700 19px / 1.1 var(--font-display);
+  letter-spacing: 0.05em;
+  color: var(--color-card-ink);
+  text-shadow: 0 1px 0 color-mix(in oklch, var(--color-card-paper) 45%, transparent);
+}
+.rt[data-r=''] .rtL {
+  color: var(--e-muted);
+  text-shadow: none;
+}
+.rt::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 1;
+  width: 8px;
+  height: 8px;
+  opacity: 0;
+  transform: rotate(45deg);
+}
+.rt:not([data-r='']):has(input:checked) {
+  border-color: var(--e-mark-hi);
+  box-shadow: inset 0 0 0 1px var(--e-mark-hi), 0 3px 8px -3px var(--color-reveal-shadow);
+  transform: translateY(-2px);
+}
+.rt:not([data-r='']):has(input:checked)::after {
+  opacity: 1;
+  background: var(--color-scrim);
+  box-shadow: 0 0 0 1.5px var(--e-mark-hi);
+}
+.rt[data-r='']:has(input:checked) {
+  border-color: color-mix(in oklch, var(--e-mark) 80%, transparent);
+}
+.rt[data-r='']:has(input:checked) .rtL {
+  color: var(--e-ink);
+}
+.rt[data-r='']:has(input:checked)::after {
+  opacity: 1;
+  border: 1.5px dashed var(--e-mark);
+}
+.rt:has(input:focus-visible) {
+  outline: 2px solid var(--e-focus);
+  outline-offset: 2px;
+}
+
+/* -- Durée, créature, registre, mot au graveur -- */
+.row2 {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.row2 > .grp + .grp {
+  margin-top: 0;
+}
+.f {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fLabel {
+  font: 500 16px / 1.3 var(--font-body);
+  color: var(--e-ink);
+}
+.pvOut {
+  font: 700 15px / 1.2 var(--font-display);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--e-ink);
+}
+.pvOut[data-free] {
+  font: italic 400 15px / 1.3 var(--font-body);
+  letter-spacing: 0;
+  color: var(--e-muted);
+}
+.rulerRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.ruler {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 0 2px;
+}
+/* La règle graduée de laiton : 0 à 40 h, « libre » à 0. */
+.rng {
+  --p: 0%;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.rng::-webkit-slider-runnable-track {
+  height: 16px;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, color-mix(in oklch, var(--color-card-gold) 70%, var(--e-ink)) 0 var(--p), transparent var(--p)),
+    repeating-linear-gradient(90deg, color-mix(in oklch, var(--e-ink) 55%, transparent) 0 1px, transparent 1px 2.5%),
+    linear-gradient(var(--e-paper-2), var(--e-paper-2));
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--e-ink) 35%, transparent);
+}
+.rng::-moz-range-track {
+  height: 16px;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(90deg, color-mix(in oklch, var(--e-ink) 55%, transparent) 0 1px, transparent 1px 2.5%),
+    var(--e-paper-2);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--e-ink) 35%, transparent);
+}
+.rng::-moz-range-progress {
+  height: 16px;
+  background: color-mix(in oklch, var(--color-card-gold) 70%, var(--e-ink));
+}
+.rng::-webkit-slider-thumb {
+  width: 20px;
+  height: 34px;
+  margin-top: -9px;
+  border: 0;
+  border-radius: 2px 2px 10px 10px;
+  background: linear-gradient(90deg, var(--mat-lr-lo), var(--mat-lr-hi) 45%, var(--mat-lr-lo));
+  box-shadow:
+    0 2px 4px -1px var(--color-reveal-shadow),
+    inset 0 0 0 1px color-mix(in oklch, var(--e-ink) 40%, transparent);
+  -webkit-appearance: none;
+}
+.rng::-moz-range-thumb {
+  width: 20px;
+  height: 34px;
+  border: 0;
+  border-radius: 2px 2px 10px 10px;
+  background: linear-gradient(90deg, var(--mat-lr-lo), var(--mat-lr-hi) 45%, var(--mat-lr-lo));
+}
+.rng:focus-visible {
+  outline: 2px solid var(--e-focus);
+  outline-offset: 2px;
+}
+.rTicks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -6px;
+  font: 500 12.5px / 1.2 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--e-muted);
+}
+.exact {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--e-muted);
+}
+.ctrl {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in oklch, var(--color-on-scrim) 42%, transparent);
+  border-radius: 3px;
+  background: var(--e-field);
+  font: 400 16px / 1.35 var(--font-body);
+  color: var(--e-ink);
+  caret-color: var(--e-mark-hi);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.ctrl::placeholder {
+  color: var(--e-muted);
+  opacity: 1;
+}
+.ctrl:focus-visible {
+  outline: 2px solid var(--e-focus);
+  outline-offset: 1px;
+}
+.exactInput {
+  width: 68px;
+  padding-right: 4px;
+  padding-left: 4px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+.exactInput::-webkit-inner-spin-button,
+.exactInput::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+/* Créature et registre : de vrais poinçons. La tête d'acier porte le motif ; choisi, le poinçon
+   est frappé (tête de cuivre doré, motif enfoncé) et le même motif apparaît dans la fenêtre. */
+.punches {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.punches4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.pc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 46px;
+  padding: 3px 2px;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  text-align: center;
+}
+.gl {
+  box-sizing: content-box;
+  width: 20px;
+  height: 20px;
+  padding: 4px;
+  border-radius: 50%;
+  stroke-width: 1.5;
+  background: radial-gradient(circle at 34% 30%, var(--color-card-steel-hi), var(--color-card-steel-lo) 78%);
+  color: var(--color-card-steel-ink);
+  box-shadow: 0 0 0 1px var(--e-rule), 0 3px 6px -2px var(--color-reveal-shadow);
+}
+.pc:hover .gl {
+  box-shadow: 0 0 0 1px var(--e-mark), 0 3px 6px -2px var(--color-reveal-shadow);
+}
+.pcL {
+  font: 700 13.5px / 1.1 var(--font-body);
+  letter-spacing: -0.005em;
+  color: var(--e-ink);
+}
+.pc:has(input:checked) .gl {
+  background: radial-gradient(circle at 34% 30%, var(--color-card-gold-hi), var(--color-card-gold-lo) 80%);
+  color: var(--color-card-ink);
+  box-shadow: 0 0 0 1.5px var(--e-mark-hi), inset 0 2px 3px color-mix(in oklch, var(--color-scrim) 55%, transparent);
+  animation: strike 260ms var(--ease);
+}
+.pc:has(input:checked) .pcL {
+  color: var(--color-card-gold-hi);
+}
+.pc[data-free] .gl {
+  background: transparent;
+  color: var(--e-muted);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--e-mark) 70%, transparent);
+}
+.pc[data-free]:has(input:checked) .gl {
+  color: var(--e-ink);
+  box-shadow: inset 0 0 0 1.5px var(--e-mark);
+  animation: none;
+}
+.pc[data-free]:has(input:checked) .pcL {
+  color: var(--e-ink);
+}
+.pc:not([data-free])::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: calc(50% - 22px);
+  width: 8px;
+  height: 8px;
+  opacity: 0;
+  transform: rotate(45deg);
+  background: var(--e-mark-hi);
+}
+.pc:not([data-free]):has(input:checked)::after {
+  opacity: 1;
+}
+.pc:has(input:focus-visible) {
+  outline: 2px solid var(--e-focus);
+  outline-offset: 2px;
+}
+@keyframes strike {
+  0% { transform: translateY(-3px) scale(1.06); }
+  60% { transform: translateY(1px) scale(0.97); }
+  100% { transform: none; }
+}
+
+/* Un mot au graveur : un billet de papier réglé glissé sous la plaque. Sous 768 px, l'intitulé à
+   gauche et le billet d'une ligne à droite, pour que le bon entier tienne à l'écran. */
+.commentF {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 10px;
+}
+.commentF .fHead {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+.commentF .fLabel {
+  line-height: 1.2;
+}
+.count {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--e-muted);
+}
+.note {
+  height: 44px;
+  min-height: 44px;
+  padding-top: 9px;
+  padding-bottom: 9px;
+  border: 0;
+  border-radius: 1px;
+  resize: none;
+  line-height: 24px;
+  color: var(--color-card-ink);
+  caret-color: var(--color-card-ink);
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 23px, color-mix(in oklch, var(--color-card-muted) 30%, transparent) 23px 24px) 0 9px / 100% 24px local,
+    var(--color-card-paper);
+  box-shadow:
+    0 3px 8px -4px var(--color-reveal-shadow),
+    inset 0 0 0 1px color-mix(in oklch, var(--color-card-muted) 25%, transparent);
+}
+.note::placeholder {
+  font-style: italic;
+  color: var(--color-card-muted);
+}
+
+/* -- Le pied : ce qui manque, ce qui reste plus bas, puis le burin -- */
+.foot {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--e-rule);
+}
+/* Le corps a encore de la matière plus bas : le filet du pied s'efface (couleur seule, aucune
+   géométrie : l'indice ne doit jamais changer ce qu'il mesure). */
+.sheet[data-more] .foot {
+  border-top-color: transparent;
+}
+.status {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 18px;
+}
+/* Sur une ligne, quoi qu'il arrive (la hauteur de la rangée ne bouge jamais) : un texte plus long
+   rétrécit avec une ellipse, après l'indice (qui cède le premier). Le texte entier reste dans la
+   région annoncée. */
+.need {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 18px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 500 14px / 1.2 var(--font-body);
+  color: var(--e-muted);
+}
+/* Sans indice, ce qui manque se centre (décalage horizontal seul, hauteur inchangée). */
+.status:not(:has(.moreHint)) .need {
+  margin: 0 auto;
+}
+.needMark {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: 0.05em;
+  width: 7px;
+  height: 7px;
+  border: 1.5px dashed var(--e-mark);
+  transform: rotate(45deg);
+}
+.need[data-alert] {
+  font-weight: 700;
+  color: var(--e-mark-hi);
+}
+.need[data-alert] .needMark {
+  border-style: solid;
+  background: var(--e-mark-hi);
+}
+.moreHint {
+  flex: 0 4 auto;
+  min-width: 0;
+  margin: 0 0 0 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: italic 400 14px / 18px var(--font-body);
+  color: var(--e-muted);
+}
+.submitErr {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--e-mark-hi);
+}
+/* Le burin : le Button primaire, gravé en Cinzel sur le pourpre. Classes non superposées : elles
+   priment sur les utilitaires de la primitive (en @layer). */
+.engrave {
+  flex: 1 0 100%;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 3px;
+  font: 700 15px / 1.2 var(--font-display);
+  letter-spacing: 0.12em;
+  color: var(--color-reveal-on-press);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--color-reveal-press) 90%, var(--color-card-oculus)) 0%,
+    var(--color-reveal-press) 55%,
+    color-mix(in oklch, var(--color-reveal-press) 88%, var(--color-scrim)) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--color-card-oculus) 28%, transparent),
+    inset 0 0 0 1px color-mix(in oklch, var(--color-scrim) 30%, transparent),
+    0 12px 22px -12px var(--color-reveal-shadow);
+  transition: transform 140ms ease-out;
+}
+.engrave:hover {
+  opacity: 1;
+  filter: brightness(1.06);
+}
+.engrave:active {
+  transform: translateY(1px);
+}
+.engrave:focus-visible {
+  outline: 2px solid var(--color-card-gold-hi);
+  outline-offset: 3px;
+}
+.engraveIcon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+/* ==== Bureau ============================================================================== */
+@media (min-width: 768px) {
+  /* La plaque à la taille de celle du graveur (320 × 1,36) quand la hauteur le permet. */
+  .stage,
+  .stage[data-compact],
+  .stage[data-compact][data-opts] {
+    --plate-w: var(--etabli-plate-w-desktop, max(176px, min(436px, calc((100dvh - 290px) * 5 / 7))));
+    animation: none;
+  }
+  .stage[data-compact] .feston {
+    display: block;
+  }
+  .mirror {
+    display: none;
+  }
+  .stage[data-compact] .field {
+    display: flex;
+  }
+  .stage[data-compact] :is(.pvFree, .creature) {
+    display: block;
+  }
+  .stage[data-compact][data-opts] .zone {
+    display: block;
+  }
+  .stage[data-compact] .rar {
+    font-size: max(12px, 4.8cqw);
+  }
+  .stage[data-compact] .pTop {
+    gap: 4cqw;
+  }
+  .stage[data-compact] .gly svg {
+    width: max(26px, 18cqw);
+    height: max(26px, 18cqw);
+  }
+  .stage[data-compact] .face,
+  .stage[data-compact][data-opts] .face {
+    padding: 6cqw 6cqw 3cqw;
+  }
+  .stage[data-compact] .pill,
+  .stage[data-compact][data-opts] .pill {
+    padding: 0 max(9px, 4.6cqw);
+    font-size: max(13px, 5.6cqw);
+  }
+  .stage[data-compact] .pv,
+  .stage[data-compact][data-opts] .pv {
+    font-size: max(13px, 6cqw);
+    letter-spacing: 0.06em;
+  }
+  .stage[data-compact][data-opts] .pv {
+    outline: 1px dashed color-mix(in oklch, var(--color-card-gold-hi) 75%, transparent);
+  }
+  .field:has(.input:placeholder-shown) .rule {
+    opacity: 0;
+  }
+  /* Bureau : 80 caractères tiennent en cinq lignes sans défiler. */
+  .input[data-long] {
+    max-height: 5.8em;
+  }
+  .precartel {
+    position: absolute;
+    top: calc(100% + 18px);
+    left: 0;
+    right: 0;
+    display: block;
+    text-align: center;
+    pointer-events: none;
+  }
+  .preGuide {
+    display: block;
+    height: 1px;
+    margin: 0 14%;
+    background: repeating-linear-gradient(90deg, var(--color-reveal-guide) 0 4px, transparent 4px 8px);
+  }
+  .preKey {
+    display: block;
+    margin-top: 12px;
+    font: italic 400 16px / 1.3 var(--font-body);
+    color: var(--color-reveal-date);
+  }
+  .preText {
+    display: block;
+    margin-top: 4px;
+    font: 600 20.5px / 1.4 var(--font-display);
+    letter-spacing: 0.1em;
+    color: var(--color-reveal-status);
+  }
+  .preEmpty {
+    font: italic 400 18px / 1.4 var(--font-body);
+    letter-spacing: 0;
+    color: var(--color-reveal-date);
+  }
+
+  .sheet {
+    max-width: 440px;
+  }
+  .sheetBody {
+    padding: 18px 24px 10px;
+  }
+  .sheetH {
+    margin-bottom: 10px;
+    padding-bottom: 9px;
+  }
+  .cueUp {
+    display: none;
+  }
+  .cueLeft {
+    display: inline;
+  }
+  .grp + .grp,
+  .grp + .more,
+  .more + .grp {
+    margin-top: 12px;
+  }
+  .legend {
+    margin-bottom: 10px;
+  }
+  .catGrp > .legend {
+    margin-bottom: 10px;
+  }
+  .oType {
+    font-size: 15px;
+  }
+  .toggle {
+    min-height: 48px;
+  }
+  .moreBody {
+    padding-top: 8px;
+  }
+  .row2 {
+    margin-top: 18px;
+  }
+  .rt {
+    min-height: 54px;
+    gap: 3px;
+    padding: 5px 6px;
+  }
+  .rTicks {
+    margin-top: -2px;
+    font-size: 14px;
+  }
+  .punches {
+    gap: 5px;
+  }
+  .pc {
+    gap: 4px;
+    min-height: 54px;
+    padding: 7px 3px 6px;
+  }
+  .gl {
+    width: 26px;
+    height: 26px;
+    padding: 6px;
+  }
+  .pcL {
+    font-size: 16px;
+    letter-spacing: 0;
+  }
+  .commentF {
+    display: flex;
+    align-items: stretch;
+  }
+  .commentF .fHead {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .count {
+    font-size: 15px;
+  }
+  .note {
+    height: 48px;
+    min-height: 48px;
+  }
+  .foot {
+    padding: 10px 24px 18px;
+  }
+  .sheet[data-more] .foot {
+    border-top-color: var(--e-rule);
+  }
+}
+
+/* ==== Mouvement réduit ==================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .stage[data-compact],
+  .pill,
+  .pvValue,
+  .gly svg,
+  .rar,
+  .chip,
+  .moreBody:not([hidden]),
+  .pc:has(input:checked) .gl {
+    animation: none;
+  }
+  .sheet::after,
+  .chev,
+  .rt,
+  .engrave {
+    transition: none;
+  }
+  .rt:not([data-r='']):has(input:checked),
+  .engrave:active {
+    transform: none;
+  }
+}

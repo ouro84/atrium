@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
-import { escapeAction, revealReducer } from '@/lib/reveal';
+import { escapeAction, revealReducer, type RevealHint } from '@/lib/reveal';
 import { RevealScene } from './RevealScene';
 import { useRevealArt } from './useRevealArt';
 import styles from './RevealOverlay.module.css';
@@ -25,9 +25,13 @@ export interface RevealOverlayProps {
   onError: (message: string) => void;
   /** Saut immédiat vers la salle (pendant l'attente) : n'attend ni l'image ni le dévoilement. */
   onSkip: (status: 'HAND' | 'DECK') => void;
+  /** Indice de cartel affiché avant que la carte existe (transmis à la scène). */
+  hint?: RevealHint;
+  /** `continuous` : l'établi a déjà posé la plaque (transmis à la scène). */
+  entrance?: 'fade' | 'continuous';
 }
 
-export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOverlayProps) {
+export function RevealOverlay({ request, onComplete, onError, onSkip, hint, entrance }: RevealOverlayProps) {
   const [result, setResult] = useState<GenerateResult | null>(null);
   const [phase, dispatch] = useReducer(revealReducer, 'waiting');
   const { card, artReady } = useRevealArt(result?.cardId ?? null);
@@ -111,7 +115,14 @@ export function RevealOverlay({ request, onComplete, onError, onSkip }: RevealOv
       onClose={handleEscape}
     >
       <div ref={stageRef} tabIndex={-1} className={styles.stage}>
-        <RevealScene card={card} phase={phase} onUnveilEnd={handleUnveilEnd} onSkipToEnd={handleSkipToEnd} />
+        <RevealScene
+          card={card}
+          phase={phase}
+          hint={hint}
+          entrance={entrance}
+          onUnveilEnd={handleUnveilEnd}
+          onSkipToEnd={handleSkipToEnd}
+        />
       </div>
 
       {phase === 'waiting' && result && (

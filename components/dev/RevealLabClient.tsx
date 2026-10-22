@@ -14,13 +14,15 @@ import { TYPE_LABELS } from '@/components/card/CardBase';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Field';
 import { labCard, type Illustration } from '@/components/dev/CardLabClient';
-import { REVEAL_ART_TIMEOUT_MS, revealReducer } from '@/lib/reveal';
+import { REVEAL_ART_TIMEOUT_MS, revealReducer, type RevealHint } from '@/lib/reveal';
 import { VALID_RARITIES } from '@/lib/rarity';
 import type { Card, CardRarity, CardType } from '@/types';
 
 type ArtDelay = '0' | '5000' | 'ceiling';
 type Motion = 'auto' | 'reduced';
 type Width = 'mobile' | 'desktop';
+type HintMode = 'none' | 'type' | 'type-rarity';
+type Entrance = 'fade' | 'continuous';
 
 const TYPES = Object.keys(TYPE_LABELS) as CardType[];
 
@@ -47,10 +49,12 @@ interface RunSettings {
   dataDelayMs: number;
   artDelay: ArtDelay;
   reducedMotion: boolean | undefined;
+  hintMode: HintMode;
+  entrance: Entrance;
 }
 
 // Une exécution du scénario ; remontée (key) à chaque « Rejouer » ou réglage.
-function RevealRun({ rarity, type, illustration, dataDelayMs, artDelay, reducedMotion }: RunSettings) {
+function RevealRun({ rarity, type, illustration, dataDelayMs, artDelay, reducedMotion, hintMode, entrance }: RunSettings) {
   const [phase, dispatch] = useReducer(revealReducer, 'waiting');
   const [card, setCard] = useState<Card | null>(null);
 
@@ -66,11 +70,20 @@ function RevealRun({ rarity, type, illustration, dataDelayMs, artDelay, reducedM
     return () => timers.forEach(clearTimeout);
   }, [rarity, type, illustration, dataDelayMs, artDelay]);
 
+  const hint: RevealHint | undefined =
+    hintMode === 'none'
+      ? undefined
+      : hintMode === 'type'
+        ? { typeLabel: TYPE_LABELS[type] }
+        : { typeLabel: TYPE_LABELS[type], rarity };
+
   return (
     <RevealScene
       card={card}
       phase={phase}
       reducedMotion={reducedMotion}
+      hint={hint}
+      entrance={entrance}
       onUnveilEnd={() => dispatch('unveilEnd')}
       onSkipToEnd={() => dispatch('skipToEnd')}
     />
@@ -85,11 +98,13 @@ export function RevealLabClient() {
   const [artDelay, setArtDelay] = useState<ArtDelay>('0');
   const [motion, setMotion] = useState<Motion>('auto');
   const [width, setWidth] = useState<Width>('mobile');
+  const [hintMode, setHintMode] = useState<HintMode>('none');
+  const [entrance, setEntrance] = useState<Entrance>('fade');
   const [runId, setRunId] = useState(0);
 
   const labelClass = 'flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted';
   const dataDelayMs = Number(dataDelay);
-  const runKey = [runId, rarity, type, illustration, dataDelay, artDelay, motion].join('-');
+  const runKey = [runId, rarity, type, illustration, dataDelay, artDelay, motion, hintMode, entrance].join('-');
 
   return (
     <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
@@ -150,6 +165,21 @@ export function RevealLabClient() {
           </Select>
         </label>
         <label className={labelClass}>
+          Indice
+          <Select value={hintMode} onChange={e => setHintMode(e.target.value as HintMode)} className="w-auto!">
+            <option value="none">Aucun</option>
+            <option value="type">Type</option>
+            <option value="type-rarity">Type + rareté</option>
+          </Select>
+        </label>
+        <label className={labelClass}>
+          Entrée
+          <Select value={entrance} onChange={e => setEntrance(e.target.value as Entrance)} className="w-auto!">
+            <option value="fade">Fondu</option>
+            <option value="continuous">Continue</option>
+          </Select>
+        </label>
+        <label className={labelClass}>
           Largeur
           <Select value={width} onChange={e => setWidth(e.target.value as Width)} className="w-auto!">
             <option value="mobile">Mobile (390 px)</option>
@@ -178,6 +208,8 @@ export function RevealLabClient() {
           dataDelayMs={dataDelayMs}
           artDelay={artDelay}
           reducedMotion={motion === 'reduced' ? true : undefined}
+          hintMode={hintMode}
+          entrance={entrance}
         />
       </div>
     </div>

@@ -61,8 +61,11 @@ export const RARITY_LABELS: Record<EngravingRarity, string> = {
 
 export const STATUS_COPY = {
   composing: 'L’Atelier compose ta carte…',
-  painting: 'L’illustration est peinte…',
 } as const
+
+export function paintingStatus(name: string): string {
+  return `L’illustration de ${name} est peinte…`
+}
 
 export function cartelText(rarity: EngravingRarity, typeLabel: string): string {
   return `${RARITY_LABELS[rarity]} · ${typeLabel}`

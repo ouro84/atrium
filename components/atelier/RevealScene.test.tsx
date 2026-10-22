@@ -13,13 +13,14 @@ import type { Card } from '@/types';
 import type { RevealPhase } from '@/lib/reveal';
 
 // Compte les moteurs créés et détruits (Review Focus 3 : un seul moteur vivant).
-const engines = vi.hoisted(() => ({ created: [] as object[], destroyed: new Set<object>() }));
+const engines = vi.hoisted(() => ({ created: [] as object[], destroyed: new Set<object>(), options: [] as object[] }));
 vi.mock('./engraving/engine', async importOriginal => {
   const mod = await importOriginal<typeof import('./engraving/engine')>();
   class SpyEngine extends mod.EngravingEngine {
     constructor(...args: ConstructorParameters<typeof mod.EngravingEngine>) {
       super(...args);
       engines.created.push(this);
+      engines.options.push(args[1]);
     }
     destroy(): void {
       engines.destroyed.add(this);
@@ -56,6 +57,7 @@ const flush = () => act(async () => {
 
 beforeEach(() => {
   engines.created.length = 0;
+  engines.options.length = 0;
   engines.destroyed.clear();
   // jsdom n'implémente pas getContext (et le signale en console) : pas de canvas 2D ni de WebGL.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
@@ -75,9 +77,10 @@ describe('RevealScene — statut et cartel', () => {
     expect(root(container)).toHaveAttribute('data-step', 'composing');
   });
 
-  it('carte connue en attente : « L’illustration est peinte… », cartel inscrit, recto caché', () => {
+  it('carte connue en attente : statut nommé, cartel inscrit, recto caché', () => {
     const { container } = renderScene('waiting');
-    expect(screen.getByRole('status')).toHaveTextContent('L’illustration est peinte…');
+    expect(screen.getByRole('status')).toHaveTextContent('L’illustration de Braisille est peinte…');
+    expect(screen.getByRole('status')).not.toHaveTextContent('PV');
     expect(screen.getByText('LR — Maîtrise rare · Feu')).toBeInTheDocument();
     expect(root(container)).toHaveAttribute('data-step', 'painting');
     expect(root(container)).toHaveAttribute('data-rar', 'LR');
@@ -85,6 +88,31 @@ describe('RevealScene — statut et cartel', () => {
     expect(container.querySelector('[data-testid="card-back"]')).not.toBeNull();
     expect(screen.queryByRole('article')).toBeNull();
     expect(screen.queryByText(/^Entrée au musée le /)).toBeNull();
+  });
+
+  it('indice de cartel : type et rareté, type seul, ou rien sans indice', () => {
+    const withBoth = renderScene('waiting', { card: null, hint: { typeLabel: 'Feu', rarity: 'LR' } });
+    expect(withBoth.container.querySelector('[data-hint]')).toHaveTextContent('LR — Maîtrise rare · Feu');
+    withBoth.unmount();
+    const typeOnly = renderScene('waiting', { card: null, hint: { typeLabel: 'Feu' } });
+    expect(typeOnly.container.querySelector('[data-hint]')).toHaveTextContent(/^Feu$/);
+    typeOnly.unmount();
+    const none = renderScene('waiting', { card: null });
+    expect(none.container.querySelector('[data-hint]')).toBeNull();
+  });
+
+  it('carte connue : le cartel de la carte est présent à côté de l’indice', () => {
+    const { container } = renderScene('waiting', { hint: { typeLabel: 'Feu' } });
+    expect(screen.getByText('LR — Maîtrise rare · Feu')).toBeInTheDocument();
+    expect(container.querySelector('[data-hint]')).toHaveTextContent(/^Feu$/);
+  });
+
+  it('entrance transmise au moteur : continue seulement si demandé', () => {
+    renderScene('waiting', { card: null, entrance: 'continuous' });
+    expect(engines.options.at(-1)).toMatchObject({ continuous: true });
+    cleanup();
+    renderScene('waiting', { card: null });
+    expect(engines.options.at(-1)).toMatchObject({ continuous: false });
   });
 
   it('dévoilement : une seule région live, qui annonce la carte (texte masqué)', () => {

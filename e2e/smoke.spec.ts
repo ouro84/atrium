@@ -11,7 +11,7 @@ let userId: string;
 
 // Attente du reveal : SMOKE_TEST_CASCADE a 2 modèles, chacun jusqu'à 45 s plus
 // un retry de 2 s + 45 s sur erreur transitoire (lib/llm.ts), d'où 200 s. Si la génération
-// échoue, l'Atelier réaffiche le formulaire avec un role=alert : on échoue
+// échoue, l'établi réaffiche le bon avec un role=alert : on échoue
 // tout de suite avec son message au lieu d'attendre le timeout.
 async function skipReveal(page: Page) {
   const skip = page.getByRole('button', { name: 'Passer' });
@@ -42,8 +42,8 @@ test('@smoke prod : login → création réelle → visible à la Réserve → c
   // 2. Création réelle via l'Atelier (appel Gemini réel)
   await page.goto('/atelier');
   await page.getByLabel('Titre du projet').fill('Test smoke prod');
-  await page.getByLabel('Catégorie').selectOption('Tech');
-  await page.getByRole('button', { name: 'Invoquer la carte' }).click();
+  await page.getByRole('group', { name: 'Catégorie' }).getByRole('radio', { name: 'Tech', exact: true }).check();
+  await page.getByRole('button', { name: 'Graver la carte' }).click();
 
   // 3. Reveal gacha v2 (issue #125) : vérifie que la séquence d'étapes cosmétiques
   // est bien affichée, puis utilise "Passer" — visible dès que /api/generate a
@@ -75,11 +75,13 @@ test('@smoke prod : formulaire avancé → rareté + PV forcés (issue #20)', as
   // 2. Création réelle avec forçage rareté=UR + durée=5h
   await page.goto('/atelier');
   await page.getByLabel('Titre du projet').fill('Test smoke avancé');
-  await page.getByLabel('Catégorie').selectOption('Tech');
-  await page.getByText('Options avancées').click();
-  await page.getByLabel('Rareté (forcée)').selectOption('UR');
-  await page.getByLabel('Durée estimée (heures)').fill('5');
-  await page.getByRole('button', { name: 'Invoquer la carte' }).click();
+  await page.getByRole('group', { name: 'Catégorie' }).getByRole('radio', { name: 'Tech', exact: true }).check();
+  await page.getByRole('button', { name: /Consignes au graveur/ }).click();
+  const rarity = page.getByRole('group', { name: 'Rareté' });
+  await rarity.getByText('UR', { exact: true }).click();
+  await expect(rarity.getByRole('radio', { name: 'UR', exact: true })).toBeChecked();
+  await page.getByLabel('Durée exacte, en heures').fill('5');
+  await page.getByRole('button', { name: 'Graver la carte' }).click();
 
   // 3. Reveal gacha v2 (issue #125) : "Passer" redirige immédiatement.
   await skipReveal(page);

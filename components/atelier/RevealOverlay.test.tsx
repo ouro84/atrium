@@ -15,9 +15,12 @@ vi.mock('./useRevealArt', () => ({
   useRevealArt: () => ({ ...artState }),
 }));
 
-const unveil = vi.hoisted(() => ({ resolve: null as null | (() => void) }));
+const unveil = vi.hoisted(() => ({ resolve: null as null | (() => void), options: [] as unknown[] }));
 vi.mock('./engraving/engine', () => ({
   EngravingEngine: class {
+    constructor(_refs: unknown, opts: unknown) {
+      unveil.options.push(opts);
+    }
     waiting() {}
     cardKnown() {}
     skipToEnd() {}
@@ -74,6 +77,7 @@ beforeEach(() => {
   artState.card = null;
   artState.artReady = false;
   unveil.resolve = null;
+  unveil.options.length = 0;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -85,6 +89,20 @@ describe('RevealOverlay — attente', () => {
     renderOverlay(pending<GenerateResponse>().promise);
     expect(overlayEl()).toHaveAttribute('aria-modal', 'true');
     expect(screen.getByRole('status')).toHaveTextContent('L’Atelier compose ta carte…');
+  });
+
+  it('transmet hint et entrance à la scène (cartel visible, moteur en entrée continue)', () => {
+    const handlers = { onComplete: vi.fn(), onError: vi.fn(), onSkip: vi.fn() };
+    render(
+      <RevealOverlay
+        request={pending<GenerateResponse>().promise}
+        {...handlers}
+        hint={{ typeLabel: 'Feu', rarity: 'SSR' }}
+        entrance="continuous"
+      />,
+    );
+    expect(screen.getByText('SSR — Technique · Feu')).toBeInTheDocument();
+    expect(unveil.options.at(-1)).toMatchObject({ continuous: true });
   });
 
   it('« Passer » absent avant le cardId ; présent, focalisé et → onSkip(status) après', async () => {
@@ -133,7 +151,7 @@ describe('RevealOverlay — attente', () => {
     await resolveWith(resolve, { cardId: 'card-1', status: 'HAND' });
     // Le recto est monté sous la plaque, mais pas exposé avant le dévoilement.
     expect(screen.queryByRole('article')).toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent('L’illustration est peinte…');
+    expect(screen.getByRole('status')).toHaveTextContent('L’illustration de Braisille est peinte…');
     expect(screen.queryByRole('button', { name: 'Continuer' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Passer' })).toBeInTheDocument();
   });
