@@ -1,5 +1,5 @@
-import { RouteLoading } from '@/components/ui/RouteLoading';
+import { PantheonLoading } from '@/components/salle/pantheon/PantheonLoading';
 
 export default function Loading() {
-  return <RouteLoading />;
+  return <PantheonLoading />;
 }
