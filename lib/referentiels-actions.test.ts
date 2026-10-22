@@ -42,7 +42,7 @@ describe('createCategory', () => {
     useSupabase(client);
     const res = await createCategory('Couture', 'PLANT');
     expect(res).toEqual({});
-    expect(client._builder.insert).toHaveBeenCalledWith({ name: 'Couture', element: 'PLANT' });
+    expect(client._builder.insert).toHaveBeenCalledWith({ name: 'Couture', element: 'PLANT', user_id: 'user-1' });
     expect(revalidatePath).toHaveBeenCalledWith('/profil');
     expect(revalidatePath).toHaveBeenCalledWith('/atelier');
   });

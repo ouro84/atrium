@@ -14,7 +14,12 @@ export async function createCategory(name: string, element: CardType): Promise<{
   const trimmed = name.trim();
   if (!trimmed) return { error: 'Nom requis' };
 
-  const { error } = await supabase.from('categories').insert({ name: trimmed, element });
+  // `categories.user_id` est NOT NULL sans `default auth.uid()` (contrairement
+  // à `cards`) : sans user_id explicite, le `with check` RLS refuse l'insert
+  // (42501) et l'ajout depuis /profil échouait toujours.
+  const { error } = await supabase
+    .from('categories')
+    .insert({ name: trimmed, element, user_id: auth.userId });
 
   if (error) {
     console.error('[createCategory]', error);

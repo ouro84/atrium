@@ -1,7 +1,7 @@
 // e2e/profil-carnet.spec.ts
 // Le carnet du membre (#196, PR 5 du Cabinet des feuilles). Session du storageState.
-// Seul effet de bord : la catégorie de 60 caractères du test de débordement, semée par la clé
-// service et supprimée dans un try/finally. Tout sélecteur de liste est scopé à `main` (la nav porte des ul role="list").
+// Effets de bord : la catégorie de 60 caractères du test de débordement (semée par la clé service)
+// et celle ajoutée par le formulaire, toutes deux supprimées par la clé service dans un try/finally. Tout sélecteur de liste est scopé à `main` (la nav porte des ul role="list").
 import { test, expect, type Page } from '@playwright/test';
 import { deleteCategoryByName, getUserIdByEmail, seedCategory } from './helpers/admin';
 
@@ -29,6 +29,30 @@ test.describe('bureau (1280x800)', () => {
     await page.goto('/profil');
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(page.getByRole('navigation', { name: 'Sommaire du carnet' })).toBeInViewport();
+  });
+
+  test('ajouter une catégorie par le formulaire : la ligne apparaît, sans erreur', async ({ page }) => {
+    // Régression : createCategory n'envoyait pas user_id (colonne NOT NULL sans default),
+    // le `with check` RLS refusait l'insert (42501) et le formulaire affichait « Erreur base de données ».
+    const name = `Ze2e-${Date.now().toString(36)}`;
+    const userId = await getUserIdByEmail(process.env.E2E_USER_EMAIL!);
+    try {
+      await page.goto('/profil');
+      const region = page.getByRole('region', { name: 'Catégories' });
+      const nameInput = region.getByLabel('Nom', { exact: true });
+      // Un submit avant l'hydratation part en GET natif (rechargement) : attendre que React
+      // ait attaché ses props au champ avant de remplir et de cliquer.
+      await expect
+        .poll(() => nameInput.evaluate(el => Object.keys(el).some(k => k.startsWith('__reactProps'))))
+        .toBe(true);
+      await nameInput.fill(name);
+      await region.getByRole('button', { name: 'Ajouter', exact: true }).click();
+      await expect(region.getByRole('list', { name: 'Catégories' }).getByText(name, { exact: true })).toBeVisible();
+      await expect(nameInput).toHaveValue('');
+      await expect(region.getByRole('alert')).toHaveCount(0);
+    } finally {
+      await deleteCategoryByName(userId, name);
+    }
   });
 
   test('le mot de passe est ouvert d’emblée', async ({ page }) => {
