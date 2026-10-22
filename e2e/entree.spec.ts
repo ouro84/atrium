@@ -33,6 +33,7 @@ test.describe('Entrée sans session', () => {
     await expect(button).toBeVisible();
     const box = (await button.boundingBox())!;
     expect(box.y + box.height / 2).toBeGreaterThan(844 * 0.6);
+    expect(box.y + box.height).toBeLessThanOrEqual(844);
     await context.close();
   });
 
