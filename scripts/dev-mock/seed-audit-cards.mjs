@@ -166,7 +166,7 @@ async function main() {
     if (urlError || !count) throw new Error(`image_url_base: ${urlError?.message ?? 'aucune ligne mise à jour'}`);
 
     const quests = must(await admin.from('quests').insert(c.quests.map((x, i) => ({
-      card_id: card.id, title: x.title, instruction_details: `Étape ${i + 1} du projet « ${c.origin_title} ».`, sequence_order: i + 1, is_completed: x.done,
+      card_id: card.id, title: x.title, instruction_details: '', sequence_order: i + 1, is_completed: x.done,
     }))).select('id,sequence_order'), 'quêtes');
     const steps = c.quests.flatMap((x, i) => x.steps.map(([label, done], j) => ({
       quest_id: quests.find(r => r.sequence_order === i + 1).id, label, sequence_order: j + 1, is_completed: done,

@@ -25,7 +25,7 @@ import {
   type EditConfirmation, type EditResult, type MissingStage, type QuestEditOp,
 } from '@/lib/quest-edit';
 import { getStage, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
-import { achievementLine, progressLabel } from '@/lib/inspector-sheet';
+import { achievementLine, partitionQuests, progressLabel } from '@/lib/inspector-sheet';
 import { achievedYear } from '@/lib/pantheon-plaque';
 import { applyQuestToggle, getNextAction, type QuestToggle } from '@/lib/next-quests';
 import { COMPLETE_CELEBRATION_MS, STAGE_CELEBRATION_MS, type CelebrationKind } from '@/components/card/celebration';
@@ -97,6 +97,10 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   const [celebration, setCelebration] = useState<CelebrationKind | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [optimisticQuests, applyOptimisticToggle] = useOptimistic(quests, applyQuestOptimisticAction);
+  // #195 : partition « ouvertes / terminées » figée à l'ouverture (une quête cochée pendant la
+  // visite reste à sa place et garde le focus) ; le `key` des salles remonte la fiche au
+  // changement de carte.
+  const [doneAtOpen] = useState<ReadonlySet<string>>(() => new Set(quests.filter(q => q.is_completed).map(q => q.id)));
   const [imagePending, startImageTransition] = useTransition();
   const [regeneratingStage, setRegeneratingStage] = useState<CardStage | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
@@ -426,6 +430,8 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
     });
   }
 
+  const openCount = partitionQuests(optimisticQuests, doneAtOpen).open.length;
+
   // #195 : une action principale par état, choisie ici (InspectorAction est présentationnel).
   const nextAction = canEdit && !isEditing ? getNextAction(optimisticQuests) : null;
   const actionProps: InspectorActionProps = rules.canExpose
@@ -651,8 +657,8 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
               {/* Quests */}
               <section aria-label="Quêtes">
                 <div className="mb-3 flex items-center justify-between">
-                  <h2 className="font-display text-xs font-medium uppercase tracking-wider text-muted">
-                    Quêtes
+                  <h2 className="text-sm font-bold text-muted">
+                    {openCount > 0 ? `Quêtes ouvertes · ${openCount}` : 'Quêtes'}
                   </h2>
                   {canEdit && !isEditing && (
                     <Button
@@ -688,6 +694,8 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                     pending={isPending}
                     dodojoMenu={dodojoMenu}
                     splittingQuestId={splittingQuestId}
+                    doneAtOpen={doneAtOpen}
+                    frozen={card.status === 'DECK' ? 'deck' : card.status === 'ARCHIVED' ? 'archived' : null}
                     onToggleQuest={handleToggleQuest}
                     onToggleStep={handleToggleStep}
                     onStartSplit={startSplit}

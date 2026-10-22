@@ -221,3 +221,77 @@
   height: 17px;
   flex-shrink: 0;
 }
+
+/* ── Quêtes (#195) : case 22 px dessinée sur jetons, repli des quêtes terminées ──────────── */
+.check {
+  appearance: none;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  border: 2px solid var(--color-border-input);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  cursor: pointer;
+}
+
+.check:checked {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+}
+
+.check:checked::after {
+  content: '';
+  width: 10px;
+  height: 6px;
+  border: solid var(--color-on-primary);
+  border-width: 0 0 2.5px 2.5px;
+  rotate: -45deg;
+  translate: 0 -1px;
+}
+
+.check:disabled {
+  border-color: var(--color-border-input);
+  background-color: var(--color-surface-raised);
+  cursor: not-allowed;
+}
+
+.check:disabled:checked {
+  border-color: var(--color-muted);
+  background-color: var(--color-muted);
+}
+
+.check:disabled:checked::after {
+  border-color: var(--color-void);
+}
+
+.check:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Case d'une quête à sous-étapes : dérivée (RG-07), jamais cochée à la main ; filet en tirets. */
+.checkLocked {
+  border-style: dashed;
+}
+
+.doneList summary::-webkit-details-marker {
+  display: none;
+}
+
+.chevron {
+  flex-shrink: 0;
+  transition: rotate 200ms ease;
+}
+
+.doneList[open] .chevron {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

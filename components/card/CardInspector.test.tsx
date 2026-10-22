@@ -2149,3 +2149,110 @@ describe('CardInspector — fiche de conservation : une action principale par é
     expect(screen.queryByRole('button', { name: /^Cocher la prochaine quête/ })).toBeNull();
   });
 });
+
+describe('CardInspector — fiche de conservation : quêtes ouvertes d’abord (#195)', () => {
+  it('ouvertes d’abord, terminées repliées et comptées', () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'A', is_completed: true }),
+      quest({ id: 'q2', sequence_order: 2, title: 'B' }),
+      quest({ id: 'q3', sequence_order: 3, title: 'C', is_completed: true }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const region = screen.getByRole('region', { name: 'Quêtes' });
+    expect(within(region).getByText('Quêtes ouvertes · 1')).toBeInTheDocument();
+    const details = region.querySelector('details')!;
+    expect(details).not.toHaveAttribute('open');
+    expect(within(details).getByText('2 quêtes terminées')).toBeInTheDocument();
+    expect(within(details).getByRole('checkbox', { name: 'A' })).toBeChecked();
+    expect(within(details).queryByRole('checkbox', { name: 'B' })).toBeNull();
+    // La liste ouverte vient avant le repli.
+    const open = within(region).getByRole('checkbox', { name: 'B' });
+    expect(open.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('aucune quête terminée : pas de repli', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[quest({ id: 'q1', sequence_order: 1, title: 'A' })]} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByRole('region', { name: 'Quêtes' }).querySelector('details')).toBeNull();
+  });
+
+  it('une quête cochée pendant la visite reste à sa place et garde le focus', async () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Q1' }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Q2' }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const cb = screen.getByRole('checkbox', { name: 'Q1' });
+    cb.focus();
+    fireEvent.click(cb);
+    await act(async () => {});
+    expect(screen.getByRole('checkbox', { name: 'Q1' })).toBe(cb);
+    expect(cb.closest('details')).toBeNull();
+    expect(cb).toHaveFocus();
+  });
+
+  it('case verrouillée expliquée', () => {
+    const quests = [
+      quest({
+        id: 'q1', sequence_order: 1, title: 'Composée',
+        steps: [
+          step({ id: 's1', sequence_order: 1, label: 'S1', is_completed: true }),
+          step({ id: 's2', sequence_order: 2, label: 'S2' }),
+        ],
+      }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const parent = screen.getByRole('checkbox', { name: 'Composée' });
+    expect(parent).toBeDisabled();
+    expect(parent).toHaveAccessibleDescription('Case verrouillée : elle se coche toute seule quand ses 2 sous-étapes sont faites (1 sur 2).');
+  });
+
+  it('Réserve : gelées', () => {
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'DECK' }} quests={[quest({ id: 'q1', sequence_order: 1, title: 'A' })]} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByText('Gelées tant que la carte est en Réserve.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'A' })).toBeDisabled();
+  });
+
+  it('Panthéon : achevé, repli ouvert', () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'A', is_completed: true }),
+      quest({ id: 'q2', sequence_order: 2, title: 'B', is_completed: true }),
+    ];
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByText('Projet achevé : toutes les quêtes sont cochées, en lecture seule.')).toBeInTheDocument();
+    const region = screen.getByRole('region', { name: 'Quêtes' });
+    expect(region.querySelector('details')).toHaveAttribute('open');
+    expect(within(region).getByText('Quêtes')).toBeInTheDocument();
+  });
+
+  it('Exposition : aucune ligne de gel', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[quest({ id: 'q1', sequence_order: 1, title: 'A' })]} materials={[]} onClose={vi.fn()} />);
+    expect(screen.queryByText('Gelées tant que la carte est en Réserve.')).toBeNull();
+    expect(screen.queryByText(/Projet achevé/)).toBeNull();
+  });
+
+  it('détails vides masqués, détails de la prochaine quête entiers', () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Q1', instruction_details: '  ' }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Q2', instruction_details: 'Grain 120' }),
+      quest({ id: 'q3', sequence_order: 3, title: 'Q3', instruction_details: 'Sous-couche, deux couches fines.' }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const shown = screen.getAllByText(/./, { selector: '[data-quest-details]' });
+    expect(shown).toHaveLength(2);
+    // Q1 est la prochaine quête (sans détail) : Q2 et Q3 sont coupés à deux lignes, texte entier dans le DOM.
+    expect(shown[0]).toHaveTextContent('Grain 120');
+    expect(shown[0].className).toMatch(/line-clamp-2/);
+    expect(shown[1]).toHaveTextContent('Sous-couche, deux couches fines.');
+  });
+
+  it('la prochaine quête montre ses détails en entier', () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Q1', instruction_details: 'Grain 120 puis 240.' }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Q2', instruction_details: 'Plus tard.' }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const [first, second] = screen.getAllByText(/./, { selector: '[data-quest-details]' });
+    expect(first.className).not.toMatch(/line-clamp-2/);
+    expect(second.className).toMatch(/line-clamp-2/);
+  });
+});
