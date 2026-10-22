@@ -80,10 +80,16 @@ describe('INSPECTOR_AIR : la lumière déborde de la carte, jamais sous la colon
     const css = readFileSync('components/card/CardInspector.module.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const phone = css.match(/\.sheetLight\s*\{([^}]*)\}/)![1];
     expect(phone).toMatch(/margin:\s*-14px\s+-10px\s+-8px\s+-14px/);
+    // Bords doux sur la gouttière et l'écart bas (masque de la boîte fixe, jamais de la couche animée).
+    expect(phone).toMatch(/--light-fade-x:\s*10px/);
+    expect(phone).toMatch(/--light-fade-y:\s*8px/);
+    expect(phone).toMatch(/mask-composite:\s*intersect/);
     const desktop = css.slice(css.indexOf('@media (width >= 48rem)'));
     const rule = desktop.match(/\.sheetLight\s*\{([^}]*)\}/)![1];
     expect(rule).toMatch(/grid-column:\s*1\s*\/\s*2/);
-    expect(rule).toMatch(/margin:\s*-26px\s+-26px\s+0\s+-28px/);
+    expect(rule).toMatch(/--light-fade-x:\s*26px/);
+    expect(rule).toMatch(/--light-fade-y:\s*14px/);
+    expect(rule).toMatch(/margin:\s*-26px\s+-26px\s+-14px\s+-28px/);
   });
 
   it('pause : data-paused ou dialogue inerte au-dessus fige la lumière de la fiche', () => {
