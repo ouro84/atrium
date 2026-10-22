@@ -355,6 +355,10 @@ describe('PantheonClient — catalogue de planches (#193)', () => {
     expect(screen.queryByRole('listitem', { name: 'Alpha' })).not.toBeInTheDocument();
     expect(within(screen.getByRole('listitem', { name: 'Beta' })).getByText(/^N° 1 /)).toBeInTheDocument();
     expect(within(screen.getByRole('listitem', { name: 'Gamma' })).getByText(/^N° 2 /)).toBeInTheDocument();
+    // Le focus ne tombe pas sur <body> : premier « Ouvrir la fiche » restant.
+    expect(document.activeElement).toBe(
+      within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Ouvrir la fiche' })
+    );
 
     // Dernière suppression : état vide.
     rerender(
@@ -364,5 +368,7 @@ describe('PantheonClient — catalogue de planches (#193)', () => {
     );
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     expect(screen.getByText('Aucune carte au Panthéon pour l’instant.')).toBeInTheDocument();
+    // Plus de planche : le focus se replie sur le titre de la salle.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Panthéon' }));
   });
 });

@@ -1,7 +1,7 @@
 // components/card/PantheonClient.tsx
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CardInspector } from '@/components/card/CardInspector';
 import { RoomHead } from '@/components/salle/RoomHead';
 import { RoomShell } from '@/components/salle/RoomShell';
@@ -67,6 +67,25 @@ export function PantheonClient({
   const [sortKey, setSortKey] = useState<SortKey>('archived_desc');
   const [filterCategory, setFilterCategory] = useState(ALL_CATEGORIES);
   const selected = initialCards.find(c => c.id === selectedId) ?? null;
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // La carte ouverte a quitté la liste (« Supprimer » depuis la fiche, puis revalidation) : l'inspecteur
+  // se démonte et son bouton d'ouverture n'existe plus, donc `Dialog` ne peut pas rendre le focus (il
+  // retomberait sur <body>). Repli simple : le premier « Ouvrir la fiche » restant, sinon le titre.
+  const vanished = selectedId !== null && selected === null;
+  useEffect(() => {
+    if (!vanished) return;
+    const next = rootRef.current?.querySelector<HTMLElement>('[data-plaque] button');
+    if (next) {
+      next.focus();
+      return;
+    }
+    const title = rootRef.current?.querySelector<HTMLElement>('h1');
+    if (title) {
+      title.tabIndex = -1;
+      title.focus();
+    }
+  }, [vanished, initialCards.length]);
 
   const categories = useMemo(
     () =>
@@ -114,86 +133,88 @@ export function PantheonClient({
   return (
     <>
       <RoomShell salle="pantheon" air={airZones}>
-        <RoomHead
-          className="mb-8"
-          title="Panthéon"
-          meta={total > 0 ? `${total} carte${plural} terminée${plural}` : undefined}
-        >
-          <div className="flex flex-wrap gap-3">
-            {VALID_RARITIES.map(r => (
-              <span key={r} className="rounded-md border border-mat-rule px-2.5 py-1 text-xs text-muted">
-                <span className="font-mono font-semibold text-ink">{stats.byRarity[r]}</span> {r}
-              </span>
-            ))}
-          </div>
-          <p className="mt-3 hidden max-w-[34ch] text-sm text-muted md:block">
-            Le catalogue des projets menés à leur terme : chaque carte y a sa planche et sa légende.
-          </p>
-        </RoomHead>
-
-        {total === 0 ? (
-          <PantheonEmptyBody />
-        ) : (
-          <>
-            <div className="mb-8 flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-xs text-muted">
-                Trier par
-                <Select
-                  value={sortKey}
-                  onChange={e => setSortKey(e.target.value as SortKey)}
-                  className="w-auto!"
-                >
-                  <option value="archived_desc">Date d&apos;archivage (récent d&apos;abord)</option>
-                  <option value="archived_asc">Date d&apos;archivage (ancien d&apos;abord)</option>
-                  <option value="rarity">Rareté</option>
-                  <option value="category">Catégorie</option>
-                </Select>
-              </label>
-
-              <label className="flex items-center gap-2 text-xs text-muted">
-                Filtrer
-                <Select
-                  value={filterCategory}
-                  onChange={e => setFilterCategory(e.target.value)}
-                  className="w-auto!"
-                >
-                  <option value={ALL_CATEGORIES}>Toutes les catégories</option>
-                  {categories.map(cat => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                  <option value={UNCATEGORIZED}>Sans catégorie</option>
-                </Select>
-              </label>
+        <div ref={rootRef}>
+          <RoomHead
+            className="mb-8"
+            title="Panthéon"
+            meta={total > 0 ? `${total} carte${plural} terminée${plural}` : undefined}
+          >
+            <div className="flex flex-wrap gap-3">
+              {VALID_RARITIES.map(r => (
+                <span key={r} className="rounded-md border border-mat-rule px-2.5 py-1 text-xs text-muted">
+                  <span className="font-mono font-semibold text-ink">{stats.byRarity[r]}</span> {r}
+                </span>
+              ))}
             </div>
+            <p className="mt-3 hidden max-w-[34ch] text-sm text-muted md:block">
+              Le catalogue des projets menés à leur terme : chaque carte y a sa planche et sa légende.
+            </p>
+          </RoomHead>
 
-            {displayCards.length === 0 ? (
-              <div
-                role="status"
-                className="flex max-w-xl flex-col items-start gap-3 rounded-md bg-surface p-5 shadow-[0_0_0_1px_var(--color-mat-rule)]"
-              >
-                <p className="text-sm text-muted">Aucune carte dans cette catégorie.</p>
-                <Button variant="secondary" onClick={() => setFilterCategory(ALL_CATEGORIES)}>
-                  Afficher toutes les catégories
-                </Button>
+          {total === 0 ? (
+            <PantheonEmptyBody />
+          ) : (
+            <>
+              <div className="mb-8 flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2 text-xs text-muted">
+                  Trier par
+                  <Select
+                    value={sortKey}
+                    onChange={e => setSortKey(e.target.value as SortKey)}
+                    className="w-auto!"
+                  >
+                    <option value="archived_desc">Date d&apos;archivage (récent d&apos;abord)</option>
+                    <option value="archived_asc">Date d&apos;archivage (ancien d&apos;abord)</option>
+                    <option value="rarity">Rareté</option>
+                    <option value="category">Catégorie</option>
+                  </Select>
+                </label>
+
+                <label className="flex items-center gap-2 text-xs text-muted">
+                  Filtrer
+                  <Select
+                    value={filterCategory}
+                    onChange={e => setFilterCategory(e.target.value)}
+                    className="w-auto!"
+                  >
+                    <option value={ALL_CATEGORIES}>Toutes les catégories</option>
+                    {categories.map(cat => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                    <option value={UNCATEGORIZED}>Sans catégorie</option>
+                  </Select>
+                </label>
               </div>
-            ) : sortKey === 'rarity' ? (
-              raritySections.map(section => (
-                <section key={section.rarity} className="mt-10 first:mt-0">
-                  <h2 className="mb-4 font-display text-xs uppercase tracking-widest text-muted">
-                    {RARITY_SECTION_LABELS[section.rarity]}
-                  </h2>
-                  <ul className={gridClasses} role="list">
-                    {section.cards.map(renderPlanche)}
-                  </ul>
-                </section>
-              ))
-            ) : (
-              <ul className={gridClasses} role="list">
-                {displayCards.map(renderPlanche)}
-              </ul>
-            )}
-          </>
-        )}
+
+              {displayCards.length === 0 ? (
+                <div
+                  role="status"
+                  className="flex max-w-xl flex-col items-start gap-3 rounded-md bg-surface p-5 shadow-[0_0_0_1px_var(--color-mat-rule)]"
+                >
+                  <p className="text-sm text-muted">Aucune carte dans cette catégorie.</p>
+                  <Button variant="secondary" onClick={() => setFilterCategory(ALL_CATEGORIES)}>
+                    Afficher toutes les catégories
+                  </Button>
+                </div>
+              ) : sortKey === 'rarity' ? (
+                raritySections.map(section => (
+                  <section key={section.rarity} className="mt-10 first:mt-0">
+                    <h2 className="mb-4 font-display text-xs uppercase tracking-widest text-muted">
+                      {RARITY_SECTION_LABELS[section.rarity]}
+                    </h2>
+                    <ul className={gridClasses} role="list">
+                      {section.cards.map(renderPlanche)}
+                    </ul>
+                  </section>
+                ))
+              ) : (
+                <ul className={gridClasses} role="list">
+                  {displayCards.map(renderPlanche)}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
       </RoomShell>
 
       {selected && (
