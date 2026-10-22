@@ -55,11 +55,21 @@ export function unlockScroll(): void {
   if (scrollLocks === 0) document.body.style.overflow = originalOverflow;
 }
 
+/**
+ * `data-modal-open` sur <html> tant qu'au moins un dialogue est empilé (#195) : app/globals.css met
+ * alors en pause l'air de la salle derrière (`html[data-modal-open] main [data-air]`). L'inspecteur
+ * vit dans un portal hors de `main` : sa propre lumière continue.
+ */
+function syncModalOpen(): void {
+  document.documentElement.toggleAttribute('data-modal-open', stack.length > 0);
+}
+
 export function pushDialog(el: HTMLElement): void {
   if (stack.includes(el)) return;
   stack.push(el);
   lockScroll();
   applyInert();
+  syncModalOpen();
 }
 
 export function removeDialog(el: HTMLElement): void {
@@ -68,6 +78,7 @@ export function removeDialog(el: HTMLElement): void {
   stack.splice(index, 1);
   unlockScroll();
   applyInert();
+  syncModalOpen();
 }
 
 export function isTopDialog(el: HTMLElement): boolean {

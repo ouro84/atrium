@@ -452,3 +452,19 @@ describe('écritoire de l’établi : jetons reveal-desk-* / reveal-mark-* (#194
     expect(dayTokens['reveal-mark-hi']).toMatch(/card-gold-hi\)/);
   });
 });
+
+// ── Fiche de conservation : visionneuse et plein écran (#195) ──────────────────────
+// Voile OPAQUE `scrim` (fixe jour et nuit, comme `on-scrim`). La date sous la photo, le compteur de
+// légende et le texte d'une flèche indisponible (« Précédente » sur la première photo) sont en
+// `color-mix(in oklch, on-scrim 80%, scrim)` (PhotoViewer.module.css) : la paire est composée ici,
+// dans les deux thèmes (les deux jetons ne sont jamais surchargés en nuit).
+describe('visionneuse du journal : texte atténué sur le voile opaque (#195)', () => {
+  it.each([
+    ['jour', dayTokens],
+    ['nuit', nightTokens],
+  ] as const)('on-scrim mêlé à 80 % au scrim, sur scrim (%s) ≥ 4,5:1', (_label, tokens) => {
+    const scrim = srgb(tokenValue(tokens, 'scrim'));
+    const muted = mixOklch(tokenValue(tokens, 'on-scrim'), tokenValue(tokens, 'scrim'), 0.8);
+    expect(contrastRatioRgb(muted, scrim)).toBeGreaterThanOrEqual(TEXT_MIN);
+  });
+});

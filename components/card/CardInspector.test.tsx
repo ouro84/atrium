@@ -165,7 +165,7 @@ describe('CardInspector', () => {
   it('C-inspector : préview carte présente (dialogue)', () => {
     renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
     // La préview CardBase rend le nom de la carte comme titre.
-    expect(within(screen.getByRole('dialog', { name: /Inspecteur/ })).getByRole('heading', { name: 'Base' })).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog', { name: /Inspecteur/ })).getByRole('heading', { level: 2, name: 'Base' })).toBeInTheDocument();
   });
 
   it('#187 : Échap appelle onClose', () => {
@@ -440,12 +440,12 @@ describe('CardInspector — stage switcher (issue #84)', () => {
       />
     );
 
-    expect(screen.getByRole('heading', { name: 'Forme Nv1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Forme Nv1' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('tab', { name: 'Base' }));
 
-    expect(screen.getByRole('heading', { name: 'Base' })).toBeInTheDocument();
-    expect(screen.getByText('5/5 quêtes · 100%')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Base' })).toBeInTheDocument();
+    expect(document.getElementById('inspector-progress')).toHaveTextContent('5 / 5 quêtes cochées');
   });
 
   // issue #89 : le filtre isStageReachable ne doit pas régresser le Panthéon
@@ -472,10 +472,10 @@ describe('CardInspector — stage switcher (issue #84)', () => {
     expect(screen.getByRole('tab', { name: 'Nv. 2' })).toHaveAttribute('aria-selected', 'true');
 
     await userEvent.click(screen.getByRole('tab', { name: 'Nv. 1' }));
-    expect(screen.getByRole('heading', { name: 'Forme Nv1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Forme Nv1' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('tab', { name: 'Base' }));
-    expect(screen.getByRole('heading', { name: 'Base' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Base' })).toBeInTheDocument();
   });
 
   it('carte ARCHIVED avec 2 quêtes (jamais sortie de Base) → aucune barre de tabs', () => {
@@ -1813,7 +1813,10 @@ describe('Réserve — Exposer depuis la fiche (RG-01, RG-02, #192)', () => {
   });
 
   it('double clic pendant l’envoi → un seul appel, libellé « Exposition en cours… » (Review Focus 2)', async () => {
-    (pickCard as unknown as Mock).mockImplementation(() => new Promise(() => {}));
+    // Promesse résolue en fin de test (#195) : React 19 enchevêtre les actions asynchrones en cours,
+    // une action jamais résolue gèlerait l'état optimiste des tests suivants.
+    let resolve: (value: object) => void = () => {};
+    (pickCard as unknown as Mock).mockImplementation(() => new Promise(r => { resolve = r; }));
     renderWithToast(<CardInspector card={DECK_CARD} quests={twoQuests()} materials={[]} onClose={vi.fn()} />);
     const expose = screen.getByRole('button', { name: 'Exposer Gelée' });
 
@@ -1825,6 +1828,7 @@ describe('Réserve — Exposer depuis la fiche (RG-01, RG-02, #192)', () => {
     expect(expose).not.toBeDisabled();
     expect(expose).not.toHaveAttribute('aria-disabled');
     expect(expose).toHaveAttribute('aria-busy', 'true');
+    await act(async () => resolve({}));
   });
 
   it('au repos, « Exposer Gelée » n’est pas aria-busy', () => {
@@ -1855,5 +1859,460 @@ describe('Réserve — Exposer depuis la fiche (RG-01, RG-02, #192)', () => {
   it('carte HAND sans expositionFull → aucune note de gel', () => {
     renderWithToast(<CardInspector card={{ ...DECK_CARD, status: 'HAND' }} quests={twoQuests()} materials={[]} onClose={vi.fn()} />);
     expect(screen.queryByText(/En Réserve, ses quêtes sont gelées/)).not.toBeInTheDocument();
+  });
+});
+
+describe('CardInspector — fiche de conservation : en-tête et carte (#195)', () => {
+  it('en-tête : nom du vrai stade en h1, sur-titre, projet', () => {
+    renderWithToast(<CardInspector card={{ ...CARD, origin_title: 'Restaurer une tondeuse' }} quests={[]} materials={[]} onClose={vi.fn()} />);
+    const dialog = screen.getByRole('dialog', { name: /Inspecteur/ });
+    const h1 = within(dialog).getByRole('heading', { level: 1, name: 'Base' });
+    expect(h1).toBeInTheDocument();
+    expect(within(dialog).getByText('Fiche de conservation')).toBeInTheDocument();
+    // Le recto (CardBase) écrit aussi le projet : la ligne de l'en-tête se cherche dans <header>.
+    expect(within(h1.closest('header')!).getByText('Restaurer une tondeuse')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Inspecteur')).toBeNull();
+  });
+
+  it('en-tête : le h1 suit le vrai stade, pas l’onglet affiché', async () => {
+    const quests = Array.from({ length: 5 }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: true })
+    );
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED', name_nv1: 'Forme Nv1' }} quests={quests} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Forme Nv1' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Base' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Forme Nv1' })).toBeInTheDocument();
+  });
+
+  it('sans origin_title : aucune ligne de projet vide', () => {
+    renderWithToast(<CardInspector card={{ ...CARD, origin_title: null }} quests={[]} materials={[]} onClose={vi.fn()} />);
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')!;
+    expect(header.querySelectorAll('p')).toHaveLength(0);
+  });
+
+  it('nom long : le titre passe à la ligne, « ⋯ » et « × » restent dans l’en-tête à 44 px', () => {
+    const name = 'Carte au nom vraiment très long pour la fiche';
+    renderWithToast(
+      <CardInspector
+        card={{ ...CARD, status: 'ARCHIVED', name_base: name }}
+        quests={[quest({ id: 'q1', sequence_order: 1, title: 'A', is_completed: true })]}
+        materials={[]}
+        onClose={vi.fn()}
+      />
+    );
+    const h1 = screen.getByRole('heading', { level: 1, name });
+    expect(h1.className).toMatch(/overflow-wrap:anywhere/);
+    const header = h1.closest('header')!;
+    const titles = h1.parentElement!;
+    expect(titles.className).toMatch(/\bmin-w-0\b/);
+    expect(titles.className).toMatch(/\bflex-1\b/);
+    const menu = within(header).getByRole('button', { name: 'Actions de la carte' });
+    const close = within(header).getByRole('button', { name: "Fermer l'inspecteur" });
+    expect(menu.className).toMatch(/\bh-11\b/);
+    expect(menu.className).toMatch(/\bw-11\b/);
+    expect(close.className).toMatch(/\bmin-h-11\b/);
+    expect(close.className).toMatch(/\bmin-w-11\b/);
+    // Ordre : titres, puis menu, puis fermeture (les deux boutons à droite).
+    expect(titles.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(menu.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('un seul déclencheur Agrandir, et le clic sur la carte ouvre aussi le plein écran', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getAllByRole('button', { name: /^Agrandir/ })).toHaveLength(1);
+    fireEvent.click(within(screen.getByRole('dialog', { name: /Inspecteur/ })).getAllByRole('article', { hidden: true })[0]);
+    expect(screen.getByRole('dialog', { name: /Vue plein écran/ })).toBeInTheDocument();
+  });
+
+  it('la carte n’est plus un bouton : aucun article dans un bouton', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    const article = within(screen.getByRole('dialog', { name: /Inspecteur/ })).getAllByRole('article', { hidden: true })[0];
+    expect(article.closest('button')).toBeNull();
+  });
+
+  it('outils : « Retourner » et « Agrandir » écrits en clair, quel que soit le côté', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    const flip = screen.getByRole('button', { name: 'Retourner la carte' });
+    expect(flip).toHaveTextContent('Retourner');
+    expect(screen.getByRole('button', { name: /^Agrandir/ })).toHaveTextContent('Agrandir');
+    fireEvent.click(flip);
+    expect(flip).toHaveAttribute('aria-pressed', 'true');
+    expect(flip).toHaveTextContent('Retourner');
+  });
+
+  it('voile sans flou', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    expect(document.body.querySelector('[data-dialog-backdrop]')!.className).not.toMatch(/backdrop-blur/);
+  });
+});
+
+describe('CardInspector — fiche de conservation : progression et stades (#195)', () => {
+  const many = (total: number, done: number) =>
+    Array.from({ length: total }, (_, i) =>
+      quest({ id: `q${i + 1}`, sequence_order: i + 1, title: `Q${i + 1}`, is_completed: i < done })
+    );
+
+  it('progression sans pourcentage', () => {
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={many(5, 5)} materials={[]} onClose={vi.fn()} />);
+    expect(document.getElementById('inspector-progress')).toHaveTextContent('5 / 5 quêtes cochées');
+    expect(screen.getByRole('dialog', { name: /Inspecteur/ })).not.toHaveTextContent('%');
+  });
+
+  it('note du stade affiché + invariant PV/attaques, en panneau de la tablist', () => {
+    renderWithToast(
+      <CardInspector card={{ ...CARD, name_nv1: 'Tranchefer', hp: 160 }} quests={many(11, 7)} materials={[]} onClose={vi.fn()} />
+    );
+    const panel = screen.getByRole('tabpanel', { name: 'Nv. 1' });
+    expect(panel).toHaveTextContent('Atteint à 4 quêtes.');
+    expect(panel).toHaveTextContent('Nouveau nom (Tranchefer), nouvelle illustration, nouvelle légende.');
+    expect(panel).toHaveTextContent('Les PV (160) et les attaques ne changent à aucun stade.');
+    fireEvent.click(screen.getByRole('tab', { name: 'Base' }));
+    expect(screen.getByRole('tabpanel', { name: 'Base' })).toHaveTextContent('Forme de départ, de 0 à 3 quêtes.');
+  });
+
+  it('onglets : ids, aria-controls vers le panneau de la note', () => {
+    renderWithToast(<CardInspector card={CARD} quests={many(11, 7)} materials={[]} onClose={vi.fn()} />);
+    const tab = screen.getByRole('tab', { name: 'Nv. 1' });
+    expect(tab).toHaveAttribute('id', 'inspector-stage-nv1');
+    const panelId = tab.getAttribute('aria-controls')!;
+    expect(document.getElementById(panelId)).toHaveAttribute('role', 'tabpanel');
+  });
+
+  it('stade inatteignable expliqué sans onglet (9 quêtes)', () => {
+    renderWithToast(<CardInspector card={CARD} quests={many(9, 5)} materials={[]} onClose={vi.fn()} />);
+    expect(screen.queryByRole('tab', { name: 'Nv. 2' })).toBeNull();
+    expect(screen.getByText('Pas de Nv. 2 : il faut 10 quêtes, ce projet en a 9.')).toBeInTheDocument();
+    expect(screen.getByText('Ajouter 1 quête (Modifier) le rendrait atteignable.')).toBeInTheDocument();
+  });
+
+  it('3 quêtes : pas de tablist mais la note est là', () => {
+    renderWithToast(<CardInspector card={CARD} quests={many(3, 1)} materials={[]} onClose={vi.fn()} />);
+    expect(screen.queryByRole('tablist', { name: 'Stade affiché' })).toBeNull();
+    expect(screen.getByText('Pas de Nv. 1 : il faut 4 quêtes, ce projet en a 3.')).toBeInTheDocument();
+    expect(screen.getByText('Forme de départ, de 0 à 3 quêtes.')).toBeInTheDocument();
+    expect(screen.queryByRole('tabpanel', { name: 'Base' })).toBeNull();
+  });
+
+  it('Panthéon : stade inatteignable sans indice « Modifier »', () => {
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={many(3, 3)} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByText('Pas de Nv. 1 : il faut 4 quêtes, ce projet en a 3.')).toBeInTheDocument();
+    expect(screen.queryByText(/le rendrait atteignable/)).toBeNull();
+  });
+
+  it('onglets discrets : jamais bg-primary', () => {
+    renderWithToast(<CardInspector card={CARD} quests={many(11, 7)} materials={[]} onClose={vi.fn()} />);
+    for (const tab of screen.getAllByRole('tab')) expect(tab.className).not.toMatch(/\bbg-primary\b/);
+  });
+
+  it('entretien en boutons discrets, jamais primaires', () => {
+    renderWithToast(<CardInspector card={{ ...CARD, image_url_base: null }} quests={many(3, 0)} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: "Générer l'illustration (Base)" }).className).not.toMatch(/\bbg-primary\b/);
+  });
+});
+
+describe('CardInspector — fiche de conservation : une action principale par état (#195)', () => {
+  const threeQuests = () => [
+    quest({ id: 'q1', sequence_order: 1, title: 'Démonter', is_completed: true }),
+    quest({ id: 'q2', sequence_order: 2, title: 'Poncer' }),
+    quest({ id: 'q3', sequence_order: 3, title: 'Peindre' }),
+  ];
+  const sheetAct = () => document.body.querySelector('[class*="_sheetAct_"]') as HTMLElement;
+
+  it('HAND : « Cocher la prochaine quête » coche la première quête ouverte', async () => {
+    renderWithToast(<CardInspector card={CARD} quests={threeQuests()} materials={[]} onClose={vi.fn()} />);
+    const btn = screen.getByRole('button', { name: /^Cocher la prochaine quête/ });
+    expect(btn).toHaveTextContent('Poncer');
+    expect(sheetAct()).toContainElement(btn);
+    await act(async () => {
+      fireEvent.click(btn);
+    });
+    expect(toggleQuest).toHaveBeenCalledWith('q2', 'card-1', true);
+  });
+
+  it('prochaine action = sous-étape', async () => {
+    const quests = [
+      quest({
+        id: 'q1', sequence_order: 1, title: 'Remonter',
+        steps: [
+          step({ id: 's1', sequence_order: 1, label: 'Aligner', is_completed: true }),
+          step({ id: 's2', sequence_order: 2, label: 'Serrer' }),
+        ],
+      }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Peindre' }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const btn = screen.getByRole('button', { name: /^Cocher la prochaine quête/ });
+    expect(btn).toHaveTextContent('Serrer · Remonter');
+    await act(async () => {
+      fireEvent.click(btn);
+    });
+    expect(toggleQuestStep).toHaveBeenCalledWith('s2', 'q1', 'card-1', true);
+  });
+
+  it('double tap : un seul appel, le bouton garde le focus', async () => {
+    // Promesse résolue en fin de test : React 19 enchevêtre les actions asynchrones en cours, une
+    // action jamais résolue gèlerait l'état optimiste des tests suivants.
+    let resolve: (value: object) => void = () => {};
+    (toggleQuest as unknown as Mock).mockImplementation(() => new Promise(r => { resolve = r; }));
+    renderWithToast(<CardInspector card={CARD} quests={threeQuests()} materials={[]} onClose={vi.fn()} />);
+    const btn = screen.getByRole('button', { name: /^Cocher la prochaine quête/ });
+    btn.focus();
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(toggleQuest).toHaveBeenCalledTimes(1);
+    expect(btn).toHaveAttribute('aria-disabled', 'true');
+    expect(btn).not.toBeDisabled();
+    expect(btn).toHaveFocus();
+    await act(async () => resolve({}));
+  });
+
+  it('refus serveur : alerte et même quête proposée', async () => {
+    (toggleQuest as unknown as Mock).mockResolvedValue({ error: 'Refusé' });
+    renderWithToast(<CardInspector card={CARD} quests={threeQuests()} materials={[]} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Cocher la prochaine quête/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Refusé');
+    // La coche optimiste se défait à la fin de la transition : la même quête est reproposée.
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Cocher la prochaine quête/ })).toHaveTextContent('Poncer'), { timeout: 3000 });
+    expect(screen.getByRole('checkbox', { name: 'Poncer' })).not.toBeChecked();
+  });
+
+  it('dernière quête : la prochaine action complète la carte (célébration et onCompleted inchangés)', async () => {
+    const onCompleted = vi.fn();
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'A', is_completed: true }),
+      quest({ id: 'q2', sequence_order: 2, title: 'B' }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} onCompleted={onCompleted} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Cocher la prochaine quête/ }));
+    });
+    expect(toggleQuest).toHaveBeenCalledWith('q2', 'card-1', true);
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('assoupie : action principale + « Remiser la carte » secondaire', () => {
+    renderWithToast(
+      <CardInspector card={CARD} quests={threeQuests()} materials={[]} onClose={vi.fn()} dormantDays={21} onRemiser={vi.fn()} />
+    );
+    expect(screen.getByRole('button', { name: /^Cocher la prochaine quête/ })).toBeInTheDocument();
+    expect(screen.getByText('Assoupie · 21 j')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remiser la carte' }).className).not.toMatch(/\bbg-primary\b/);
+  });
+
+  it('Panthéon : aucune action, cachet et ligne d’achèvement', () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'A', is_completed: true })];
+    renderWithToast(
+      <CardInspector
+        card={{ ...CARD, status: 'ARCHIVED', created_at: '2026-08-03T09:00:00Z', archived_at: '2026-09-14T09:00:00Z' }}
+        quests={quests}
+        materials={[]}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.queryByRole('button', { name: /^Cocher la prochaine quête/ })).toBeNull();
+    const zone = sheetAct();
+    expect(zone.querySelector('[data-cachet]')).not.toBeNull();
+    expect(within(zone).getByText(/, en 42 jours\.$/)).toBeInTheDocument();
+    expect(within(zone).getByText('Lecture seule : la fiche se consulte, rien ne se coche plus.')).toBeInTheDocument();
+    expect(within(zone).queryByRole('button')).toBeNull();
+  });
+
+  it('Panthéon sans dates : ni « Le , en NaN jours » ni ligne vide', () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'A', is_completed: true })];
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED', archived_at: null }} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const zone = sheetAct();
+    expect(zone).not.toHaveTextContent(/NaN|Le ,/);
+    expect(zone.querySelector('[data-cachet]')).not.toBeNull();
+  });
+
+  it('Réserve pleine : le bloc de 0c est dans la zone d’action, Exposer dessiné verrouillé', () => {
+    renderWithToast(
+      <CardInspector card={{ ...CARD, status: 'DECK', name_base: 'Gelée' }} quests={threeQuests()} materials={[]} onClose={vi.fn()} expositionFull />
+    );
+    const btn = screen.getByRole('button', { name: 'Exposer Gelée · complet' });
+    expect(btn.closest('[class*="_sheetAct_"]')).not.toBeNull();
+    expect(btn).toHaveAttribute('aria-disabled', 'true');
+    expect(btn).toHaveAttribute('data-locked');
+  });
+
+  it('carte complétée pendant la visite : la notice remplace l’action', () => {
+    const quests = [quest({ id: 'q1', sequence_order: 1, title: 'A', is_completed: true })];
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} archivedNotice />);
+    const zone = sheetAct();
+    expect(zone).toHaveTextContent('Projet terminé — la carte a rejoint le Panthéon.');
+    expect(zone.querySelector('[data-cachet]')).toBeNull();
+  });
+
+  it('édition en cours : pas d’action principale', async () => {
+    renderWithToast(<CardInspector card={CARD} quests={threeQuests()} materials={[]} onClose={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Modifier les quêtes' }));
+    expect(screen.queryByRole('button', { name: /^Cocher la prochaine quête/ })).toBeNull();
+  });
+});
+
+describe('CardInspector — fiche de conservation : quêtes ouvertes d’abord (#195)', () => {
+  it('ouvertes d’abord, terminées repliées et comptées', () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'A', is_completed: true }),
+      quest({ id: 'q2', sequence_order: 2, title: 'B' }),
+      quest({ id: 'q3', sequence_order: 3, title: 'C', is_completed: true }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const region = screen.getByRole('region', { name: 'Quêtes' });
+    expect(within(region).getByText('Quêtes ouvertes · 1')).toBeInTheDocument();
+    const details = region.querySelector('details')!;
+    expect(details).not.toHaveAttribute('open');
+    expect(within(details).getByText('2 quêtes terminées')).toBeInTheDocument();
+    expect(within(details).getByRole('checkbox', { name: 'A' })).toBeChecked();
+    expect(within(details).queryByRole('checkbox', { name: 'B' })).toBeNull();
+    // La liste ouverte vient avant le repli.
+    const open = within(region).getByRole('checkbox', { name: 'B' });
+    expect(open.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('aucune quête terminée : pas de repli', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[quest({ id: 'q1', sequence_order: 1, title: 'A' })]} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByRole('region', { name: 'Quêtes' }).querySelector('details')).toBeNull();
+  });
+
+  it('une quête cochée pendant la visite reste à sa place et garde le focus', async () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Q1' }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Q2' }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const cb = screen.getByRole('checkbox', { name: 'Q1' });
+    cb.focus();
+    fireEvent.click(cb);
+    await act(async () => {});
+    expect(screen.getByRole('checkbox', { name: 'Q1' })).toBe(cb);
+    expect(cb.closest('details')).toBeNull();
+    expect(cb).toHaveFocus();
+  });
+
+  it('case verrouillée expliquée', () => {
+    const quests = [
+      quest({
+        id: 'q1', sequence_order: 1, title: 'Composée',
+        steps: [
+          step({ id: 's1', sequence_order: 1, label: 'S1', is_completed: true }),
+          step({ id: 's2', sequence_order: 2, label: 'S2' }),
+        ],
+      }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const parent = screen.getByRole('checkbox', { name: 'Composée' });
+    expect(parent).toBeDisabled();
+    expect(parent).toHaveAccessibleDescription('Case verrouillée : elle se coche toute seule quand ses 2 sous-étapes sont faites (1 sur 2).');
+  });
+
+  it('Réserve : gelées', () => {
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'DECK' }} quests={[quest({ id: 'q1', sequence_order: 1, title: 'A' })]} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByText('Gelées tant que la carte est en Réserve.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'A' })).toBeDisabled();
+  });
+
+  it('Panthéon : achevé, repli ouvert', () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'A', is_completed: true }),
+      quest({ id: 'q2', sequence_order: 2, title: 'B', is_completed: true }),
+    ];
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'ARCHIVED' }} quests={quests} materials={[]} onClose={vi.fn()} />);
+    expect(screen.getByText('Projet achevé : toutes les quêtes sont cochées, en lecture seule.')).toBeInTheDocument();
+    const region = screen.getByRole('region', { name: 'Quêtes' });
+    expect(region.querySelector('details')).toHaveAttribute('open');
+    expect(within(region).getByText('Quêtes')).toBeInTheDocument();
+  });
+
+  it('Exposition : aucune ligne de gel', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[quest({ id: 'q1', sequence_order: 1, title: 'A' })]} materials={[]} onClose={vi.fn()} />);
+    expect(screen.queryByText('Gelées tant que la carte est en Réserve.')).toBeNull();
+    expect(screen.queryByText(/Projet achevé/)).toBeNull();
+  });
+
+  it('détails vides masqués, détails de la prochaine quête entiers', () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Q1', instruction_details: '  ' }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Q2', instruction_details: 'Grain 120' }),
+      quest({ id: 'q3', sequence_order: 3, title: 'Q3', instruction_details: 'Sous-couche, deux couches fines.' }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const shown = screen.getAllByText(/./, { selector: '[data-quest-details]' });
+    expect(shown).toHaveLength(2);
+    // Q1 est la prochaine quête (sans détail) : Q2 et Q3 sont coupés à deux lignes, texte entier dans le DOM.
+    expect(shown[0]).toHaveTextContent('Grain 120');
+    expect(shown[0].className).toMatch(/line-clamp-2/);
+    expect(shown[1]).toHaveTextContent('Sous-couche, deux couches fines.');
+  });
+
+  it('la prochaine quête montre ses détails en entier', () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Q1', instruction_details: 'Grain 120 puis 240.' }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Q2', instruction_details: 'Plus tard.' }),
+    ];
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const [first, second] = screen.getAllByText(/./, { selector: '[data-quest-details]' });
+    expect(first.className).not.toMatch(/line-clamp-2/);
+    expect(second.className).toMatch(/line-clamp-2/);
+  });
+});
+
+describe('CardInspector — fiche de conservation : lumière (#195)', () => {
+  it('lumière : jamais dans l’en-tête, montée dans la fiche', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')!;
+    expect(header.querySelector('[data-air]')).toBeNull();
+    const dialog = screen.getByRole('dialog', { name: /Inspecteur/ });
+    const air = dialog.querySelector('[data-testid="salle-air"]');
+    expect(air).not.toBeNull();
+    // La lumière vit dans la boîte de la carte et de sa colonne, jamais sur la carte elle-même.
+    expect(air!.closest('[class*="_sheetLight_"]')).not.toBeNull();
+    expect(air!.closest('[class*="_sheetCard_"]')).toBeNull();
+  });
+
+  it('pendant que la fiche est ouverte, <html> porte data-modal-open', () => {
+    const { unmount } = renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    expect(document.documentElement).toHaveAttribute('data-modal-open');
+    unmount();
+    expect(document.documentElement).not.toHaveAttribute('data-modal-open');
+  });
+});
+
+describe('CardInspector — fiche de conservation : correctifs de revue (#195)', () => {
+  const lightBox = () => document.body.querySelector('[class*="_sheetLight_"]') as HTMLElement;
+
+  it('la lumière de la fiche se met en pause sous le plein écran', () => {
+    renderWithToast(<CardInspector card={CARD} quests={[]} materials={[]} onClose={vi.fn()} />);
+    expect(lightBox()).not.toHaveAttribute('data-paused');
+    fireEvent.click(screen.getByRole('button', { name: /^Agrandir/ }));
+    expect(lightBox()).toHaveAttribute('data-paused');
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer la vue plein écran' }));
+    expect(lightBox()).not.toHaveAttribute('data-paused');
+  });
+
+  it('la lumière de la fiche se met en pause sous une confirmation', async () => {
+    renderWithToast(<CardInspector card={{ ...CARD, status: 'DECK' }} quests={[]} materials={[]} onClose={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions de la carte' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Supprimer…' }));
+    expect(lightBox()).toHaveAttribute('data-paused');
+  });
+
+  it('« Quêtes ouvertes · n » ne compte que les quêtes non cochées ; la quête cochée garde sa place', async () => {
+    const quests = [
+      quest({ id: 'q1', sequence_order: 1, title: 'Q1' }),
+      quest({ id: 'q2', sequence_order: 2, title: 'Q2' }),
+    ];
+    // Coche en cours (promesse résolue en fin de test) : l'état optimiste porte la quête cochée.
+    let resolve: (value: object) => void = () => {};
+    (toggleQuest as unknown as Mock).mockImplementation(() => new Promise(r => { resolve = r; }));
+    renderWithToast(<CardInspector card={CARD} quests={quests} materials={[]} onClose={vi.fn()} />);
+    const region = screen.getByRole('region', { name: 'Quêtes' });
+    expect(within(region).getByText('Quêtes ouvertes · 2')).toBeInTheDocument();
+    const cb = screen.getByRole('checkbox', { name: 'Q1' });
+    fireEvent.click(cb);
+    expect(cb).toBeChecked();
+    expect(within(region).getByText('Quêtes ouvertes · 1')).toBeInTheDocument();
+    expect(cb.closest('details')).toBeNull();
+    await act(async () => resolve({}));
   });
 });

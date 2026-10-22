@@ -15,7 +15,7 @@
 import { useRef, useState } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
 import { CardBack } from '@/components/card/CardBack';
-import { CardBase } from '@/components/card/CardBase';
+import { CardBase, getStageContent } from '@/components/card/CardBase';
 import type { Card, CardStage } from '@/types';
 import styles from './CardFullscreen.module.css';
 
@@ -58,8 +58,10 @@ export function CardFullscreen({ card, questsCompleted, questsTotal, stage, onCl
   }
 
   // Dialogue modal (#187) : focus initial sur « Retour », Échap, piège de Tab,
-  // couche --z-viewer (au-dessus de l'inspecteur). Le voile scrim/flou est celui
-  // du panneau (.backdrop) ; le clic dans le vide ferme via .dismissArea.
+  // couche --z-viewer (au-dessus de l'inspecteur). Fiche de conservation (#195) : voile OPAQUE
+  // (`scrim`, « en nuit » quel que soit le thème, le tiroir n'est plus visible derrière), trois
+  // rangées (barre, scène, pied) : aucune commande ne chevauche la carte, réglée sur la hauteur
+  // libre de la scène (container query). Un clic dans le vide de la scène ferme.
   return (
     <Dialog
       open
@@ -71,17 +73,20 @@ export function CardFullscreen({ card, questsCompleted, questsTotal, stage, onCl
       backdropClassName="bg-transparent"
       panelClassName={styles.backdrop}
     >
-      <div className={styles.dismissArea} onClick={onClose}>
+      <div className={styles.bar}>
+        <span className={styles.title}>{getStageContent(card, stage).name}</span>
         <button
           ref={closeButtonRef}
           type="button"
-          onClick={e => { e.stopPropagation(); onClose(); }}
+          onClick={onClose}
           className={styles.closeButton}
           aria-label="Fermer la vue plein écran"
         >
           &#8592; Retour
         </button>
+      </div>
 
+      <div className={styles.stage} onClick={onClose}>
         <div
           className={styles.flipScene}
           onClick={e => e.stopPropagation()}
@@ -93,7 +98,9 @@ export function CardFullscreen({ card, questsCompleted, questsTotal, stage, onCl
             style={{ transform: `rotateY(${rotation}deg)` }}
           >
             <div className={styles.face}>
-              {/* Toutes raretés (SR : glare doux seulement). Suspendu quand la carte est retournée. */}
+              {/* Toutes raretés (SR : glare doux seulement). Suspendu quand la carte est retournée.
+                  `max-w-none!` : le plafond de 320 px de `.card` saute ici seulement (cadre et
+                  article de même taille, plus d'écart au retournement). */}
               <CardBase
                 card={card}
                 questsCompleted={questsCompleted}
@@ -101,6 +108,7 @@ export function CardFullscreen({ card, questsCompleted, questsTotal, stage, onCl
                 stage={stage}
                 holo="interactive"
                 holoPaused={flipped}
+                className="max-w-none!"
               />
             </div>
             <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
@@ -108,23 +116,23 @@ export function CardFullscreen({ card, questsCompleted, questsTotal, stage, onCl
             </div>
           </div>
         </div>
+      </div>
 
+      <div className={styles.foot}>
         <button
           type="button"
-          onClick={e => { e.stopPropagation(); flip(1); }}
+          onClick={() => flip(1)}
           className={styles.controls}
           aria-pressed={flipped}
           aria-label="Retourner la carte"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M21 3v5h-5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M21 3v5h-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           Retourner
         </button>
-        <p className={styles.hint} onClick={e => e.stopPropagation()}>
-          Glisse à gauche ou à droite pour retourner la carte
-        </p>
+        <p className={styles.hint}>Glisse à gauche ou à droite pour retourner la carte</p>
       </div>
     </Dialog>
   );

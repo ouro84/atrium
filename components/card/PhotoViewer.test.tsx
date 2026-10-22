@@ -260,3 +260,35 @@ describe('PhotoViewer dans un Dialog parent (inspecteur, #187)', () => {
     expect(document.body.style.overflow).toBe('scroll');
   });
 });
+
+describe('PhotoViewer — fiche de conservation (#195)', () => {
+  it('voile opaque, date et légende sous la photo, flèches hors de la photo', () => {
+    renderViewer();
+    const dialog = screen.getByRole('dialog', { name: 'Photo 1 sur 2' });
+    expect(dialog.className).toMatch(/\bbg-scrim\b/);
+    expect(dialog.className).not.toMatch(/bg-scrim\/\d+/);
+    const figure = dialog.querySelector('figure')!;
+    expect(within(figure).getByText('Ajoutée le 1 octobre 2026')).toBeInTheDocument();
+    expect(within(figure).getByText('Avant')).toBeInTheDocument();
+    expect(figure).not.toContainElement(screen.getByRole('button', { name: 'Photo suivante' }));
+    expect(figure).not.toContainElement(screen.getByRole('button', { name: 'Photo précédente' }));
+    expect(screen.getByRole('button', { name: 'Photo précédente' }).className).not.toMatch(/opacity/);
+  });
+
+  it('flèches écrites en clair : Précédente / Suivante', () => {
+    renderViewer();
+    expect(screen.getByRole('button', { name: 'Photo précédente' })).toHaveTextContent('Précédente');
+    expect(screen.getByRole('button', { name: 'Photo suivante' })).toHaveTextContent('Suivante');
+  });
+
+  it('barre haute : compteur, Supprimer la photo et Fermer la visionneuse avant la photo', () => {
+    renderViewer();
+    const dialog = screen.getByRole('dialog', { name: 'Photo 1 sur 2' });
+    const figure = dialog.querySelector('figure')!;
+    const del = screen.getByRole('button', { name: 'Supprimer la photo' });
+    const close = screen.getByRole('button', { name: 'Fermer la visionneuse' });
+    expect(del.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(close.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(dialog).getByText('1 / 2')).toBeInTheDocument();
+  });
+});

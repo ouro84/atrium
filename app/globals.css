@@ -426,6 +426,15 @@ html[data-idle="paused"] [data-salle] *::after {
   animation-play-state: paused;
 }
 
+/* Air de la salle en pause derrière tout dialogue (fiche de conservation #195) : dialog-stack pose
+   html[data-modal-open] tant qu'un Dialog est empilé. Les dialogues vivent dans un portal hors de
+   `main` : leur propre lumière (fiche de conservation) continue. Hors `@layer`, spécificité
+   (0,2,2) > `.air > span[data-air='…']` (0,2,1) : la longhand l'emporte sur le raccourci
+   `animation` du CSS Module. C'est le levier du bureau de jour (52 à 58 i/s en boucle 11). */
+html[data-modal-open] main [data-air] {
+  animation-play-state: paused;
+}
+
 @layer base {
   *,
   *::before,

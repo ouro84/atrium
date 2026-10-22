@@ -9,6 +9,7 @@ import { render, screen, cleanup, fireEvent, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
+import { readFileSync } from 'node:fs';
 import { CardFullscreen } from './CardFullscreen';
 import { VALID_RARITIES } from '@/lib/rarity';
 import type { Card } from '@/types';
@@ -113,5 +114,35 @@ describe('CardFullscreen — dialogue modal accessible (#187)', () => {
     render(<CardFullscreen card={CARD} questsCompleted={0} questsTotal={3} stage="base" onClose={onClose} />);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CardFullscreen — plein écran de nuit à hauteur d’écran (#195)', () => {
+  it('voile opaque sans flou, commandes hors de la scène de la carte', () => {
+    render(<CardFullscreen card={CARD} questsCompleted={0} questsTotal={3} stage="base" onClose={vi.fn()} />);
+    const dialog = screen.getByRole('dialog', { name: /Vue plein écran/ });
+    const scene = dialog.querySelector('[class*="_flipScene_"]')!;
+    expect(scene).not.toContainElement(screen.getByRole('button', { name: 'Fermer la vue plein écran' }));
+    expect(scene).not.toContainElement(screen.getByRole('button', { name: 'Retourner la carte' }));
+    expect(within(dialog).getAllByRole('article', { hidden: true })[0].className).toMatch(/max-w-none!/);
+  });
+
+  it('barre haute : nom de la carte et « Retour » ; clic dans le vide de la scène ferme, clic sur la carte non', () => {
+    const onClose = vi.fn();
+    render(<CardFullscreen card={CARD} questsCompleted={0} questsTotal={3} stage="base" onClose={onClose} />);
+    const dialog = screen.getByRole('dialog', { name: /Vue plein écran/ });
+    expect(screen.getByRole('button', { name: 'Fermer la vue plein écran' })).toHaveTextContent('Retour');
+    fireEvent.click(within(dialog).getAllByRole('article', { hidden: true })[0]);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(dialog.querySelector('[class*="_stage_"]')!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('CSS : scrim opaque, aucun backdrop-filter, carte réglée sur la hauteur', () => {
+    const css = readFileSync('components/card/CardFullscreen.module.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).not.toMatch(/backdrop-filter/);
+    expect(css).toMatch(/background:\s*var\(--color-scrim\)/);
+    expect(css).toMatch(/container-type:\s*size/);
+    expect(css).toMatch(/100cqh \* 5 \/ 7/);
   });
 });

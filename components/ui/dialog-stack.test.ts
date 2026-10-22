@@ -138,3 +138,19 @@ describe('dialog-stack', () => {
     expect(exemptFocusables()).toEqual([btn]);
   });
 });
+
+describe('dialog-stack — data-modal-open (#195)', () => {
+  it('data-modal-open suit la pile', () => {
+    const a = el('div');
+    push(a);
+    expect(document.documentElement.hasAttribute('data-modal-open')).toBe(true);
+    const b = el('div');
+    push(b);
+    removeDialog(b);
+    pushed = pushed.filter(n => n !== b);
+    expect(document.documentElement.hasAttribute('data-modal-open')).toBe(true);
+    removeDialog(a);
+    pushed = pushed.filter(n => n !== a);
+    expect(document.documentElement.hasAttribute('data-modal-open')).toBe(false);
+  });
+});

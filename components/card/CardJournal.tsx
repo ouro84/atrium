@@ -11,10 +11,10 @@ import { uploadPhoto, type UploadDeps, type UploadStep } from '@/lib/journal-upl
 import { compressPhoto } from '@/lib/photo-compress';
 import { createClient } from '@/lib/supabase/client';
 import {
-  JOURNAL_BUCKET, JOURNAL_MESSAGES, MAX_PHOTOS, failedUploadsMessage, quotaIgnoredMessage, signedUrlsMayHaveExpired, splitSelection,
+  JOURNAL_BUCKET, JOURNAL_MESSAGES, MAX_PHOTOS, failedUploadsMessage, formatDay, quotaIgnoredMessage, signedUrlsMayHaveExpired, splitSelection,
 } from '@/lib/journal';
 import { useToast } from '@/components/ui/ToastProvider';
-import { Button } from '@/components/ui/Button';
+import { Button, buttonClasses } from '@/components/ui/Button';
 import { PhotoViewer } from './PhotoViewer';
 import type { JournalPhoto } from '@/types';
 
@@ -66,9 +66,11 @@ interface CardJournalProps {
   /** HAND ou ARCHIVED (RG-23) ; jamais vrai pour une carte en Réserve. */
   canEdit: boolean;
   onCountChange?: (count: number) => void;
+  /** Visionneuse ouverte ou fermée (#195) : la fiche met sa lumière en pause dessous. */
+  onViewerOpenChange?: (open: boolean) => void;
 }
 
-export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps) {
+export function CardJournal({ cardId, canEdit, onCountChange, onViewerOpenChange }: CardJournalProps) {
   const { showToast } = useToast();
   const [photos, setPhotos] = useState<JournalPhoto[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -253,6 +255,12 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
     dropTiles(t => t.key === tile.key);
   }
 
+  // #195 : la visionneuse réellement affichée (une liste rechargée plus courte la démonte aussi).
+  const viewerShown = viewerIndex !== null && photos !== null && photos[viewerIndex] !== undefined;
+  useEffect(() => {
+    onViewerOpenChange?.(viewerShown);
+  }, [viewerShown, onViewerOpenChange]);
+
   if (photos === null && loadError === null) {
     return <p role="status" className="text-sm text-muted">Chargement du journal…</p>;
   }
@@ -273,15 +281,27 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
 
   return (
     <div className="flex flex-col gap-3">
+      {/* Fiche de conservation (#195) : l'ajout est une action SECONDAIRE de la fiche. */}
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <h2 className="font-body text-sm font-bold tracking-normal text-muted">
+          Journal · {photos.length} {photos.length > 1 ? 'photos' : 'photo'}
+        </h2>
       {canEdit && (
         <label
-          className={[
-            'flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity',
-            // L'input est sr-only : l'anneau de focus clavier se dessine sur le libellé.
-            'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-void',
-            busy || full ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:opacity-90',
-          ].join(' ')}
+          className={buttonClasses({
+            variant: 'secondary',
+            className: [
+              // L'input est sr-only : l'anneau de focus clavier se dessine sur le libellé.
+              'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-void',
+              // Indisponible (envoi en cours, quota) : filet en tirets et texte atténué, jamais l'opacité seule.
+              busy || full ? 'cursor-not-allowed border-dashed text-muted!' : 'cursor-pointer',
+            ].join(' '),
+          })}
         >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+            <circle cx="12" cy="13" r="3.5" />
+          </svg>
           Ajouter des photos
           <input
             type="file"
@@ -295,6 +315,7 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
           />
         </label>
       )}
+      </div>
 
       {loadError !== null && (
         <div className="flex flex-col items-start gap-2">
@@ -308,22 +329,24 @@ export function CardJournal({ cardId, canEdit, onCountChange }: CardJournalProps
       {empty ? (
         <p className="text-sm text-muted">{JOURNAL_MESSAGES.empty}</p>
       ) : (
-        <ul ref={gridRef} role="list" aria-label="Photos du journal" className="grid grid-cols-3 gap-2">
+        <ul ref={gridRef} role="list" aria-label="Photos du journal" className="grid grid-cols-3 gap-2.5 md:grid-cols-4">
           {photos.map((p, i) => (
             <li key={p.id} ref={i === photos.length - 1 ? lastItemRef : undefined}>
+              {/* Tirage : marge de papier, filet et ombre de matière, date d'ajout dessous. */}
               <button
                 type="button"
                 ref={el => { thumbRefs.current[i] = el; }}
                 aria-label={`Ouvrir la photo ${i + 1}`}
                 onClick={() => { lastViewedRef.current = i; setViewerIndex(i); }}
-                className="block w-full overflow-hidden rounded-md"
+                className="block w-full bg-surface p-1.5 pb-2 text-left shadow-[0_0_0_1px_var(--color-mat-rule),0_6px_10px_-8px_var(--color-mat-shadow-deep)]"
               >
                 <img src={p.url} alt={p.caption ?? ''} loading="lazy" onError={() => void handleImageError()} className="aspect-square w-full object-cover" />
+                <span className="mt-1 block text-xs italic leading-snug text-muted">{formatDay(p.created_at)}</span>
               </button>
             </li>
           ))}
           {tiles.map(tile => (
-            <li key={`tile-${tile.key}`} data-tile-key={tile.key} className="relative overflow-hidden rounded-md">
+            <li key={`tile-${tile.key}`} data-tile-key={tile.key} className="relative overflow-hidden bg-surface p-1.5 shadow-[0_0_0_1px_var(--color-mat-rule)]">
               <img src={tile.previewUrl} alt="" className="aspect-square w-full object-cover opacity-60" />
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-scrim/40 p-1 text-center text-xs font-medium text-on-scrim">
                 {tile.state === 'error' || tile.state === 'rejected' ? (

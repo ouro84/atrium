@@ -1,50 +1,84 @@
-/* ── Overlay ───────────────────────────────────────────────────────────────── */
+/* ── Plein écran de nuit (fiche de conservation #195 ; prototype d/boucle-11 inspecteur.html
+   `.viewer`, `.v-bar`, `.v-stage`, `.v-foot`) ─────────────────────────────────────────────
+   Voile OPAQUE `scrim`, texte `on-scrim` (jamais surchargés en nuit : la vue est « de nuit »
+   quel que soit le thème), aucun flou. Trois rangées : barre haute, scène, pied ; aucune commande
+   ne chevauche la carte. Jetons seulement. */
 
 .backdrop {
   position: fixed;
   inset: 0;
   /* La couche (z-index) vient du Dialog : layer="viewer", au-dessus de l'inspecteur. */
-  background: color-mix(in oklch, var(--color-scrim) 55%, transparent);
-  backdrop-filter: blur(6px);
-  display: flex;
-}
-
-/* Zone qui remplit le panneau : centre le contenu, un clic dans le vide ferme. */
-.dismissArea {
-  flex: 1;
+  background: var(--color-scrim);
+  color: var(--color-on-scrim);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
 }
 
-.closeButton {
-  position: absolute;
-  top: 16px;
-  left: 16px;
+.bar {
   display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 16px;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  letter-spacing: 0.08em;
+}
+
+.closeButton,
+.controls {
+  display: inline-flex;
   min-height: 44px;
   min-width: 44px;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 0 14px;
-  border-radius: 8px;
-  background: color-mix(in oklch, var(--color-on-scrim) 90%, transparent);
-  color: var(--color-scrim);
-  font-family: var(--font-display);
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in oklch, var(--color-on-scrim) 35%, transparent);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-on-scrim);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.closeButton:hover,
+.controls:hover {
+  background: color-mix(in oklch, var(--color-on-scrim) 10%, transparent);
+}
+
+.closeButton:focus-visible,
+.controls:focus-visible {
+  outline: 2px solid var(--color-on-scrim);
+  outline-offset: 2px;
+}
+
+/* Scène : toute la place libre ; la carte se règle sur la plus petite des deux dimensions
+   (container query), donc à hauteur d'écran dès que la largeur le permet (bureau, paysage) et
+   bord à bord en portrait. Un clic dans le vide de la scène ferme (la carte l'arrête). */
+.stage {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  padding: 4px 6px;
 }
 
 /* ── Flip scene (recto/verso) — même mécanique que CardInspector, agrandie ──── */
 
 .flipScene {
   perspective: 1600px;
-  width: min(78vw, 340px);
+  width: min(100cqw, calc(100cqh * 5 / 7));
+  aspect-ratio: 5 / 7;
   touch-action: pan-y; /* laisse le swipe horizontal au geste de flip, pas au scroll navigateur */
 }
 
@@ -73,26 +107,20 @@
   }
 }
 
-/* ── Contrôles ────────────────────────────────────────────────────────────── */
+/* ── Pied ─────────────────────────────────────────────────────────────────── */
 
-.controls {
-  margin-top: 16px;
+.foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 12px;
-  color: var(--color-on-scrim);
-  font-family: var(--font-display);
-  font-size: 0.75rem;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  justify-content: center;
+  gap: 4px 12px;
+  padding: 8px 16px calc(14px + env(safe-area-inset-bottom, 0px));
 }
 
+/* Même mélange que la date de la visionneuse : paire testée par design-contrast (#195). */
 .hint {
-  margin-top: 4px;
-  color: color-mix(in oklch, var(--color-on-scrim) 60%, transparent);
-  font-size: 0.6875rem;
+  color: color-mix(in oklch, var(--color-on-scrim) 80%, var(--color-scrim));
+  font-size: 0.8125rem;
   text-align: center;
 }

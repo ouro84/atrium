@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   MAX_PHOTOS, CAPTION_MAX, JOURNAL_MESSAGES, splitSelection, quotaIgnoredMessage, failedUploadsMessage,
-  photoPath, cardFolder, normalizeCaption, fitWithin, countPhotosByCard, deleteCardDescription, formatAddedOn,
+  photoPath, cardFolder, normalizeCaption, fitWithin, countPhotosByCard, deleteCardDescription, formatAddedOn, formatDay,
   isDefinitiveRefusal, signedUrlsMayHaveExpired, SIGNED_URL_TTL_S, URL_EXPIRY_MARGIN_MS,
 } from './journal';
 
@@ -112,6 +112,15 @@ describe('formatAddedOn — date d’ajout (pas la date de prise de vue)', () =>
   });
   it('date illisible → chaîne vide', () => {
     expect(formatAddedOn('pas une date')).toBe('');
+  });
+});
+
+describe('formatDay — jour seul (vignettes du journal, #195)', () => {
+  it('date ISO → « 1 octobre 2026 » (heure de Paris)', () => {
+    expect(formatDay('2026-10-01T10:00:00Z')).toBe('1 octobre 2026');
+  });
+  it('date illisible → chaîne vide', () => {
+    expect(formatDay('pas une date')).toBe('');
   });
 });
 
