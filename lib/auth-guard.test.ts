@@ -11,6 +11,12 @@ describe('isPublicPath', () => {
     expect(isPublicPath('/manifest.webmanifest')).toBe(true);
     expect(isPublicPath('/sw.js')).toBe(true);
   });
+  it('le worker de navigation Serwist (swe-worker-<hash>.js) est public : sans session, un 302 vers /login lui ferait renvoyer du HTML', () => {
+    expect(isPublicPath('/swe-worker-f61931bc2770d10b.js')).toBe(true);
+    expect(isPublicPath('/swe-worker-abc.js/extra')).toBe(false);
+    expect(isPublicPath('/swe-worker-abc.json')).toBe(false);
+    expect(isPublicPath('/swe-worker-.js')).toBe(false);
+  });
   it('la page offline est publique (issue #68) — précachée par le SW avant connexion', () => {
     expect(isPublicPath('/offline')).toBe(true);
   });

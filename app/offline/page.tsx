@@ -1,16 +1,19 @@
 import type { Metadata } from 'next';
-import { Logo } from '@/components/ui/Logo';
+import { Billet } from '@/components/salle/entree/Billet';
+import { ClosedPanel } from '@/components/salle/entree/ClosedPanel';
+import { EntreeShell } from '@/components/salle/entree/EntreeShell';
 
 export const metadata: Metadata = { title: 'Hors ligne' };
 
+// Précachée par Serwist (révision dérivée de l'identité du build, lib/offline-precache.ts : renouvelée à
+// chaque déploiement, aucun bump manuel). Hors ligne, seuls le papier du billet et la
+// lampe du vestibule sont garantis : le texte reste lisible sur `surface` sans aucune image.
 export default function OfflinePage() {
   return (
-    <div className="mx-auto flex max-w-sm flex-col items-center gap-4 px-6 py-24 text-center">
-      <Logo size={48} decorative={false} className="text-primary" />
-      <h1 className="font-display text-xl font-semibold text-ink">Pas de connexion</h1>
-      <p className="text-sm text-muted">
-        Atrium a besoin d’une connexion pour afficher tes cartes. Réessaie une fois reconnecté.
-      </p>
-    </div>
+    <EntreeShell closed>
+      <Billet kind="offline">
+        <ClosedPanel />
+      </Billet>
+    </EntreeShell>
   );
 }

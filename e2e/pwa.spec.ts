@@ -26,7 +26,7 @@ test('le shell reste servi et une navigation non précachée tombe sur /offline 
   await expect(page.getByTestId('logo').first()).toBeVisible();
 
   await page.goto('/route-inexistante-test-offline');
-  await expect(page.getByText('Pas de connexion')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Le musée est fermé' })).toBeVisible();
 
   await context.setOffline(false);
 });
