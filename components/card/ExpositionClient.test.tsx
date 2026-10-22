@@ -138,7 +138,7 @@ describe('ExpositionClient', () => {
 
     expect(screen.getByRole('dialog', { name: /Inspecteur/ })).toBeInTheDocument();
     expect(
-      within(screen.getByRole('dialog', { name: /Inspecteur/ })).getByRole('heading', { name: 'Alpha' })
+      within(screen.getByRole('dialog', { name: /Inspecteur/ })).getByRole('heading', { level: 2, name: 'Alpha' })
     ).toBeInTheDocument();
   });
 

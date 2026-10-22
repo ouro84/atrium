@@ -34,3 +34,146 @@
     transition: none;
   }
 }
+
+/* ── Fiche de conservation (#195 ; prototype d/boucle-11 inspecteur.html `.f-top`) ──────────
+   Grille à zones nommées. Ordre du DOM : lumière, carte, outils, colonne de droite (progression
+   et stades), note du stade, action principale, onglets de contenu, panneaux. L'action reste tôt
+   dans l'ordre du focus ; sur téléphone elle se pose en barre collante, en bas.
+   Téléphone : carte de 206 px (mode compact de CardBase), Retourner / Agrandir sous les onglets
+   de stade, dans la colonne de droite. Bureau : carte de 272 px (mode standard), outils sous la
+   carte, note et action à côté. Jetons seulement. */
+
+.sheet {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 206px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'card side'
+    'card tools'
+    'note note'
+    'tabs tabs'
+    'panel panel'
+    'act act';
+  column-gap: 10px;
+  row-gap: 8px;
+  align-items: start;
+}
+
+/* Boîte de lumière : couvre la carte et sa colonne, porte <Air> (posé sous le contenu, --z-air
+   dans le contexte isolé de .sheet). Jamais l'en-tête : il est hors de la grille. */
+.sheetLight {
+  position: relative;
+  grid-row: 1 / 3;
+  grid-column: 1 / -1;
+  align-self: stretch;
+  pointer-events: none;
+}
+
+.sheetCard {
+  grid-area: card;
+  position: relative;
+  cursor: zoom-in;
+}
+
+.sheetCard .flipCard {
+  cursor: zoom-in;
+}
+
+/* Feuille posée : ombre portée de matière (faces carrées, comme le recto). */
+.sheetCard .face {
+  box-shadow:
+    0 12px 22px -12px var(--color-mat-shadow-deep),
+    0 2px 4px -2px var(--color-mat-shadow);
+}
+
+.sheetTools {
+  grid-area: tools;
+  display: flex;
+  flex-direction: column;
+  align-self: end;
+  gap: 2px;
+}
+
+.sheetSide {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sheetNote {
+  grid-area: note;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sheetAct {
+  grid-area: act;
+  min-width: 0;
+}
+
+.sheetTabs {
+  grid-area: tabs;
+  min-width: 0;
+}
+
+.sheetPanel {
+  grid-area: panel;
+  min-width: 0;
+}
+
+/* Téléphone : l'action principale est une barre collante en bas de la fiche, fond opaque. */
+@media (width < 48rem) {
+  .sheetAct {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: 0 -14px -28px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--color-mat-rule-strong);
+    background-color: var(--color-void);
+  }
+
+  .sheetAct:empty {
+    display: none;
+  }
+}
+
+@media (width >= 48rem) {
+  .sheet {
+    grid-template-columns: 272px minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas:
+      'card side'
+      'card note'
+      'card act'
+      'tools act'
+      'tabs tabs'
+      'panel panel';
+    column-gap: 26px;
+    row-gap: 14px;
+  }
+
+  .sheetLight {
+    grid-row: 1 / 4;
+    grid-column: 1 / 2;
+  }
+
+  .sheetTools {
+    flex-direction: row;
+    align-self: start;
+  }
+
+  .sheetSide {
+    gap: 14px;
+  }
+
+  .sheetAct {
+    align-self: start;
+  }
+}

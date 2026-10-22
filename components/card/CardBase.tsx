@@ -202,7 +202,7 @@ function NicheGradient({ id, prefix }: { id: string; prefix: 'ur' | 'lr' }) {
   );
 }
 
-function getStageContent(card: Card, stage: CardStage): { name: string; lore: string } {
+export function getStageContent(card: Card, stage: CardStage): { name: string; lore: string } {
   switch (stage) {
     case 'nv2':
       return {
