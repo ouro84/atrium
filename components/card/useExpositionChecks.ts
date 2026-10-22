@@ -11,7 +11,7 @@ import type { Card, Material, Quest } from '@/types';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
 type CardToggle = { cardId: string; toggle: QuestToggle };
-// Carte archivée par une coche du bandeau : gardée à sa place dans la grille
+// Carte archivée par une coche du cartel ou du tiroir : gardée à sa place dans la grille
 // le temps de sa célébration, alors qu'initialCards (filtre HAND) ne la
 // contient plus après revalidation.
 type Retained = { card: CardFull; index: number };
@@ -36,8 +36,8 @@ function withoutKey<T>(record: Readonly<Record<string, T>>, key: string): Record
   return next;
 }
 
-// Coches depuis le bandeau « Prochaines quêtes » (RG-21, issue #159). L'état
-// optimiste vit ici, au niveau de l'Exposition, pour que le bandeau et la
+// Coches depuis le cartel et le tiroir « Prochaines quêtes » (RG-21, issues #159, #190). L'état
+// optimiste vit ici, au niveau de l'Exposition, pour que le cartel, le tiroir et la
 // progression de la grille bougent ensemble. Célébration et toast partent
 // après la réponse serveur : jamais de fausse célébration sur un refus.
 // `dormantDaysById` (RG-22) : une coche sur une carte assoupie le dit dans le toast (la revalidation

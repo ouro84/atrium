@@ -6,6 +6,7 @@
 // l'audit UI/UX du 06/07/2026 qui a mesuré les tailles fautives.
 import { test, expect } from '@playwright/test';
 import { seedCard, seedArchivedCard, seedCardWithSteps, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { waitForHydratedExposition } from './helpers/exposition';
 
 const MIN_SIZE = 44;
 
@@ -40,6 +41,7 @@ test.describe('mobile (390x844)', () => {
 
   test('cartel de l’Exposition (⋯, Remiser, case, flèches, pastille) ≥44x44px (#190)', async ({ page }) => {
     await page.goto('/exposition');
+    await waitForHydratedExposition(page);
     const size = async (locator: ReturnType<typeof page.getByRole>) => {
       const box = await locator.boundingBox();
       expect(box?.width).toBeGreaterThanOrEqual(MIN_SIZE);

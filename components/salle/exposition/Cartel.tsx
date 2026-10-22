@@ -22,8 +22,10 @@ export interface CartelProps {
   /** Titre du projet d'origine (déjà tronqué) ; `null` sans `origin_title`. */
   projectTitle: string | null;
   type: Card['type'];
-  /** Prochaine quête ; `null` pour la carte retenue le temps de sa célébration (ni case, ni menu). */
+  /** Prochaine quête ; `null` : pas de case de coche. */
   row: NextQuestRow | null;
+  /** Carte archivée retenue le temps de sa célébration : ni menu ⋯, ni case. */
+  retained?: boolean;
   completed: number;
   total: number;
   dormant: boolean;
@@ -42,6 +44,7 @@ export function Cartel({
   projectTitle,
   type,
   row,
+  retained = false,
   completed,
   total,
   dormant,
@@ -63,7 +66,7 @@ export function Cartel({
       <Grain id={`tag-${cardId}`} kind="paper" />
       <div className="flex items-start gap-1.5">
         {projectTitle ? <p className={styles.project}>{projectTitle}</p> : <span className="flex-1" />}
-        {row && (
+        {!retained && (
           <QuestActionsMenu
             label={cardName}
             items={items}

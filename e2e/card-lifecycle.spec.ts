@@ -6,6 +6,7 @@
 // fiche en lecture seule, où vivent « Exposer » et le menu « Actions de la carte ».
 import { test, expect } from '@playwright/test';
 import { seedCard, seedArchivedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { waitForHydratedExposition } from './helpers/exposition';
 
 let userId: string;
 
@@ -104,6 +105,7 @@ test('E-07 — Remisage/reprise : HAND → DECK puis ré-exposition', async ({ p
 
   // Remisage depuis l'Exposition
   await page.goto('/exposition');
+  await waitForHydratedExposition(page);
   await expect(page.getByText('Bascule')).toBeVisible();
   // « Remiser » est un menuitem du menu ⋯ du cartel (#190).
   await page.getByRole('button', { name: 'Actions : Bascule' }).click();

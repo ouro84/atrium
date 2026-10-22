@@ -215,6 +215,7 @@ export function ExpositionClient({
                       projectTitle={card.origin_title?.trim() ? projectLabel(card) : null}
                       type={card.type}
                       row={rowById.get(card.id) ?? null}
+                      retained={retained}
                       completed={questsCompleted}
                       total={questsTotal}
                       dormant={dormant !== undefined}

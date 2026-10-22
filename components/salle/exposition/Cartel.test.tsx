@@ -126,9 +126,15 @@ describe('Cartel', () => {
     expect(just[0]).toBe(container.querySelectorAll('[data-tick]')[1]);
   });
 
-  it('(g) carte retenue (row null) : ni case ni menu', () => {
-    renderCartel({ row: null });
+  it('(g) carte retenue : ni case ni menu', () => {
+    renderCartel({ row: null, retained: true });
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('(g) sans prochaine quête (row null) mais non retenue : le menu ⋯ reste, pas de case', () => {
+    renderCartel({ row: null });
+    expect(screen.queryByRole('button', { name: /^Cocher/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Actions : Alpha' })).toBeInTheDocument();
   });
 
   it('(h) sous-étape : la quête parente suit le libellé', () => {

@@ -1,6 +1,6 @@
 // lib/next-quests.ts
 // Vue « Prochaines quêtes » (RG-21, issue #159) : logique pure, sans React ni
-// Supabase. Partagée par le bandeau de l'Exposition et la coche optimiste de
+// Supabase. Partagée par le cartel et le tiroir de l'Exposition et la coche optimiste de
 // CardInspector (applyQuestToggle).
 import type { Card, CardStage, Quest } from '@/types';
 import { editImpact, isStageRise } from '@/lib/quest-edit';
