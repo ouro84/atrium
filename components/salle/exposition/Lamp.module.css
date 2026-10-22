@@ -21,23 +21,25 @@
   pointer-events: none;
 }
 
+/* La visée (--lx, --ls) passe par la GÉOMÉTRIE (left, width, margin-top), jamais par translate/scale : une
+   transformation statique non entière sur la boîte du feston force un calque composité à part sous la
+   couronne animée, et chaque image de l'animation redessine ces grands calques (mesuré en #190 : 32 i/s
+   de jour et 16 i/s de nuit au bureau sous CPU 4x, 60 sans ces propriétés). Le sommet du feston reste à
+   --apex au-dessus du carton quelle que soit l'échelle. */
 .spot,
 .sun {
   position: absolute;
   top: 0;
   pointer-events: none;
-  translate: var(--lx, 0) 0;
-  scale: var(--ls, 1);
 }
 
 /* Nuit : le feston du projecteur de plafond, cône de lumière coupé par le mur. */
 .spot {
   display: var(--air-night, none);
-  left: -21%;
-  width: 142%;
+  left: calc(-21% - (var(--ls, 1) - 1) * 71% + var(--lx, 0px));
+  width: calc(142% * var(--ls, 1));
   aspect-ratio: 600 / 860;
-  margin-top: calc(-35.4% - var(--apex, 56px));
-  transform-origin: 50% 17%;
+  margin-top: calc(-35.4% * var(--ls, 1) - var(--apex, 56px));
 }
 
 .fest {
@@ -50,11 +52,10 @@
 /* Jour : le carreau de soleil de la verrière, posé deux fois pour la densité. */
 .sun {
   display: var(--air-day, block);
-  left: -10%;
-  width: 120%;
+  left: calc(-10% - (var(--ls, 1) - 1) * 60% + var(--lx, 0px));
+  width: calc(120% * var(--ls, 1));
   aspect-ratio: 1050 / 750;
-  margin-top: calc(-6% - var(--apex-sun, var(--apex, 56px)));
-  transform-origin: 50% 20%;
+  margin-top: calc(-6% * var(--ls, 1) - var(--apex-sun, var(--apex, 56px)));
 }
 
 .pane {
@@ -70,9 +71,9 @@
 /* Téléphone de jour : le carreau est plus large que la feuille, ses croisillons se lisent dans les marges. */
 @media (width < 48rem) {
   .sun {
-    left: -46%;
-    width: 192%;
-    margin-top: calc(-2% - var(--apex-sun, var(--apex, 56px)));
+    left: calc(-46% - (var(--ls, 1) - 1) * 96% + var(--lx, 0px));
+    width: calc(192% * var(--ls, 1));
+    margin-top: calc(-2% * var(--ls, 1) - var(--apex-sun, var(--apex, 56px)));
   }
 }
 
