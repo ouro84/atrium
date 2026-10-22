@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import withSerwistInit from "@serwist/next";
-import { offlinePublicFiles, offlineRevision, publicPrecacheEntries } from "./lib/offline-precache";
+import { offlinePublicFiles, offlineRevision, publicPrecacheEntries, resolveBuildId } from "./lib/offline-precache";
 
 // Fichiers de public/ précachés pour le shell hors ligne : LISTE BLANCHE explicite
 // (issues #186 puis #197), définie dans lib/offline-precache.ts : le papier du billet et la
@@ -12,9 +12,9 @@ import { offlinePublicFiles, offlineRevision, publicPrecacheEntries } from "./li
 // si cette option est absente) — d'où une liste explicite plutôt qu'un glob. La
 // révision de chaque fichier est son empreinte : remplacer une image invalide l'entrée précachée.
 // Chaque entrée doit exister (la lecture de l'empreinte casserait `next build`).
-// Révision de /offline : OFFLINE_REVISION_BASE + empreinte des fichiers. Bumper
-// OFFLINE_REVISION_BASE (lib/offline-precache.ts) si app/offline/page.tsx ou
-// components/salle/entree/ change, sinon l'ancienne page reste servie.
+// Révision de /offline : identité du build (VERCEL_GIT_COMMIT_SHA, sinon git HEAD, sinon UUID) +
+// empreinte des fichiers. Le HTML précaché référence des chunks hachés : sans l'identité du build,
+// un nouveau SW garderait l'ancien HTML et purgerait ses chunks. Aucun bump manuel.
 const PRECACHED_PUBLIC_FILES = offlinePublicFiles();
 
 const withSerwist = withSerwistInit({
@@ -22,7 +22,7 @@ const withSerwist = withSerwistInit({
   swDest: "public/sw.js",
   cacheOnNavigation: true,
   additionalPrecacheEntries: [
-    { url: "/offline", revision: offlineRevision(process.cwd(), PRECACHED_PUBLIC_FILES) },
+    { url: "/offline", revision: offlineRevision(process.cwd(), PRECACHED_PUBLIC_FILES, resolveBuildId()) },
     ...publicPrecacheEntries(process.cwd(), PRECACHED_PUBLIC_FILES),
   ],
 });
