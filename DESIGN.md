@@ -375,6 +375,12 @@ The way in is a **perforated entry ticket** in front of a **vestibule**: one she
 - **Drawer:** on a phone the « Prochaines quêtes » button opens a bottom sheet (`Dialog`, `void` background, rounded top corners) that stays open after a check.
 - **Motion rules:** only `opacity`, `translate`, `rotate`, `scale` animate, keyframes in literals; reduced motion freezes the light at about 85 % of its crest (never off) and removes the pulse; the room pauses when the tab is hidden.
 
+### Réserve: the folders (`/reserve`, issue #191)
+- **Idea:** the consultation table of the cabinet. One **board-paper folder** per category (`mat-folder`, edge `mat-folder-edge`, a thinner sheet peeking out below for thickness), its tab sticking out above and carrying the category (`h2`) and a decorative count; the cards lie flat inside, each in a **crystal-paper sleeve** (`mat-tissue*`, a milky veil on the corners, static) with the project, a progress bar in the type colour, « n quêtes sur m » and the stage strip. A phone folder is a row you flick through (230 px sleeves, the next card peeks); from `lg` the folders sit side by side and their sleeves wrap.
+- **Radii, deliberately outside `radius-sm`/`md`** (prototype `d/boucle-11`, folder grammar like the Profil notebook): **3 px** sleeve veil, **4 px** sort-menu entries, **6 px** folder body, sort menu and tab corner, **10 px** the tab's sloped corner (`6px 10px 0 0`). They belong to the folder, not to the UI scale.
+- **Filters:** one row, phone included: the categories are the tabs of a binder (`radiogroup`, the chosen one raised to 48 px with a 3 px primary rule on top), the sort is a 44 px button with a menu (`menuitemradio`). Under 48rem the row scrolls with a fade on the right and reserves 44 px of end padding so the last tab stops short of the fade.
+- **Light:** `RESERVE_AIR`, kept in the wall band to the right of the head, never on a card, a tab or the room line; no zone on a day phone. The intro is capped at 52ch so its text ends before the light.
+
 ### Panthéon: plates and plaques (`/pantheon`, issue [#193](https://github.com/ouro84/atrium/issues/193))
 - **Idea:** the catalogue of a drawing cabinet. Each finished project has its own **plate**: the card (the real `CardBase`) on a sheet of paper, a printed **plaque** under it, a collection **stamp** in the corner. Nothing is redrawn and nothing moves inside a plate.
 - **Paper:** four light papers `mat-sheet-1` to `mat-sheet-4`, drawn from the card id; text is `ink` and `muted` (pairs tested on all four in `design-contrast.test.ts`, both themes).

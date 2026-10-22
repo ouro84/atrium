@@ -1,0 +1,45 @@
+/* Message d'Exposition pleine de la Réserve (#191 ; prototype `.full-msg`) : cadre de papier fort, filet
+   renforcé. Statique, jetons seuls. Le lien (cible 44 px) est en pourpre souligné sur la chemise
+   (paire primary / mat-folder gardée par design-contrast.test.ts). */
+
+.notice {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 56rem;
+  margin-bottom: 1.5rem;
+  padding: 6px 14px;
+  background-color: var(--color-mat-folder);
+  color: var(--color-ink);
+  box-shadow: 0 0 0 1px var(--color-mat-rule-strong);
+}
+
+.lock {
+  flex-shrink: 0;
+  margin-top: 10px;
+  color: var(--color-primary);
+}
+
+.text {
+  margin: 0;
+  padding: 8px 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

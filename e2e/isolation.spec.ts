@@ -18,7 +18,8 @@ test.afterAll(async () => {
 test("A ne voit jamais les cartes de B (RLS)", async ({ page }) => {
   // Session = compte A (storageState). B a une carte seedée côté serveur.
   await page.goto('/reserve');
-  await expect(page.getByRole('heading', { name: 'Réserve' })).toBeVisible();
+  // `exact` : la Réserve vide a un h2 « Ta réserve est vide. » que la correspondance par sous-chaîne attraperait aussi.
+  await expect(page.getByRole('heading', { name: 'Réserve', exact: true })).toBeVisible();
   await expect(page.getByText(B_CARD)).toHaveCount(0);
   await page.goto('/exposition');
   await expect(page.getByRole('heading', { name: 'Exposition' })).toBeVisible();

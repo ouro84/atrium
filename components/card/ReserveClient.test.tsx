@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 // components/card/ReserveClient.test.tsx
-// Grille Réserve : état empty, frise, tri, filtre, groupement ; depuis #192 la
-// grille n'a plus de boutons : « Consulter {nom} » ouvre la fiche en lecture
-// seule (CardInspector), où vivent « Exposer » et « Supprimer… ».
+// Réserve en chemises (#191) : état empty, frise, regroupement par catégorie, tri, filtre (dont le filtre
+// périmé), message unique d'Exposition pleine ; depuis #192 la grille n'a plus de boutons : « Consulter {nom} »
+// (bouton étiré de la pochette) ouvre la fiche en lecture seule (CardInspector), où vivent « Exposer » et
+// « Supprimer… ».
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
@@ -73,14 +74,37 @@ function renderWithToast(ui: React.ReactElement) {
   return render(<ToastProvider>{ui}</ToastProvider>);
 }
 
+function rerenderWithToast(rerender: (ui: React.ReactElement) => void, ui: React.ReactElement) {
+  rerender(<ToastProvider>{ui}</ToastProvider>);
+}
+
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => cleanup());
 
 describe('ReserveClient', () => {
-  it('US-03 : Exposition pleine → message et lien vers /exposition', () => {
+  it('signal e2e : le conteneur des chemises (et celui de l’état vide) pose data-hydrated après l’hydratation', () => {
+    const { container, unmount } = renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={false} />);
+    expect(container.querySelector('[data-reserve-body][data-hydrated="true"]')).not.toBeNull();
+    unmount();
+    const empty = renderWithToast(<ReserveClient initialCards={[]} expositionFull={false} />);
+    expect(empty.container.querySelector('[data-reserve-body][data-hydrated="true"]')).not.toBeNull();
+  });
+
+  it('US-03 : Exposition pleine → message et lien vers /exposition, un seul message', () => {
     renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Alpha')]} expositionFull={true} />);
-    expect(screen.getByText(/Exposition pleine — libère une place/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Exposition pleine — libère une place/)).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Voir l’Exposition' })).toHaveAttribute('href', '/exposition');
+  });
+
+  it('US-03 : un seul message d’Exposition pleine, même avec un filtre actif', async () => {
+    renderWithToast(
+      <ReserveClient
+        initialCards={[makeCard('c1', 'Alpha', { category: 'Bricolage' }), makeCard('c2', 'Beta', { category: 'Jardinage' })]}
+        expositionFull={true}
+      />,
+    );
+    await userEvent.click(screen.getByRole('radio', { name: 'Bricolage' }));
+    expect(screen.getAllByText(/Exposition pleine — libère une place/)).toHaveLength(1);
   });
 
   it('état empty → message + lien vers /atelier', () => {
@@ -89,7 +113,7 @@ describe('ReserveClient', () => {
     expect(screen.getByRole('link', { name: /Invoque une carte/ })).toHaveAttribute('href', '/atelier');
   });
 
-  it('#186 : la frise annonce le nombre de cartes (pluriel)', () => {
+  it('#186 : la frise annonce le nombre de cartes (pluriel), une seule fois', () => {
     renderWithToast(
       <ReserveClient
         initialCards={[makeCard('c1', 'Alpha'), makeCard('c2', 'Beta'), makeCard('c3', 'Gamma')]}
@@ -105,7 +129,35 @@ describe('ReserveClient', () => {
     expect(screen.getByText('1 carte')).toBeInTheDocument();
   });
 
-  it('issue #105 : trie par rareté (SR < SSR < UR < LR)', async () => {
+  it('regroupement : une chemise par catégorie, la plus garnie d’abord, « Sans catégorie » en dernier', () => {
+    renderWithToast(
+      <ReserveClient
+        initialCards={[
+          makeCard('c1', 'Alpha', { category: 'Bricolage' }),
+          makeCard('c2', 'Beta', { category: 'Jardinage' }),
+          makeCard('c3', 'Gamma', { category: 'Jardinage' }),
+          makeCard('c4', 'Delta', { category: null }),
+          makeCard('c5', 'Epsilon', { category: null }),
+          makeCard('c6', 'Zeta', { category: null }),
+        ]}
+        expositionFull={false}
+      />,
+    );
+    const sections = screen.getAllByRole('region');
+    expect(sections.map(s => s.querySelector('h2')?.textContent)).toEqual(['Jardinage', 'Bricolage', 'Sans catégorie']);
+    expect(sections.map(s => s.querySelectorAll('[role="list"] > li').length)).toEqual([2, 1, 3]);
+  });
+
+  it('plus de « Grouper par catégorie », ni de select, ni de boutons Exposer / Supprimer fiche fermée', () => {
+    const { container } = renderWithToast(
+      <ReserveClient initialCards={[makeCard('c1', 'Alpha', { category: 'Bricolage' })]} expositionFull={false} />,
+    );
+    expect(screen.queryByLabelText('Grouper par catégorie')).not.toBeInTheDocument();
+    expect(container.querySelector('select')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Exposer|Supprimer) / })).not.toBeInTheDocument();
+  });
+
+  it('issue #105 : trie par rareté (SR < SSR < UR < LR) dans la chemise', async () => {
     renderWithToast(
       <ReserveClient
         initialCards={[
@@ -114,16 +166,20 @@ describe('ReserveClient', () => {
           makeCard('c3', 'Gamma', { rarity: 'UR' }),
         ]}
         expositionFull={false}
-      />
+      />,
     );
 
-    await userEvent.selectOptions(screen.getByLabelText('Trier par'), 'rarity');
+    await userEvent.click(screen.getByRole('button', { name: /^Trier par : / }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /^Rareté/ }));
 
-    const names = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
+    // Noms lus DANS les pochettes (main [role="list"] > li) : les chemises ont aussi leur propre h2.
+    const names = Array.from(screen.getByRole('region').querySelectorAll('[role="list"] > li')).map(
+      li => within(li as HTMLElement).getAllByRole('heading', { level: 2 })[0].textContent,
+    );
     expect(names).toEqual(['Beta', 'Gamma', 'Alpha']);
   });
 
-  it('issue #105 : filtre par catégorie + option "Sans catégorie"', async () => {
+  it('issue #105 : filtre par catégorie (onglets) puis « Sans catégorie »', async () => {
     renderWithToast(
       <ReserveClient
         initialCards={[
@@ -132,33 +188,35 @@ describe('ReserveClient', () => {
           makeCard('c3', 'Gamma', { category: null }),
         ]}
         expositionFull={false}
-      />
+      />,
     );
 
-    await userEvent.selectOptions(screen.getByLabelText('Filtrer'), 'Bricolage');
+    await userEvent.click(screen.getByRole('radio', { name: 'Bricolage' }));
     expect(screen.getByRole('heading', { name: 'Alpha' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Beta' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Jardinage' })).not.toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByLabelText('Filtrer'), '__none__');
+    await userEvent.click(screen.getByRole('radio', { name: 'Sans catégorie' }));
     expect(screen.getByRole('heading', { name: 'Gamma' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Alpha' })).not.toBeInTheDocument();
   });
 
-  it('issue #105 : grouper par catégorie affiche un header par groupe', async () => {
-    renderWithToast(
-      <ReserveClient
-        initialCards={[
-          makeCard('c1', 'Alpha', { category: 'Bricolage' }),
-          makeCard('c2', 'Beta', { category: 'Jardinage' }),
-        ]}
-        expositionFull={false}
-      />
-    );
+  it('filtre périmé : la dernière carte de la catégorie filtrée sort → retour à « Toutes »', async () => {
+    const cards = [
+      makeCard('c1', 'Alpha', { category: 'Bricolage' }),
+      makeCard('c2', 'Beta', { category: 'Jardinage' }),
+      makeCard('c3', 'Gamma', { category: 'Maison' }),
+    ];
+    const { rerender } = renderWithToast(<ReserveClient initialCards={cards} expositionFull={false} />);
+    await userEvent.click(screen.getByRole('radio', { name: 'Jardinage' }));
+    expect(screen.queryByRole('region', { name: 'Maison' })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByLabelText('Grouper par catégorie'));
+    rerenderWithToast(rerender, <ReserveClient initialCards={[cards[0], cards[2]]} expositionFull={false} />);
 
-    expect(screen.getByRole('heading', { name: 'Bricolage' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Jardinage' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Toutes' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByRole('radio', { name: 'Jardinage' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Bricolage' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Maison' })).toBeInTheDocument();
   });
 
   it('#192 : aucun bouton Exposer ni Supprimer dans la grille', () => {
@@ -184,6 +242,17 @@ describe('ReserveClient', () => {
     expect(open).toHaveClass('absolute', 'inset-0');
   });
 
+  it('#191 : « main [role="list"] > li » ne compte que les pochettes (un seul role="list" par chemise)', () => {
+    const { container } = renderWithToast(
+      <ReserveClient
+        initialCards={[makeCard('c1', 'Alpha', { category: 'A' }), makeCard('c2', 'Beta', { category: 'B' })]}
+        expositionFull={false}
+      />,
+    );
+    expect(container.querySelectorAll('[role="list"] > li')).toHaveLength(2);
+    expect(container.querySelectorAll('[role="list"]')).toHaveLength(2);
+  });
+
   it('#192 : ouvrir puis fermer la fiche', async () => {
     renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Gelée')]} expositionFull={false} />);
     await userEvent.click(screen.getByRole('button', { name: 'Consulter Gelée' }));
@@ -201,9 +270,19 @@ describe('ReserveClient', () => {
     expect(screen.getAllByText('Exposition pleine — libère une place.', { exact: false })).toHaveLength(1);
   });
 
+  it('#191 : un rerender qui bascule expositionFull atteint la fiche ouverte', async () => {
+    const cards = [makeCard('c1', 'Alpha')];
+    const { rerender } = renderWithToast(<ReserveClient initialCards={cards} expositionFull={false} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Consulter Alpha' }));
+    expect(screen.getByRole('button', { name: 'Exposer Alpha' })).toBeInTheDocument();
+
+    rerenderWithToast(rerender, <ReserveClient initialCards={cards} expositionFull={true} />);
+    expect(screen.getByRole('button', { name: 'Exposer Alpha · complet' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('RG-23 : la confirmation de suppression (menu de la fiche) annonce les photos du journal', async () => {
     renderWithToast(
-      <ReserveClient initialCards={[makeCard('c1', 'Gelée')]} expositionFull={false} photoCountById={{ c1: 2 }} />
+      <ReserveClient initialCards={[makeCard('c1', 'Gelée')]} expositionFull={false} photoCountById={{ c1: 2 }} />,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Consulter Gelée' }));
     await userEvent.click(screen.getByRole('button', { name: 'Actions de la carte' }));
@@ -214,18 +293,34 @@ describe('ReserveClient', () => {
 
   it('#192 : la carte quitte la liste fiche ouverte → la fiche se démonte (Review Focus 4)', async () => {
     const { rerender } = renderWithToast(
-      <ReserveClient initialCards={[makeCard('c1', 'Gelée'), makeCard('c2', 'Autre')]} expositionFull={false} />
+      <ReserveClient initialCards={[makeCard('c1', 'Gelée'), makeCard('c2', 'Autre')]} expositionFull={false} />,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Consulter Gelée' }));
     expect(screen.getByRole('dialog', { name: 'Inspecteur : Gelée' })).toBeInTheDocument();
 
-    rerender(
-      <ToastProvider>
-        <ReserveClient initialCards={[makeCard('c2', 'Autre')]} expositionFull={false} />
-      </ToastProvider>
-    );
+    rerenderWithToast(rerender, <ReserveClient initialCards={[makeCard('c2', 'Autre')]} expositionFull={false} />);
 
     expect(screen.queryByRole('dialog', { name: /Inspecteur/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Gelée')).not.toBeInTheDocument();
+  });
+
+  it('#191 : la carte partie, le focus passe à la pochette qui prend sa place (jamais sur body)', async () => {
+    const { rerender } = renderWithToast(
+      <ReserveClient initialCards={[makeCard('c1', 'Gelée'), makeCard('c2', 'Autre')]} expositionFull={false} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Consulter Gelée' }));
+
+    rerenderWithToast(rerender, <ReserveClient initialCards={[makeCard('c2', 'Autre')]} expositionFull={false} />);
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Consulter Autre' }));
+  });
+
+  it('#191 : la dernière carte partie, le focus passe au lien de l’état vide', async () => {
+    const { rerender } = renderWithToast(<ReserveClient initialCards={[makeCard('c1', 'Gelée')]} expositionFull={false} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Consulter Gelée' }));
+
+    rerenderWithToast(rerender, <ReserveClient initialCards={[]} expositionFull={false} />);
+
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Invoque une carte' }));
   });
 });

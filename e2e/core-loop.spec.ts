@@ -1,6 +1,7 @@
 // e2e/core-loop.spec.ts
 import { test, expect } from '@playwright/test';
 import { seedCompletableCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { exposeFromReserve } from './helpers/reserve';
 
 let userId: string;
 
@@ -20,11 +21,7 @@ test('expose une carte, coche la quête, la carte rejoint le Panthéon', async (
   await page.goto('/reserve');
   await expect(page.getByText('Carte à finir')).toBeVisible();
   // #192 : « Exposer » vit dans la fiche en lecture seule de la Réserve.
-  await page.getByRole('button', { name: 'Consulter Carte à finir' }).click();
-  await page
-    .getByRole('dialog', { name: 'Inspecteur : Carte à finir' })
-    .getByRole('button', { name: 'Exposer Carte à finir' })
-    .click();
+  await exposeFromReserve(page, 'Carte à finir');
 
   // La Server Action pickCard est asynchrone (DB write + revalidate). On attend que
   // la carte quitte la Réserve avant de naviguer, pour éviter que le goto() n'interrompe

@@ -4,6 +4,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { seedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 import { openNextQuestsSheet, waitForHydratedExposition } from './helpers/exposition';
+import { exposeFromReserve } from './helpers/reserve';
 
 const DAY = 24 * 60 * 60 * 1000;
 const daysAgo = (n: number) => new Date(Date.now() - n * DAY).toISOString();
@@ -52,11 +53,7 @@ test('carte exposée depuis la Réserve après 60 j : pas assoupie', async ({ pa
   await seedCard(userId, { status: 'DECK', name_base: 'Projet ressorti', last_activity_at: daysAgo(60) });
   await page.goto('/reserve');
   // #192 : « Exposer » vit dans la fiche en lecture seule de la Réserve.
-  await page.getByRole('button', { name: 'Consulter Projet ressorti' }).click();
-  await Promise.all([
-    serverAction(page, '/reserve'),
-    page.getByRole('dialog', { name: /Inspecteur/ }).getByRole('button', { name: 'Exposer Projet ressorti' }).click(),
-  ]);
+  await exposeFromReserve(page, 'Projet ressorti');
 
   await page.goto('/exposition');
   // « Remiser » vit dans le menu ⋯ du cartel (#190) : le déclencheur est visible, pas la fiche.

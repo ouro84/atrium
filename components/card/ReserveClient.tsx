@@ -1,38 +1,34 @@
 // components/card/ReserveClient.tsx
+// Réserve en chemises par catégorie (Cabinet des feuilles, PR 2, issue #191). Ce fichier garde son chemin
+// (app/reserve/page.tsx et son test le mockent) et ASSEMBLE : RoomShell + RoomHead + filtres + chemises
+// (components/salle/reserve/) + CardInspector. La logique de tri, de filtre, de regroupement et de stades
+// est pure (lib/reserve.ts). Données et ouverture de la fiche appartiennent à 0c (#192) : `selectedId`
+// retenu, carte redérivée de la liste vivante (exposée ou supprimée, elle en sort et la fiche se démonte).
+// Aucun bouton « Exposer » ni « Supprimer » ici : ils vivent dans la fiche. La carte DECK n'a jamais de
+// `onClick` (RG-03, E-08) ; l'ouverture passe par le bouton `Consulter {nom}` de chaque pochette.
 'use client';
 
-import { useMemo, useState } from 'react';
-import Link from 'next/link';
-import { PendingCardArt } from '@/components/card/PendingCardArt';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CardInspector } from '@/components/card/CardInspector';
-import { getStage } from '@/lib/card-evolution';
 import { RoomHead } from '@/components/salle/RoomHead';
 import { RoomShell } from '@/components/salle/RoomShell';
-import { buttonClasses } from '@/components/ui/Button';
-import { CheckboxField, Select } from '@/components/ui/Field';
-import { VALID_RARITIES } from '@/lib/rarity';
+import { useHydrated } from '@/components/salle/exposition/useHydrated';
+import { Folder } from '@/components/salle/reserve/Folder';
+import { FullNotice } from '@/components/salle/reserve/FullNotice';
+import { ReserveEmpty } from '@/components/salle/reserve/ReserveEmpty';
+import { ReserveFilters } from '@/components/salle/reserve/ReserveFilters';
+import { RESERVE_AIR } from '@/components/salle/reserve/reserve-air';
+import {
+  buildFolders,
+  categoryTabs,
+  FILTER_ALL,
+  resolveFilter,
+  type ReserveSortKey,
+} from '@/lib/reserve';
 import type { ReserveCard } from '@/types';
-type SortKey = 'created_desc' | 'created_asc' | 'rarity' | 'category';
 
-const ALL_CATEGORIES = '__all__';
-const UNCATEGORIZED = '__none__';
-
-function sortCards(cards: ReserveCard[], sortKey: SortKey): ReserveCard[] {
-  const sorted = [...cards];
-  sorted.sort((a, b) => {
-    switch (sortKey) {
-      case 'created_asc':
-        return (a.created_at ?? '').localeCompare(b.created_at ?? '');
-      case 'created_desc':
-        return (b.created_at ?? '').localeCompare(a.created_at ?? '');
-      case 'rarity':
-        return VALID_RARITIES.indexOf(a.rarity) - VALID_RARITIES.indexOf(b.rarity);
-      case 'category':
-        return (a.category ?? '').localeCompare(b.category ?? '');
-    }
-  });
-  return sorted;
-}
+/** Sélecteur du premier focusable d'un repli : un bouton d'ouverture de pochette, sinon un lien (état vide). */
+const FOCUS_FALLBACK = '[data-reserve-open], a[href]';
 
 export function ReserveClient({
   initialCards,
@@ -43,172 +39,100 @@ export function ReserveClient({
   expositionFull: boolean;
   photoCountById?: Record<string, number>;
 }) {
-  // #192 (patron PantheonClient) : seul l'id est retenu, la carte est redérivée
-  // de la liste vivante ; exposée ou supprimée, elle en sort et la fiche se démonte.
+  // Signal e2e : `data-hydrated` n'apparaît qu'une fois React monté (un clic avant part dans le vide).
+  const hydrated = useHydrated();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = initialCards.find(c => c.id === selectedId) ?? null;
-  const [sortKey, setSortKey] = useState<SortKey>('created_desc');
-  const [filterCategory, setFilterCategory] = useState(ALL_CATEGORIES);
-  const [groupByCategory, setGroupByCategory] = useState(false);
+  const [filter, setFilter] = useState(FILTER_ALL);
+  const [sort, setSort] = useState<ReserveSortKey>('created_desc');
 
-  const categories = useMemo(
-    () =>
-      Array.from(new Set(initialCards.map(c => c.category).filter((c): c is string => !!c))).sort((a, b) =>
-        a.localeCompare(b)
-      ),
-    [initialCards]
-  );
+  // Filtre périmé (la dernière carte de la catégorie est exposée ou supprimée) : retour à « Toutes »,
+  // calculé pendant le rendu (jamais dans un effet : pas de salle vide avec un onglet fantôme).
+  const effectiveFilter = resolveFilter(filter, initialCards);
+  if (effectiveFilter !== filter) setFilter(effectiveFilter);
 
-  const displayCards = useMemo(() => {
-    const filtered = initialCards.filter(c => {
-      if (filterCategory === ALL_CATEGORIES) return true;
-      if (filterCategory === UNCATEGORIZED) return !c.category;
-      return c.category === filterCategory;
-    });
-    return sortCards(filtered, sortKey);
-  }, [initialCards, filterCategory, sortKey]);
+  const tabs = useMemo(() => categoryTabs(initialCards), [initialCards]);
+  const folders = useMemo(() => buildFolders(initialCards, effectiveFilter, sort), [initialCards, effectiveFilter, sort]);
 
-  const groups = useMemo(() => {
-    if (!groupByCategory) return null;
-    const map = new Map<string, ReserveCard[]>();
-    for (const c of displayCards) {
-      const key = c.category ?? UNCATEGORIZED;
-      map.set(key, [...(map.get(key) ?? []), c]);
-    }
-    return Array.from(map.entries()).sort(([a], [b]) => {
-      if (a === UNCATEGORIZED) return 1;
-      if (b === UNCATEGORIZED) return -1;
-      return a.localeCompare(b);
-    });
-  }, [displayCards, groupByCategory]);
-
-  // #192 : la grille n'a plus de boutons d'action ; « Exposer » et « Supprimer »
-  // vivent dans la fiche en lecture seule. La carte DECK reste non cliquable
-  // (CardBase, RG-03) : un bouton vide, FRÈRE de la carte et superposé à elle
-  // (absolute inset-0), ouvre la fiche. Jamais un bouton qui enveloppe la carte :
-  // HTML invalide, et le titre, la progression et le statut seraient aplatis
-  // dans le nom du bouton pour les lecteurs d'écran.
-  function renderCard(card: ReserveCard) {
-    const questsTotal = card.quests.length;
-    const questsCompleted = card.quests.filter(q => q.is_completed).length;
-    return (
-      <li key={card.id} className="relative flex flex-col gap-3">
-        <PendingCardArt
-          card={card}
-          questsCompleted={questsCompleted}
-          questsTotal={questsTotal}
-          stage={getStage(questsCompleted, questsTotal)}
-        />
-        <button
-          type="button"
-          aria-label={`Consulter ${card.name_base}`}
-          onClick={() => setSelectedId(card.id)}
-          className="absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        />
-      </li>
-    );
+  // Focus après « Exposer » ou « Supprimer » depuis la fiche : la carte quitte la liste, son bouton
+  // d'ouverture est démonté avec elle et le Dialog ne rend le focus qu'à un élément encore dans le document.
+  // On le pose sur la pochette qui prend sa place (ou la dernière), sinon sur le lien de l'état vide.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const openedAt = useRef(0);
+  const [focusRequest, setFocusRequest] = useState(0);
+  if (selectedId !== null && selected === null) {
+    // Carte partie : on oublie son id (jamais de fiche qui se rouvre si elle revenait) et on demande le focus.
+    setSelectedId(null);
+    setFocusRequest(n => n + 1);
   }
+
+  useEffect(() => {
+    if (focusRequest === 0) return;
+    const targets = bodyRef.current?.querySelectorAll<HTMLElement>(FOCUS_FALLBACK);
+    if (targets && targets.length > 0) targets[Math.min(openedAt.current, targets.length - 1)].focus();
+  }, [focusRequest]);
+
+  function open(id: string) {
+    openedAt.current = Math.max(0, folders.flatMap(f => f.cards).findIndex(c => c.id === id));
+    setSelectedId(id);
+  }
+
+  const inspector = selected && (
+    <CardInspector
+      key={selected.id}
+      card={selected}
+      quests={selected.quests}
+      materials={selected.materials}
+      photoCount={photoCountById[selected.id]}
+      expositionFull={expositionFull}
+      onClose={() => setSelectedId(null)}
+    />
+  );
 
   if (initialCards.length === 0) {
     return (
-      <RoomShell salle="reserve">
-        <RoomHead className="mb-8" title="Réserve" />
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-sm text-muted">Ta réserve est vide.</p>
-          <Link href="/atelier" className={buttonClasses()}>
-            Invoque une carte
-          </Link>
-        </div>
-      </RoomShell>
+      <>
+        <RoomShell salle="reserve">
+          <RoomHead className="mb-8" title="Réserve" />
+          <div ref={bodyRef} data-reserve-body data-hydrated={hydrated ? 'true' : undefined}>
+            <ReserveEmpty />
+          </div>
+        </RoomShell>
+        {inspector}
+      </>
     );
   }
 
+  const count = initialCards.length;
   return (
     <>
-    <RoomShell salle="reserve">
-      <RoomHead
-        className="mb-6"
-        title="Réserve"
-        meta={initialCards.length === 1 ? '1 carte' : `${initialCards.length} cartes`}
-      >
-        {expositionFull && (
-          <p role="status" className="rounded-md bg-surface px-3 py-1.5 text-xs text-muted">
-            Exposition pleine — libère une place.{' '}
-            <Link href="/exposition" className="font-semibold text-primary underline-offset-2 hover:underline">
-              Voir l’Exposition
-            </Link>
+      <RoomShell salle="reserve" air={RESERVE_AIR}>
+        <RoomHead className="mb-8" title="Réserve" meta={count === 1 ? '1 carte' : `${count} cartes`}>
+          {/* Plafonné à 52ch (prototype) : le texte s'arrête avant les zones d'air de la bande de mur à droite. */}
+          <p className="max-w-[52ch] text-sm text-muted">
+            Les cartes remisées reposent à plat, par catégorie. Ouvre une fiche pour la relire ou l’exposer.
           </p>
-        )}
-      </RoomHead>
+        </RoomHead>
 
-      <div className="mb-8 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-xs text-muted">
-          Trier par
-          <Select
-            value={sortKey}
-            onChange={e => setSortKey(e.target.value as SortKey)}
-            className="w-auto!"
-          >
-            <option value="created_desc">Date (récent d&apos;abord)</option>
-            <option value="created_asc">Date (ancien d&apos;abord)</option>
-            <option value="rarity">Rareté</option>
-            <option value="category">Catégorie</option>
-          </Select>
-        </label>
+        {expositionFull && <FullNotice />}
 
-        <label className="flex items-center gap-2 text-xs text-muted">
-          Filtrer
-          <Select
-            value={filterCategory}
-            onChange={e => setFilterCategory(e.target.value)}
-            className="w-auto!"
-          >
-            <option value={ALL_CATEGORIES}>Toutes les catégories</option>
-            {categories.map(cat => (
-              <option key={cat} value={cat}>{cat}</option>
-            ))}
-            <option value={UNCATEGORIZED}>Sans catégorie</option>
-          </Select>
-        </label>
+        {/* Au-dessus des chemises : le menu de tri ouvert recouvre leurs onglets. */}
+        <div className="relative z-[var(--z-dropdown)]">
+          <ReserveFilters tabs={tabs} value={effectiveFilter} onValueChange={setFilter} sort={sort} onSortChange={setSort} />
+        </div>
 
-        <CheckboxField
-          label="Grouper par catégorie"
-          labelClassName="text-xs text-muted"
-          checked={groupByCategory}
-          onChange={e => setGroupByCategory(e.target.checked)}
-        />
-      </div>
-
-      {groups ? (
-        <div className="flex flex-col gap-8">
-          {groups.map(([key, cards]) => (
-            <section key={key}>
-              <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-wider text-muted">
-                {key === UNCATEGORIZED ? 'Sans catégorie' : key}
-              </h2>
-              <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6" role="list">
-                {cards.map(renderCard)}
-              </ul>
-            </section>
+        <div
+          ref={bodyRef}
+          data-reserve-body
+          data-hydrated={hydrated ? 'true' : undefined}
+          className="flex flex-col gap-[46px] pt-8 lg:flex-row lg:flex-wrap lg:items-start lg:gap-x-7 lg:gap-y-[58px]"
+        >
+          {folders.map(folder => (
+            <Folder key={folder.key} folder={folder} onOpen={open} />
           ))}
         </div>
-      ) : (
-        <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6" role="list">
-          {displayCards.map(renderCard)}
-        </ul>
-      )}
-    </RoomShell>
-    {selected && (
-      <CardInspector
-        key={selected.id}
-        card={selected}
-        quests={selected.quests}
-        materials={selected.materials}
-        photoCount={photoCountById[selected.id]}
-        expositionFull={expositionFull}
-        onClose={() => setSelectedId(null)}
-      />
-    )}
+      </RoomShell>
+      {inspector}
     </>
   );
 }

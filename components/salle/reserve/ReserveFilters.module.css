@@ -1,0 +1,94 @@
+/* Filtres de la Réserve (#191 ; prototype d/boucle-11 reserve.html `.filters`, `.cats`) : les catégories sont les
+   onglets d'un classeur, en papier de chemise, posés sur un filet ; l'onglet choisi est levé (48 px) et porte
+   le filet pourpre. Une seule rangée, y compris sur téléphone : les onglets défilent du doigt, le tri reste
+   au bout. Jetons seuls, statique (le fondu est un masque, jamais animé). Texte `ink` sur mat-folder-edge
+   (onglets non choisis) et sur mat-folder (onglet choisi), paires de design-contrast.test.ts. */
+
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 1.25rem;
+}
+
+.cats {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  padding: 4px 2px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 var(--color-mat-folder-edge);
+}
+
+.cats::-webkit-scrollbar {
+  display: none;
+}
+
+/* Téléphone : la rangée défile, et ça se voit : le dernier onglet visible se fond dans le mur. */
+@media (width < 48rem) {
+  .cats {
+    /* La largeur du fondu : en fin de défilement le dernier onglet s'arrête avant lui, pleinement opaque. */
+    padding-inline-end: 44px;
+    -webkit-mask-image: linear-gradient(90deg, var(--color-ink) 0, var(--color-ink) calc(100% - 44px), transparent 100%);
+    mask-image: linear-gradient(90deg, var(--color-ink) 0, var(--color-ink) calc(100% - 44px), transparent 100%);
+  }
+}
+
+@media (width >= 48rem) {
+  .cats {
+    flex: 0 1 auto;
+  }
+
+  /* Rangée calée à gauche (tri juste après les onglets) : la bande de mur à droite reste libre pour l'air. */
+}
+
+.tab {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px 10px 0 0;
+  background-color: var(--color-mat-folder-edge);
+  color: var(--color-ink);
+  box-shadow:
+    inset 0 1px 0 var(--color-mat-folder-edge),
+    inset 1px 0 0 var(--color-mat-folder-edge),
+    inset -1px 0 0 var(--color-mat-folder-edge);
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.tab[aria-checked='true'] {
+  min-height: 48px;
+  margin-top: 0;
+  background-color: var(--color-mat-folder);
+  box-shadow:
+    inset 0 3px 0 var(--color-primary),
+    inset 1px 0 0 var(--color-mat-folder-edge),
+    inset -1px 0 0 var(--color-mat-folder-edge);
+}
+
+.count {
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--color-ink);
+}

@@ -1,0 +1,97 @@
+/* Chemise de la Réserve (#191 ; prototype d/boucle-11 reserve.html `.folder`, `.folder-tab`, `.folder-body`) :
+   papier fort, une feuille plus courte dépasse dessous (épaisseur, ombre à deux niveaux), l'onglet porte la
+   catégorie. Jetons seuls, aucune animation : une chemise est statique. Le papier (Grain) exige un parent
+   positionné et isolé : .tab et .body le sont. */
+
+.folder {
+  position: relative;
+  min-width: 0;
+}
+
+.tab {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: -1.9rem;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  height: 1.95rem;
+  padding: 6px 18px 0 14px;
+  border-radius: 6px 10px 0 0;
+  background-color: var(--color-mat-folder);
+  color: var(--color-ink);
+  box-shadow:
+    0 -1px 0 var(--color-mat-folder-edge),
+    1px 0 0 var(--color-mat-folder-edge),
+    -1px 0 0 var(--color-mat-folder-edge);
+}
+
+.heading {
+  /* Un nom de catégorie très long ne doit pas déborder de l'écran : l'onglet est borné, le nom s'abrège. */
+  max-width: min(60vw, 20rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.2;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.count {
+  font-size: 0.8125rem;
+  font-style: italic;
+  color: var(--color-ink);
+}
+
+.body {
+  position: relative;
+  isolation: isolate;
+  padding: 18px 14px;
+  border-radius: 0 6px 6px 6px;
+  background-color: var(--color-mat-folder);
+  color: var(--color-ink);
+  box-shadow:
+    0 0 0 1px var(--color-mat-folder-edge),
+    3px 4px 0 -1px var(--color-mat-folder-edge),
+    0 22px 28px -22px var(--color-mat-shadow-deep);
+}
+
+/* Téléphone : la chemise est une rangée qu'on feuillette du doigt (la carte suivante dépasse au bord).
+   Le padding vertical laisse la place au lever de la carte et à l'anneau de focus (overflow-x clippe aussi en y). */
+.sleeves {
+  display: flex;
+  gap: 14px;
+  margin: 0 -14px 0 0;
+  /* 4 px à gauche : l'anneau de focus de la première pochette (décalé de 2 px) n'est pas rogné par overflow-x. */
+  padding: 6px 14px 6px 4px;
+  scroll-padding-inline-start: 4px;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.sleeves::-webkit-scrollbar {
+  display: none;
+}
+
+/* Bureau : les chemises se rangent côte à côte (ReserveClient les passe en flex-wrap), les pochettes ne défilent plus. */
+@media (width >= 64rem) {
+  /* Largeur de ses pochettes, bornée par la salle : au-delà, les pochettes passent à la ligne. */
+  .folder {
+    flex: 0 0 auto;
+    max-width: 100%;
+  }
+
+  .sleeves {
+    flex-wrap: wrap;
+    gap: 20px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+}
