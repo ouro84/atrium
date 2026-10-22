@@ -1,0 +1,60 @@
+/* État vide de la Réserve (#191 ; prototype `.empty-box`) : une chemise vide centrée. Statique, jetons seuls. */
+
+.empty {
+  position: relative;
+  max-width: 47.5rem;
+  margin-top: 2.25rem;
+}
+
+.tab {
+  position: absolute;
+  top: -1.9rem;
+  left: 0;
+  isolation: isolate;
+  height: 1.95rem;
+  padding: 6px 18px 0 14px;
+  border-radius: 6px 10px 0 0;
+  background-color: var(--color-mat-folder);
+  color: var(--color-ink);
+  box-shadow:
+    0 -1px 0 var(--color-mat-folder-edge),
+    1px 0 0 var(--color-mat-folder-edge),
+    -1px 0 0 var(--color-mat-folder-edge);
+}
+
+.tabLabel {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.body {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 15rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 34px 20px 26px;
+  border-radius: 0 6px 6px 6px;
+  background-color: var(--color-mat-folder);
+  color: var(--color-ink);
+  text-align: center;
+  box-shadow:
+    0 0 0 1px var(--color-mat-folder-edge),
+    3px 4px 0 -1px var(--color-mat-folder-edge),
+    0 22px 28px -22px var(--color-mat-shadow-deep);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.3125rem;
+}
+
+.text {
+  max-width: 38ch;
+  margin: 6px auto 14px;
+  color: var(--color-muted);
+}
