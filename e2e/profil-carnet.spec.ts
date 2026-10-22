@@ -1,8 +1,9 @@
 // e2e/profil-carnet.spec.ts
-// Le carnet du membre (#196, PR 5 du Cabinet des feuilles). Sans seed : session du storageState.
-// Le seul effet de bord est la catégorie de 60 caractères du test de débordement, supprimée dans
-// un try/finally. Tout sélecteur de liste est scopé à `main` (la nav porte des ul role="list").
+// Le carnet du membre (#196, PR 5 du Cabinet des feuilles). Session du storageState.
+// Seul effet de bord : la catégorie de 60 caractères du test de débordement, semée par la clé
+// service et supprimée dans un try/finally. Tout sélecteur de liste est scopé à `main` (la nav porte des ul role="list").
 import { test, expect, type Page } from '@playwright/test';
+import { deleteCategoryByName, getUserIdByEmail, seedCategory } from './helpers/admin';
 
 const TITLES = ['Identité', 'Statistiques', 'Apparence', 'Catégories', 'Dodojo', 'Session'];
 const MIN_SIZE = 44;
@@ -71,30 +72,23 @@ test.describe('aucun défilement horizontal', () => {
   }
 
   test('un nom de catégorie de 60 caractères sans espace ne fait pas déborder le carnet à 320 px', async ({ page }) => {
+    // Catégorie semée par la clé service (comme les autres specs) : le test porte sur la mise en page,
+    // pas sur l'ajout par le formulaire.
     const name = `Z${Date.now().toString(36)}`.padEnd(60, 'x');
-    await page.setViewportSize({ width: 320, height: 800 });
-    await page.goto('/profil');
-    const section = page.getByRole('region', { name: 'Catégories' });
+    const userId = await getUserIdByEmail(process.env.E2E_USER_EMAIL!);
+    await seedCategory(userId, name);
     try {
-      // Le formulaire n'est contrôlé qu'après hydratation : rempli et soumis trop tôt, le champ est
-      // vidé par React (« Nom requis ») ou le formulaire est soumis nativement, et rien n'est ajouté.
-      // On rejoue donc remplir + valider jusqu'à ce que la ligne apparaisse ; rejouer est sans danger
-      // (si la première passe a créé la catégorie, la suivante reçoit « Ce nom existe déjà »).
-      const input = section.getByLabel('Nom', { exact: true });
-      await expect(async () => {
-        await input.fill(name);
-        await expect(input).toHaveValue(name);
-        await section.getByRole('button', { name: 'Ajouter' }).click();
-        await expect(section.getByText(name)).toBeVisible({ timeout: 3_000 });
-      }).toPass({ timeout: 20_000 });
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto('/profil');
+      const row = page.getByRole('region', { name: 'Catégories' }).getByText(name);
+      await expect(row).toBeVisible();
       expect(await hasNoHorizontalScroll(page)).toBe(true);
+      // Le nom reste dans le feuillet : sa boîte ne dépasse pas la largeur de la fenêtre.
+      const box = await row.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(320);
     } finally {
-      const remove = section.getByRole('button', { name: `Supprimer ${name}` });
-      if (await remove.count()) {
-        await remove.click();
-        await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click();
-        await expect(section.getByText(name)).toHaveCount(0);
-      }
+      await deleteCategoryByName(userId, name);
     }
   });
 });

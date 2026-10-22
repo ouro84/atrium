@@ -189,3 +189,14 @@ export async function cleanupDodojoConnection(userId: string): Promise<void> {
   const { error } = await admin().from('dodojo_connections').delete().eq('user_id', userId);
   if (error) throw new Error(error.message);
 }
+
+/** Catégorie du référentiel de l'utilisateur, insérée par la clé service (user_id explicite). */
+export async function seedCategory(userId: string, name: string, element = 'METAL'): Promise<void> {
+  const { error } = await admin().from('categories').insert({ name, element, user_id: userId });
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteCategoryByName(userId: string, name: string): Promise<void> {
+  const { error } = await admin().from('categories').delete().eq('user_id', userId).eq('name', name);
+  if (error) throw new Error(error.message);
+}
