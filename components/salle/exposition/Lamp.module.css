@@ -109,9 +109,24 @@
 }
 
 @media (width >= 48rem) {
-  /* Bureau de jour : le carreau fixe descend à 0,3 pour que le nuage passe vraiment (boucle 11). */
+  /* Bureau de jour : le carreau fixe descend à 0,12 pour que le nuage passe vraiment (boucle 11 : 0,3).
+     Les images de lumière ont peu d'alpha (moyenne 0,1) : sur bureau la couronne les empile 6 fois (jour) ou
+     3 fois (nuit), ce qui densifie la lumière au sommet de la crête SANS rien ajouter à animer (une seule
+     couche, un seul fondu). Mesuré (#190, mesure d'idle, CPU 4x) : écart d'images multiplié par 3 à 6. */
   .pane {
-    opacity: 0.3;
+    opacity: 0.12;
+  }
+
+  .crownSun {
+    background-image: url('/salles/lumiere/verriere-tilleul.webp'), url('/salles/lumiere/verriere-tilleul.webp'), url('/salles/lumiere/verriere-tilleul.webp'), url('/salles/lumiere/verriere-tilleul.webp'), url('/salles/lumiere/verriere-tilleul.webp'), url('/salles/lumiere/verriere-tilleul.webp');
+  }
+
+  .crownSun[data-variant='2'] {
+    background-image: url('/salles/lumiere/verriere-tilleul-2.webp'), url('/salles/lumiere/verriere-tilleul-2.webp'), url('/salles/lumiere/verriere-tilleul-2.webp'), url('/salles/lumiere/verriere-tilleul-2.webp'), url('/salles/lumiere/verriere-tilleul-2.webp'), url('/salles/lumiere/verriere-tilleul-2.webp');
+  }
+
+  .crownNight {
+    background-image: url('/salles/lumiere/crown.webp'), url('/salles/lumiere/crown.webp'), url('/salles/lumiere/crown.webp');
   }
 
   .crownSun {
