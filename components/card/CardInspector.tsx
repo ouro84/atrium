@@ -1,29 +1,29 @@
 // components/card/CardInspector.tsx
 'use client';
 
-import { useEffect, useId, useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react';
+import { useEffect, useId, useOptimistic, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { CardBase, TYPE_COLOR_VAR, STAGE_LABELS } from '@/components/card/CardBase';
-import { CardBack } from '@/components/card/CardBack';
+import { STAGE_LABELS } from '@/components/card/CardBase';
 import { CardFullscreen } from '@/components/card/CardFullscreen';
 import { QuestEditor } from '@/components/card/QuestEditor';
 import { CardJournal } from '@/components/card/CardJournal';
-import { DodojoSendMenu } from '@/components/card/DodojoSendMenu';
-import { QuestActionsMenu, type QuestMenuItem } from '@/components/card/QuestActionsMenu';
-import { QuestSplitPanel } from '@/components/card/QuestSplitPanel';
+import { QuestActionsMenu } from '@/components/card/QuestActionsMenu';
+import { InspectorCard } from '@/components/card/inspector/InspectorCard';
+import { StageTabs } from '@/components/card/inspector/StageTabs';
+import { QuestList } from '@/components/card/inspector/QuestList';
+import { MaterialList } from '@/components/card/inspector/MaterialList';
 import { isQuestSendingToDodojo } from '@/components/card/useDodojoSend';
 import { isSplitEligible, SPLIT_MESSAGES } from '@/lib/quest-split';
-import { isSent } from '@/lib/dodojo/send';
-import { DODOJO_MESSAGES, type DodojoStatus } from '@/lib/dodojo/shared';
+import type { DodojoStatus } from '@/lib/dodojo/shared';
 import { deleteCardDescription } from '@/lib/journal';
 import { inspectorRules, INSPECTOR_MESSAGES } from '@/lib/inspector-rules';
 import {
-  applyQuestEdit, editConfirmation, editImpact, isStageRise, isTempId, missingReachableStages, EDIT_MESSAGES,
+  applyQuestEdit, editConfirmation, editImpact, isStageRise, missingReachableStages, EDIT_MESSAGES,
   type EditConfirmation, type EditResult, type MissingStage, type QuestEditOp,
 } from '@/lib/quest-edit';
 import { getStage, getProgressPercent, isStageUnlocked, isStageReachable } from '@/lib/card-evolution';
 import { applyQuestToggle, type QuestToggle } from '@/lib/next-quests';
-import { celebrationClass, COMPLETE_CELEBRATION_MS, STAGE_CELEBRATION_MS, type CelebrationKind } from '@/components/card/celebration';
+import { COMPLETE_CELEBRATION_MS, STAGE_CELEBRATION_MS, type CelebrationKind } from '@/components/card/celebration';
 import { toggleQuest, toggleQuestStep, regenerateCardImage, regenerateCard, deleteCard, pickCard } from '@/lib/actions';
 import {
   addQuest, updateQuest, deleteQuest, addQuestStep, updateQuestStep, deleteQuestStep, generateMissingStage,
@@ -33,7 +33,6 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog } from '@/components/ui/Dialog';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import type { Card, CardStage, Quest, Material } from '@/types';
-import styles from './CardInspector.module.css';
 
 interface CardInspectorProps {
   card: Card;
@@ -54,10 +53,6 @@ interface CardInspectorProps {
   dodojo?: { status: DodojoStatus; url: string };
   /** RG-01 : l'Exposition compte déjà MAX_HAND cartes. Lu seulement pour une carte DECK ; défaut false. */
   expositionFull?: boolean;
-}
-
-interface FlipStyle extends CSSProperties {
-  '--card-type-color'?: string;
 }
 
 
@@ -233,15 +228,6 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
   // RG-25 : menu « ⋯ » d'envoi sur les éléments non cochés d'une carte HAND,
   // masqué si Dodojo n'est pas connecté du tout.
   const dodojoMenu = canEdit && dodojo && dodojo.status !== 'absent' ? { status: dodojo.status, url: dodojo.url } : null;
-  const badgeClass = 'flex-shrink-0 rounded-full bg-surface-raised px-2 py-0.5 text-[0.6875rem] font-medium text-muted no-underline';
-  // RG-26 : « Coché via Dodojo » remplace « Dans Dodojo » sur une feuille
-  // cochée et synchronisée ; un marqueur périmé sur un élément décoché est ignoré.
-  const dodojoBadgeFor = (leaf: { dodojo_task_id?: string | null; synced_from_dodojo_at?: string | null; is_completed: boolean }) => {
-    if (leaf.is_completed && leaf.synced_from_dodojo_at) {
-      return <span className={badgeClass}>{DODOJO_MESSAGES.syncedViaDodojo}</span>;
-    }
-    return leaf.dodojo_task_id ? <span className={badgeClass}>{DODOJO_MESSAGES.inDodojo}</span> : null;
-  };
   // RG-20 : stade devenu atteignable sur une ancienne carte, jamais généré.
   const missingStages = card.status === 'HAND' ? missingReachableStages(card, questsTotal) : [];
 
@@ -434,8 +420,6 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
     });
   }
 
-  const flipStyle: FlipStyle = { '--card-type-color': TYPE_COLOR_VAR[card.type] };
-
   return (
     <>
       {/* Dialogue modal (#187) : focus initial sur « Fermer », Échap, piège de Tab, fond inerte. */}
@@ -478,59 +462,17 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
         </div>
 
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
-          {/* Card preview — pas de tilt au pointeur ici (tiroir étroit, malaisé au
-              pouce) : il vit uniquement en plein écran (CardFullscreen), ouvert
-              par un clic/tap sur la carte. L'aperçu joue une démonstration du
-              holo à l'ouverture puis toutes les 10 s (`demo-repeat`), suspendue
-              quand la carte est retournée ou le plein écran ouvert. Le flip du
-              tiroir reste indépendant, via son propre bouton "Retourner". */}
-          <div className="mx-auto flex w-[200px] flex-col items-center gap-2">
-            <button
-              type="button"
-              className={[
-                styles.flipScene,
-                'cursor-pointer',
-                celebrationClass(celebration),
-              ].filter(Boolean).join(' ')}
-              onClick={() => setFullscreen(true)}
-              aria-label={`Agrandir ${card.name_base}`}
-            >
-              <div className={styles.flipCard} data-flipped={flipped} style={flipStyle}>
-                <div className={styles.face}>
-                  <CardBase
-                    card={card}
-                    questsCompleted={questsCompleted}
-                    questsTotal={questsTotal}
-                    stage={viewStage}
-                    holo="demo-repeat"
-                    holoPaused={flipped || fullscreen}
-                  />
-                </div>
-                <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>
-                  <CardBack card={card} questsCompleted={questsCompleted} questsTotal={questsTotal} />
-                </div>
-              </div>
-            </button>
-            <button
-              type="button"
-              className="flex min-h-11 items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-wider text-muted transition-colors hover:text-ink"
-              aria-pressed={flipped}
-              aria-label="Retourner la carte"
-              onClick={() => setFlipped(f => !f)}
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path d="M21 3v5h-5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              {flipped ? 'Revenir' : 'Retourner'}
-            </button>
-          </div>
+          <InspectorCard
+            card={card}
+            questsCompleted={questsCompleted}
+            questsTotal={questsTotal}
+            viewStage={viewStage}
+            flipped={flipped}
+            holoPaused={flipped || fullscreen}
+            celebration={celebration}
+            onFlip={() => setFlipped(f => !f)}
+            onExpand={() => setFullscreen(true)}
+          />
 
           {fullscreen && (
             <CardFullscreen
@@ -542,38 +484,7 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
             />
           )}
 
-          {visibleStages.length > 1 && (
-            <div role="tablist" aria-label="Stade affiché" className="flex justify-center gap-1.5">
-              {visibleStages.map(s => {
-                const unlocked = isStageUnlocked(s, questsCompleted);
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    role="tab"
-                    aria-selected={viewStage === s}
-                    disabled={!unlocked}
-                    onClick={() => setViewStage(s)}
-                    className={[
-                      'flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors',
-                      viewStage === s
-                        ? 'border-primary bg-primary text-on-primary'
-                        : 'border-surface-raised text-muted hover:text-ink',
-                      !unlocked ? 'cursor-not-allowed opacity-50' : '',
-                    ].filter(Boolean).join(' ')}
-                  >
-                    {!unlocked && (
-                      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="2.4" />
-                        <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" strokeWidth="2.4" />
-                      </svg>
-                    )}
-                    {STAGE_LABELS[s]}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          <StageTabs stages={visibleStages} viewStage={viewStage} questsCompleted={questsCompleted} onSelect={setViewStage} />
 
           {/* Progress */}
           <div className="text-center">
@@ -764,176 +675,25 @@ export function CardInspector({ card, quests, materials, onClose, onCompleted, a
                   autoFocusFirst
                 />
               ) : (
-                <ul className="flex flex-col gap-2" role="list">
-                  {[...optimisticQuests]
-                    .sort((a, b) => a.sequence_order - b.sequence_order)
-                    .flatMap((quest, index) => {
-                      const steps = quest.steps ?? [];
-                      const hasSteps = steps.length > 0;
-                      const questChecked = quest.is_completed;
-                      const nodes = [];
-                      // RG-24 : entrée « Découper avec l'IA » sur une quête
-                      // éligible, avec ou sans Dodojo ; jamais sur un id tmp-.
-                      const splitItems: QuestMenuItem[] =
-                        canEdit && !isTempId(quest.id) &&
-                        isSplitEligible({ cardStatus: card.status, isCompleted: questChecked, stepCount: steps.length })
-                          ? [{ id: 'split', label: SPLIT_MESSAGES.menuEntry, onSelect: () => startSplit(quest.id) }]
-                          : [];
-                      const splitting = splittingQuestId === quest.id;
-
-                      // Regroupement visuel des listes longues (issue #42, RG-04b
-                      // autorise jusqu'à 15 quêtes) — simple espaceur toutes les 5
-                      // quêtes, indépendant des seuils de stade réels.
-                      if (index > 0 && index % 5 === 0) {
-                        nodes.push(
-                          <li key={`divider-${quest.id}`} aria-hidden="true">
-                            <hr className="my-1 border-t border-surface-raised" />
-                          </li>
-                        );
-                      }
-
-                      nodes.push(
-                        <li
-                          key={quest.id}
-                          id={`inspector-quest-${quest.id}`}
-                          tabIndex={-1}
-                          className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        >
-                          <div className="flex items-start gap-1">
-                          <label
-                            className={[
-                              'flex min-h-11 min-w-0 flex-1 items-start gap-3 rounded-md p-2 transition-colors',
-                              hasSteps ? '' : 'cursor-pointer hover:bg-surface',
-                            ].join(' ')}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={questChecked}
-                              // Pendant l'envoi : `aria-disabled` et non `disabled`. Une case qui devient
-                              // `disabled` perd le focus (renvoyé sur <body>) : au clavier, on perdait sa
-                              // place dans l'inspecteur à chaque coche (#187). Le second clic est ignoré.
-                              disabled={hasSteps || celebration === 'complete' || !canEdit}
-                              aria-disabled={isPending || undefined}
-                              onChange={() => {
-                                if (canEdit && !hasSteps && !isPending) handleToggleQuest(quest.id, quest.is_completed);
-                              }}
-                              className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-border-input accent-primary"
-                              aria-label={quest.title}
-                            />
-                            <div className="min-w-0 flex-1">
-                              <p className={['flex items-center gap-1.5 text-sm leading-snug', questChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
-                                {quest.title}
-                                {hasSteps && (
-                                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="flex-shrink-0 text-muted">
-                                    <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="2.4" />
-                                    <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" strokeWidth="2.4" />
-                                  </svg>
-                                )}
-                                {hasSteps ? (quest.dodojo_task_id ? <span className={badgeClass}>{DODOJO_MESSAGES.inDodojo}</span> : null) : dodojoBadgeFor(quest)}
-                              </p>
-                              {!questChecked && (
-                                <p className="mt-0.5 text-xs text-muted">{quest.instruction_details}</p>
-                              )}
-                            </div>
-                          </label>
-                          {dodojoMenu && !questChecked && !isTempId(quest.id) ? (
-                            <DodojoSendMenu
-                              cardId={card.id}
-                              target={{ kind: 'quest', questId: quest.id }}
-                              label={quest.title}
-                              status={dodojoMenu.status}
-                              sent={isSent(quest, { kind: 'quest', questId: quest.id })}
-                              sentAt={quest.dodojo_sent_at ?? null}
-                              dodojoUrl={dodojoMenu.url}
-                              extraItems={splitItems}
-                              disabled={splitting}
-                            />
-                          ) : splitItems.length > 0 ? (
-                            <QuestActionsMenu label={quest.title} items={splitItems} disabled={splitting} />
-                          ) : null}
-                          </div>
-                          {splitting && splitItems.length > 0 && (
-                            <QuestSplitPanel
-                              cardId={card.id}
-                              questId={quest.id}
-                              questTitle={quest.title}
-                              inDodojo={Boolean(quest.dodojo_task_id)}
-                              onCancel={closeSplit}
-                              onSaved={handleSplitSaved}
-                            />
-                          )}
-                          {hasSteps && (
-                            <ul className="mt-1 flex flex-col gap-1.5 pl-8" role="list">
-                              {[...steps]
-                                .sort((a, b) => a.sequence_order - b.sequence_order)
-                                .map(s => {
-                                  const stepChecked = s.is_completed;
-                                  return (
-                                    <li key={s.id}>
-                                      <div className="flex items-start gap-1">
-                                      <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md p-1 transition-colors hover:bg-surface">
-                                        <input
-                                          type="checkbox"
-                                          checked={stepChecked}
-                                          disabled={celebration === 'complete' || !canEdit}
-                                          aria-disabled={isPending || undefined}
-                                          onChange={() => {
-                                            if (canEdit && !isPending) handleToggleStep(s.id, quest.id, s.is_completed);
-                                          }}
-                                          className="h-3.5 w-3.5 flex-shrink-0 rounded border-border-input accent-primary"
-                                          aria-label={s.label}
-                                        />
-                                        <span className={['flex items-center gap-1.5 text-xs leading-snug', stepChecked ? 'text-muted line-through' : 'text-ink'].join(' ')}>
-                                          {s.label}
-                                          {dodojoBadgeFor(s)}
-                                        </span>
-                                      </label>
-                                      {dodojoMenu && !stepChecked && !isTempId(s.id) && (
-                                        <DodojoSendMenu
-                                          cardId={card.id}
-                                          target={{ kind: 'step', questId: quest.id, stepId: s.id }}
-                                          label={s.label}
-                                          status={dodojoMenu.status}
-                                          sent={isSent(quest, { kind: 'step', questId: quest.id, stepId: s.id })}
-                                          sentAt={s.dodojo_sent_at ?? null}
-                                          dodojoUrl={dodojoMenu.url}
-                                        />
-                                      )}
-                                      </div>
-                                    </li>
-                                  );
-                                })}
-                            </ul>
-                          )}
-                        </li>
-                      );
-
-                      return nodes;
-                    })}
-                </ul>
+                <QuestList
+                  cardId={card.id}
+                  cardStatus={card.status}
+                  quests={optimisticQuests}
+                  canEdit={canEdit}
+                  checksDisabled={celebration === 'complete' || !canEdit}
+                  pending={isPending}
+                  dodojoMenu={dodojoMenu}
+                  splittingQuestId={splittingQuestId}
+                  onToggleQuest={handleToggleQuest}
+                  onToggleStep={handleToggleStep}
+                  onStartSplit={startSplit}
+                  onCloseSplit={closeSplit}
+                  onSplitSaved={handleSplitSaved}
+                />
               )}
             </section>
 
-            {/* Materials */}
-            <section aria-label="Matériaux">
-              <h2 className="font-display mb-3 text-xs font-medium uppercase tracking-wider text-muted">
-                Matériaux
-              </h2>
-              {materials.length === 0 ? (
-                <p className="text-sm text-muted">Aucun matériau requis.</p>
-              ) : (
-                <ul className="flex flex-col gap-1.5" role="list">
-                  {materials.map(mat => (
-                    <li key={mat.id} className="flex items-center justify-between text-sm">
-                      <span className={mat.is_acquired ? 'text-muted line-through' : 'text-ink'}>
-                        {mat.name}
-                      </span>
-                      <span className="font-mono text-xs text-muted">{mat.quantity}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            <MaterialList materials={materials} />
             </div>
           ) : null}
           {/* Monté à la première ouverture, puis gardé monté (masqué) : un lot
