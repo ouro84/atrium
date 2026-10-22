@@ -1,0 +1,55 @@
+/* Bande de stades de la Réserve (#191 ; prototype d/boucle-11 salles.css `.stade`) : même grammaire que la
+   fiche, en version compacte. Statique, jetons seuls. Texte `ink` et `muted` sur la chemise (mat-folder),
+   paires gardées par lib/__tests__/design-contrast.test.ts. */
+
+.strip {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-mat-rule-strong);
+}
+
+.stage {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 7px 4px;
+  border-right: 1px solid var(--color-mat-rule);
+  line-height: 1.2;
+}
+
+.stage:last-child {
+  border-right: 0;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+
+.lock {
+  flex-shrink: 0;
+}
+
+.hint {
+  display: block;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+
+/* Le stade actuel : filet pourpre sous la case, mention en encre. */
+.stage[data-state='current'] {
+  box-shadow: inset 0 -2px 0 var(--color-primary);
+}
+
+.stage[data-state='current'] .hint {
+  color: var(--color-ink);
+}

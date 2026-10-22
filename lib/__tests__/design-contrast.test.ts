@@ -98,6 +98,8 @@ const MATERIAL_TEXT_PAIRS: readonly Pair[] = [
   ...['mat-board', 'mat-board-ur', 'mat-folder', 'mat-sheet-1', 'mat-sheet-2', 'mat-sheet-3', 'mat-sheet-4']
     .flatMap((bg): Pair[] => [['ink', bg], ['muted', bg]]),
   ['primary', 'mat-board'], ['primary', 'mat-folder'],
+  // Réserve (#191) : onglets de catégorie non choisis, sur le bord de chemise.
+  ['ink', 'mat-folder-edge'],
   // Profil (#196, PR 5) : liens, boutons discrets et messages posés directement sur le papier du feuillet.
   ...['mat-sheet-1', 'mat-sheet-2', 'mat-sheet-3', 'mat-sheet-4']
     .flatMap((bg): Pair[] => [['primary', bg], ['danger', bg]]),
