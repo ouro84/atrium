@@ -75,7 +75,14 @@
 
 /* Bureau : les chemises se rangent côte à côte (ReserveClient les passe en flex-wrap), les pochettes ne défilent plus. */
 @media (width >= 64rem) {
+  /* Largeur de ses pochettes, bornée par la salle : au-delà, les pochettes passent à la ligne. */
+  .folder {
+    flex: 0 0 auto;
+    max-width: 100%;
+  }
+
   .sleeves {
+    flex-wrap: wrap;
     gap: 20px;
     margin: 0;
     padding: 0;

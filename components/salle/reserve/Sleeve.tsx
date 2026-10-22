@@ -28,6 +28,7 @@ export function Sleeve({ card, onOpen }: { card: ReserveCard; onOpen: (id: strin
     <li className={`${styles.sleeve} relative`} style={style}>
       <button
         type="button"
+        data-reserve-open=""
         aria-label={`Consulter ${card.name_base}`}
         aria-describedby={infoId}
         onClick={() => onOpen(card.id)}
