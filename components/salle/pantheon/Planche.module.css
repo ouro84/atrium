@@ -1,0 +1,69 @@
+/* Planche du catalogue du Panthéon (Cabinet des feuilles, PR 3, #193 ; prototype d/boucle-11
+   pantheon.html `.entry`, `.plate`, `.entry.ht`). Jetons seuls (--color-mat-*, --mat-plate-glow) ;
+   le papier est tiré de l'id par Planche.tsx (--sheet : un des quatre papiers clairs ; --plate : un des
+   deux papiers sombres du hors-texte). Mise en page en Tailwind, matières et lumière ici.
+   STATIQUE : aucune animation (la planche ne bouge pas, l'idle vient de l'air de la salle). Dégradé
+   radial en %, jamais en cqi ; aucune visée par `translate: var(--x)` sur une grande boîte
+   (calque composité redessiné à chaque image). */
+
+.planche {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--sheet, var(--color-mat-sheet-1));
+  color: var(--color-ink);
+  box-shadow:
+    0 0 0 1px var(--color-mat-rule),
+    0 18px 28px -22px var(--color-mat-shadow-deep),
+    0 3px 6px -4px var(--color-mat-shadow);
+}
+
+/* Zone de la carte : coupe le halo du hors-texte au bord de la planche. */
+.zone {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.cardWrap {
+  position: relative;
+  z-index: 1;
+}
+
+/* Hors-texte (UR, LR) : papier sombre, filet clair intérieur et liseré extérieur qui détachent la
+   planche du mur de nuit. */
+.planche[data-hors-texte='true'] {
+  background-color: var(--plate, var(--color-mat-plate));
+  color: var(--color-mat-plate-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--color-mat-plate-rule),
+    0 0 0 1px color-mix(in oklch, var(--color-mat-plate-ink) 22%, transparent),
+    0 22px 36px -22px var(--color-mat-shadow-deep);
+}
+
+/* Halo posé sur la planche derrière la carte (image pré-rendue, statique) : la silhouette d'une carte
+   sombre se détache. Opacité = --mat-plate-glow (un nombre, jour 0,34, nuit 0,62). */
+.planche[data-hors-texte='true'] .cardWrap::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -24% -48% -20%;
+  pointer-events: none;
+  background: url('/salles/lumiere/halo.webp') center / 100% 100% no-repeat;
+  opacity: var(--mat-plate-glow);
+}
+
+/* Lumière rasante fixe, venue d'en haut à gauche de la zone de la carte (dégradé radial doux). */
+.planche[data-hors-texte='true'] .zone::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 80% 70% at 30% 10%,
+    var(--color-mat-rake) 0%,
+    color-mix(in oklch, var(--color-mat-rake) 45%, transparent) 40%,
+    color-mix(in oklch, var(--color-mat-rake) 12%, transparent) 70%,
+    transparent 100%
+  );
+}

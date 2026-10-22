@@ -25,6 +25,9 @@ export type SeedCard = {
   // Seconde attaque (absente par défaut) : #153, mode compact des petites cartes.
   attack_2_name: string;
   attack_2_dmg: number;
+  // Panthéon (#193) : dates ISO et projet d'origine ; absents → défauts de base (now(), null).
+  created_at: string;
+  archived_at: string;
   // Projet d'origine (#191) : affiché dans la pochette de la Réserve. Absent → pas de ligne projet.
   origin_title: string;
 };
@@ -59,6 +62,8 @@ async function insertCard(userId: string, overrides: Partial<SeedCard>): Promise
       ...(overrides.attack_2_name ? { attack_2_name: overrides.attack_2_name, attack_2_dmg: overrides.attack_2_dmg ?? 20 } : {}),
       ...(overrides.origin_title ? { origin_title: overrides.origin_title } : {}),
       ...(overrides.last_activity_at ? { last_activity_at: overrides.last_activity_at } : {}),
+      ...(overrides.created_at ? { created_at: overrides.created_at } : {}),
+      ...(overrides.archived_at ? { archived_at: overrides.archived_at } : {}),
     })
     .select()
     .single();
@@ -125,6 +130,10 @@ export async function seedArchivedCard(
     rarity?: 'SR' | 'SSR' | 'UR' | 'LR';
     category?: string | null;
     hp?: number;
+    // Panthéon (#193) : dates ISO et projet d'origine de la plaque.
+    createdAt?: string;
+    archivedAt?: string;
+    originTitle?: string;
   }
 ): Promise<string> {
   const cardId = await insertCard(userId, {
@@ -133,6 +142,9 @@ export async function seedArchivedCard(
     rarity: opts.rarity,
     category: opts.category,
     hp: opts.hp,
+    created_at: opts.createdAt,
+    archived_at: opts.archivedAt,
+    origin_title: opts.originTitle,
   });
   const rows = Array.from({ length: opts.questsTotal }, (_, i) => ({
     card_id: cardId,
