@@ -9,8 +9,10 @@ let userId: string;
 test.beforeAll(async () => {
   userId = await getUserIdByEmail(process.env.E2E_USER_EMAIL!);
   await cleanupUserCards(userId);
+  // Six cartes de la Réserve dans trois catégories, deux chacune : trois chemises de deux pochettes (#191).
+  const categories = ['Jardinage', 'Maison', 'Tech'];
   for (let i = 1; i <= 6; i++) {
-    await seedCard(userId, { name_base: `Grille ${i}`, status: 'DECK' });
+    await seedCard(userId, { name_base: `Grille ${i}`, status: 'DECK', category: categories[Math.floor((i - 1) / 2)] });
   }
 });
 
@@ -21,7 +23,7 @@ test.afterAll(async () => {
 test.describe('mobile (375px)', () => {
   test.use({ viewport: { width: 375, height: 800 } });
 
-  test("barre d'onglets présente, barre du haut cachée, grille 2 colonnes, pas de scroll horizontal", async ({ page }) => {
+  test("barre d'onglets présente, barre du haut cachée, une rangée par chemise, pas de scroll horizontal", async ({ page }) => {
     await page.goto('/reserve');
 
     const tabs = page.getByRole('navigation', { name: 'Onglets' });
@@ -29,16 +31,24 @@ test.describe('mobile (375px)', () => {
     await expect(tabs.getByRole('link')).toHaveCount(5);
     await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeHidden();
 
-    // 2 colonnes : les cartes 0 et 1 partagent la même ligne, la carte 2 est plus bas.
+    // Une rangée par chemise (#191) : les pochettes 0 et 1 (même chemise) partagent la même ligne, la
+    // pochette 2 (chemise suivante) est plus bas, et la pochette 1 touche ou dépasse le bord droit de la
+    // fenêtre (la carte suivante dépasse, on feuillette du doigt).
     // Scopé à <main> : AppNav a un <ul role="list"> (liens de nav) dans <header> et la barre
     // d'onglets en a un aussi, que le sélecteur global matcherait sinon (cachés ou non selon
     // le viewport → boundingBox() null, ou faussement comptés comme "même ligne").
     const items = page.locator('main [role="list"] > li');
+    await expect(items).toHaveCount(6);
     const box0 = await items.nth(0).boundingBox();
     const box1 = await items.nth(1).boundingBox();
     const box2 = await items.nth(2).boundingBox();
     expect(box0 && box1 ? Math.abs(box0.y - box1.y) : 999).toBeLessThan(5);
     expect(box0 && box2 ? box2.y - box0.y : 0).toBeGreaterThan(10);
+    expect(box1 ? box1.x + box1.width : 0).toBeGreaterThanOrEqual(375);
+
+    // Carte jamais sous 190 px de large (la pochette de 230 px donne une carte de 220 px).
+    const cardBox = await items.first().getByRole('article').boundingBox();
+    expect(cardBox?.width).toBeGreaterThanOrEqual(190);
 
     const hasHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
@@ -46,11 +56,11 @@ test.describe('mobile (375px)', () => {
     expect(hasHorizontalScroll).toBe(false);
   });
 
-  test("la dernière rangée de cartes reste visible au-dessus de la barre d'onglets", async ({ page }) => {
+  test("la dernière chemise reste visible au-dessus de la barre d'onglets", async ({ page }) => {
     await page.goto('/reserve');
     await expect(page.locator('main [role="list"] > li').first()).toBeVisible();
 
-    // Garde-fou : 6 cartes à 375px = 3 rangées, la page doit défiler, sinon le test passerait à vide.
+    // Garde-fou : 3 chemises à 375px, la page doit défiler, sinon le test passerait à vide.
     const scrolls = await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight);
     expect(scrolls).toBe(true);
 
@@ -140,7 +150,7 @@ test.describe('redimensionnement', () => {
   test('aucun scroll horizontal à plusieurs largeurs', async ({ page }) => {
     await page.goto('/reserve');
 
-    for (const width of [375, 480, 768, 1024, 1280, 1920]) {
+    for (const width of [320, 375, 480, 768, 1024, 1280, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       const hasHorizontalScroll = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth

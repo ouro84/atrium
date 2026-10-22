@@ -25,6 +25,8 @@ export type SeedCard = {
   // Seconde attaque (absente par défaut) : #153, mode compact des petites cartes.
   attack_2_name: string;
   attack_2_dmg: number;
+  // Projet d'origine (#191) : affiché dans la pochette de la Réserve. Absent → pas de ligne projet.
+  origin_title: string;
 };
 
 export async function getUserIdByEmail(email: string): Promise<string> {
@@ -55,6 +57,7 @@ async function insertCard(userId: string, overrides: Partial<SeedCard>): Promise
       attack_1_dmg: 10,
       ...(overrides.cutout_url_base !== undefined ? { cutout_url_base: overrides.cutout_url_base } : {}),
       ...(overrides.attack_2_name ? { attack_2_name: overrides.attack_2_name, attack_2_dmg: overrides.attack_2_dmg ?? 20 } : {}),
+      ...(overrides.origin_title ? { origin_title: overrides.origin_title } : {}),
       ...(overrides.last_activity_at ? { last_activity_at: overrides.last_activity_at } : {}),
     })
     .select()
@@ -73,6 +76,16 @@ export async function seedCard(userId: string, overrides: Partial<SeedCard> = {}
     ]);
   if (error) throw new Error(error.message);
   return cardId;
+}
+
+/** Coche les `count` premières quêtes d'une carte (ordre de séquence) : avancement lisible dans la Réserve (#191). */
+export async function setQuestsCompleted(cardId: string, count: number): Promise<void> {
+  const { data, error } = await admin().from('quests').select('id').eq('card_id', cardId).order('sequence_order').limit(count);
+  if (error) throw new Error(error.message);
+  const ids = (data ?? []).map(q => q.id as string);
+  if (ids.length === 0) return;
+  const { error: updateError } = await admin().from('quests').update({ is_completed: true }).in('id', ids);
+  if (updateError) throw new Error(updateError.message);
 }
 
 export async function seedCompletableCard(userId: string): Promise<string> {

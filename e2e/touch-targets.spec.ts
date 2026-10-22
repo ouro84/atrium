@@ -7,6 +7,7 @@
 import { test, expect } from '@playwright/test';
 import { seedCard, seedArchivedCard, seedCardWithSteps, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 import { waitForHydratedExposition } from './helpers/exposition';
+import { INSPECTOR_NAMES, openReserveCard } from './helpers/reserve';
 
 const MIN_SIZE = 44;
 
@@ -60,18 +61,17 @@ test.describe('mobile (390x844)', () => {
 
   test('actions de la fiche (Réserve) ≥44px', async ({ page }) => {
     await page.goto('/reserve');
-    await page.getByRole('button', { name: 'Consulter Cible tactile DECK' }).click();
-    const inspector = page.getByRole('dialog', { name: 'Inspecteur : Cible tactile DECK' });
-    const exposer = await inspector.getByRole('button', { name: 'Exposer Cible tactile DECK' }).boundingBox();
+    const inspector = await openReserveCard(page, 'Cible tactile DECK');
+    const exposer = await inspector.getByRole('button', { name: INSPECTOR_NAMES.expose('Cible tactile DECK') }).boundingBox();
     expect(exposer?.height).toBeGreaterThanOrEqual(MIN_SIZE);
 
-    const menu = inspector.getByRole('button', { name: 'Actions de la carte' });
+    const menu = inspector.getByRole('button', { name: INSPECTOR_NAMES.menu });
     const menuBox = await menu.boundingBox();
     expect(menuBox?.width).toBeGreaterThanOrEqual(MIN_SIZE);
     expect(menuBox?.height).toBeGreaterThanOrEqual(MIN_SIZE);
 
     await menu.click();
-    const supprimer = await page.getByRole('menuitem', { name: 'Supprimer…' }).boundingBox();
+    const supprimer = await page.getByRole('menuitem', { name: INSPECTOR_NAMES.deleteEntry }).boundingBox();
     expect(supprimer?.height).toBeGreaterThanOrEqual(MIN_SIZE);
   });
 
@@ -89,14 +89,24 @@ test.describe('mobile (390x844)', () => {
     }
   });
 
-  test('filtres de la Réserve ≥44px de haut', async ({ page }) => {
+  test('filtres de la Réserve ≥44px de haut (#191)', async ({ page }) => {
     await page.goto('/reserve');
     for (const name of ['Trier par', 'Filtrer']) {
       const box = await page.getByLabel(name).boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(MIN_SIZE);
     }
-    const group = await page.getByRole('checkbox', { name: 'Grouper par catégorie' }).locator('xpath=ancestor::label').boundingBox();
-    expect(group?.height).toBeGreaterThanOrEqual(MIN_SIZE);
+    // Chaque onglet de catégorie et chaque pochette (« Consulter … ») est une cible ≥ 44 px.
+    const radios = page.getByRole('radio');
+    await expect(radios.first()).toBeVisible();
+    const radioCount = await radios.count();
+    expect(radioCount).toBeGreaterThan(1);
+    for (let i = 0; i < radioCount; i++) {
+      const box = await radios.nth(i).boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(MIN_SIZE);
+    }
+    const open = await page.getByRole('button', { name: 'Consulter Cible tactile DECK' }).boundingBox();
+    expect(open?.width).toBeGreaterThanOrEqual(MIN_SIZE);
+    expect(open?.height).toBeGreaterThanOrEqual(MIN_SIZE);
   });
 
   test('libellé de sous-étape ≥44px de haut', async ({ page }) => {

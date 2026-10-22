@@ -7,6 +7,7 @@
 import { test, expect } from '@playwright/test';
 import { seedCard, seedArchivedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 import { waitForHydratedExposition } from './helpers/exposition';
+import { INSPECTOR_NAMES, deleteFromReserve, exposeFromReserve, openReserveCard } from './helpers/reserve';
 
 let userId: string;
 
@@ -32,15 +33,13 @@ test('E-06 — Exposition pleine (RG-01) : exposer bloqué à 5 cartes', async (
   await page.goto('/reserve');
   await expect(page.getByText('En attente')).toBeVisible();
 
-  // Bandeau d'avertissement de la grille
-  await expect(
-    page.getByText('Exposition pleine — libère une place.')
-  ).toBeVisible();
+  // Message d'avertissement de la salle : un seul, au-dessus des chemises.
+  await expect(page.getByText('Exposition pleine — libère une place.')).toHaveCount(1);
+  await expect(page.getByText('Exposition pleine — libère une place.')).toBeVisible();
 
   // Dans la fiche : « Exposer · complet » indisponible, avec sa raison écrite.
-  await page.getByRole('button', { name: 'Consulter En attente' }).click();
-  const inspector = page.getByRole('dialog', { name: 'Inspecteur : En attente' });
-  const full = inspector.getByRole('button', { name: 'Exposer En attente · complet' });
+  const inspector = await openReserveCard(page, 'En attente');
+  const full = inspector.getByRole('button', { name: INSPECTOR_NAMES.exposeFull('En attente') });
   await expect(full).toBeDisabled();
   await expect(full).toHaveAttribute('aria-disabled', 'true');
   await expect(
@@ -54,16 +53,13 @@ test('E-08 — Gel de la Réserve (RG-03) : carte DECK non interactive', async (
   await page.goto('/reserve');
   await expect(page.getByText('Gelée')).toBeVisible();
 
-  // La carte n'est pas cliquable (pas de role=button sur l'article) et aucune quête exposée.
-  // Scopé à la grille de cartes (pas toute la page) : le toolbar de tri/filtre/
-  // groupement de Réserve (issue #105) a sa propre checkbox "Grouper par catégorie",
-  // sans rapport avec l'interactivité de la carte elle-même.
+  // La carte n'est pas cliquable (pas de role=button sur l'article : l'ouverture passe par le bouton
+  // « Consulter Gelée », frère de la carte) et aucune quête exposée. Scopé aux pochettes (`main [role="list"] > li`).
   await expect(page.getByRole('button', { name: /^Gelée — / })).toHaveCount(0);
   await expect(page.locator('main [role="list"] > li').getByRole('checkbox')).toHaveCount(0);
 
   // La fiche s'ouvre en lecture seule (#192) : cases désactivées, aucune édition.
-  await page.getByRole('button', { name: 'Consulter Gelée' }).click();
-  const inspector = page.getByRole('dialog', { name: 'Inspecteur : Gelée' });
+  const inspector = await openReserveCard(page, 'Gelée');
   const boxes = inspector.getByRole('checkbox');
   await expect(boxes.first()).toBeVisible();
   const count = await boxes.count();
@@ -80,13 +76,9 @@ test('E-09a — Suppression (RG-06) : possible depuis la Réserve', async ({ pag
   await page.goto('/reserve');
   await expect(page.getByText('À supprimer')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Consulter À supprimer' }).click();
-  const inspector = page.getByRole('dialog', { name: 'Inspecteur : À supprimer' });
-  await inspector.getByRole('button', { name: 'Actions de la carte' }).click();
-  await page.getByRole('menuitem', { name: 'Supprimer…' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer définitivement' }).click();
+  await deleteFromReserve(page, 'À supprimer');
 
-  // Server Action deleteCard async + revalidate : la carte quitte la Réserve.
+  // Server Action deleteCard async + revalidate : la carte quitte la Réserve, la fiche se démonte avec elle.
   await expect(page.getByText('À supprimer')).toHaveCount(0);
 });
 
@@ -115,9 +107,7 @@ test('E-07 — Remisage/reprise : HAND → DECK puis ré-exposition', async ({ p
   // Réapparaît dans la Réserve, exposable
   await page.goto('/reserve');
   await expect(page.getByText('Bascule')).toBeVisible();
-  await page.getByRole('button', { name: 'Consulter Bascule' }).click();
-  const inspector = page.getByRole('dialog', { name: 'Inspecteur : Bascule' });
-  await inspector.getByRole('button', { name: 'Exposer Bascule' }).click();
+  await exposeFromReserve(page, 'Bascule');
   await expect(page.getByText('Bascule')).toHaveCount(0); // quitte la Réserve, la fiche se démonte avec elle
 
   // De retour en Exposition
