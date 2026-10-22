@@ -197,3 +197,27 @@ téléphone 390 × 844, comparées aux planches `planches/r8/` du prototype (mê
 consignes avec LR + 6 h + Chimère/Impassible, puis 0,3 / 0,9 / 1,8 / 3 s après soumission ; raccord jugé sur GPU
 réel, cf. piège (2) du reveal). Recette du propriétaire sur la preview avec le vrai LLM, une carte en SR forcée et
 une en LR forcée (Q5).
+
+## 9. Écarts à l'exécution
+
+Décisions prises pendant l'exécution du plan (journal `.superpowers/sdd/…/progress.md`) et écarts déclarés à la spec ci-dessus.
+
+**Arbitrages (rulings)**
+- Titre de salle sans `RoomTitle` (§4.4) : cabinet sombre jour et nuit ; à reprendre avec `RoomTitle` si la PR 0b le rend utilisable sur fond sombre.
+- Glyphes des poinçons indexés par la valeur API (`animal-reel`…) dans le composant, sans clé de glyphe dans `ETABLI_FAMILIES`.
+- `etabliHint(…, '')` pour « pas de rareté » ; `pvForHours` reçoit toujours la sortie de `parseHours`.
+- `--e-ink` du prototype = `on-scrim`, `--e-focus` = `reveal-mark-hi`.
+- Le bouton « Graver la carte » est identique jour et nuit : jetons fixes `reveal-press` / `reveal-on-press` (valeurs jour de `primary` / `on-primary`).
+- La passation garde verts les tests de la Task 6 : sous jsdom (pas d'`Element.animate`) elle résout aussitôt.
+- Documentation regroupée en Task 9 (un commit de doc séparé plutôt que des mises à jour au fil des tâches ; seules les mentions d'`AtelierForm` devenues fausses ont été corrigées plus tôt).
+- Merge en squash après recette du propriétaire (Q5).
+
+**Écarts déclarés**
+- **Couche de la passation** à `calc(var(--z-modal) + 1)` et non `--z-modal` (§4.5) : `RevealOverlay` est un `Dialog` en `--z-modal` et se monte pendant que la passation est encore à l'écran ; il doit rester dessous.
+- **`onDone`** sur `EtabliHandoff` (non prévu) : la passation se retire après son propre fondu, distinct de `onArrived` (montage de l'overlay).
+- **Jetons ajoutés** à la liste de §4.4 : `--color-reveal-desk-mid` et `--color-reveal-desk-dim` (dégradé du bon, `--e-paper-mid` / `--e-paper-dim` du prototype), `--color-reveal-press` et `--color-reveal-on-press` (bouton), chacun avec sa paire de contraste.
+- **Palier tablette 768 à 1279 px** (absent du prototype) : titre au-dessus de la plaque et du bon, la plaque bornée à la largeur restante ; le titre à gauche de la plaque ne tenait pas.
+- **`--etabli-nav-h` = 65 px** (69 px au départ, mesuré avant la PR 0b) : `h-16` + 1 px de filet d'`AppNav` restylée par 0b ; copie assumée plutôt qu'un contrat `--app-top-inset` qui aurait touché `AppNav` et `globals.css` en conflit avec 0b.
+- Correctif de la Task 3 relevé en Task 7 : `.scene[data-step='unveiling'] .iHint` en `transition: none`.
+
+**Restes connus** : WebKit non vérifié pour la passation ; gel du lien du shader à froid (~3,3 s sous D3D11, préexistant) ; smoke de prod validé seulement par une spec bouchonnée jusqu'au premier smoke après déploiement.

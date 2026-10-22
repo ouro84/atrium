@@ -19,7 +19,7 @@
 
 ### US-01 — Création de carte
 **Given** l'utilisateur est sur l'écran Atelier
-**When** il saisit un Titre et une Catégorie (et éventuellement les « Options avancées ») et valide
+**When** il saisit un Titre et une Catégorie (et éventuellement les « Consignes au graveur ») et valide
 **Then** un appel LLM est déclenché côté serveur (`POST /api/generate`) → la carte générée (noms, lores, quêtes, sous-étapes, matériel, rareté, HP) est insérée en base avec le statut `HAND` s'il reste de la place dans l'Exposition, sinon `DECK` (**RG-01a**) → les illustrations sont lancées en arrière-plan (RG-10, RG-11) → le reveal (animation d'invocation) présente la carte → à la fin du reveal, l'utilisateur arrive sur l'Exposition ou sur la Réserve selon le statut → en cas d'échec LLM après retry, un message d'erreur s'affiche et aucune carte n'est créée.
 
 ### US-02 — Exposer une carte
@@ -71,7 +71,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
   * Le stade (RG-04) et l'archivage (RG-06) se calculent toujours sur `quests.is_completed` : cocher la dernière sous-étape de la dernière quête archive la carte.
 
 ### Génération LLM — Deux axes indépendants
-* **RG-04a — La Rareté = Difficulté Technique, et habillage visuel :** La rareté est évaluée par le LLM selon le niveau de compétence requis pour réaliser le projet, **indépendamment du nombre d'étapes** — **sauf** si l'utilisateur la saisit à l'Atelier (champ « Options avancées », issue #20) : la valeur saisie est alors **forcée** (écrase la sortie LLM) et injectée comme *hint* dans le prompt pour garder le lore/les noms cohérents. Le LLM ne décide que si le champ est vide.
+* **RG-04a — La Rareté = Difficulté Technique, et habillage visuel :** La rareté est évaluée par le LLM selon le niveau de compétence requis pour réaliser le projet, **indépendamment du nombre d'étapes** — **sauf** si l'utilisateur la saisit à l'Atelier (champ « Consignes au graveur », ex-« Options avancées », issue #20) : la valeur saisie est alors **forcée** (écrase la sortie LLM) et injectée comme *hint* dans le prompt pour garder le lore/les noms cohérents. Le LLM ne décide que si le champ est vide.
   * `SR` — Facile, compétences courantes (ex: changer une ampoule).
   * `SSR` — Technique, demande de l'attention ou un apprentissage (ex: poser de l'enduit, monter une cuisine IKEA).
   * `UR` — Expert, risque d'erreur élevé ou outil spécialisé requis.
@@ -101,7 +101,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
   >
   > Depuis [#150](https://github.com/ouro84/atrium/issues/150), les 3 stades sont toujours générés, même s'ils ne sont pas encore atteignables, pour que l'édition des quêtes (RG-19) puisse les débloquer. Les anciennes cartes sans contenu Nv1/Nv2 le reçoivent à la demande (RG-20).
 
-* **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$), évalués par le LLM — **sauf** si l'utilisateur saisit une durée à l'Atelier (« Options avancées », issue #20) : alors `hp = round(durée_heures × 10)` **forcé** (durée décimale acceptée, ex. 1,5 h → 15 HP), et la durée est injectée comme *hint* dans le prompt. Le LLM ne décide que si le champ est vide.
+* **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$), évalués par le LLM — **sauf** si l'utilisateur saisit une durée à l'Atelier (« Consignes au graveur », ex-« Options avancées », issue #20) : alors `hp = round(durée_heures × 10)` **forcé** (durée décimale acceptée, ex. 1,5 h → 15 HP), et la durée est injectée comme *hint* dans le prompt. Le LLM ne décide que si le champ est vide.
 
 ### Isolation multi-utilisateur
 * **RG-08 — Isolation par utilisateur :** Toute donnée utilisateur (`cards`, `quests`, `quest_steps`, `materials`, `categories`, `card_photos`, bucket `card-journal`, et `dodojo_connections`) est liée à `user_id = auth.uid()`, directement ou via sa carte. RLS active (policies `for all using/with check`). Aucune requête ne retourne les données d'un autre utilisateur. Insert sans session = refusé. Seule exception à l'usage de la session : la route cron `/api/cron/dodojo-sync` (clé service, ADR-09). Migration d'activation : PURGE complète de la table `cards` (suppression inconditionnelle — cascade sur `quests`/`materials`) avant activation de RLS ; les données v1 (`user_id` NULL) sont jetables.
@@ -118,7 +118,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
 
 ### Charte de design des créatures (issue #142)
 * **RG-15** : La charte de design universelle des illustrations (silhouette, palette, vue, rendu, fond) est appliquée en code par `buildStyleSuffix` (`lib/image-gen.ts`), jamais déléguée au LLM. Le fond est un **fond chroma uni** (vert `#00FF00`, magenta `#FF00FF` pour le type Plante), ni sol ni ombre portée (issue #188) : c'est ce qui permet de détourer la créature par clé chroma.
-* **RG-16** : La famille (`animal-reel` | `animal-fantastique` | `objet-mecanique` | `mineral-elemental`) et le registre (`mignon` | `brut` | `noble`) de la créature sont tirés en code par hash stable de `(titre du projet, élément)` (`resolveCreatureDesign`, `lib/creature-design.ts`), surchargeables par l'utilisateur via « Options avancées » de l'Atelier et persistés dans `cards.origin_creature_family` / `origin_creature_register`. Le LLM choisit uniquement l'archétype parmi les 3 de la case résolue.
+* **RG-16** : La famille (`animal-reel` | `animal-fantastique` | `objet-mecanique` | `mineral-elemental`) et le registre (`mignon` | `brut` | `noble`) de la créature sont tirés en code par hash stable de `(titre du projet, élément)` (`resolveCreatureDesign`, `lib/creature-design.ts`), surchargeables par l'utilisateur via les « Consignes au graveur » de l'Atelier et persistés dans `cards.origin_creature_family` / `origin_creature_register`. Le LLM choisit uniquement l'archétype parmi les 3 de la case résolue.
 * **RG-17** : `creature_identity` est générée une seule fois par le LLM et fusionnée en code dans `image_prompt_base` / `_nv1` / `_nv2` à l'insert. Une carte conserve son identité pour toute sa vie, même si la charte est révisée.
 * **RG-18** : Le curseur base → nv2 est relatif au registre : trois courbes distinctes, pas une progression unique du mignon vers l'imposant.
 
@@ -278,11 +278,11 @@ Le LLM **ne fournit pas** : le `type` (résolu depuis la catégorie, RG-04c), la
 
 ### Formulaire avancé — forçage utilisateur (issue #20, #142)
 
-L'écran Atelier expose une section repliée « Options avancées » avec des champs **optionnels** :
+L'écran Atelier (l'établi du graveur, #194) expose une section repliable « Consignes au graveur » (ex-« Options avancées », mêmes champs, même corps de requête) avec des champs **optionnels** :
 
 | Champ | Effet si renseigné | Fallback si vide |
 |-------|--------------------|------------------|
-| **Rareté** (select SR/SSR/UR/LR) | Écrase `card.rarity` + hint prompt (RG-04a) | LLM décide |
+| **Rareté** (tuiles SR/SSR/UR/LR) | Écrase `card.rarity` + hint prompt (RG-04a) | LLM décide |
 | **Durée** (heures, > 0, pas de 0,5) | `hp = round(durée × 10)` forcé + hint prompt (RG-05) | LLM décide |
 | **Commentaire** (texte libre, ≤ 500 car.) | Injecté comme *hint* dans le prompt | — |
 | **Famille** / **Registre** de la créature | Remplace le tirage par hash (RG-16) | Tirage par hash |
