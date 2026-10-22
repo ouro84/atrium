@@ -3,6 +3,7 @@
 // Usage : node scripts/perf/list-requests.mjs --base http://localhost:3000 --pages /exposition,/reserve [--vp mob|desk] [--min 10] [--wait 6000] [--poll-secs 0] [--auth e2e/.auth/user.json]
 // --poll-secs N : reste N secondes de plus et compte les requêtes vers /rest/v1/cards (polling des illustrations).
 import { chromium } from '@playwright/test';
+import { existsSync } from 'node:fs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => {
@@ -15,6 +16,11 @@ const vp = opt('vp', 'mob');
 const minKb = Number(opt('min', '10'));
 const wait = Number(opt('wait', '6000'));
 const pollSecs = Number(opt('poll-secs', '0'));
+const auth = opt('auth', 'e2e/.auth/user.json');
+if (!existsSync(auth)) {
+  console.error(`session e2e absente (${auth}) : voir scripts/perf/README.md, section Prérequis`);
+  process.exit(1);
+}
 const VIEW = vp === 'mob'
   ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
   : { viewport: { width: 1440, height: 900 } };
@@ -22,7 +28,7 @@ const VIEW = vp === 'mob'
 const browser = await chromium.launch();
 try {
   for (const path of pages) {
-    const ctx = await browser.newContext({ ...VIEW, storageState: opt('auth', 'e2e/.auth/user.json') });
+    const ctx = await browser.newContext({ ...VIEW, storageState: auth });
     const page = await ctx.newPage();
     const cdp = await ctx.newCDPSession(page);
     await cdp.send('Network.enable');
@@ -38,6 +44,12 @@ try {
       if (r) r.bytes = e.encodedDataLength;
     });
     await page.goto(new URL(path, base).href, { waitUntil: 'load', timeout: 90000 });
+    if (new URL(page.url()).pathname !== path) {
+      console.error(`${path} : redirigé vers ${page.url()} (session expirée ?) : voir scripts/perf/README.md, section Prérequis`);
+      process.exitCode = 1;
+      await ctx.close();
+      continue;
+    }
     await page.waitForTimeout(wait + pollSecs * 1000);
     const rows = [...reqs.values()].filter(r => r.bytes != null);
     const byType = {};

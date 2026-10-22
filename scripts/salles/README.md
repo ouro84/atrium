@@ -92,7 +92,7 @@ petit encodage qui le respecte, avec une marge quand l'écart est à moins de 0,
 | `paper-*` | `WEBP_GRAIN` : sans perte proche (`nearLossless`, 40) | 88 → 37-38 Ko | 0,96 | 4 | 110-126 (avant 135-153) |
 | `cloth-*` | `WEBP_GRAIN` | 88-89 → 38-39 Ko | 0,94 | 4 | 115-123 (avant 142-152) |
 | `plaster-*` | `WEBP_PLASTER` : q 30, alpha 65 | 140-153 → 71-82 Ko | 1,39 | 6 | 15 (avant 127-175) |
-| `badigeon-*` | `WEBP_BADIGEON` : q 40, alpha 71 | 139-148 → 80-87 Ko | 1,27 | 8 | 24 (avant 128-135) |
+| `badigeon-*` | `WEBP_BADIGEON` : q 40, alpha 71 | 139-148 → 80-87 Ko | 1,27 | 9 | 24 (avant 128-135) |
 | `verriere` | `WEBP_VERRIERE` : q 30, alpha 70 | 301 → 123 Ko | 0,61 | 3 | 16 (avant 96) |
 | `verriere-tilleul`, `-2` | `WEBP_VERRIERE` | 300-302 → 115-116 Ko | 0,58 | 3 | 16 (avant 159) |
 | `leaves` | `WEBP_LEAVES` : q 40, alpha 80 | 82 → 53 Ko | 0,21 | 1 | 96 (avant 176) |

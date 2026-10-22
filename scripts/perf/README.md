@@ -25,7 +25,11 @@ Protocole et résultats : `docs/superpowers/specs/2026-10-22-perf-visuelle-carte
   node --env-file=.env.local node_modules/@playwright/test/cli.js test --project=setup
   ```
 
-  Si la session expire, les scripts échouent avec « redirigé vers … (session expirée ?) » : relancer la commande.
+  Les deux scripts s'arrêtent avec « session e2e absente (…) » (code 1) si le fichier n'existe pas. Si la session
+  a expiré, la page est redirigée vers `/login` : `list-requests.mjs` affiche « <page> : redirigé vers … (session
+  expirée ?) » et sort en code 1 ; `measure-vitals.mjs` affiche « passe ignorée : redirigé vers … (session
+  expirée ?) » sur stderr à chaque passe (rejouée dans la limite de 3 essais de plus) et n'imprime aucune ligne
+  si toutes échouent. Dans les deux cas : relancer la commande ci-dessus.
 - Sous **Git Bash** (Windows), préfixer les commandes contenant un chemin commençant par `/` (`--pages /exposition`)
   par `MSYS_NO_PATHCONV=1`, sinon MSYS le convertit en chemin Windows.
 
@@ -45,16 +49,18 @@ node --env-file=.env.local scripts/dev-mock/seed-audit-cards.mjs
 node --env-file=.env.local scripts/perf/seed-perf-art.mjs
 
 # 3. Mesure (serveur de prod lancé), puis lecture
+mkdir -p "$TEMP/perf"
 MSYS_NO_PATHCONV=1 node scripts/perf/measure-vitals.mjs --base http://localhost:3000 --label actuel \
-  --net fast4g,none --runs 3 --json perf-actuel.json
-node scripts/perf/summarize.mjs perf-actuel.json
+  --net fast4g,none --runs 3 --json "$TEMP/perf/perf-actuel.json"
+node scripts/perf/summarize.mjs "$TEMP/perf/perf-actuel.json"
 
 # 4. Nettoyage (cartes, photos, card-art/{id}/*, seeded-ids.json)
 node --env-file=.env.local scripts/dev-mock/cleanup-audit-cards.mjs
 ```
 
 Pour comparer deux états : servir l'autre build sur un autre port (`--base http://localhost:3001 --label avant`),
-écrire un JSON par état, puis `summarize.mjs a.json b.json`. Le seed s'applique à la base, partagée : il suffit
+écrire un JSON par état (toujours dans `"$TEMP/perf/"`, jamais à la racine du dépôt : `.gitignore` ne protège que
+`perf-*.json`), puis `summarize.mjs a.json b.json`. Le seed s'applique à la base, partagée : il suffit
 de le faire une fois pour les deux builds.
 
 ## `measure-vitals.mjs`
@@ -69,19 +75,21 @@ de le faire une fois pour les deux builds.
 | `--runs` | `3` | Passes par combinaison ; la médiane est retenue (une passe en échec est rejouée, 3 essais de plus au plus) |
 | `--auth` | `e2e/.auth/user.json` | Session Playwright (`storageState`) |
 | `--theme` | `light` | `light` ou `dark` : cookie `atrium-theme` posé avant le chargement |
-| `--json` | (aucun) | Écrit toutes les lignes, images détaillées comprises, dans ce fichier |
+| `--json` | (aucun) | Écrit toutes les lignes, images détaillées comprises, dans ce fichier (le dossier doit exister) |
 | `--no-inp` | (INP mesuré) | Saute la mesure d'INP |
 
 Profil émulé dans chaque passe : CPU ralenti ×4, réseau selon `--net`, mobile 390×844 DPR 2 ou bureau 1440×900.
 Une passe = chargement (`load`), 4 s d'attente (LCP, CLS, poids), échantillon DOM/images/animations, 8 s d'idle
 (fil principal moyenné sur les 8 s, images/s mesurées par rAF sur les 4 premières), puis INP.
 
-Chaque ligne de sortie donne : `lcp`, `lcpEl`, `fcp`, `cls`, `inp` et `inpParts` (délai, traitement, présentation),
+Chaque combinaison page × viewport × réseau imprime une ligne JSON (médiane des passes) qui commence par `label`,
+`path`, `vp`, `net` et `runs` (nombre de passes demandées), puis donne : `lcp`, `lcpEl`, `fcp`, `cls`, `inp` et `inpParts` (délai, traitement, présentation),
 `kbTotal|kbImg|kbJs|kbCss|kbFont`, `nReq` (hors `/rest/v1/` et `/auth/v1/`), `idleTaskMsPerS|idleScriptMsPerS|
 idleStyleMsPerS|idleLayoutMsPerS`, `idleFps`, `heapMB`, `nodes`, `cards`, `backdropFilter`, `filter`, `willChange`,
 `blend`, `maskImage`, `animRunning|animInfinite|animInfOnScreen|animNames`, `imgCount`, `pollRequests`, et dans le
 JSON `imgs` (par image visible : `src`, `nw×nh` naturels, `cw×ch` affichés, `lazy`, `ratio` = pixels naturels sur
-pixels physiques affichés ; au-dessus de 1, l'image est servie plus grande que nécessaire).
+pixels physiques affichés ; au-dessus de 1, l'image est servie plus grande que nécessaire). Le temps de `load`
+(`loadMs`) est mesuré à chaque passe mais ni imprimé ni écrit dans le JSON.
 
 L'INP n'est mesuré que sur `/exposition` : il ouvre puis ferme l'inspecteur de deux cartes. Sur `/reserve`, un
 clic exposerait la carte.
