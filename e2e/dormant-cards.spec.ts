@@ -1,8 +1,9 @@
 // e2e/dormant-cards.spec.ts
-// RG-22 (issue #160) : carte assoupie signalée, réveillée par une coche ; une
+// RG-22 (issues #160, #190) : carte assoupie signalée (fiche, lampe éteinte), réveillée par une coche ; une
 // carte exposée depuis la Réserve n'est pas assoupie.
 import { test, expect, type Page } from '@playwright/test';
 import { seedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { openNextQuestsSheet, waitForHydratedExposition } from './helpers/exposition';
 
 const DAY = 24 * 60 * 60 * 1000;
 const daysAgo = (n: number) => new Date(Date.now() - n * DAY).toISOString();
@@ -24,19 +25,20 @@ function serverAction(page: Page, path: string) {
   );
 }
 
-// Viewport mobile : bandeau « Prochaines quêtes » déplié par défaut (RG-21).
+// Viewport mobile : le tiroir « Prochaines quêtes » est fermé par défaut (RG-21, #190).
 test.use({ viewport: { width: 390, height: 844 } });
 
-test('carte assoupie : badge, puis réveil par une coche du bandeau', async ({ page }) => {
+test('carte assoupie : fiche, puis réveil par une coche du tiroir', async ({ page }) => {
   await seedCard(userId, { status: 'HAND', name_base: 'Projet endormi', last_activity_at: daysAgo(20) });
   await page.goto('/exposition');
+  await waitForHydratedExposition(page);
 
+  // La fiche « Assoupie · N j » est écrite une seule fois dans la grille ; le cartel dit « Lampe éteinte ».
   const grid = page.locator('main [role="list"]');
   await expect(grid.getByText('Assoupie · 20 j')).toBeVisible();
+  await expect(grid.getByText('Lampe éteinte · une quête la rallume')).toBeVisible();
 
-  // Cliquable seulement après hydratation (cf. e2e/next-quests.spec.ts).
-  await expect(page.getByRole('button', { name: 'Prochaines quêtes' })).toHaveAttribute('aria-expanded', 'true');
-  const panel = page.getByRole('region', { name: 'Prochaines quêtes' });
+  const panel = await openNextQuestsSheet(page);
   await expect(panel.getByText('Assoupie · 20 j')).toBeVisible();
 
   await Promise.all([
@@ -57,6 +59,7 @@ test('carte exposée depuis la Réserve après 60 j : pas assoupie', async ({ pa
   ]);
 
   await page.goto('/exposition');
-  await expect(page.getByRole('button', { name: 'Remiser Projet ressorti' })).toBeVisible();
+  // « Remiser » vit dans le menu ⋯ du cartel (#190) : le déclencheur est visible, pas la fiche.
+  await expect(page.getByRole('button', { name: 'Actions : Projet ressorti' })).toBeVisible();
   await expect(page.getByText(/Assoupie/)).toHaveCount(0);
 });

@@ -1,7 +1,7 @@
 'use client';
 
-import { RouteError } from '@/components/ui/RouteError';
+import { ExpositionError } from '@/components/salle/exposition/ExpositionError';
 
 export default function Error(props: { error: Error & { digest?: string }; reset: () => void }) {
-  return <RouteError {...props} />;
+  return <ExpositionError {...props} />;
 }

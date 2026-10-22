@@ -99,7 +99,7 @@ export function buildSendPlan(
   return { ok: true, tasks };
 }
 
-// Badge « Dans Dodojo » du bandeau « Prochaines quêtes » (RG-21/RG-25).
+// Badge « Dans Dodojo » du cartel et du tiroir « Prochaines quêtes » (RG-21/RG-25).
 export function nextActionInDodojo(quests: Quest[], action: NextAction): boolean {
   const quest = quests.find(q => q.id === action.questId);
   if (!quest) return false;

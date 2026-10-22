@@ -1,11 +1,12 @@
 // e2e/touch-targets.spec.ts
 // Cibles tactiles ≥44x44px sur mobile (issue #40) : onglets de nav (#189), fermeture
-// Inspecteur, Remiser, actions de la fiche de la Réserve (Exposer, menu « Actions de
+// Inspecteur, cartel de l’Exposition (⋯, Remiser, case, flèches, pastille, #190), actions de la fiche de la Réserve (Exposer, menu « Actions de
 // la carte » et son entrée « Supprimer… », #192) ; puis (issue #187) onglets de stade,
 // filtres de la Réserve et libellés de sous-étape. Viewport 390x844 = celui de
 // l'audit UI/UX du 06/07/2026 qui a mesuré les tailles fautives.
 import { test, expect } from '@playwright/test';
 import { seedCard, seedArchivedCard, seedCardWithSteps, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { waitForHydratedExposition } from './helpers/exposition';
 
 const MIN_SIZE = 44;
 
@@ -38,10 +39,23 @@ test.describe('mobile (390x844)', () => {
     }
   });
 
-  test('bouton Remiser (Exposition) ≥44px de hauteur', async ({ page }) => {
+  test('cartel de l’Exposition (⋯, Remiser, case, flèches, pastille) ≥44x44px (#190)', async ({ page }) => {
     await page.goto('/exposition');
-    const box = await page.getByRole('button', { name: 'Remiser Cible tactile HAND' }).boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(MIN_SIZE);
+    await waitForHydratedExposition(page);
+    const size = async (locator: ReturnType<typeof page.getByRole>) => {
+      const box = await locator.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(MIN_SIZE);
+      expect(box?.height).toBeGreaterThanOrEqual(MIN_SIZE);
+    };
+    const menu = page.getByRole('button', { name: 'Actions : Cible tactile HAND' });
+    await size(menu);
+    await size(page.getByRole('button', { name: /^Cocher « Étape 1 » — Cible tactile HAND/ }));
+    await size(page.getByRole('button', { name: 'Carte précédente' }));
+    await size(page.getByRole('button', { name: 'Carte suivante' }));
+    await size(page.getByRole('button', { name: /^Carte 1 sur 1 : / }));
+    await menu.click();
+    const remiser = await page.getByRole('menuitem', { name: 'Remiser Cible tactile HAND' }).boundingBox();
+    expect(remiser?.height).toBeGreaterThanOrEqual(MIN_SIZE);
   });
 
   test('actions de la fiche (Réserve) ≥44px', async ({ page }) => {

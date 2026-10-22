@@ -1,5 +1,5 @@
-import { RouteLoading } from '@/components/ui/RouteLoading';
+import { ExpositionLoading } from '@/components/salle/exposition/ExpositionLoading';
 
 export default function Loading() {
-  return <RouteLoading />;
+  return <ExpositionLoading />;
 }

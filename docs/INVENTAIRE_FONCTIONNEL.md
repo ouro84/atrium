@@ -55,7 +55,7 @@
 | Route | Action | Comportement actuel | RG | Server Action / endpoint | Nature | Statut | Justification |
 |---|---|---|---|---|---|---|---|
 | `/exposition` | Voir ses cartes actives | Grille des cartes `HAND` (quêtes, sous-étapes, matériel), compteur « n/5 », état vide avec lien vers la Réserve. Erreur Supabase → `throw` | RG-01 | `app/exposition/page.tsx` | user | ✅ | — |
-| `/exposition` | « Remiser » | `HAND` → `DECK` ; toast de succès **toujours** affiché, même en cas d'échec | RG-02 | `remiserCardAction` → `pauseCard` (`lib/actions.ts:54`) | user | 🔧 | Le wrapper avale l'erreur (`lib/exposition-actions.ts`) → toast mensonger. Voir §4. |
+| `/exposition` | « Remiser » | `HAND` → `DECK` ; toast de succès **toujours** affiché, même en cas d'échec | RG-02 | `remiserCardAction` → `pauseCard` (`lib/actions.ts:54`) | user | 🔧 | Le wrapper avale l'erreur (`lib/exposition-actions.ts`) → toast mensonger. Voir §4. **Depuis #190 :** « Remiser » est une entrée du menu ⋯ du cartel (`menuitem` `Remiser {nom}`), plus un bouton de la grille. |
 | `/exposition` | Exposition pleine | Aucune mise en avant de « Remiser » quand 5/5 | RG-02, US-03 | — | user | 🔧 | La spec US-03 prévoit la mise en avant ; à rapprocher de F (cartes endormies) dans #149. |
 | `/exposition` | Ouvrir une carte | Clic → `CardInspector` (drawer) | — | — | user | ✅ | — |
 

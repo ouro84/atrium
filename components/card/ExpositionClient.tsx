@@ -6,7 +6,15 @@ import Link from 'next/link';
 import { PendingCardArt } from '@/components/card/PendingCardArt';
 import { CardInspector } from '@/components/card/CardInspector';
 import { TYPE_COLOR_VAR } from '@/components/card/CardBase';
-import { NextQuestsPanel, type NextQuestRow } from '@/components/card/NextQuestsPanel';
+import { CarouselNav } from '@/components/salle/exposition/CarouselNav';
+import { Cartel } from '@/components/salle/exposition/Cartel';
+import { EXPOSITION_AIR_MOBILE } from '@/components/salle/exposition/air';
+import { FreeSlot } from '@/components/salle/exposition/FreeSlot';
+import { Mount } from '@/components/salle/exposition/Mount';
+import { NextQuestsOpener, NextQuestsSheet, type NextQuestRow } from '@/components/salle/exposition/NextQuestsSheet';
+import { useCarousel } from '@/components/salle/exposition/useCarousel';
+import { useHydrated } from '@/components/salle/exposition/useHydrated';
+import hang from '@/components/salle/exposition/Hang.module.css';
 import { useExpositionChecks } from '@/components/card/useExpositionChecks';
 import { useDodojoReturn } from '@/components/card/useDodojoReturn';
 import { celebrationClass } from '@/components/card/celebration';
@@ -20,11 +28,14 @@ import { pauseCard } from '@/lib/actions';
 import { useToast } from '@/components/ui/ToastProvider';
 import { RoomHead } from '@/components/salle/RoomHead';
 import { RoomShell } from '@/components/salle/RoomShell';
-import { Button, buttonClasses } from '@/components/ui/Button';
+import { buttonClasses } from '@/components/ui/Button';
 import type { Card, Quest, Material } from '@/types';
 import { MAX_HAND } from '@/lib/hand';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
+
+// En-tête au-dessus des lampes : la lumière passe sous le texte mural, jamais dessus.
+const HEAD_CLASSES = 'relative z-[var(--z-dropdown)] mb-8';
 
 interface CelebrationStyle extends CSSProperties {
   '--card-type-color'?: string;
@@ -52,6 +63,7 @@ export function ExpositionClient({
   photoCountById = {},
   dodojo,
   syncEvents = [],
+  reserveCount,
 }: {
   initialCards: CardFull[];
   /** RG-22 : jours d'inactivité des cartes assoupies, calculés côté serveur. */
@@ -62,6 +74,11 @@ export function ExpositionClient({
   dodojo?: { status: DodojoStatus; url: string };
   /** RG-26 : éléments cochés via Dodojo récemment, lus côté serveur. */
   syncEvents?: SyncEvent[];
+  /**
+   * Nombre de cartes `DECK`, lu côté serveur seulement quand l'Exposition est vide. Absent = on ne sait pas
+   * (lecture en échec ou Exposition non vide) : le lien reste celui de la Réserve, jamais l'Atelier par défaut.
+   */
+  reserveCount?: number;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Snapshot de secours (issue #98) : une fois la carte archivée, elle
@@ -72,6 +89,7 @@ export function ExpositionClient({
   // d'un snapshot figé au moment du clic, qui faisait revenir la coche en
   // arrière une fois la Server Action résolue.
   const [snapshot, setSnapshot] = useState<CardFull | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   // Carte dont la dernière coche ou édition a été acceptée par le serveur, avec
   // ses quêtes finales. Le snapshot date d'AVANT cette opération : sans ce
   // marqueur, useOptimistic retomberait dessus une fois l'action résolue et la
@@ -80,7 +98,9 @@ export function ExpositionClient({
   const [completed, setCompleted] = useState<{ id: string; quests: Quest[] } | null>(null);
   const [, startTransition] = useTransition();
   const { showToast } = useToast();
-  const checks = useExpositionChecks(initialCards);
+  const checks = useExpositionChecks(initialCards, dormantDaysById);
+  const hydrated = useHydrated();
+  const { listRef, current: currentSlot, goTo } = useCarousel(checks.gridCards.length);
   // RG-26 : stades courants (pour rejouer une célébration de stade manquée).
   const stages = Object.fromEntries(
     initialCards.map(card => [card.id, getStage(card.quests.filter(q => q.is_completed).length, card.quests.length)])
@@ -115,76 +135,128 @@ export function ExpositionClient({
     });
   }
 
+  const gridCards = checks.gridCards;
+  const rowById = new Map(rows.map(row => [row.cardId, row]));
+  const emptyCount = Math.max(0, MAX_HAND - gridCards.length);
+
   return (
     <>
-      {checks.gridCards.length === 0 ? (
-        <RoomShell salle="exposition">
-          <RoomHead className="mb-8" title="Exposition" />
-          <div className="flex flex-col items-start gap-3">
+      {gridCards.length === 0 ? (
+        <RoomShell salle="exposition" air={EXPOSITION_AIR_MOBILE}>
+          <RoomHead className={HEAD_CLASSES} title="Exposition" />
+          <div className={hang.hangWrap}>
+            <div className={hang.hang} data-static="true" role="group" aria-label="Cinq emplacements libres">
+              {Array.from({ length: MAX_HAND }, (_, index) => (
+                <div key={index} className={hang.slot}>
+                  <FreeSlot index={index} />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="mx-auto mt-8 flex max-w-lg flex-col items-start gap-3 rounded-md bg-surface p-5 shadow-[0_0_0_1px_var(--color-mat-rule)]">
             <p className="text-sm text-muted">Ton exposition est vide.</p>
-            <Link href="/reserve" className={buttonClasses()}>
-              Expose une carte depuis ta Réserve
-            </Link>
+            {reserveCount === 0 && (
+              <p className="text-sm text-muted">La Réserve est vide elle aussi : commence un premier projet à l’Atelier.</p>
+            )}
+            {/* Réserve vide : l'Atelier. Réserve pleine ou illisible (reserveCount absent) : la Réserve. */}
+            {reserveCount === 0 ? (
+              <Link href="/atelier" className={buttonClasses()}>
+                Ouvrir l’Atelier
+              </Link>
+            ) : (
+              <Link href="/reserve" className={buttonClasses()}>
+                Expose une carte depuis ta Réserve
+              </Link>
+            )}
           </div>
         </RoomShell>
       ) : (
-        <RoomShell salle="exposition">
+        <RoomShell salle="exposition" air={EXPOSITION_AIR_MOBILE}>
           <RoomHead
-            className="mb-8"
+            className={HEAD_CLASSES}
             title="Exposition"
             meta={`${initialCards.length}/${MAX_HAND} cartes actives`}
-          />
+          >
+            {rows.length > 0 && <NextQuestsOpener expanded={sheetOpen} onClick={() => setSheetOpen(true)} />}
+          </RoomHead>
 
-          <NextQuestsPanel
+          <div className={hang.hangWrap}>
+            <ul ref={listRef} className={hang.hang} role="list" data-hydrated={hydrated ? 'true' : undefined}>
+              {gridCards.map((card, index) => {
+                const questsCompleted = card.quests.filter(q => q.is_completed).length;
+                const questsTotal = card.quests.length;
+                const retained = checks.retainedIds.has(card.id);
+                const celebrationStyle: CelebrationStyle = { '--card-type-color': TYPE_COLOR_VAR[card.type] };
+                const dormant = dormantDaysById[card.id];
+                return (
+                  <li key={card.id} className={hang.slot} data-current={index === currentSlot ? 'true' : 'false'}>
+                    <Mount
+                      id={card.id}
+                      index={index}
+                      rarity={card.rarity}
+                      type={card.type}
+                      current={index === currentSlot}
+                      dormantDays={dormant}
+                      pulseKey={checks.pulses[card.id] ?? 0}
+                    >
+                      <div className={celebrationClass(checks.celebrations[card.id] ?? null)} style={celebrationStyle}>
+                        <PendingCardArt
+                          card={card}
+                          questsCompleted={questsCompleted}
+                          questsTotal={questsTotal}
+                          stage={getStage(questsCompleted, questsTotal)}
+                          onClick={retained ? undefined : () => setSelectedId(card.id)}
+                        />
+                      </div>
+                    </Mount>
+                    <Cartel
+                      cardId={card.id}
+                      cardName={card.name_base}
+                      projectTitle={card.origin_title?.trim() ? projectLabel(card) : null}
+                      type={card.type}
+                      row={rowById.get(card.id) ?? null}
+                      retained={retained}
+                      completed={questsCompleted}
+                      total={questsTotal}
+                      dormant={dormant !== undefined}
+                      pending={checks.pendingCardIds.has(card.id)}
+                      pulseKey={checks.pulses[card.id] ?? 0}
+                      onCheck={row => checks.check(row.cardId, row.action)}
+                      onRemiser={() => handleRemiser(card.id)}
+                      onOpen={() => setSelectedId(card.id)}
+                    />
+                  </li>
+                );
+              })}
+              {/* Dès 768 px les cinq emplacements sont toujours visibles ; sous 768 px le carrousel ne compte que les cartes. */}
+              {Array.from({ length: emptyCount }, (_, i) => (
+                <li key={`free-${i}`} aria-hidden="true" className={`${hang.slot} hidden md:block`}>
+                  <FreeSlot index={gridCards.length + i} />
+                </li>
+              ))}
+            </ul>
+            <CarouselNav
+              names={gridCards.map(card => card.name_base)}
+              types={gridCards.map(card => card.type)}
+              progress={gridCards.map(card =>
+                card.quests.length ? card.quests.filter(q => q.is_completed).length / card.quests.length : 0,
+              )}
+              current={currentSlot}
+              onGo={goTo}
+            />
+          </div>
+
+          <NextQuestsSheet
+            open={sheetOpen && rows.length > 0}
+            onClose={() => setSheetOpen(false)}
             rows={rows}
             pendingCardIds={checks.pendingCardIds}
             onCheck={row => checks.check(row.cardId, row.action)}
-            onOpen={setSelectedId}
+            onOpenCard={id => {
+              setSheetOpen(false);
+              setSelectedId(id);
+            }}
           />
-
-          <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" role="list">
-            {checks.gridCards.map(card => {
-              const questsCompleted = card.quests.filter(q => q.is_completed).length;
-              const questsTotal = card.quests.length;
-              const retained = checks.retainedIds.has(card.id);
-              const celebrationStyle: CelebrationStyle = { '--card-type-color': TYPE_COLOR_VAR[card.type] };
-              const dormant = dormantDaysById[card.id];
-              return (
-                <li key={card.id} className="flex flex-col gap-1.5 rounded-lg bg-surface p-2">
-                  <div
-                    data-dormant={dormant !== undefined ? 'true' : undefined}
-                    className={`${celebrationClass(checks.celebrations[card.id] ?? null)} motion-safe:transition-[filter] motion-safe:duration-500 ${dormant !== undefined ? 'saturate-50' : ''}`}
-                    style={celebrationStyle}
-                  >
-                    <PendingCardArt
-                      card={card}
-                      questsCompleted={questsCompleted}
-                      questsTotal={questsTotal}
-                      stage={getStage(questsCompleted, questsTotal)}
-                      onClick={retained ? undefined : () => setSelectedId(card.id)}
-                    />
-                  </div>
-                  {dormant !== undefined && (
-                    <span className="self-start rounded-full bg-surface-raised px-2 py-0.5 text-[0.6875rem] font-medium text-muted">
-                      {dormantLabel(dormant)}
-                    </span>
-                  )}
-                  {!retained && (
-                    <Button
-                      variant="quiet"
-                      tone="primary"
-                      fullWidth
-                      className="bg-primary/10"
-                      onClick={() => handleRemiser(card.id)}
-                      aria-label={`Remiser ${card.name_base}`}
-                    >
-                      Remiser
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
         </RoomShell>
       )}
 

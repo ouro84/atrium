@@ -54,7 +54,7 @@ test('expose une carte, coche la quête, la carte rejoint le Panthéon', async (
   ]);
 
   // La grille (hors inspecteur) ne montre plus la carte archivée.
-  await expect(page.locator('ul.grid').getByText('Carte à finir')).toHaveCount(0);
+  await expect(page.locator('main [role="list"]').getByText('Carte à finir')).toHaveCount(0);
 
   // 4. La carte apparaît au Panthéon
   // Assertion discriminante : le texte "Aucune carte terminée..." de l'état vide

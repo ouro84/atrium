@@ -1,0 +1,17 @@
+/* Emplacement libre de l'Exposition (#190) : un creux au format d'une carte (5 / 7) dans le biseau du
+   montage, le texte au crayon centré. Statique, jetons seuls. */
+
+.hole {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  aspect-ratio: 5 / 7;
+  text-align: center;
+}
+
+.hole span {
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-style: italic;
+  line-height: 1.25;
+}

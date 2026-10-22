@@ -1,0 +1,78 @@
+/* Tiroir « Prochaines quêtes » (téléphone, #190 ; prototype d/boucle-11 exposition.html, .sheet).
+   Collé en bas, fond --color-void, bords hauts arrondis, marge basse de la zone sûre. Entrée en
+   translate + opacity seulement, une fois, coupée sous mouvement réduit. La couche (z-index) vient de
+   Dialog (layer modal) ; aucun z-index ici. */
+
+.sheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-height: 82dvh;
+  overflow-y: auto;
+  padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background-color: var(--color-void);
+  color: var(--color-ink);
+  box-shadow: 0 -20px 40px -20px var(--color-mat-shadow-deep);
+  animation: sheetIn 0.28s ease-out;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--color-mat-rule);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-mat-rule);
+}
+
+/* Case : disque creux de 44 px de zone, coche inerte pendant l'envoi (aria-disabled, jamais disabled). */
+.check {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.check:hover {
+  background: var(--color-surface-raised);
+}
+
+.check[aria-disabled='true'] {
+  cursor: progress;
+}
+
+.box {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--color-primary);
+  border-radius: 4px;
+}
+
+.check[aria-disabled='true'] .box {
+  background: var(--color-primary);
+}
+
+@keyframes sheetIn {
+  from { translate: 0 30px; opacity: 0; }
+  to { translate: 0 0; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}

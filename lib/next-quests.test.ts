@@ -1,7 +1,7 @@
 // lib/next-quests.test.ts
 // RG-21 (issue #159) : prochaine action, libellé projet, coche optimiste, issue d'une coche.
 import { describe, it, expect } from 'vitest';
-import { applyQuestToggle, checkOutcome, getNextAction, projectLabel, toggleFor } from './next-quests';
+import { applyQuestToggle, checkAriaLabel, checkOutcome, checkedToastMessage, getNextAction, projectLabel, toggleFor } from './next-quests';
 import type { Quest, QuestStep } from '@/types';
 
 function q(n: number, done = false, steps: QuestStep[] = []): Quest {
@@ -118,5 +118,20 @@ describe('checkOutcome', () => {
     const before = [q(1, true), q(2, true), q(3, true), q(4, true), q(5), q(6)];
     const after = applyQuestToggle(before, { type: 'toggleQuest', questId: 'q4', completed: false });
     expect(checkOutcome(before, after)).toEqual({ kind: 'plain' });
+  });
+});
+
+// Texte du toast de coche et nom accessible de la case (#190).
+describe('checkedToastMessage / checkAriaLabel (#190)', () => {
+  it('toast nommé', () => {
+    expect(checkedToastMessage('Poncer les murs')).toBe('Cochée : Poncer les murs');
+  });
+
+  it('carte assoupie : la lumière se rallume', () => {
+    expect(checkedToastMessage('Poncer les murs', 'Alpha')).toBe('Cochée : Poncer les murs — la lumière se rallume sur Alpha');
+  });
+
+  it('nom accessible de la case, identique à l’ancien bandeau', () => {
+    expect(checkAriaLabel('Étape 1', 'Projet bandeau')).toBe('Cocher « Étape 1 » — Projet bandeau');
   });
 });

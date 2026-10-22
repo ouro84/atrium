@@ -62,7 +62,7 @@ test.describe('mobile (375px)', () => {
     expect(last!.y + last!.height).toBeLessThanOrEqual(bar!.y);
   });
 
-  test("petite carte (mode compact) : la seconde attaque reste entière dans la carte (#153)", async ({ page }) => {
+  test("carte non compacte, seconde attaque entière (#190, #153)", async ({ page }) => {
     await seedCard(userId, {
       name_base: 'Compacte',
       status: 'HAND',
@@ -74,10 +74,11 @@ test.describe('mobile (375px)', () => {
 
     const card = page.getByRole('button', { name: /^Compacte — / });
     await expect(card).toBeVisible();
-    // Garde-fou : à 375 px la carte tombe sous 220 px de large, donc en mode compact.
+    // Règle des 220 px (#190) : le carrousel de l'Exposition garde la carte entière à 375 px, jamais en mode
+    // compact (seuil 219,98 px) ; la seconde attaque reste dans la carte.
     const cardBox = await card.boundingBox();
     expect(cardBox).not.toBeNull();
-    expect(cardBox!.width).toBeLessThan(220);
+    expect(cardBox!.width).toBeGreaterThanOrEqual(220);
 
     const second = card.getByText('Seconde frappe');
     await expect(second).toBeVisible();

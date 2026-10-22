@@ -1,6 +1,6 @@
 // lib/next-quests.ts
 // Vue « Prochaines quêtes » (RG-21, issue #159) : logique pure, sans React ni
-// Supabase. Partagée par le bandeau de l'Exposition et la coche optimiste de
+// Supabase. Partagée par le cartel et le tiroir de l'Exposition et la coche optimiste de
 // CardInspector (applyQuestToggle).
 import type { Card, CardStage, Quest } from '@/types';
 import { editImpact, isStageRise } from '@/lib/quest-edit';
@@ -77,4 +77,15 @@ export function checkOutcome(before: Quest[], after: Quest[]): CheckOutcome {
   if (completes) return { kind: 'archive' };
   if (isStageRise(stageBefore, stageAfter)) return { kind: 'stage', stage: stageAfter };
   return { kind: 'plain' };
+}
+
+// Toast d'une coche simple (#190) : nomme la quête cochée ; sur une carte assoupie,
+// annonce que la lumière se rallume (la revalidation serveur réveille la carte, RG-22).
+export function checkedToastMessage(label: string, wakes?: string): string {
+  return wakes ? `Cochée : ${label} — la lumière se rallume sur ${wakes}` : `Cochée : ${label}`;
+}
+
+// Nom accessible de la case de coche du cartel et du tiroir (contrat e2e, texte inchangé depuis #159).
+export function checkAriaLabel(label: string, projectLabel: string): string {
+  return `Cocher « ${label} » — ${projectLabel}`;
 }

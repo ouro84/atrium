@@ -79,6 +79,22 @@ async function getExpositionData(): Promise<{
   };
 }
 
+// Réserve vide ou non (état vide de l'Exposition, #190) : sans cartes exposées, le lien mène à l'Atelier si
+// la Réserve est vide aussi. Lecture accessoire : en échec, on renvoie undefined (inconnu) et le lien
+// reste celui de la Réserve, jamais l'Atelier par défaut.
+async function getReserveCount(): Promise<number | undefined> {
+  const supabase = await createClient();
+  const { count, error } = await supabase
+    .from('cards')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'DECK');
+  if (error) {
+    console.error('[exposition] compte de la Réserve illisible', error.message);
+    return undefined;
+  }
+  return count ?? undefined;
+}
+
 // RG-25 : Dodojo est accessoire ici — une erreur de lecture masque le menu
 // d'envoi (état « absent ») au lieu de faire échouer toute l'Exposition.
 async function getDodojoView(): Promise<{ status: DodojoStatus; url: string }> {
@@ -116,9 +132,11 @@ export default async function ExpositionPage() {
     getDodojoView(),
     getSyncEvents(),
   ]);
+  const reserveCount = cards.length === 0 ? await getReserveCount() : undefined;
   return (
     <ExpositionClient
       initialCards={cards}
+      reserveCount={reserveCount}
       dormantDaysById={dormantDaysById}
       photoCountById={photoCountById}
       dodojo={dodojo}
