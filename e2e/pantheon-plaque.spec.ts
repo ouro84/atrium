@@ -5,6 +5,7 @@
 // l'inspecteur : la plaque n'a ni menu ni bouton de suppression.
 import { test, expect } from '@playwright/test';
 import { seedArchivedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { waitForHydratedExposition as waitForHydratedGrid } from './helpers/exposition';
 
 let userId: string;
 
@@ -83,6 +84,8 @@ test('« Ouvrir la fiche » ouvre l’inspecteur ; la planche n’a ni menu ni �
   await seedArchivedCard(userId, { name: 'Ouverture', questsTotal: 2, questsCompleted: 2 });
   await page.goto('/pantheon');
 
+  // Un clic avant l'hydratation part dans le vide : la grille pose data-hydrated une fois React monté.
+  await waitForHydratedGrid(page);
   const planche = page.getByRole('listitem', { name: 'Ouverture' });
   await expect(planche.getByRole('button', { name: /^Actions/ })).toHaveCount(0);
   await expect(planche.getByText('Supprimer')).toHaveCount(0);
@@ -98,6 +101,7 @@ test('dernière suppression, par l’inspecteur : la planche part et l’état v
   await seedArchivedCard(userId, { name: 'Dernière planche', questsTotal: 2, questsCompleted: 2 });
   await page.goto('/pantheon');
 
+  await waitForHydratedGrid(page);
   await page.getByRole('listitem', { name: 'Dernière planche' }).getByRole('button', { name: 'Ouvrir la fiche' }).click();
   const inspector = page.getByRole('dialog', { name: /Inspecteur/ });
   await inspector.getByRole('button', { name: 'Actions de la carte' }).click();
