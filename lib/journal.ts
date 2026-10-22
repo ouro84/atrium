@@ -109,9 +109,15 @@ export function deleteCardDescription(photoCount: number): string {
 
 const ADDED_ON = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' });
 
-/** Date d'ajout affichée dans la visionneuse (la compression efface la date EXIF). */
-export function formatAddedOn(iso: string): string {
+/** Jour seul, « 1 octobre 2026 » (heure de Paris) ; chaîne vide si la date est illisible. */
+export function formatDay(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return `Ajoutée le ${ADDED_ON.format(date)}`;
+  return ADDED_ON.format(date);
+}
+
+/** Date d'ajout affichée dans la visionneuse (la compression efface la date EXIF). */
+export function formatAddedOn(iso: string): string {
+  const day = formatDay(iso);
+  return day ? `Ajoutée le ${day}` : '';
 }
