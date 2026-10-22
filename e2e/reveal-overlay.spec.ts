@@ -27,8 +27,8 @@ test.afterAll(async () => {
 async function invoke(page: import('@playwright/test').Page, title: string) {
   await page.goto('/atelier');
   await page.getByLabel('Titre du projet').fill(title);
-  await page.getByLabel('Catégorie').selectOption({ index: 1 });
-  await page.getByRole('button', { name: 'Invoquer la carte' }).click();
+  await page.getByRole('group', { name: 'Catégorie' }).getByRole('radio').first().check();
+  await page.getByRole('button', { name: 'Graver la carte' }).click();
   return page.getByRole('dialog', { name: 'Révélation de ta carte' });
 }
 
