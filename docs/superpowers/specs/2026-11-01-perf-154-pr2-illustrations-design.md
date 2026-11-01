@@ -22,6 +22,7 @@ illustration brute ; LR : statue + ombre + copie éclairée + statue précédent
    (`sizes`, `quality`), et **repli** : sur la première erreur de chargement (optimiseur indisponible, quota Vercel
    dépassé, hôte non déclaré), il rend la même image en `unoptimized` (URL brute, comportement d'avant la PR) ; seule une
    seconde erreur appelle le `onError` du parent (qui déclenche déjà le repli détourage → illustration brute, RG-10).
+   *Exception décors (ruling du lead, 2026-11-01)* : noms de fichier stables, donc jamais optimisés (le TTL d'un an servirait un décor régénéré périmé) ; `<img>` simples, lazy, `decoding="async"`.
 3. **Configuration `images`** dans `lib/image-config.ts` (module pur, imports relatifs, branché dans `next.config.ts`) :
    `remotePatterns` limité au dossier public `card-art` de l'hôte de `NEXT_PUBLIC_SUPABASE_URL`, `formats: ['image/webp']`
    (pas d'AVIF : coût d'encodage), peu de largeurs (moins de variantes à produire), `minimumCacheTTL` d'un an : les URL
