@@ -6,6 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { memo, useEffect } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, act, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
@@ -226,6 +227,25 @@ describe('ToastProvider', () => {
   it('annonce le contenu persistant dans une région permanente « Mise à jour »', () => {
     render(<ToastProvider persistent={<p>Nouvelle version disponible</p>}><div /></ToastProvider>);
     expect(screen.getByRole('status', { name: 'Mise à jour' })).toHaveTextContent('Nouvelle version disponible');
+  });
+
+  it('valeur de contexte stable : un nouveau rendu du fournisseur ne re-rend pas ses consommateurs (#155)', () => {
+    // Un objet neuf à chaque rendu est un changement de contexte : React abandonnerait la frontière
+    // Suspense encore déshydratée du loading.tsx de la salle et rendrait la page côté client, la copie
+    // serveur restant cachée dans le DOM jusqu'à la révélation (textes en double, e2e en mode strict).
+    const commits: ReturnType<typeof useToast>[] = [];
+    const Consumer = memo(function Consumer() {
+      const value = useToast();
+      // Sans tableau de dépendances : une entrée par rendu validé du consommateur.
+      useEffect(() => {
+        commits.push(value);
+      });
+      return null;
+    });
+    const child = <Consumer />;
+    const { rerender } = render(<ToastProvider>{child}</ToastProvider>);
+    rerender(<ToastProvider>{child}</ToastProvider>);
+    expect(commits).toHaveLength(1);
   });
 });
 
