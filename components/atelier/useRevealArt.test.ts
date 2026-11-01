@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useRevealArt, preloadImages } from './useRevealArt';
 import { REVEAL_ART_TIMEOUT_MS } from '@/lib/reveal';
+import { REVEAL_SCHEDULE } from '@/lib/card-art-poll';
 import { decorUrlFor } from '@/lib/card-decor';
 
 const pollState: { card: unknown; ready: boolean } = { card: null, ready: false };
@@ -72,9 +73,9 @@ describe('useRevealArt', () => {
     expect(result.current).toEqual({ card: null, artReady: false });
   });
 
-  it('poll avec le plafond du reveal (45 s)', () => {
+  it('poll avec le plafond du reveal (45 s) et la cadence constante du reveal', () => {
     renderHook(() => useRevealArt('c1'));
-    expect(pollCalls.at(-1)).toEqual(['c1', { timeoutMs: REVEAL_ART_TIMEOUT_MS }]);
+    expect(pollCalls.at(-1)).toEqual(['c1', { timeoutMs: REVEAL_ART_TIMEOUT_MS, schedule: REVEAL_SCHEDULE }]);
   });
 
   it('carte connue sans illustration, poll pas encore prêt → artReady false', () => {

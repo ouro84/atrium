@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { PENDING_SCHEDULE, getCardArtPoller } from '@/lib/card-art-poll';
 import type { Card } from '@/types';
 
+/** Premier délai du barème `PENDING_SCHEDULE` (le barème complet vit dans `lib/card-art-poll.ts`). */
 export const IMAGE_POLL_INTERVAL_MS = 1800;
 export const IMAGE_POLL_TIMEOUT_MS = 25000;
 
@@ -13,12 +14,27 @@ export interface CardImagePoll {
   skip: () => void;
 }
 
-export function useCardImagePoll(cardId: string | null, opts?: { timeoutMs?: number }): CardImagePoll {
+export interface CardImagePollOptions {
+  /** Temps visible maximal avant `ready`, même sans illustration (défaut 25 s). */
+  timeoutMs?: number;
+  /** Délais entre deux lectures, le dernier se répète (défaut `PENDING_SCHEDULE`). */
+  schedule?: readonly number[];
+}
+
+/**
+ * S'abonne au sondeur partagé de la page (`lib/card-art-poll.ts`) : toutes les
+ * cartes en attente d'une même page se lisent en UNE requête groupée par
+ * échéance, jamais une requête par carte.
+ */
+export function useCardImagePoll(cardId: string | null, opts?: CardImagePollOptions): CardImagePoll {
   const timeoutMs = opts?.timeoutMs ?? IMAGE_POLL_TIMEOUT_MS;
+  // Clé de valeur : un tableau recréé à chaque rendu ne doit pas réabonner.
+  // Un barème vide donnerait `[0]` (requêtes sans délai) : on retombe sur le défaut.
+  const scheduleKey = (opts?.schedule?.length ? opts.schedule : PENDING_SCHEDULE).join(',');
   const [card, setCard] = useState<Card | null>(null);
   const [ready, setReady] = useState(false);
   const [trackedCardId, setTrackedCardId] = useState(cardId);
-  const skippedRef = useRef(false);
+  const unsubscribeRef = useRef<(() => void) | null>(null);
 
   // Reset synchrone pendant le rendu (pas dans l'effet, qui déclencherait des
   // renders en cascade — même pattern que viewStage dans CardInspector.tsx).
@@ -30,43 +46,25 @@ export function useCardImagePoll(cardId: string | null, opts?: { timeoutMs?: num
 
   useEffect(() => {
     if (!cardId) return;
-
-    skippedRef.current = false;
-    let cancelled = false;
-    const supabase = createClient();
-    const deadline = Date.now() + timeoutMs;
-
-    async function tick(): Promise<void> {
-      if (cancelled || skippedRef.current) return;
-      let fetched: Card | null = null;
-      try {
-        const { data } = await supabase.from('cards').select('*').eq('id', cardId).single();
-        fetched = (data as Card | null) ?? null;
-      } catch (err) {
-        // Un rejet (réseau, SW) ne doit jamais figer le poll : sans ce catch,
-        // `ready` restait false pour toujours et la carte restait en attente.
-        console.error('[useCardImagePoll] fetch failed', err);
-      }
-      if (cancelled || skippedRef.current) return;
-
-      if (fetched) setCard(fetched);
-
-      if (fetched?.image_url_base || Date.now() >= deadline) {
-        setReady(true);
-        return;
-      }
-      setTimeout(tick, IMAGE_POLL_INTERVAL_MS);
-    }
-
-    tick();
-
+    const unsubscribe = getCardArtPoller().subscribe(cardId, {
+      timeoutMs,
+      schedule: scheduleKey.split(',').map(Number),
+      // `null` = carte absente de la réponse : on garde la dernière carte lue.
+      onCard: (row) => {
+        if (row) setCard(row);
+      },
+      onReady: () => setReady(true),
+    });
+    unsubscribeRef.current = unsubscribe;
     return () => {
-      cancelled = true;
+      unsubscribe();
+      unsubscribeRef.current = null;
     };
-  }, [cardId, timeoutMs]);
+  }, [cardId, timeoutMs, scheduleKey]);
 
   function skip() {
-    skippedRef.current = true;
+    unsubscribeRef.current?.();
+    unsubscribeRef.current = null;
     setReady(true);
   }
 

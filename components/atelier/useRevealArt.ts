@@ -3,13 +3,16 @@
 // Attente de l'illustration de base du reveal (issue #194, PR a). Dévoiler une
 // carte dont la créature surgit quelques secondes plus tard tue le moment : on
 // attend donc que les images du stade de base soient chargées ET décodées, sous
-// un plafond de REVEAL_ART_TIMEOUT_MS compté depuis l'arrivée du cardId. Au
-// plafond, ou si une image échoue, la carte est dévoilée quand même : CardBase
-// gère le repli (RG-10, onError).
+// un plafond de REVEAL_ART_TIMEOUT_MS : 45 s de temps VISIBLE pour le sondage
+// (pause onglet caché, voir lib/card-art-poll.ts), tandis que le préchargement
+// garde 45 s en temps réel depuis l'arrivée du cardId. Au plafond, ou si une
+// image échoue, la carte est dévoilée quand même : CardBase gère le repli
+// (RG-10, onError).
 
 import { useEffect, useRef, useState } from 'react';
 import { useCardImagePoll } from '@/components/card/useCardImagePoll';
 import { REVEAL_ART_TIMEOUT_MS, revealArtUrls } from '@/lib/reveal';
+import { REVEAL_SCHEDULE } from '@/lib/card-art-poll';
 import type { Card } from '@/types';
 
 /** Résout quand chaque image est décodée ou en échec, ou au bout de timeoutMs. Ne rejette jamais. */
@@ -40,7 +43,7 @@ export function preloadImages(urls: string[], timeoutMs: number): Promise<void> 
 }
 
 export function useRevealArt(cardId: string | null): { card: Card | null; artReady: boolean } {
-  const poll = useCardImagePoll(cardId, { timeoutMs: REVEAL_ART_TIMEOUT_MS });
+  const poll = useCardImagePoll(cardId, { timeoutMs: REVEAL_ART_TIMEOUT_MS, schedule: REVEAL_SCHEDULE });
   const startedAtRef = useRef(0);
   const [preloadedKey, setPreloadedKey] = useState<string | null>(null);
 
