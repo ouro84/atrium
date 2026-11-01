@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { gotoRoom, waitForReact } from './helpers/page';
 
 // Contexte vierge : le smoke se connecte lui-même (pas de storageState réutilisé).
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -40,7 +41,9 @@ test('@smoke prod : login → création réelle → visible à la Réserve → c
   await page.waitForURL('**/exposition');
 
   // 2. Création réelle via l'Atelier (appel Gemini réel)
-  await page.goto('/atelier');
+  await gotoRoom(page, '/atelier');
+  // Saisie avant l'hydratation perdue (#155) : attendre que React tienne le champ.
+  await waitForReact(page.getByLabel('Titre du projet'));
   await page.getByLabel('Titre du projet').fill('Test smoke prod');
   await page.getByRole('group', { name: 'Catégorie' }).getByRole('radio', { name: 'Tech', exact: true }).check();
   await page.getByRole('button', { name: 'Graver la carte' }).click();
@@ -73,7 +76,9 @@ test('@smoke prod : formulaire avancé → rareté + PV forcés (issue #20)', as
   await page.waitForURL('**/exposition');
 
   // 2. Création réelle avec forçage rareté=UR + durée=5h
-  await page.goto('/atelier');
+  await gotoRoom(page, '/atelier');
+  // Saisie avant l'hydratation perdue (#155) : attendre que React tienne le champ.
+  await waitForReact(page.getByLabel('Titre du projet'));
   await page.getByLabel('Titre du projet').fill('Test smoke avancé');
   await page.getByRole('group', { name: 'Catégorie' }).getByRole('radio', { name: 'Tech', exact: true }).check();
   await page.getByRole('button', { name: /Consignes au graveur/ }).click();

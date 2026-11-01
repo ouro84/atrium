@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -102,6 +103,14 @@ export function ToastProvider({ children, persistent }: { children: ReactNode; p
 
   useEffect(() => clearTimer, [clearTimer]);
 
+  // Valeur STABLE (issue #155) : `mounted` passe de false à true juste après l'hydratation et
+  // re-rend ce fournisseur. Un objet neuf à chaque rendu serait un changement de contexte, que
+  // React propage à toute frontière Suspense encore déshydratée en dessous (le loading.tsx de la
+  // salle) : en attente de révélation, React l'abandonne et rend la page côté client, pendant que
+  // la copie serveur reste dans le `<div hidden id="S:0">` jusqu'à la révélation (jusqu'à 300 ms) :
+  // chaque texte de la salle existe alors deux fois dans le DOM et l'hydratation est perdue.
+  const value = useMemo(() => ({ showToast }), [showToast]);
+
   function handleBlur(e: FocusEvent<HTMLDivElement>) {
     // Le focus reste dans le toast (d'un bouton à l'autre) : toujours en pause.
     if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
@@ -110,7 +119,7 @@ export function ToastProvider({ children, persistent }: { children: ReactNode; p
   }
 
   return (
-    <ToastContext.Provider value={{ showToast }}>
+    <ToastContext.Provider value={value}>
       {children}
       {mounted &&
         createPortal(

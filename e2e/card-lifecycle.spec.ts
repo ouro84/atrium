@@ -7,6 +7,7 @@
 import { test, expect } from '@playwright/test';
 import { seedCard, seedArchivedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 import { waitForHydratedExposition } from './helpers/exposition';
+import { gotoRoom, waitForHydratedGrid } from './helpers/page';
 import { INSPECTOR_NAMES, deleteFromReserve, exposeFromReserve, openReserveCard } from './helpers/reserve';
 
 let userId: string;
@@ -30,7 +31,7 @@ test('E-06 — Exposition pleine (RG-01) : exposer bloqué à 5 cartes', async (
   }
   await seedCard(userId, { name_base: 'En attente', status: 'DECK' });
 
-  await page.goto('/reserve');
+  await gotoRoom(page, '/reserve');
   await expect(page.getByText('En attente')).toBeVisible();
 
   // Message d'avertissement de la salle : un seul, au-dessus des chemises.
@@ -50,7 +51,7 @@ test('E-06 — Exposition pleine (RG-01) : exposer bloqué à 5 cartes', async (
 test('E-08 — Gel de la Réserve (RG-03) : carte DECK non interactive', async ({ page }) => {
   await seedCard(userId, { name_base: 'Gelée', status: 'DECK' });
 
-  await page.goto('/reserve');
+  await gotoRoom(page, '/reserve');
   await expect(page.getByText('Gelée')).toBeVisible();
 
   // La carte n'est pas cliquable (pas de role=button sur l'article : l'ouverture passe par le bouton
@@ -73,7 +74,7 @@ test('E-08 — Gel de la Réserve (RG-03) : carte DECK non interactive', async (
 test('E-09a — Suppression (RG-06) : possible depuis la Réserve', async ({ page }) => {
   await seedCard(userId, { name_base: 'À supprimer', status: 'DECK' });
 
-  await page.goto('/reserve');
+  await gotoRoom(page, '/reserve');
   await expect(page.getByText('À supprimer')).toBeVisible();
 
   await deleteFromReserve(page, 'À supprimer');
@@ -85,7 +86,7 @@ test('E-09a — Suppression (RG-06) : possible depuis la Réserve', async ({ pag
 test('E-09b — Suppression (RG-06) : aucun contrôle de suppression en Exposition', async ({ page }) => {
   await seedCard(userId, { name_base: 'Protégée', status: 'HAND' });
 
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
   await expect(page.getByText('Protégée')).toBeVisible();
 
   // Une carte HAND ne peut pas être supprimée : pas de bouton Supprimer.
@@ -96,7 +97,7 @@ test('E-07 — Remisage/reprise : HAND → DECK puis ré-exposition', async ({ p
   await seedCard(userId, { name_base: 'Bascule', status: 'HAND' });
 
   // Remisage depuis l'Exposition
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
   await waitForHydratedExposition(page);
   await expect(page.getByText('Bascule')).toBeVisible();
   // « Remiser » est un menuitem du menu ⋯ du cartel (#190).
@@ -105,20 +106,21 @@ test('E-07 — Remisage/reprise : HAND → DECK puis ré-exposition', async ({ p
   await expect(page.getByText('Bascule')).toHaveCount(0); // quitte l'Exposition
 
   // Réapparaît dans la Réserve, exposable
-  await page.goto('/reserve');
+  await gotoRoom(page, '/reserve');
   await expect(page.getByText('Bascule')).toBeVisible();
   await exposeFromReserve(page, 'Bascule');
   await expect(page.getByText('Bascule')).toHaveCount(0); // quitte la Réserve, la fiche se démonte avec elle
 
   // De retour en Exposition
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
   await expect(page.getByText('Bascule')).toBeVisible();
 });
 
 test('E-09c — Suppression (RG-06) : possible depuis le Panthéon, après confirmation', async ({ page }) => {
   await seedArchivedCard(userId, { name: 'Souvenir de test', questsTotal: 3, questsCompleted: 3 });
 
-  await page.goto('/pantheon');
+  await gotoRoom(page, '/pantheon');
+  await waitForHydratedGrid(page);
   await page.getByText('Souvenir de test').click();
 
   const inspector = page.getByRole('dialog', { name: /Inspecteur/ });

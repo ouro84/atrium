@@ -1,6 +1,7 @@
 // e2e/pending-card-art.spec.ts
 import { test, expect } from '@playwright/test';
 import { seedCard, setCardImageUrl, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { gotoRoom } from './helpers/page';
 
 let userId: string;
 
@@ -19,7 +20,7 @@ test('carte sans illustration → carte lisible et cliquable, zone d’art en at
   // l'illustration n'est pas encore arrivée, l'état ciblé par PendingCardArt.
   const cardId = await seedCard(userId, { name_base: 'Carte en attente', status: 'HAND', image_url_base: null });
 
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
   // Régression prod : un skeleton plein masquait la carte et bloquait le clic
   // pendant tout le poll. Nom visible et zone d'art en attente dès le départ.
   await expect(page.getByText('Carte en attente')).toBeVisible();

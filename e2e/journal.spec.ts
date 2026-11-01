@@ -8,6 +8,7 @@ import {
   seedCard, seedArchivedCard, cleanupUserCards, cleanupUserPhotos, getUserIdByEmail,
   getCardPhotos, getCardActivity, listJournalObjects,
 } from './helpers/admin';
+import { gotoRoom, waitForHydratedGrid } from './helpers/page';
 
 let userId: string;
 let jpeg: Buffer;
@@ -34,7 +35,8 @@ test('Exposition : ajouter, légender, parcourir et supprimer une photo', async 
   const old = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
   const cardId = await seedCard(userId, { status: 'HAND', name_base: 'Carte journal', last_activity_at: old });
 
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
+  await waitForHydratedGrid(page);
   await page.getByRole('heading', { name: 'Carte journal' }).click();
   await page.getByRole('tab', { name: 'Journal (0)' }).click();
   await expect(page.getByText("Aucune photo. Garde une trace de l'avancement.")).toBeVisible();
@@ -45,7 +47,9 @@ test('Exposition : ajouter, légender, parcourir et supprimer une photo', async 
   ]);
 
   await expect(page.getByText('Format non pris en charge — utilise JPEG, PNG ou WebP.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ouvrir la photo 1' })).toBeVisible();
+  // L'ajout compresse la photo, l'envoie au Storage puis relit la liste : borné par le réseau Supabase, pas par
+  // l'hydratation (#155 : « Ajouter des photos » est encore désactivé à 5 s sur un échec) -> délai propre à cette étape.
+  await expect(page.getByRole('button', { name: 'Ouvrir la photo 1' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('tab', { name: 'Journal (1)' })).toBeVisible();
 
   const [row] = await getCardPhotos(cardId);
@@ -77,11 +81,14 @@ test('Exposition : ajouter, légender, parcourir et supprimer une photo', async 
 test('Panthéon : ajout autorisé, puis la suppression de la carte purge ses photos', async ({ page }) => {
   const cardId = await seedArchivedCard(userId, { name: 'Carte au Panthéon', questsTotal: 1, questsCompleted: 1 });
 
-  await page.goto('/pantheon');
+  await gotoRoom(page, '/pantheon');
+  await waitForHydratedGrid(page);
   await page.getByText('Carte au Panthéon').click();
   await page.getByRole('tab', { name: 'Journal (0)' }).click();
   await page.getByLabel('Ajouter des photos').setInputFiles({ name: 'fini.jpg', mimeType: 'image/jpeg', buffer: jpeg });
-  await expect(page.getByRole('button', { name: 'Ouvrir la photo 1' })).toBeVisible();
+  // L'ajout compresse la photo, l'envoie au Storage puis relit la liste : borné par le réseau Supabase, pas par
+  // l'hydratation (#155 : « Ajouter des photos » est encore désactivé à 5 s sur un échec) -> délai propre à cette étape.
+  await expect(page.getByRole('button', { name: 'Ouvrir la photo 1' })).toBeVisible({ timeout: 20_000 });
   expect(await listJournalObjects(userId, cardId)).toHaveLength(1);
 
   // #192 / #193 : la suppression de la carte passe par le menu « Actions de la carte » de la fiche.

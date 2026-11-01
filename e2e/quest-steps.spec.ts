@@ -1,6 +1,7 @@
 // e2e/quest-steps.spec.ts
 import { test, expect } from '@playwright/test';
 import { seedCardWithSteps, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { gotoRoom, waitForHydratedGrid } from './helpers/page';
 
 let userId: string;
 
@@ -16,7 +17,8 @@ test.afterAll(async () => {
 test('cocher toutes les sous-étapes complète la quête et archive la carte (RG-07)', async ({ page }) => {
   await seedCardWithSteps(userId);
 
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
+  await waitForHydratedGrid(page);
   await expect(page.getByText('Carte à sous-étapes')).toBeVisible();
   await page.getByText('Carte à sous-étapes').click();
 
@@ -47,6 +49,6 @@ test('cocher toutes les sous-étapes complète la quête et archive la carte (RG
   // La grille (hors inspecteur) ne montre plus la carte archivée.
   await expect(page.locator('main [role="list"]').getByText('Carte à sous-étapes')).toHaveCount(0);
 
-  await page.goto('/pantheon');
+  await gotoRoom(page, '/pantheon');
   await expect(page.getByRole('listitem', { name: 'Carte à sous-étapes' })).toBeVisible();
 });

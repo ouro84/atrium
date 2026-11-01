@@ -1,6 +1,7 @@
 // e2e/pantheon-stages.spec.ts
 import { test, expect } from '@playwright/test';
 import { seedArchivedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { gotoRoom, waitForHydratedGrid } from './helpers/page';
 
 let userId: string;
 
@@ -16,7 +17,8 @@ test.afterAll(async () => {
 test('Panthéon : switcher entre les stades Base et Nv.1 dans l’inspecteur (issue #84)', async ({ page }) => {
   await seedArchivedCard(userId, { name: 'Carte évoluée', questsTotal: 5, questsCompleted: 5 });
 
-  await page.goto('/pantheon');
+  await gotoRoom(page, '/pantheon');
+  await waitForHydratedGrid(page);
   await page.getByText('Carte évoluée').click();
 
   const inspector = page.getByRole('dialog', { name: /Inspecteur/ });

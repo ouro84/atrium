@@ -51,6 +51,11 @@ describe('EtabliLayout.module.css', () => {
     expect(rule('.sheetSlot')).toMatch(/min-height:\s*0/);
   });
 
+  it('vignette (téléphone) : l’entrée agrandie de la plaque ne fait pas défiler la page à l’horizontale', () => {
+    // vignetteIn part de scale(1.12) : l'ombre et les traits de coupe dépassaient le bord droit (#155).
+    expect(rule('.root[data-compact] .room')).toMatch(/overflow-x:\s*clip/);
+  });
+
   it('`hidden` masque la salle malgré son display: grid', () => {
     expect(rule('.room[hidden]')).toMatch(/display:\s*none/);
   });
