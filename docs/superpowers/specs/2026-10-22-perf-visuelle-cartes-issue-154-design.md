@@ -68,7 +68,7 @@ effets en grille : 11 `filter`, 16 fusions, 7 masques, 0 `will-change`.
 Mesure du même jour, sur le même compte seedé **avec de vraies illustrations** (`seed-perf-art.mjs --real`), même machine,
 deux serveurs de prod lancés l'un après l'autre : `main` à `f9d1961` (PR 1 à 4) contre la référence `6331d7a`
 (avant #185). Commande : `measure-vitals.mjs --net fast4g,none --runs 3`. Les INP absolus dérivent d'une session à
-l'autre (la référence mesurait 280–340 ms le 2026-10-22, 970–1 080 ms ce jour-là) : seule la comparaison **dans la même
+l'autre (la référence mesurait 280–340 ms d'INP et 1 420 ms de LCP le 2026-10-22, 970–1 080 ms et 3 100 ms ce jour-là : machine plus chargée) : seule la comparaison **dans la même
 session** vaut.
 
 Exposition mobile, Fast 4G :
@@ -84,14 +84,16 @@ Exposition mobile, Fast 4G :
 | `filter` / fusions / masques | 2 / 6 / 1 | 9 / 16 / 7 |
 | CLS | 0 | 0 |
 
-Réserve mobile, Fast 4G : poids 633 → 1 405 Ko, LCP 2 060 → 2 108 ms, idle 448 → 43 ms/s. Bureau : mêmes sens (Exposition
-LCP 2 356 → 2 508 ms, INP 736 → 720 ms).
+Réserve mobile, Fast 4G : poids 633 → 1 405 Ko, LCP 2 060 → 2 108 ms, idle 448 → 43 ms/s. Bureau : poids même sens, LCP de l'Exposition 2 356 → 2 508 ms (+6 %), INP 736 → 720 ms.
 
 Lecture : **le poids reste au-dessus de la référence** (+1,1 Mo à l'Exposition, +0,8 Mo à la Réserve ; ce sont les
-matières, lumières et décors de la refonte, déjà recompressés par la PR 1), mais LCP, INP et coût d'idle sont **au niveau
-de la référence ou meilleurs**, et il n'y a plus aucun `backdrop-filter`. Les `filter`, fusions et masques sont plus
+matières, lumières et décors de la refonte, déjà recompressés par la PR 1), mais l'INP, le coût d'idle et le LCP mobile de l'Exposition sont **meilleurs** que la référence, et le LCP de la Réserve
+et du bureau **équivalent (+2 à +6 %)**, et il n'y a plus aucun `backdrop-filter`. Les `filter`, fusions et masques sont plus
 nombreux qu'avant (matières de carte) : leur coût n'apparaît ni à l'idle ni à l'INP (ablations de la PR 4, toutes dans le bruit).
 
-`prefers-reduced-motion: reduce` : zéro animation en cours sur l'Exposition, la Réserve, le Panthéon et l'Entrée, jour et
-nuit, gardé par `e2e/reduced-motion.spec.ts` (avec un témoin qui prouve que la sonde voit les animations quand le mouvement
+`prefers-reduced-motion: reduce` : zéro animation en cours sur l'Exposition, la Réserve, le Panthéon et `/login`, jour et
+nuit, gardé (compte vide : air des salles et Entrée, pas les cartes) par `e2e/reduced-motion.spec.ts` (avec un témoin qui prouve que la sonde voit les animations quand le mouvement
 n'est pas réduit).
+
+Hors de cette PR, repoussés : versionnement `?v=` et redimensionnement des décors (≈ 150–210 Ko par page), décision sur
+`holo="demo-repeat"` de l'inspecteur (choix de #153), ménage des worktrees.

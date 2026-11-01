@@ -33,7 +33,10 @@ async function runningAnimations(page: Page): Promise<Running[]> {
 async function settled(page: Page, path: string, reducedMotion: 'reduce' | 'no-preference') {
   await page.emulateMedia({ reducedMotion });
   await page.goto(path);
-  await page.waitForLoadState('load');
+  // La page attendue est bien rendue (ni redirection vers /login, ni page d'erreur :
+  // une page vide n'a aucune animation et ferait passer le test à vide).
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await expect(page.locator('h1').first()).toBeVisible();
   // Laisse finir les transitions d'entrée (fondus de chargement, focus initial).
   await page.waitForTimeout(SETTLE_MS);
   return runningAnimations(page);
