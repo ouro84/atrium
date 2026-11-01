@@ -13,6 +13,7 @@ Protocole et résultats : `docs/superpowers/specs/2026-10-22-perf-visuelle-carte
 | `list-requests.mjs` | Requêtes d'une page chargée, par type, plus lourdes en tête ; compte le polling des illustrations |
 | `seed-perf-art.mjs` | Complète le seed d'audit : illustration 1024×720 et détourage WebP avec alpha (`--real` : vraies illustrations, voir ci-dessous) |
 | `summarize.mjs` | Tableau lisible (TSV) des JSON produits par `measure-vitals.mjs` |
+| `trace-inspector.mjs` | Profil de l'ouverture de l'inspecteur (trace Chromium) et A/B entrelacé de l'INP |
 
 ## Prérequis
 
@@ -114,6 +115,47 @@ pixels physiques affichés ; au-dessus de 1, l'image est servie plus grande que 
 
 L'INP n'est mesuré que sur `/exposition` : il ouvre puis ferme l'inspecteur de deux cartes. Sur `/reserve`, un
 clic exposerait la carte.
+
+## `trace-inspector.mjs`
+
+Profile le clic sur la première carte de l'Exposition (ouverture de l'inspecteur) : mobile 390×844 DPR 2, CPU ×4,
+2,5 s observées après le clic. Sert à comprendre ce qui compose le délai de présentation de l'INP (le JS ne pèse
+que quelques millisecondes). Mêmes prérequis que les autres scripts (build de prod servi, compte e2e seedé, session
+`e2e/.auth/user.json`) ; le seed d'audit doit contenir au moins une carte en Exposition.
+
+```bash
+node scripts/perf/trace-inspector.mjs --runs 3
+node scripts/perf/trace-inspector.mjs --trace --top 30
+node scripts/perf/trace-inspector.mjs --ab "main [data-air]{display:none}" --pairs 6
+```
+
+| Option | Défaut | Effet |
+|--------|--------|-------|
+| `--base` | `http://localhost:3000` | Origine de l'appli mesurée |
+| `--vp` | `mob` | `mob` (390×844, DPR 2, tactile) ou `desk` (1440×900) |
+| `--runs N` | `1` | Répète la mesure, imprime l'INP (événement d'entrée le plus long) de chaque passe et la médiane |
+| `--trace` | (aucune trace) | Trace Chromium de la **dernière** passe : somme des durées par fil et événement (`--top N` lignes, 25 par défaut), recalculs de style et mises en page > 15 ms, longues tâches du fil principal (> 40 ms) réparties entre script, style, mise en page et peinture |
+| `--invalidations` | (désactivé) | Avec `--trace` : ajoute le suivi des invalidations de style (causes les plus fréquentes). **Très coûteux : il fausse l'INP**, ne jamais lire l'INP d'une passe qui l'utilise |
+| `--css "<règles>"` | (aucune) | Injecte une feuille de style juste avant le clic : expérience « et si cet effet n'existait pas ? » |
+| `--init "<js>"` | (aucun) | Script exécuté avant la page (expérience sur le navigateur ou le code) |
+| `--ab "<css>"` et/ou `--ab-init "<js>"` | (aucun) | **Mode A/B entrelacé** : une passe de chauffe, puis `--pairs N` (6 par défaut) paires baseline (A) puis variante (B) alternées. Imprime les INP de A et de B, et l'écart B−A de chaque paire avec sa médiane |
+| `--base-b <url>` | (= `--base`) | Mode A/B entre **deux serveurs** : A = `--base`, B = `--base-b` (chacun avec son propre build de production), mêmes paires entrelacées ; `--ab` / `--ab-init` peuvent s'y ajouter |
+| `--auth` | `e2e/.auth/user.json` | Session Playwright |
+
+Comparer `main` à une branche : servir `main` sur `:3000` (`npm run start`) et la branche sur `:3001`
+(`npm run build && npm run start -- -p 3001` depuis son worktree), puis
+
+```bash
+node scripts/perf/trace-inspector.mjs --base http://localhost:3000 --base-b http://localhost:3001 --pairs 10
+```
+
+Une paire dont A ou B n'a capté aucun événement est écartée (`paires écartées : n`) ; médianes et écarts ne portent que
+sur les paires complètes. **Ne déclarer un gain que sur des paires entrelacées** (écart B−A par paire, médiane).
+
+**Pourquoi seules les paires entrelacées sont fiables** : l'INP dérive d'un lot de passes à l'autre sur cette machine
+(thermique, charge, caches), de plusieurs dizaines de millisecondes ; comparer deux séries lancées l'une après l'autre
+attribue cette dérive à la variante. L'alternance A/B l'annule, et seul l'écart par paire (médiane) compte. Les passes
+de `--css` / `--init` seules servent à explorer, pas à conclure.
 
 ## `list-requests.mjs`
 
