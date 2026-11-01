@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CARD_ART_SIZE,
   CARD_DECOR_SIZE,
@@ -97,8 +97,29 @@ describe('scaleSizes', () => {
     expect(scaleSizes('200px', 1.1)).toBe('220px');
   });
 
-  it('lève sur une entrée sans longueur reconnue', () => {
-    expect(() => scaleSizes('calc(100vw - 2rem)', 2)).toThrow();
+  describe('sizes inconnu : jamais d’exception (chemin de rendu de CardBase)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('renvoie le sizes d’entrée inchangé, avec un seul avertissement par valeur', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      expect(scaleSizes('calc(100vw - 2rem)', 2)).toBe('calc(100vw - 2rem)');
+      expect(scaleSizes('calc(100vw - 2rem)', 3)).toBe('calc(100vw - 2rem)');
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0].join(' ')).toContain('calc(100vw - 2rem)');
+    });
+
+    it('une unité non gérée, même dans une seule entrée de la liste : la liste entière est rendue telle quelle', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const sizes = '(min-width: 768px) 20rem, 268px';
+      expect(scaleSizes(sizes, 2)).toBe(sizes);
+      expect(warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('une autre valeur inconnue avertit à son tour', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      expect(scaleSizes('50%', 2)).toBe('50%');
+      expect(warn).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('chaque preset agrandi reste résolu par le résolveur de test, et plus grand', () => {

@@ -62,24 +62,33 @@ export const CARD_IMAGE_SIZES = {
   default: '300px',
 } as const;
 
+// `sizes` inconnus déjà signalés (un avertissement par valeur, pas par rendu).
+const warnedSizes = new Set<string>();
+
 /**
  * Multiplie la longueur (`px`, `vw`, `vh`) de chaque entrée d'une liste `sizes`, arrondie à l'entier
  * supérieur ; les conditions de média restent intactes. Sert aux images plus larges que la carte
  * (illustration brute en full art, voir ci-dessous). Facteur 1 : liste rendue telle quelle.
+ * Ne lève JAMAIS (elle est sur le chemin de rendu de CardBase) : une entrée sans longueur reconnue
+ * (`calc()`, `rem`, `%`…) rend la liste d'entrée inchangée, avec un `console.warn` par valeur.
  */
 export function scaleSizes(sizes: string, factor: number): string {
   if (factor === 1) return sizes;
-  return sizes
-    .split(',')
-    .map(entry => {
-      const trimmed = entry.trim();
-      const m = /^(.*?)(\d+(?:\.\d+)?)(px|vw|vh)$/.exec(trimmed);
-      if (!m) throw new Error(`scaleSizes : longueur non reconnue dans « ${trimmed} »`);
-      const [, head, value, unit] = m;
-      // toFixed écarte le bruit de virgule flottante (200 x 1,1 = 220,00000000000003).
-      return `${head}${Math.ceil(Number((parseFloat(value) * factor).toFixed(6)))}${unit}`;
-    })
-    .join(', ');
+  const scaled: string[] = [];
+  for (const entry of sizes.split(',')) {
+    const m = /^(.*?)(\d+(?:\.\d+)?)(px|vw|vh)$/.exec(entry.trim());
+    if (!m) {
+      if (!warnedSizes.has(sizes)) {
+        warnedSizes.add(sizes);
+        console.warn(`[card-image-sizes] sizes non reconnu, laissé tel quel : ${sizes}`);
+      }
+      return sizes;
+    }
+    const [, head, value, unit] = m;
+    // toFixed écarte le bruit de virgule flottante (200 x 1,1 = 220,00000000000003).
+    scaled.push(`${head}${Math.ceil(Number((parseFloat(value) * factor).toFixed(6)))}${unit}`);
+  }
+  return scaled.join(', ');
 }
 
 // Illustration BRUTE en full art (UR, LR) : l'image n'a pas la largeur de la carte. Le navigateur choisit
