@@ -5,11 +5,17 @@
 
 .nav {
   position: relative;
-  display: flex;
+  display: flex; /* masqué dès 768 px plus bas : un utilitaire Tailwind (md:hidden) ne bat pas ce module hors @layer */
   flex-direction: column;
   align-items: center;
   gap: 2px;
   padding-top: 12px;
+}
+
+@media (min-width: 48rem) {
+  .nav {
+    display: none;
+  }
 }
 
 .where {

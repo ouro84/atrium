@@ -99,3 +99,18 @@ describe('Hang.module.css : colonnes pilotées par le conteneur (règle des 220 
     expect(hang).toMatch(/scroll-snap-align:\s*center/);
   });
 });
+
+// Recette #155 : un CSS Module (hors @layer) bat une utilité Tailwind (`md:hidden`, dans @layer utilities) : le repère
+// du carrousel mobile restait affiché sur bureau. Le masquage vit donc dans le module, sous la media query de md.
+describe('CarouselNav : masqué dès 768 px', () => {
+  const nav = css('CarouselNav.module.css');
+
+  it('la media query de md masque .nav', () => {
+    expect(nav).toMatch(/@media\s*\(min-width:\s*48rem\)\s*\{\s*\.nav\s*\{\s*display:\s*none;?\s*\}\s*\}/);
+  });
+
+  it('le composant ne s’appuie plus sur md:hidden', () => {
+    const tsx = readFileSync(join(dir, 'CarouselNav.tsx'), 'utf8');
+    expect(tsx).not.toMatch(/md:hidden/);
+  });
+});
