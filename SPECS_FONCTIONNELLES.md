@@ -1,6 +1,6 @@
 # 📑 Spécifications Fonctionnelles — Atrium
 
-> **Statut :** MVP v1 en production (<https://atrium-lime.vercel.app/>). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19, RG-20 ([#158](https://github.com/ouro84/atrium/issues/158)), RG-21 ([#159](https://github.com/ouro84/atrium/issues/159)), RG-22 ([#160](https://github.com/ouro84/atrium/issues/160)) et RG-23 ([#161](https://github.com/ouro84/atrium/issues/161)) sont **implémentées** ; RG-25 et RG-26 sont **implémentées** (#151) ; RG-24 est **implémentée** ([#162](https://github.com/ouro84/atrium/issues/162)).
+> **Statut (2026-11-01) :** en production (<https://atrium-lime.vercel.app/>) après le cycle de refonte : correctifs [#156](https://github.com/ouro84/atrium/issues/156), features [#158](https://github.com/ouro84/atrium/issues/158) à [#162](https://github.com/ouro84/atrium/issues/162) et Dodojo [#151](https://github.com/ouro84/atrium/issues/151), identité « atrium » jour/nuit, détourage des créatures et navigation ([#185](https://github.com/ouro84/atrium/issues/185) à [#189](https://github.com/ouro84/atrium/issues/189)), salles du musée ([#190](https://github.com/ouro84/atrium/issues/190) à [#197](https://github.com/ouro84/atrium/issues/197) : Exposition, Réserve, Panthéon, Atelier, Profil, Entrée et inspecteur), cartes à matières ([#153](https://github.com/ouro84/atrium/issues/153), [#215](https://github.com/ouro84/atrium/issues/215)) et performance visuelle ([#154](https://github.com/ouro84/atrium/issues/154)). Spec mise à jour par l'issue [#149](https://github.com/ouro84/atrium/issues/149) (cycle de refonte) à partir de l'inventaire fonctionnel [`docs/INVENTAIRE_FONCTIONNEL.md`](docs/INVENTAIRE_FONCTIONNEL.md) (#148). Les règles RG-19, RG-20 ([#158](https://github.com/ouro84/atrium/issues/158)), RG-21 ([#159](https://github.com/ouro84/atrium/issues/159)), RG-22 ([#160](https://github.com/ouro84/atrium/issues/160)) et RG-23 ([#161](https://github.com/ouro84/atrium/issues/161)) sont **implémentées** ; RG-25 et RG-26 sont **implémentées** (#151) ; RG-24 est **implémentée** ([#162](https://github.com/ouro84/atrium/issues/162)).
 
 ---
 
@@ -8,10 +8,10 @@
 *Atrium* est un gestionnaire de projets personnels (Tech, Bricolage, Jardinage, etc.) solo, gamifié sous la forme d'un jeu de cartes à collectionner (inspiré de *Pokémon TCG Pocket*). Il fait office de recensement, de guide pédagogique (tutoriel et matériel) et de levier de motivation premium.
 
 ## 🔄 La Core Loop (Boucle Principale)
-1. **L'Invocation :** L'utilisateur saisit un *Titre* et une *Catégorie*. Un LLM génère une fiche monstre complète, une liste de matériel requise et une To-Do list de quêtes tutorées.
-2. **L'Exposition :** L'utilisateur gère ses projets actifs depuis son "Exposition" (maximum 5 cartes simultanées).
-3. **L'Évolution :** Cocher les quêtes fait gagner de l'XP à la carte, modifiant son nom, son lore et son visuel en direct.
-4. **Le Panthéon :** À 100%, la carte rejoint définitivement le classeur des projets terminés. Les cartes de rareté UR/LR portent un habillage holographique (Holo/Holo Suprême), visible dès leur création — indépendant de la complétion (voir RG-04a, issue #53).
+1. **L'Atelier :** L'utilisateur saisit un *Titre* et une *Catégorie*. Un LLM génère une fiche monstre complète, une liste de matériel requise et une To-Do list de quêtes tutorées.
+2. **L'Exposition :** L'utilisateur gère ses projets actifs depuis son "Exposition" (maximum 5 cartes simultanées) ; les autres attendent dans la "Réserve".
+3. **L'Évolution :** Cocher les quêtes fait évoluer la carte (RG-04), modifiant son nom, son lore et son visuel en direct.
+4. **Le Panthéon :** À 100%, la carte rejoint définitivement le catalogue des projets terminés. La rareté donne à chaque carte sa matière et son reflet holographique, visibles dès sa création — indépendants de la complétion (voir RG-04a).
 
 ---
 
@@ -20,7 +20,7 @@
 ### US-01 — Création de carte
 **Given** l'utilisateur est sur l'écran Atelier
 **When** il saisit un Titre et une Catégorie (et éventuellement les « Consignes au graveur ») et valide
-**Then** un appel LLM est déclenché côté serveur (`POST /api/generate`) → la carte générée (noms, lores, quêtes, sous-étapes, matériel, rareté, HP) est insérée en base avec le statut `HAND` s'il reste de la place dans l'Exposition, sinon `DECK` (**RG-01a**) → les illustrations sont lancées en arrière-plan (RG-10, RG-11) → le reveal (animation d'invocation) présente la carte → à la fin du reveal, l'utilisateur arrive sur l'Exposition ou sur la Réserve selon le statut → en cas d'échec LLM après retry, un message d'erreur s'affiche et aucune carte n'est créée.
+**Then** un appel LLM est déclenché côté serveur (`POST /api/generate`) → la carte générée (noms, lores, quêtes, sous-étapes, matériel, rareté, HP) est insérée en base avec le statut `HAND` s'il reste de la place dans l'Exposition, sinon `DECK` (**RG-01a**) → les illustrations sont lancées en arrière-plan (RG-10, RG-11) → le reveal (« l'Atelier du graveur », #194 : la carte est gravée sur sa plaque puis retournée) présente la carte → à la fin du reveal, l'utilisateur arrive sur l'Exposition ou sur la Réserve selon le statut → en cas d'échec LLM après retry, un message d'erreur s'affiche et aucune carte n'est créée.
 
 ### US-02 — Exposer une carte
 **Given** l'Exposition contient moins de 5 cartes et l'utilisateur est sur l'écran Réserve
@@ -77,7 +77,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
   * `UR` — Expert, risque d'erreur élevé ou outil spécialisé requis.
   * `LR` — Maîtrise rare, peu de gens peuvent le faire sans professionnel.
 
-  La rareté pilote aussi un **habillage cosmétique**, indépendant du stade et de la progression ([issue #53](https://github.com/ouro84/atrium/issues/53)) : `SR`/`SSR` → aucun habillage ; `UR` → habillage **Holo** ; `LR` → habillage **Holo Suprême** (aura à deux couches + parallaxe). Visible dès la création de la carte (stade Base compris), sur tous les écrans où elle est rendue, sans dépendre d'une quête cochée. Voir `getShineTier` (`lib/card-evolution.ts`).
+  La rareté pilote aussi un **habillage cosmétique**, indépendant du stade et de la progression ([issue #53](https://github.com/ouro84/atrium/issues/53), redessiné par [#153](https://github.com/ouro84/atrium/issues/153) puis [#215](https://github.com/ouro84/atrium/issues/215)) : la **matière et le gabarit du recto**. `SR` → alcôve de pierre ; `SSR` → porte d'acier brossé avec reflet holographique sur le cadre ; `UR` → porte d'argent à guillochis, illustration pleine hauteur ; `LR` → laque noire et moulure d'or, clef de voûte, rayon de lumière et créature en statue qui déborde du cadre. L'or est réservé à la LR. Visible dès la création de la carte (stade Base compris), sur tous les écrans où elle est rendue, sans dépendre d'une quête cochée, et identique de jour comme de nuit. `getShineTier` (`lib/card-evolution.ts`) garde les paliers historiques (`none` pour SR/SSR, `holo` pour UR, `holo-supreme` pour LR). Le reflet holographique suit le pointeur en plein écran, se démontre périodiquement dans la fiche et reste figé dans les grilles.
 
   > **RG-04c (issue #35)** : Le `type` (élément) n'est plus décidé par le LLM. Il est résolu depuis le référentiel `categories` (nom → élément figé) de l'utilisateur courant, géré via la section Catégories de `/profil` (issue #88). Une catégorie inconnue ou désactivée bloque la génération (400), avant tout appel LLM.
 
@@ -101,7 +101,7 @@ Les statuts possibles sont **exclusivement** : `DECK`, `HAND`, `ARCHIVED`. Pas d
   >
   > Depuis [#150](https://github.com/ouro84/atrium/issues/150), les 3 stades sont toujours générés, même s'ils ne sont pas encore atteignables, pour que l'édition des quêtes (RG-19) puisse les débloquer. Les anciennes cartes sans contenu Nv1/Nv2 le reçoivent à la demande (RG-20).
 
-* **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$), évalués par le LLM — **sauf** si l'utilisateur saisit une durée à l'Atelier (« Consignes au graveur », ex-« Options avancées », issue #20) : alors `hp = round(durée_heures × 10)` **forcé** (durée décimale acceptée, ex. 1,5 h → 15 HP), et la durée est injectée comme *hint* dans le prompt. Le LLM ne décide que si le champ est vide.
+* **RG-05 — Points de Vie (HP) :** Les HP de la carte sont fixes et indexés sur le temps de travail estimé ($10 \text{ HP} = 1\text{ heure}$), évalués par le LLM — **sauf** si l'utilisateur saisit une durée à l'Atelier (« Consignes au graveur », ex-« Options avancées », issue #20) : alors `hp = round(durée_heures × 10)` **forcé** (durée décimale acceptée, ex. 1,5 h → 15 HP), et la durée est injectée comme *hint* dans le prompt. Le LLM ne décide que si le champ est vide. À l'écran, les points de vie s'écrivent **PV** (`40 PV`) ; la colonne reste `hp`.
 
 ### Isolation multi-utilisateur
 * **RG-08 — Isolation par utilisateur :** Toute donnée utilisateur (`cards`, `quests`, `quest_steps`, `materials`, `categories`, `card_photos`, bucket `card-journal`, et `dodojo_connections`) est liée à `user_id = auth.uid()`, directement ou via sa carte. RLS active (policies `for all using/with check`). Aucune requête ne retourne les données d'un autre utilisateur. Insert sans session = refusé. Seule exception à l'usage de la session : la route cron `/api/cron/dodojo-sync` (clé service, ADR-09). Migration d'activation : PURGE complète de la table `cards` (suppression inconditionnelle — cascade sur `quests`/`materials`) avant activation de RLS ; les données v1 (`user_id` NULL) sont jetables.
@@ -138,6 +138,7 @@ Chaque feature a une fiche détaillée (parcours, textes, modèle de données, c
 | D — Journal photo par carte | [`docs/features/journal-photo.md`](docs/features/journal-photo.md) | RG-23 |
 | E — Découpage IA d'une quête | [`docs/features/decoupage-ia.md`](docs/features/decoupage-ia.md) | RG-24 |
 | Dodojo — envoi et synchro retour | [`docs/features/dodojo.md`](docs/features/dodojo.md) | RG-25, RG-26 |
+| Réserve en chemises par catégorie ([#191](https://github.com/ouro84/atrium/issues/191), [#192](https://github.com/ouro84/atrium/issues/192)) | [`docs/features/reserve-chemises.md`](docs/features/reserve-chemises.md) | RG-03 (rangement), RG-06 |
 
 Non retenues : liste d'achats / matériel interactif (le matériel reste informatif, US-02) ; notifications push (contredit `PRODUCT.md`).
 
@@ -176,11 +177,11 @@ Non retenues : liste d'achats / matériel interactif (le matériel reste informa
 * `category` : TEXT — nom de la catégorie d'origine, sans FK (RG-09)
 * **Contenu évolutif :** `name_base`, `lore_base` (requis) ; `name_nv1`, `lore_nv1`, `name_nv2`, `lore_nv2` (nullables : anciennes cartes, voir RG-20)
 * **Attaques :** `attack_1_name`, `attack_1_dmg` (requis) ; `attack_2_name`, `attack_2_dmg` (nullables)
-* **Illustrations (RG-10 à RG-17) :** `image_prompt_base` (requis, `creature_identity` fusionnée), `image_prompt_nv1`, `image_prompt_nv2`, `image_url_base`, `image_url_nv1`, `image_url_nv2` (bucket public `card-art`)
+* **Illustrations (RG-10 à RG-17) :** `image_prompt_base` (requis, `creature_identity` fusionnée), `image_prompt_nv1`, `image_prompt_nv2`, `image_url_base`, `image_url_nv1`, `image_url_nv2` (bucket public `card-art`) ; `cutout_url_base`, `cutout_url_nv1`, `cutout_url_nv2` (nullables, détourage WebP, toujours écrites avec l'`image_url` du même stade, RG-10, migration `20261016120000_card_cutouts.sql`)
 * **Origine (saisie Atelier, sert à la régénération) :** `origin_title`, `origin_rarity_override`, `origin_duration_hours`, `origin_comment`, `origin_creature_family`, `origin_creature_register`
 * `created_at` : TIMESTAMPTZ
 * `archived_at` : TIMESTAMPTZ — date d'archivage (tri du Panthéon, date d'achèvement affichée sur la plaque ; la durée du projet = `archived_at − created_at`, calculée à l'affichage, jamais stockée)
-* `last_activity_at` : TIMESTAMPTZ NOT NULL, défaut `now()` — créée par [#158](https://github.com/ouro84/atrium/issues/158) (migration `20261013120000_cards_last_activity_at.sql`), mise à jour par l'édition des quêtes (RG-19), les coches, le passage `DECK` → `HAND` et la régénération complète ([#160](https://github.com/ouro84/atrium/issues/160), RG-22)
+* `last_activity_at` : TIMESTAMPTZ NOT NULL, défaut `now()` — créée par [#158](https://github.com/ouro84/atrium/issues/158) (migration `20261013120000_cards_last_activity_at.sql`), mise à jour par l'édition des quêtes (RG-19) et le découpage IA (RG-24), les coches, l'ajout de photo (RG-23), la synchro Dodojo (RG-26), le passage `DECK` → `HAND` et la régénération complète ([#160](https://github.com/ouro84/atrium/issues/160), RG-22)
 
 ### 2. Table `quests`
 * `id` : UUID (Primary Key)
@@ -204,12 +205,12 @@ Non retenues : liste d'achats / matériel interactif (le matériel reste informa
 * `card_id` : UUID (FK vers `cards`, `on delete cascade`)
 * `name` : TEXT (Nom de l'outil ou composant)
 * `quantity` : TEXT (ex: "2", "1L", "Sacs de 25kg")
-* `is_acquired` : BOOLEAN (Default: false) — **inutilisée** : le matériel est informatif (US-02). Suppression de la colonne prévue au lot 2.
+* `is_acquired` : BOOLEAN (Default: false) — **inutilisée** : le matériel est informatif (US-02), aucune action ne l'écrit (la liste du matériel de la fiche la lit encore pour barrer un élément acquis, toujours faux en pratique). Suppression de la colonne prévue au lot 2.
 
 ### 5. Table `categories` (RG-09)
 * `id` : UUID (Primary Key)
-* `user_id` : UUID NOT NULL (FK vers `auth.users`)
-* `name` : TEXT — unique par utilisateur
+* `user_id` : UUID NOT NULL (FK vers `auth.users`, `on delete cascade`) — **sans défaut `auth.uid()`** : tout insert le passe explicitement
+* `name` : TEXT — unique par utilisateur (`unique (user_id, name)`)
 * `element` : TEXT (mêmes valeurs que `cards.type`)
 * `is_active` : BOOLEAN
 * `created_at` : TIMESTAMPTZ
@@ -224,7 +225,7 @@ Une ligne par utilisateur : `user_id`, `client_id`, `access_token_enc`, `refresh
 
 ## 🤖 Génération LLM — Schéma de Sortie JSON
 
-Le LLM est appelé côté serveur en mode JSON strict avec un schéma typé (`RESPONSE_SCHEMA`) : aujourd'hui une cascade de modèles Gemini (ADR-04), remplacée par GLM dans [#150](https://github.com/ouro84/atrium/issues/150), qui conserve le schéma et rend les 3 stades obligatoires. Tout écart de format déclenche une erreur — aucune carte partielle n'est écrite en base.
+Le LLM est appelé côté serveur en mode JSON avec un schéma typé (`RESPONSE_SCHEMA`, `lib/llm-card.ts`) : une cascade de modèles Gemini, puis GLM (z.ai) en dernier secours ([#150](https://github.com/ouro84/atrium/issues/150), ADR-04). Gemini reçoit le schéma en `responseSchema` ; GLM, qui n'accepte que le mode `json_object`, le reçoit dans le prompt. Depuis #150 les 3 stades sont obligatoires. La réponse est validée en code (`validateGeneratedCard`) : tout écart de format déclenche un retry sur le même modèle, puis le modèle suivant, puis une erreur — aucune carte partielle n'est écrite en base.
 
 Le LLM **ne fournit pas** : le `type` (résolu depuis la catégorie, RG-04c), la famille et le registre de la créature (tirés en code, RG-16).
 
@@ -280,11 +281,11 @@ Le LLM **ne fournit pas** : le `type` (résolu depuis la catégorie, RG-04c), la
 
 L'écran Atelier (l'établi du graveur, #194) expose une section repliable « Consignes au graveur » (ex-« Options avancées », mêmes champs, même corps de requête) avec des champs **optionnels** :
 
-| Champ | Effet si renseigné | Fallback si vide |
+| Champ (libellé à l'écran) | Effet si renseigné | Fallback si vide |
 |-------|--------------------|------------------|
 | **Rareté** (tuiles SR/SSR/UR/LR) | Écrase `card.rarity` + hint prompt (RG-04a) | LLM décide |
-| **Durée** (heures, > 0, pas de 0,5) | `hp = round(durée × 10)` forcé + hint prompt (RG-05) | LLM décide |
-| **Commentaire** (texte libre, ≤ 500 car.) | Injecté comme *hint* dans le prompt | — |
-| **Famille** / **Registre** de la créature | Remplace le tirage par hash (RG-16) | Tirage par hash |
+| **Durée** (heures, > 0 ; curseur à l'heure ou saisie exacte au pas de 0,5) | `hp = round(durée × 10)` forcé + hint prompt (RG-05) | LLM décide |
+| **Commentaire** (« Un mot au graveur », texte libre, ≤ 500 car.) | Injecté comme *hint* dans le prompt | — |
+| **Famille** (« Créature ») / **Registre** de la créature | Remplace le tirage par hash (RG-16) | Tirage par hash |
 
 > **Ordre d'application :** `app/api/generate/route.ts` valide les champs avancés (400 si rareté hors domaine, durée ≤ 0, commentaire > 500 car.) **avant** tout appel LLM, puis passe les options au générateur. Le forçage (`applyOverrides`) est appliqué **après génération, avant la validation du schéma** — un HP/rareté forcé garantit une carte conforme au schéma même si le LLM a dérivé. Les champs absents (non envoyés par le front) laissent le comportement LLM strictement inchangé.
