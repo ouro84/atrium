@@ -9,6 +9,8 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { Planche } from './Planche';
 import { Cachet } from './Cachet';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
+import { imgSrc, optimizedSrc } from '@/components/card/test-utils/optimized-src';
 import type { Card, Quest } from '@/types';
 
 afterEach(() => cleanup());
@@ -210,5 +212,17 @@ describe('Cachet', () => {
   it('année absente : tiret', () => {
     const { container } = render(<Cachet year={null} />);
     expect(container.querySelector('[data-cachet]')?.textContent).toContain('—');
+  });
+});
+
+describe('Planche : image de la carte (issue #154, PR 2)', () => {
+  it('l’illustration porte le preset pantheon et reste lazy', () => {
+    const url = 'https://cdn.test/alpha.webp?v=1';
+    const { container } = renderPlanche(makeCard({ image_url_base: url }));
+    const art = container.querySelectorAll('article img[sizes]');
+    expect(art).toHaveLength(1);
+    expect(art[0].getAttribute('sizes')).toBe(CARD_IMAGE_SIZES.pantheon);
+    expect(imgSrc(art[0])).toBe(optimizedSrc(url, CARD_IMAGE_SIZES.pantheon));
+    for (const img of container.querySelectorAll('article img')) expect(img.getAttribute('loading')).toBe('lazy');
   });
 });

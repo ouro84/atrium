@@ -12,6 +12,8 @@ import '@testing-library/jest-dom/vitest';
 import { readFileSync } from 'node:fs';
 import { CardFullscreen } from './CardFullscreen';
 import { VALID_RARITIES } from '@/lib/rarity';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
+import { imgSrc, optimizedSrc } from './test-utils/optimized-src';
 import type { Card } from '@/types';
 
 afterEach(() => cleanup());
@@ -144,5 +146,18 @@ describe('CardFullscreen — plein écran de nuit à hauteur d’écran (#195)',
     expect(css).toMatch(/background:\s*var\(--color-scrim\)/);
     expect(css).toMatch(/container-type:\s*size/);
     expect(css).toMatch(/100cqh \* 5 \/ 7/);
+  });
+});
+
+describe('CardFullscreen — image de la carte (issue #154, PR 2)', () => {
+  it('l’illustration porte le preset fullscreen', () => {
+    const url = 'https://cdn.test/base.webp?v=1';
+    render(
+      <CardFullscreen card={{ ...CARD, image_url_base: url }} questsCompleted={0} questsTotal={6} stage="base" onClose={() => {}} />,
+    );
+    const art = screen.getByRole('dialog').querySelectorAll('article img[sizes]');
+    expect(art).toHaveLength(1);
+    expect(art[0].getAttribute('sizes')).toBe(CARD_IMAGE_SIZES.fullscreen);
+    expect(imgSrc(art[0])).toBe(optimizedSrc(url, CARD_IMAGE_SIZES.fullscreen));
   });
 });

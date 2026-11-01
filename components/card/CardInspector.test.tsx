@@ -50,6 +50,8 @@ import { addQuest, updateQuest, deleteQuest, deleteQuestStep, generateMissingSta
 import { requestQuestSplit } from '@/lib/quest-split-client';
 import { isQuestSendingToDodojo } from '@/components/card/useDodojoSend';
 import { SPLIT_MESSAGES } from '@/lib/quest-split';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
+import { imgSrc, optimizedSrc } from './test-utils/optimized-src';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import type { Card, Quest, Material, QuestStep } from '@/types';
 
@@ -2314,5 +2316,18 @@ describe('CardInspector — fiche de conservation : correctifs de revue (#195)',
     expect(within(region).getByText('Quêtes ouvertes · 1')).toBeInTheDocument();
     expect(cb.closest('details')).toBeNull();
     await act(async () => resolve({}));
+  });
+});
+
+describe('CardInspector — image de la carte (issue #154, PR 2)', () => {
+  it('l’illustration de l’aperçu porte le preset inspector', () => {
+    const url = 'https://cdn.test/base.webp?v=1';
+    renderWithToast(
+      <CardInspector card={{ ...CARD, image_url_base: url }} quests={[]} materials={[]} onClose={vi.fn()} />,
+    );
+    const art = document.body.querySelectorAll('article img[sizes]');
+    expect(art).toHaveLength(1);
+    expect(art[0].getAttribute('sizes')).toBe(CARD_IMAGE_SIZES.inspector);
+    expect(imgSrc(art[0])).toBe(optimizedSrc(url, CARD_IMAGE_SIZES.inspector));
   });
 });

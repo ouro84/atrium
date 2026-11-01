@@ -11,6 +11,8 @@ import '@testing-library/jest-dom/vitest';
 import { RevealScene } from './RevealScene';
 import type { Card } from '@/types';
 import type { RevealPhase } from '@/lib/reveal';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
+import { imgSrc, optimizedSrc } from '@/components/card/test-utils/optimized-src';
 
 // Compte les moteurs créés et détruits (Review Focus 3 : un seul moteur vivant).
 const engines = vi.hoisted(() => ({ created: [] as object[], destroyed: new Set<object>(), options: [] as object[] }));
@@ -231,5 +233,16 @@ describe('RevealScene — état final', () => {
     setPhase('revealed');
     expect(root(container)).toHaveAttribute('data-step', 'final');
     expect(screen.getByText('LR — Maîtrise rare · Feu')).toBeInTheDocument();
+  });
+});
+
+describe('RevealScene — image de la carte (issue #154, PR 2)', () => {
+  it('l’illustration du recto porte le preset reveal', () => {
+    const url = 'https://cdn.test/braisille.webp?v=1';
+    const { container } = renderScene('revealed', { card: { ...CARD, image_url_base: url } });
+    const art = container.querySelectorAll('article img[sizes]');
+    expect(art).toHaveLength(1);
+    expect(art[0].getAttribute('sizes')).toBe(CARD_IMAGE_SIZES.reveal);
+    expect(imgSrc(art[0])).toBe(optimizedSrc(url, CARD_IMAGE_SIZES.reveal));
   });
 });

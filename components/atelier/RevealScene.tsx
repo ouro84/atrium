@@ -10,6 +10,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { CardBack } from '@/components/card/CardBack';
 import { CardBase, TYPE_LABELS } from '@/components/card/CardBase';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
 import { getStage } from '@/lib/card-evolution';
 import { STATUS_COPY, cartelText, dateText, paintingStatus } from '@/lib/engraving/timeline';
 import type { RevealHint, RevealPhase } from '@/lib/reveal';
@@ -207,6 +208,7 @@ export function RevealScene({ card, phase, reducedMotion, onUnveilEnd, onSkipToE
                   // Une seule démonstration du holo, lancée à l'état final.
                   holo="demo"
                   holoPaused={phase !== 'revealed'}
+                  imageSizes={CARD_IMAGE_SIZES.reveal}
                 />
               )}
               <div ref={shadeRef} className={styles.shade} />
