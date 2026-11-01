@@ -82,3 +82,22 @@
 - [ ] **Step 4: Documenter** : `components/card/CLAUDE.md` (table écran → preset) et `CLAUDE.md` (une phrase : « tout nouvel écran qui rend une carte choisit un preset de `CARD_IMAGE_SIZES` »).
 - [ ] **Step 5: Vérifier** : `npx vitest run components lib/card-image-sizes.test.ts lib/image-config.test.ts` (relancer isolément un fichier qui time-out sous charge), `npx tsc --noEmit`, `npx eslint components lib`.
 - [ ] **Step 6: Commit** `perf: sizes par écran et priorité des deux premières cartes (#154)`.
+
+---
+
+### Task 4: Une seule copie de `sharp` (l'optimiseur de Next sinon renvoie l'original)
+
+**Constat (mesuré par le lead, 2026-11-01)** : `next` dépend en option de `sharp ^0.34.5` (copie imbriquée `node_modules/next/node_modules/sharp`, libvips 8.17.3) et le projet dépend de `sharp ^0.35.3` (racine, libvips 8.18.3, utilisé par les scripts, `lib/chroma-key.ts`, `lib/image-storage.ts`). Chargées dans le même processus (`next start`, CI e2e, `next dev`), les deux libvips se télescopent : `GLib-GObject-CRITICAL value "32" … 'space' of type 'VipsInterpretation'` puis `colourspace: parameter space not set`, et `/_next/image` **renvoie l'image d'origine sans la redimensionner** (200, mêmes octets, `Content-Type` du fichier source). Exemple : une illustration réelle de 1 049 305 octets reste à 1 049 305 octets pour `w=384` et `w=640`. Avec une seule copie (0.35.3), `optimizeImage` de Next donne 32 836 octets (`w=384`), 78 694 (`w=640`), 57 438 (AVIF `w=640`). Sur Vercel l'optimisation est faite par l'infrastructure de Vercel (non vérifié) ; en local et en CI la PR n'a donc aucun effet tant que les deux copies coexistent.
+
+**Files:**
+- Modify: `package.json` (clé `overrides`), `package-lock.json`, `CLAUDE.md` (une phrase dans « Images de carte »)
+- Create: `lib/__tests__/single-sharp.test.ts`
+
+**Interfaces:**
+- Produces: un arbre `node_modules` avec **une seule** copie de `sharp` (celle de la racine, `^0.35.3`).
+
+- [ ] **Step 1: Test d'abord** (`lib/__tests__/single-sharp.test.ts`) : lit `package-lock.json` et vérifie qu'aucune clé `packages` ne vaut `node_modules/next/node_modules/sharp` ni `node_modules/next/node_modules/@img/sharp-*` (une seule version de `sharp` dans le lock) ; vérifie que `package.json` contient `overrides.next.sharp` (valeur `$sharp`). Lancer : échec attendu.
+- [ ] **Step 2: Implémenter** : ajouter `"overrides": { "next": { "sharp": "$sharp" } }` à `package.json` ; régénérer le lock avec `npm install` (jamais d'édition à la main du lock ; vérifier que `git diff package-lock.json` ne touche que `sharp`, `@img/sharp-*`, `next` et les dépendances qui en découlent, et que les variantes de plateforme `linux-x64` (CI, Vercel) y figurent). Vérifier après installation, avec un script jetable hors dépôt : `require('next/dist/server/image-optimizer.js').optimizeImage({ buffer, contentType: 'image/webp', quality: 75, width: 384, … })` sur une image PNG ou JPEG de 1024×720 produit un buffer plus petit sans message `GLib-GObject-CRITICAL` (décris le résultat dans le rapport).
+- [ ] **Step 3: Vérifier** : `npm ls sharp` (une seule version), `npx vitest run lib/__tests__/single-sharp.test.ts lib/chroma-key.test.ts lib/image-storage.test.ts lib/__tests__/salle-assets.test.ts lib/__tests__/texture-assets.test.ts`, `npx tsc --noEmit`. **Reproductibilité des assets** : relancer `node scripts/salles/gen-textures.mjs` et `node scripts/salles/gen-lumieres.mjs`, puis `git status --porcelain public/salles` doit rester vide (même `sharp` 0.35.3 qu'avant : le lock ne le change pas).
+- [ ] **Step 4: Documenter** (`CLAUDE.md`, « Images de carte » : l'override, le symptôme `GLib-GObject-CRITICAL` et « `/_next/image` renvoie l'original », comment le vérifier, et que toute montée de `sharp` ou de `next` impose de contrôler `npm ls sharp`).
+- [ ] **Step 5: Commit** `fix: une seule copie de sharp pour que l'optimiseur de Next redimensionne (#154)`.
