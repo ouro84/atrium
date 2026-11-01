@@ -62,3 +62,36 @@ effets en grille : 11 `filter`, 16 fusions, 7 masques, 0 `will-change`.
   les paramètres d'encodage (salles) changent. Aucune règle CSS ne change hormis les noms de fichier des textures de carte.
 - Fidélité : un fichier recompressé est accepté si, composé sur gris moyen, l'écart moyen absolu avec le fichier
   d'avant est ≤ 1,5 (échelle 0-255) et le 99,9ᵉ centile ≤ 10. Le contrôle visuel des pages est fait par le lead sur captures.
+
+## Résultats finaux (PR 5, 2026-11-01)
+
+Mesure du même jour, sur le même compte seedé **avec de vraies illustrations** (`seed-perf-art.mjs --real`), même machine,
+deux serveurs de prod lancés l'un après l'autre : `main` à `f9d1961` (PR 1 à 4) contre la référence `6331d7a`
+(avant #185). Commande : `measure-vitals.mjs --net fast4g,none --runs 3`. Les INP absolus dérivent d'une session à
+l'autre (la référence mesurait 280–340 ms le 2026-10-22, 970–1 080 ms ce jour-là) : seule la comparaison **dans la même
+session** vaut.
+
+Exposition mobile, Fast 4G :
+
+| | Référence `6331d7a` | `main` (PR 1-4) |
+|---|---|---|
+| Poids transféré | 640 Ko | 1 750 Ko (images 1 305 Ko) |
+| Requêtes | 27 | 64 |
+| LCP | 3 100 ms | 1 836 ms |
+| INP (inspecteur) | 968 ms | 616 ms |
+| Fil principal à l'idle | 580 ms/s | 154 ms/s |
+| `backdrop-filter` | 6 | 0 |
+| `filter` / fusions / masques | 2 / 6 / 1 | 9 / 16 / 7 |
+| CLS | 0 | 0 |
+
+Réserve mobile, Fast 4G : poids 633 → 1 405 Ko, LCP 2 060 → 2 108 ms, idle 448 → 43 ms/s. Bureau : mêmes sens (Exposition
+LCP 2 356 → 2 508 ms, INP 736 → 720 ms).
+
+Lecture : **le poids reste au-dessus de la référence** (+1,1 Mo à l'Exposition, +0,8 Mo à la Réserve ; ce sont les
+matières, lumières et décors de la refonte, déjà recompressés par la PR 1), mais LCP, INP et coût d'idle sont **au niveau
+de la référence ou meilleurs**, et il n'y a plus aucun `backdrop-filter`. Les `filter`, fusions et masques sont plus
+nombreux qu'avant (matières de carte) : leur coût n'apparaît ni à l'idle ni à l'INP (ablations de la PR 4, toutes dans le bruit).
+
+`prefers-reduced-motion: reduce` : zéro animation en cours sur l'Exposition, la Réserve, le Panthéon et l'Entrée, jour et
+nuit, gardé par `e2e/reduced-motion.spec.ts` (avec un témoin qui prouve que la sonde voit les animations quand le mouvement
+n'est pas réduit).
