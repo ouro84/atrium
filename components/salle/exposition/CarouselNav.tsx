@@ -45,7 +45,7 @@ export function CarouselNav({ names, types, progress, current, onGo }: CarouselN
   const atEnd = current >= count - 1;
 
   return (
-    <div className={`${styles.nav} md:hidden`}>
+    <div className={styles.nav}>
       <div className={styles.where}>
         {/* aria-disabled + garde dans onClick, jamais disabled : le focus ne doit pas partir sur <body>. */}
         <Button

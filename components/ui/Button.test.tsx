@@ -23,7 +23,7 @@ describe('buttonClasses', () => {
   });
 
   it('secondary, danger', () => {
-    expect(buttonClasses({ variant: 'secondary' })).toContain('border-surface-raised');
+    expect(buttonClasses({ variant: 'secondary' })).toContain('border-border-input');
     expect(buttonClasses({ variant: 'secondary' })).not.toContain('bg-primary');
     expect(buttonClasses({ variant: 'danger' })).toContain('bg-danger');
     expect(buttonClasses({ variant: 'danger' })).toContain('text-on-danger');

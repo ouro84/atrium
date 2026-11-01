@@ -22,7 +22,7 @@ const BASE =
 
 const VARIANT_CLASSES: Record<Exclude<ButtonVariant, 'quiet'>, string> = {
   primary: 'bg-primary text-on-primary hover:opacity-90',
-  secondary: 'border border-surface-raised text-ink hover:bg-surface-raised',
+  secondary: 'border border-border-input text-ink hover:bg-surface-raised',
   danger: 'bg-danger text-on-danger hover:opacity-90',
 };
 
