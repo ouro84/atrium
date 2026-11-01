@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import withSerwistInit from "@serwist/next";
 import { offlinePublicFiles, offlineRevision, publicPrecacheEntries, resolveBuildId } from "./lib/offline-precache";
 import { staticCacheHeaders } from "./lib/static-cache";
+import { imageConfig } from "./lib/image-config";
 
 // Fichiers de public/ précachés pour le shell hors ligne : LISTE BLANCHE explicite
 // (issues #186 puis #197), définie dans lib/offline-precache.ts : le papier du billet et la
@@ -39,6 +40,9 @@ const nextConfig: NextConfig = {
   // Une config `turbopack` vide (suggestion officielle Next.js) suffit à lever
   // l'erreur sans changer quoi que ce soit au bundler réellement utilisé.
   turbopack: {},
+  // Optimiseur d'images pour les illustrations de carte (issue #154, PR 2) : largeurs, WebP, cache d'un an,
+  // hôte Supabase lu dans NEXT_PUBLIC_SUPABASE_URL (lib/image-config.ts).
+  images: imageConfig(),
   // Cache d'un jour sur les dossiers d'assets de public/ (issue #154) : valeurs, dossiers et
   // raison du refus d'`immutable` dans lib/static-cache.ts. Rien pour /sw.js, /_next ni /dev.
   async headers() {

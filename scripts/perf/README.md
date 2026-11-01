@@ -11,7 +11,7 @@ Protocole et résultats : `docs/superpowers/specs/2026-10-22-perf-visuelle-carte
 |--------|------|
 | `measure-vitals.mjs` | Mesure complète (médiane de N passes), sortie console et JSON |
 | `list-requests.mjs` | Requêtes d'une page chargée, par type, plus lourdes en tête ; compte le polling des illustrations |
-| `seed-perf-art.mjs` | Complète le seed d'audit : illustration 1024×720 et détourage WebP avec alpha |
+| `seed-perf-art.mjs` | Complète le seed d'audit : illustration 1024×720 et détourage WebP avec alpha (`--real` : vraies illustrations, voir ci-dessous) |
 | `summarize.mjs` | Tableau lisible (TSV) des JSON produits par `measure-vitals.mjs` |
 
 ## Prérequis
@@ -57,6 +57,27 @@ node scripts/perf/summarize.mjs "$TEMP/perf/perf-actuel.json"
 # 4. Nettoyage (cartes, photos, card-art/{id}/*, seeded-ids.json)
 node --env-file=.env.local scripts/dev-mock/cleanup-audit-cards.mjs
 ```
+
+### `seed-perf-art.mjs --real` : vraies illustrations
+
+```bash
+node --env-file=.env.local scripts/perf/seed-perf-art.mjs --real [--pending N]
+```
+
+L'art synthétique du mode par défaut est déjà minuscule (20 à 60 Ko) : il ne montre donc **pas** le gain d'un
+redimensionnement par l'optimiseur d'images. `--real` copie à la place de **vraies** illustrations (et leur
+détourage) prises dans le stockage public `card-art` des **autres** cartes de la base (jusqu'à 60 candidates,
+hors cartes du seed, filtrées sur l'URL `/storage/v1/object/public/card-art/`), triées par poids de
+l'illustration de base, puis réparties **du plus léger au plus lourd** sur les cartes seedées (la plus légère sur
+la première carte, la plus lourde sur la dernière). Une carte réelle **sans détourage** (lot BiRefNet pas encore
+passé) le reste : la carte seedée n'a que l'illustration brute, c'est le cas de l'illustration brute lourde.
+Le script s'arrête s'il trouve moins de 3 illustrations réelles. Le type MIME et l'extension d'origine sont
+conservés (`base.<ext>`, `base-cutout.<ext>`), et chaque ligne de sortie indique les poids copiés (`[réel]`).
+
+**Lecture seule** de la base pour les cartes des autres comptes (aucune écriture ni suppression) ; **écritures**
+uniquement dans les cartes seedées du compte e2e (`card-art/{id}/*` et `image_url_base` / `cutout_url_base`),
+nettoyées par `cleanup-audit-cards.mjs` comme le reste. Il télécharge les fichiers sur le réseau (HEAD pour le poids,
+puis GET) : à lancer avec la même prudence que le seed (jamais en parallèle d'un run e2e).
 
 Pour comparer deux états : servir l'autre build sur un autre port (`--base http://localhost:3001 --label avant`),
 écrire un JSON par état (toujours dans `"$TEMP/perf/"`, jamais à la racine du dépôt : `.gitignore` ne protège que

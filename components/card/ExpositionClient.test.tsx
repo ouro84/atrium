@@ -26,6 +26,8 @@ import { ExpositionClient } from './ExpositionClient';
 import { toggleQuest, toggleQuestStep, pauseCard } from '@/lib/actions';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { MAX_HAND } from '@/lib/hand';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
+import { imgSrc, optimizedSrc } from './test-utils/optimized-src';
 import type { Card, Quest, Material } from '@/types';
 
 type CardFull = Card & { quests: Quest[]; materials: Material[] };
@@ -306,5 +308,44 @@ describe('ExpositionClient — structure de la salle (#190)', () => {
     expect(screen.getAllByText('Refaire le garage').length).toBeGreaterThanOrEqual(1);
     // « Beta » n'a pas d'origin_title : seul le h2 de la carte écrit son nom.
     expect(screen.getAllByText('Beta')).toHaveLength(1);
+  });
+});
+
+describe('ExpositionClient — images des cartes (issue #154, PR 2)', () => {
+  const art = (id: string) => `https://cdn.test/${id}.webp?v=1`;
+  const withArt = (id: string, name: string): CardFull => ({ ...makeCard(id, name), image_url_base: art(id) });
+
+  it('chaque illustration porte le preset exposition', () => {
+    const { container } = renderWithToast(
+      <ExpositionClient initialCards={[withArt('a', 'Alpha'), withArt('b', 'Beta')]} />,
+    );
+    const arts = container.querySelectorAll('article img[sizes]');
+    expect(arts).toHaveLength(2);
+    expect([...arts].map(img => imgSrc(img))).toEqual([
+      optimizedSrc(art('a'), CARD_IMAGE_SIZES.exposition),
+      optimizedSrc(art('b'), CARD_IMAGE_SIZES.exposition),
+    ]);
+    for (const img of arts) expect(img.getAttribute('sizes')).toBe(CARD_IMAGE_SIZES.exposition);
+  });
+
+  it('seules les deux premières cartes sont en priorité, la troisième et la suite restent lazy', () => {
+    const cards = [withArt('a', 'Alpha'), withArt('b', 'Beta'), withArt('c', 'Gamma'), withArt('d', 'Delta')];
+    const { container } = renderWithToast(<ExpositionClient initialCards={cards} />);
+    const articles = [...container.querySelectorAll('article')];
+    expect(articles).toHaveLength(4);
+    for (const [index, article] of articles.entries()) {
+      const imgs = [...article.querySelectorAll('img')];
+      expect(imgs.length).toBeGreaterThan(0);
+      for (const img of imgs) {
+        if (index < 2) {
+          // Illustration optimisée et décor brut reçoivent tous deux eager + fetchpriority high.
+          expect(img.getAttribute('loading')).toBe('eager');
+          expect(img.getAttribute('fetchpriority')).toBe('high');
+        } else {
+          expect(img.getAttribute('loading')).toBe('lazy');
+          expect(img.hasAttribute('fetchpriority')).toBe(false);
+        }
+      }
+    }
   });
 });

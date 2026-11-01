@@ -3,6 +3,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import type { Card } from '@/types';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
+import { imgSrc, optimizedSrc } from './test-utils/optimized-src';
 
 const pollState: { ready: boolean; card: Card | null; skip: ReturnType<typeof vi.fn> } = {
   ready: false,
@@ -44,7 +46,7 @@ describe('PendingCardArt', () => {
         stage="base"
       />
     );
-    expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/base.png');
+    expect(imgSrc(container.querySelector('img'))).toBe(optimizedSrc('https://cdn.test/base.png', CARD_IMAGE_SIZES.default));
     expect(screen.queryByLabelText('Chargement de la carte…')).not.toBeInTheDocument();
   });
 
@@ -70,7 +72,7 @@ describe('PendingCardArt', () => {
     const { container } = render(
       <PendingCardArt card={makeCard()} questsCompleted={0} questsTotal={3} stage="base" />
     );
-    expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/fresh.png');
+    expect(imgSrc(container.querySelector('img'))).toBe(optimizedSrc('https://cdn.test/fresh.png', CARD_IMAGE_SIZES.default));
   });
 
   it('poll ready au timeout sans image → retombe sur CardBase sans image (pas de skeleton bloqué)', () => {

@@ -6,6 +6,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import fs from 'node:fs';
+import path from 'node:path';
 import '@testing-library/jest-dom/vitest';
 import { CardBase, CardBaseSkeleton, TYPE_COLOR_VAR, TYPE_INK_VAR, TYPE_LABELS, TYPE_ICONS } from './CardBase';
 import { texturePlacement } from '@/lib/texture-placement';
@@ -25,6 +27,20 @@ import {
   KEY_MASK_URL,
 } from './niche-geometry';
 import type { Card } from '@/types';
+import { CARD_IMAGE_SIZES, LR_RAW_ART_FACTOR, UR_RAW_ART_FACTOR, scaleSizes } from '@/lib/card-image-sizes';
+import { imgSrc, optimizedSrc } from './test-utils/optimized-src';
+
+// Les illustrations et détourages passent par l'optimiseur de next/image (issue #154, PR 2) : `opt(url)` est le
+// `src` attendu avec les `sizes` par défaut de la carte ; les décors restent bruts.
+const opt = (url: string, sizes: string = CARD_IMAGE_SIZES.default) => optimizedSrc(url, sizes);
+// Une image optimisée qui échoue se replie d'abord sur l'URL brute (sans prévenir CardBase) : il faut un second
+// `error` pour que CardBase retombe sur l'illustration brute. Un décor (jamais optimisé) échoue au premier.
+function failImage(container: HTMLElement, selector: string) {
+  for (let i = 0; i < 2; i++) {
+    const el = container.querySelector(selector);
+    if (el) fireEvent.error(el);
+  }
+}
 
 function makeCard(overrides: Partial<Card> = {}): Card {
   return {
@@ -166,7 +182,7 @@ describe('CardBase — illustration par stade (issue #25)', () => {
         stage="base"
       />
     );
-    expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/base.png');
+    expect(imgSrc(container.querySelector('img'))).toBe(opt('https://cdn.test/base.png'));
   });
 
   it('toutes les URLs null → pas de <img>, gradient placeholder inchangé', () => {
@@ -183,7 +199,7 @@ describe('CardBase — illustration par stade (issue #25)', () => {
         stage="nv2"
       />
     );
-    expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/nv1.png');
+    expect(imgSrc(container.querySelector('img'))).toBe(opt('https://cdn.test/nv1.png'));
   });
 
   it('stade nv2 sans image_url_nv1/nv2 → repli en cascade jusqu’à base', () => {
@@ -195,7 +211,7 @@ describe('CardBase — illustration par stade (issue #25)', () => {
         stage="nv2"
       />
     );
-    expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/base.png');
+    expect(imgSrc(container.querySelector('img'))).toBe(opt('https://cdn.test/base.png'));
   });
 });
 
@@ -211,9 +227,9 @@ describe('CardBase — décor de type + créature détourée (issue #188)', () =
     );
     const imgs = container.querySelectorAll('img');
     expect(imgs).toHaveLength(2);
-    expect(imgs[0].getAttribute('src')).toMatch(/^\/decors\/fire-[1-5]\.webp$/);
+    expect(imgSrc(imgs[0])).toMatch(/^\/decors\/fire-[1-5]\.webp$/);
     expect(imgs[0]).toHaveAttribute('aria-hidden', 'true');
-    expect(imgs[1]).toHaveAttribute('src', 'https://cdn.test/base-cutout.webp');
+    expect(imgSrc(imgs[1])).toBe(opt('https://cdn.test/base-cutout.webp'));
   });
 
   it('même décor aux trois stades (tiré par card.id)', () => {
@@ -223,10 +239,10 @@ describe('CardBase — décor de type + créature détourée (issue #188)', () =
       cutout_url_nv1: 'https://cdn.test/nv1-cutout.webp',
     });
     const base = render(<CardBase card={card} questsCompleted={0} questsTotal={5} stage="base" />);
-    const baseDecor = base.container.querySelector('img')?.getAttribute('src');
+    const baseDecor = imgSrc(base.container.querySelector('img'));
     cleanup();
     const nv1 = render(<CardBase card={card} questsCompleted={4} questsTotal={5} stage="nv1" />);
-    expect(nv1.container.querySelector('img')?.getAttribute('src')).toBe(baseDecor);
+    expect(imgSrc(nv1.container.querySelector('img'))).toBe(baseDecor);
   });
 
   it('sans détourage → une seule image : l’illustration brute', () => {
@@ -240,7 +256,7 @@ describe('CardBase — décor de type + créature détourée (issue #188)', () =
     );
     const imgs = container.querySelectorAll('img');
     expect(imgs).toHaveLength(1);
-    expect(imgs[0]).toHaveAttribute('src', ART.image_url_base);
+    expect(imgSrc(imgs[0])).toBe(opt(ART.image_url_base));
   });
 
   it('nv2 sans image nv2, avec image nv1 brute et seulement le détourage de base → illustration nv1 brute, jamais le détourage de base', () => {
@@ -254,7 +270,7 @@ describe('CardBase — décor de type + créature détourée (issue #188)', () =
     );
     const imgs = container.querySelectorAll('img');
     expect(imgs).toHaveLength(1);
-    expect(imgs[0]).toHaveAttribute('src', 'https://cdn.test/nv1.webp');
+    expect(imgSrc(imgs[0])).toBe(opt('https://cdn.test/nv1.webp'));
   });
 
   it('nv2 sans image nv2 → le détourage est celui du stade dont vient l’illustration (nv1)', () => {
@@ -272,27 +288,27 @@ describe('CardBase — décor de type + créature détourée (issue #188)', () =
     );
     const imgs = container.querySelectorAll('img');
     expect(imgs).toHaveLength(2);
-    expect(imgs[1]).toHaveAttribute('src', 'https://cdn.test/nv1-cutout.webp');
+    expect(imgSrc(imgs[1])).toBe(opt('https://cdn.test/nv1-cutout.webp'));
   });
 
   it('décor en erreur (fichier absent) → repli sur l’illustration brute', () => {
     const { container } = render(
       <CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" />
     );
-    fireEvent.error(container.querySelectorAll('img')[0]);
+    fireEvent.error(container.querySelector('img[class*="_artDecor_"]')!);
     const imgs = container.querySelectorAll('img');
     expect(imgs).toHaveLength(1);
-    expect(imgs[0]).toHaveAttribute('src', ART.image_url_base);
+    expect(imgSrc(imgs[0])).toBe(opt(ART.image_url_base));
   });
 
   it('détourage en erreur → même repli sur l’illustration brute', () => {
     const { container } = render(
       <CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" />
     );
-    fireEvent.error(container.querySelectorAll('img')[1]);
+    failImage(container, 'img[class*="_artCutout_"]');
     const imgs = container.querySelectorAll('img');
     expect(imgs).toHaveLength(1);
-    expect(imgs[0]).toHaveAttribute('src', ART.image_url_base);
+    expect(imgSrc(imgs[0])).toBe(opt(ART.image_url_base));
   });
 
   it('le repli est remis à zéro quand l’URL du détourage change (nouvelle illustration)', () => {
@@ -300,7 +316,7 @@ describe('CardBase — décor de type + créature détourée (issue #188)', () =
     const { container, rerender } = render(
       <CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" />
     );
-    fireEvent.error(container.querySelectorAll('img')[1]);
+    failImage(container, 'img[class*="_artCutout_"]');
     expect(container.querySelectorAll('img')).toHaveLength(1);
 
     rerender(
@@ -386,7 +402,7 @@ describe('CardBase — flash d\'évolution au changement de stade (issue #109)',
   it('changement d\'image entre deux rendus → calque de transition monté puis retiré après le délai', () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
     vi.useFakeTimers();
-    const card = makeCard({ image_url_base: 'a.png', image_url_nv1: 'b.png' });
+    const card = makeCard({ image_url_base: '/a.png', image_url_nv1: '/b.png' });
     const { container, rerender } = render(
       <CardBase card={card} questsCompleted={0} questsTotal={5} stage="base" />
     );
@@ -402,7 +418,7 @@ describe('CardBase — flash d\'évolution au changement de stade (issue #109)',
 
   it('sous prefers-reduced-motion → aucun calque de transition, swap direct', () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
-    const card = makeCard({ image_url_base: 'a.png', image_url_nv1: 'b.png' });
+    const card = makeCard({ image_url_base: '/a.png', image_url_nv1: '/b.png' });
     const { container, rerender } = render(
       <CardBase card={card} questsCompleted={0} questsTotal={5} stage="base" />
     );
@@ -412,7 +428,7 @@ describe('CardBase — flash d\'évolution au changement de stade (issue #109)',
   });
 
   it('pas de changement d\'image (même URL résolue) → aucun calque de transition', () => {
-    const card = makeCard({ image_url_base: 'a.png' });
+    const card = makeCard({ image_url_base: '/a.png' });
     const { container, rerender } = render(
       <CardBase card={card} questsCompleted={0} questsTotal={5} stage="base" />
     );
@@ -813,9 +829,9 @@ describe('CardBase — LR, statue et rai (#215)', () => {
     expect(classOf(wrap)).toBe('lrStatueWrap');
     const statue = wrap.firstElementChild as HTMLImageElement;
     expect(classOf(statue)).toBe('lrStatue');
-    expect(statue.getAttribute('src')).toBe(ART.cutout_url_base);
+    expect(imgSrc(statue)).toBe(opt(ART.cutout_url_base));
     expect(statue.getAttribute('alt')).toBe('');
-    expect(container.querySelectorAll(`img[src="${ART.cutout_url_base}"]`)).toHaveLength(1);
+    expect([...container.querySelectorAll('img')].filter(i => imgSrc(i) === opt(ART.cutout_url_base))).toHaveLength(1);
     const win = container.querySelector('[class*="_win_"]')!;
     expect([...win.querySelectorAll('img')].map(classOf)).toEqual(['artDecor']);
     expect(win.querySelector('[class*="_artCutout_"]')).toBeNull();
@@ -831,10 +847,10 @@ describe('CardBase — LR, statue et rai (#215)', () => {
 
   it('statue en erreur → illustration brute, sans statue ni lrHasStatue', () => {
     const { container } = renderLr(ART);
-    fireEvent.error(container.querySelector('img[class*="_lrStatue_"]')!);
+    failImage(container, 'img[class*="_lrStatue_"]');
     const imgs = container.querySelectorAll('img');
     expect(imgs).toHaveLength(1);
-    expect(imgs[0]).toHaveAttribute('src', ART.image_url_base);
+    expect(imgSrc(imgs[0])).toBe(opt(ART.image_url_base));
     expect(classOf(imgs[0])).toBe('artImage');
     expect(container.querySelector('[class*="_lrStatueFrame_"]')).toBeNull();
     expect(container.querySelector('article')!.className).not.toMatch(/lrHasStatue/);
@@ -845,7 +861,7 @@ describe('CardBase — LR, statue et rai (#215)', () => {
     fireEvent.error(container.querySelector('img[class*="_artDecor_"]')!);
     const imgs = container.querySelectorAll('img');
     expect(imgs).toHaveLength(1);
-    expect(imgs[0]).toHaveAttribute('src', ART.image_url_base);
+    expect(imgSrc(imgs[0])).toBe(opt(ART.image_url_base));
     expect(container.querySelector('[class*="_lrStatueFrame_"]')).toBeNull();
     expect(container.querySelector('article')!.className).not.toMatch(/lrHasStatue/);
   });
@@ -890,7 +906,7 @@ describe('CardBase — prise en main LR (#215, PR b)', () => {
       expect([...mover.children].map(classOf)).toEqual(['lrLitPivot']);
       expect([...mover.firstElementChild!.children].map(classOf)).toEqual(['lrStatueLit']);
       for (const img of container.querySelectorAll('[class*="_lrStatueFrame_"] img')) {
-        expect(img.getAttribute('src')).toBe(CUT);
+        expect(imgSrc(img)).toBe(opt(CUT));
         expect(img.getAttribute('alt')).toBe('');
       }
       expect(container.querySelectorAll('[class*="_lrStatueFrame_"] img')).toHaveLength(3);
@@ -920,7 +936,7 @@ describe('CardBase — prise en main LR (#215, PR b)', () => {
   it('détourage en erreur en main : la statue, ses copies et le voile disparaissent ensemble', () => {
     for (const target of ['img[class*="_lrStatue_"]', 'img[class*="_artDecor_"]']) {
       const { container, unmount } = renderLr('demo-repeat');
-      fireEvent.error(container.querySelector(target)!);
+      failImage(container, target);
       for (const name of ['lrStatue', 'lrStatueShade', 'lrStatueLit', 'lrHaze']) {
         expect(qa(container, name)).toHaveLength(0);
       }
@@ -948,7 +964,7 @@ describe('CardBase — prise en main LR (#215, PR b)', () => {
       });
       const imgs = [...container.querySelectorAll('[class*="_lrStatueFrame_"] img')];
       expect(imgs).toHaveLength(3);
-      for (const img of imgs) expect(img.getAttribute('src')).toBe('/cut1.webp');
+      for (const img of imgs) expect(imgSrc(img)).toBe(opt('/cut1.webp'));
     });
   });
 
@@ -992,16 +1008,16 @@ describe('CardBase — LR, fondu de la statue à l’évolution (#215, PR b)', (
     const { container } = renderEvolution(false, { cutout_url_nv1: '/cut1.webp' });
     const [prev, next] = statues(container);
     expect(statues(container)).toHaveLength(2);
-    expect(prev.getAttribute('src')).toBe('/cut.webp');
+    expect(imgSrc(prev)).toBe(opt('/cut.webp'));
     expect(wrapOf(prev).className).toMatch(/_artImagePrev_/);
-    expect(next.getAttribute('src')).toBe('/cut1.webp');
+    expect(imgSrc(next)).toBe(opt('/cut1.webp'));
     expect(wrapOf(next).className).toMatch(/_artImageEntering_/);
 
     act(() => {
       vi.advanceTimersByTime(800);
     });
     expect(statues(container)).toHaveLength(1);
-    expect(statues(container)[0].getAttribute('src')).toBe('/cut1.webp');
+    expect(imgSrc(statues(container)[0])).toBe(opt('/cut1.webp'));
     expect(container.querySelector('[class*="_artImagePrev_"]')).toBeNull();
     expect(container.querySelector('[class*="_artImageEntering_"]')).toBeNull();
   });
@@ -1009,14 +1025,14 @@ describe('CardBase — LR, fondu de la statue à l’évolution (#215, PR b)', (
   it('évolution en mouvement réduit : pas de fondu, la statue change d’un coup', () => {
     const { container } = renderEvolution(true, { cutout_url_nv1: '/cut1.webp' });
     expect(statues(container)).toHaveLength(1);
-    expect(statues(container)[0].getAttribute('src')).toBe('/cut1.webp');
+    expect(imgSrc(statues(container)[0])).toBe(opt('/cut1.webp'));
     expect(container.querySelector('[class*="_artImagePrev_"]')).toBeNull();
   });
 
   it('évolution vers un stade sans détourage : l’ancienne statue fond, puis plus de statue', () => {
     const { container } = renderEvolution(false, {});
     expect(statues(container)).toHaveLength(1);
-    expect(statues(container)[0].getAttribute('src')).toBe('/cut.webp');
+    expect(imgSrc(statues(container)[0])).toBe(opt('/cut.webp'));
     expect(wrapOf(statues(container)[0]).className).toMatch(/_artImagePrev_/);
 
     act(() => {
@@ -1031,5 +1047,190 @@ describe('CardBaseSkeleton — état loading', () => {
   it('C-14 : role=status + libellé de chargement', () => {
     render(<CardBaseSkeleton />);
     expect(screen.getByRole('status')).toHaveAttribute('aria-label', 'Chargement de la carte…');
+  });
+});
+
+describe('CardBase — images en next/image (issue #154, PR 2)', () => {
+  const ART = {
+    image_url_base: 'https://cdn.test/base.webp?v=1',
+    cutout_url_base: 'https://cdn.test/base-cutout.webp?v=1',
+  };
+  const SIZES = CARD_IMAGE_SIZES.pantheon;
+
+  it('imageSizes est transmis au sizes de chaque image optimisée ; le décor, brut, n’en a pas', () => {
+    const { container } = render(
+      <CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" imageSizes={SIZES} />,
+    );
+    const imgs = [...container.querySelectorAll('img')];
+    expect(imgs).toHaveLength(2);
+    const [decor, cutout] = imgs;
+    expect(decor.getAttribute('srcset')).toBeNull();
+    expect(imgSrc(decor)).toMatch(/^\/decors\//);
+    expect(cutout.getAttribute('sizes')).toBe(SIZES);
+    expect(imgSrc(cutout)).toBe(opt(ART.cutout_url_base, SIZES));
+  });
+
+  it('sans imageSizes, le preset par défaut est utilisé', () => {
+    const { container } = render(
+      <CardBase card={makeCard({ image_url_base: ART.image_url_base })} questsCompleted={0} questsTotal={3} stage="base" />,
+    );
+    expect(container.querySelector('img')!.getAttribute('sizes')).toBe(CARD_IMAGE_SIZES.default);
+  });
+
+  describe('illustration brute en full art : sizes agrandi (revue finale #154)', () => {
+    // En UR et LR l'image brute est calée sur la hauteur de la fenêtre (object-fit: cover) : elle est plus large
+    // que la carte, `sizes` doit le dire (le navigateur ignore object-fit).
+    const RAW = { image_url_base: 'https://cdn.test/raw.webp?v=1' };
+    const rawImg = (rarity: Card['rarity']) => {
+      const { container } = render(
+        <CardBase card={makeCard({ rarity, ...RAW })} questsCompleted={0} questsTotal={3} stage="base" imageSizes={SIZES} />,
+      );
+      const imgs = container.querySelectorAll('img');
+      expect(imgs).toHaveLength(1);
+      return imgs[0];
+    };
+
+    it('SR et SSR : sizes inchangé', () => {
+      expect(rawImg('SR').getAttribute('sizes')).toBe(SIZES);
+      cleanup();
+      expect(rawImg('SSR').getAttribute('sizes')).toBe(SIZES);
+    });
+
+    it('UR : sizes x 1,65, et l’URL demandée suit', () => {
+      const el = rawImg('UR');
+      const expected = scaleSizes(SIZES, UR_RAW_ART_FACTOR);
+      expect(expected).not.toBe(SIZES);
+      expect(el.getAttribute('sizes')).toBe(expected);
+      expect(imgSrc(el)).toBe(opt(RAW.image_url_base, expected));
+    });
+
+    it('LR : sizes x 1,88, plus grand que celui de l’UR', () => {
+      const el = rawImg('LR');
+      expect(el.getAttribute('sizes')).toBe(scaleSizes(SIZES, LR_RAW_ART_FACTOR));
+      expect(scaleSizes(SIZES, LR_RAW_ART_FACTOR)).not.toBe(scaleSizes(SIZES, UR_RAW_ART_FACTOR));
+    });
+
+    it('UR avec détourage : le détourage garde le sizes de la carte (il est dans la fenêtre à 96 %)', () => {
+      const { container } = render(
+        <CardBase card={makeCard({ rarity: 'UR', ...ART })} questsCompleted={0} questsTotal={3} stage="base" imageSizes={SIZES} />,
+      );
+      const cutout = container.querySelector('img[class*="_artCutout_"]')!;
+      expect(cutout.getAttribute('sizes')).toBe(SIZES);
+    });
+
+    it('pendant le fondu d’évolution, la couche précédente (illustration brute) a le même sizes agrandi', () => {
+      vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+      vi.useFakeTimers();
+      try {
+        const card = makeCard({ rarity: 'UR', image_url_base: '/a.png', image_url_nv1: '/b.png' });
+        const { container, rerender } = render(
+          <CardBase card={card} questsCompleted={0} questsTotal={5} stage="base" imageSizes={SIZES} />,
+        );
+        rerender(<CardBase card={card} questsCompleted={4} questsTotal={5} stage="nv1" imageSizes={SIZES} />);
+        const imgs = container.querySelectorAll('img');
+        expect(imgs).toHaveLength(2);
+        const expected = scaleSizes(SIZES, UR_RAW_ART_FACTOR);
+        for (const img of imgs) expect(img.getAttribute('sizes')).toBe(expected);
+      } finally {
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it('imageUnoptimized : l’illustration est rendue en URL brute, sans srcset ; le décor reste brut', () => {
+    const { container } = render(
+      <CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" imageUnoptimized />,
+    );
+    const [decor, cutout] = [...container.querySelectorAll('img')];
+    expect(imgSrc(decor)).toMatch(/^\/decors\//);
+    expect(imgSrc(cutout)).toBe(ART.cutout_url_base);
+    expect(cutout.getAttribute('srcset')).toBeNull();
+  });
+
+  it('par défaut, toutes les images sont lazy', () => {
+    const { container } = render(<CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" />);
+    for (const img of container.querySelectorAll('img')) {
+      expect(img.getAttribute('loading')).toBe('lazy');
+      expect(img.hasAttribute('fetchpriority')).toBe(false);
+    }
+  });
+
+  it('imagePriority retire le lazy du détourage et du décor', () => {
+    const { container } = render(
+      <CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" imagePriority />,
+    );
+    const imgs = container.querySelectorAll('img');
+    expect(imgs).toHaveLength(2);
+    // Le détourage est optimisé, le décor non : les deux reçoivent eager + fetchpriority high.
+    for (const img of imgs) {
+      expect(img.getAttribute('loading')).toBe('eager');
+      expect(img.getAttribute('fetchpriority')).toBe('high');
+    }
+  });
+
+  it('imagePriority retire aussi le lazy de l’illustration brute', () => {
+    const { container } = render(
+      <CardBase card={makeCard({ image_url_base: ART.image_url_base })} questsCompleted={0} questsTotal={3} stage="base" imagePriority />,
+    );
+    const el = container.querySelector('img')!;
+    expect(el.getAttribute('loading')).toBe('eager');
+    expect(el.getAttribute('fetchpriority')).toBe('high');
+  });
+
+  it('deux versions de la même illustration (`?v=`) donnent deux src différents', () => {
+    const a = render(<CardBase card={makeCard({ image_url_base: 'https://cdn.test/x.webp?v=1' })} questsCompleted={0} questsTotal={3} stage="base" />);
+    const srcA = imgSrc(a.container.querySelector('img'));
+    cleanup();
+    const b = render(<CardBase card={makeCard({ image_url_base: 'https://cdn.test/x.webp?v=2' })} questsCompleted={0} questsTotal={3} stage="base" />);
+    expect(imgSrc(b.container.querySelector('img'))).not.toBe(srcA);
+  });
+
+  it('LR en main : trois images de statue au même src optimisé, même sizes', () => {
+    const { container } = render(
+      <CardBase
+        card={makeCard({ rarity: 'LR', ...ART })}
+        questsCompleted={0}
+        questsTotal={3}
+        stage="base"
+        holo="demo-repeat"
+        imageSizes={SIZES}
+      />,
+    );
+    const statues = [...container.querySelectorAll('[class*="_lrStatueFrame_"] img')];
+    expect(statues.map(classOf)).toEqual(['lrStatue', 'lrStatueShade', 'lrStatueLit']);
+    const expected = opt(ART.cutout_url_base, SIZES);
+    for (const img of statues) {
+      expect(imgSrc(img)).toBe(expected);
+      expect(img.getAttribute('sizes')).toBe(SIZES);
+    }
+  });
+
+  it('LR : le premier error de la statue ne retire rien (repli brut), le second la retire avec ses copies', () => {
+    const { container } = render(
+      <CardBase card={makeCard({ rarity: 'LR', ...ART })} questsCompleted={0} questsTotal={3} stage="base" holo="demo-repeat" />,
+    );
+    fireEvent.error(container.querySelector('img[class*="_lrStatue_"]')!);
+    expect(container.querySelector('[class*="_lrStatueFrame_"]')).not.toBeNull();
+    expect(imgSrc(container.querySelector('img[class*="_lrStatue_"]'))).toBe(ART.cutout_url_base);
+    fireEvent.error(container.querySelector('img[class*="_lrStatue_"]')!);
+    expect(container.querySelector('[class*="_lrStatueFrame_"]')).toBeNull();
+  });
+
+  it('garde : aucune <img> d’illustration de carte hors de CardImage dans components/', () => {
+    const root = path.resolve(__dirname, '..');
+    const exempt = new Set(['CardJournal.tsx', 'PhotoViewer.tsx', 'CardImage.tsx']);
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/\.tsx$/.test(entry.name) && !/\.test\.tsx$/.test(entry.name) && !exempt.has(entry.name)) {
+          if (/<img\b/.test(fs.readFileSync(full, 'utf8'))) offenders.push(path.relative(root, full));
+        }
+      }
+    };
+    walk(root);
+    expect(offenders).toEqual([]);
   });
 });

@@ -11,6 +11,8 @@ import '@testing-library/jest-dom/vitest';
 import { RevealScene } from './RevealScene';
 import type { Card } from '@/types';
 import type { RevealPhase } from '@/lib/reveal';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
+import { imgSrc, optimizedSrc } from '@/components/card/test-utils/optimized-src';
 
 // Compte les moteurs créés et détruits (Review Focus 3 : un seul moteur vivant).
 const engines = vi.hoisted(() => ({ created: [] as object[], destroyed: new Set<object>(), options: [] as object[] }));
@@ -231,5 +233,29 @@ describe('RevealScene — état final', () => {
     setPhase('revealed');
     expect(root(container)).toHaveAttribute('data-step', 'final');
     expect(screen.getByText('LR — Maîtrise rare · Feu')).toBeInTheDocument();
+  });
+});
+
+describe('RevealScene — image de la carte (issue #154, PR 2)', () => {
+  // Le reveal précharge et décode l'URL BRUTE (useRevealArt, revealArtUrls) : il doit afficher exactement
+  // cette ressource, pas une variante de l'optimiseur (autre URL, chargée à froid au dévoilement).
+  it('l’illustration du recto est l’URL brute préchargée : ni /_next/image ni srcset', () => {
+    const url = 'https://cdn.test/braisille.webp?v=1';
+    const { container } = renderScene('revealed', { card: { ...CARD, image_url_base: url } });
+    const imgs = container.querySelectorAll('article img');
+    expect(imgs).toHaveLength(1);
+    expect(imgSrc(imgs[0])).toBe(url);
+    expect(imgSrc(imgs[0])).not.toBe(optimizedSrc(url, CARD_IMAGE_SIZES.reveal));
+    expect(imgs[0].getAttribute('srcset')).toBeNull();
+  });
+
+  it('avec détourage : détourage et illustration de repli sont des URL brutes', () => {
+    const cutout = 'https://cdn.test/braisille-cutout.webp?v=1';
+    const { container } = renderScene('revealed', {
+      card: { ...CARD, rarity: 'SR', image_url_base: 'https://cdn.test/braisille.webp?v=1', cutout_url_base: cutout },
+    });
+    const art = container.querySelector('article img[class*="_artCutout_"]')!;
+    expect(imgSrc(art)).toBe(cutout);
+    expect(art.getAttribute('srcset')).toBeNull();
   });
 });

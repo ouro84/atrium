@@ -19,6 +19,7 @@ import { useExpositionChecks } from '@/components/card/useExpositionChecks';
 import { useDodojoReturn } from '@/components/card/useDodojoReturn';
 import { celebrationClass } from '@/components/card/celebration';
 import { getStage } from '@/lib/card-evolution';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
 import { getNextAction, projectLabel } from '@/lib/next-quests';
 import { dormantLabel } from '@/lib/dormancy';
 import { nextActionInDodojo } from '@/lib/dodojo/send';
@@ -205,6 +206,8 @@ export function ExpositionClient({
                           questsCompleted={questsCompleted}
                           questsTotal={questsTotal}
                           stage={getStage(questsCompleted, questsTotal)}
+                          imageSizes={CARD_IMAGE_SIZES.exposition}
+                          imagePriority={index < 2}
                           onClick={retained ? undefined : () => setSelectedId(card.id)}
                         />
                       </div>

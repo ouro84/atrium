@@ -12,6 +12,8 @@ vi.mock('@/components/card/useCardImagePoll', () => ({
 }));
 
 import { Sleeve } from './Sleeve';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
+import { imgSrc, optimizedSrc } from '@/components/card/test-utils/optimized-src';
 import type { ReserveCard } from '@/types';
 
 afterEach(cleanup);
@@ -104,5 +106,16 @@ describe('Sleeve', () => {
     const { container } = renderSleeve(makeCard());
     expect(container.querySelector('[role="list"]')).toBeNull();
     expect(screen.getByLabelText('Stades')).toBeInTheDocument();
+  });
+});
+
+describe('Sleeve — image de la carte (issue #154, PR 2)', () => {
+  it('l’illustration porte le preset reserve et reste lazy', () => {
+    const { container } = renderSleeve(makeCard());
+    const art = container.querySelectorAll('article img[sizes]');
+    expect(art).toHaveLength(1);
+    expect(art[0].getAttribute('sizes')).toBe(CARD_IMAGE_SIZES.reserve);
+    expect(imgSrc(art[0])).toBe(optimizedSrc('https://example.test/art.png', CARD_IMAGE_SIZES.reserve));
+    for (const img of container.querySelectorAll('article img')) expect(img.getAttribute('loading')).toBe('lazy');
   });
 });

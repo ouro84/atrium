@@ -11,6 +11,7 @@
 import { useId, type CSSProperties } from 'react';
 import { PendingCardArt } from '@/components/card/PendingCardArt';
 import { TYPE_COLOR_VAR } from '@/components/card/CardBase';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
 import { StageStrip } from '@/components/salle/reserve/StageStrip';
 import { getStage } from '@/lib/card-evolution';
 import { progressLabel, progressOf, projectLabel } from '@/lib/reserve';
@@ -35,7 +36,13 @@ export function Sleeve({ card, onOpen }: { card: ReserveCard; onOpen: (id: strin
         className={`${styles.open} absolute inset-0 rounded-md`}
       />
       <div className={styles.pocket}>
-        <PendingCardArt card={card} questsCompleted={done} questsTotal={total} stage={getStage(done, total)} />
+        <PendingCardArt
+          card={card}
+          questsCompleted={done}
+          questsTotal={total}
+          stage={getStage(done, total)}
+          imageSizes={CARD_IMAGE_SIZES.reserve}
+        />
       </div>
       <div id={infoId} className={styles.info}>
         {project && <p className={styles.project}>{project}</p>}

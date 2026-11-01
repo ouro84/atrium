@@ -16,6 +16,7 @@ import { useRef, useState } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
 import { CardBack } from '@/components/card/CardBack';
 import { CardBase, getStageContent } from '@/components/card/CardBase';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
 import type { Card, CardStage } from '@/types';
 import styles from './CardFullscreen.module.css';
 
@@ -108,6 +109,7 @@ export function CardFullscreen({ card, questsCompleted, questsTotal, stage, onCl
                 stage={stage}
                 holo="interactive"
                 holoPaused={flipped}
+                imageSizes={CARD_IMAGE_SIZES.fullscreen}
                 className="max-w-none!"
               />
             </div>

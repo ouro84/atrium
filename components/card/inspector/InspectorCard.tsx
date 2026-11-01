@@ -11,6 +11,7 @@
 
 import type { CSSProperties } from 'react';
 import { CardBase, TYPE_COLOR_VAR } from '@/components/card/CardBase';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
 import { CardBack } from '@/components/card/CardBack';
 import { celebrationClass, type CelebrationKind } from '@/components/card/celebration';
 import { Button } from '@/components/ui/Button';
@@ -55,6 +56,7 @@ export function InspectorCard({
                 stage={viewStage}
                 holo="demo-repeat"
                 holoPaused={holoPaused}
+                imageSizes={CARD_IMAGE_SIZES.inspector}
               />
             </div>
             <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped}>

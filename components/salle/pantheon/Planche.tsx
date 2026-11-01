@@ -10,6 +10,7 @@
 
 import type { CSSProperties } from 'react';
 import { CardBase } from '@/components/card/CardBase';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
 import { Grain } from '@/components/salle/Grain';
 import { Plaque } from '@/components/salle/pantheon/Plaque';
 import { getStage } from '@/lib/card-evolution';
@@ -48,6 +49,7 @@ export function Planche({ card, catalogueNo, onOpen }: PlancheProps) {
             questsCompleted={questsCompleted}
             questsTotal={questsTotal}
             stage={getStage(questsCompleted, questsTotal)}
+            imageSizes={CARD_IMAGE_SIZES.pantheon}
             onClick={onOpen}
           />
         </div>
