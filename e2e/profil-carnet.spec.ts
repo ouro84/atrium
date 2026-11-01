@@ -53,7 +53,11 @@ test.describe('bureau (1280x800)', () => {
         ),
         region.getByRole('button', { name: 'Ajouter', exact: true }).click(),
       ]);
-      await expect(region.getByRole('list', { name: 'Catégories' }).getByText(name, { exact: true })).toBeVisible();
+      // router.refresh() recharge toute la page /profil (plusieurs lectures Supabase) : champs encore désactivés à 5 s
+      // sur un échec (#155) -> délai propre à cette étape, jamais un timeout global.
+      await expect(region.getByRole('list', { name: 'Catégories' }).getByText(name, { exact: true })).toBeVisible({
+        timeout: 20_000,
+      });
       await expect(nameInput).toHaveValue('');
       await expect(region.getByRole('alert')).toHaveCount(0);
     } finally {

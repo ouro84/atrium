@@ -47,7 +47,9 @@ test('Exposition : ajouter, légender, parcourir et supprimer une photo', async 
   ]);
 
   await expect(page.getByText('Format non pris en charge — utilise JPEG, PNG ou WebP.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ouvrir la photo 1' })).toBeVisible();
+  // L'ajout compresse la photo, l'envoie au Storage puis relit la liste : borné par le réseau Supabase, pas par
+  // l'hydratation (#155 : « Ajouter des photos » est encore désactivé à 5 s sur un échec) -> délai propre à cette étape.
+  await expect(page.getByRole('button', { name: 'Ouvrir la photo 1' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('tab', { name: 'Journal (1)' })).toBeVisible();
 
   const [row] = await getCardPhotos(cardId);
@@ -84,7 +86,9 @@ test('Panthéon : ajout autorisé, puis la suppression de la carte purge ses pho
   await page.getByText('Carte au Panthéon').click();
   await page.getByRole('tab', { name: 'Journal (0)' }).click();
   await page.getByLabel('Ajouter des photos').setInputFiles({ name: 'fini.jpg', mimeType: 'image/jpeg', buffer: jpeg });
-  await expect(page.getByRole('button', { name: 'Ouvrir la photo 1' })).toBeVisible();
+  // L'ajout compresse la photo, l'envoie au Storage puis relit la liste : borné par le réseau Supabase, pas par
+  // l'hydratation (#155 : « Ajouter des photos » est encore désactivé à 5 s sur un échec) -> délai propre à cette étape.
+  await expect(page.getByRole('button', { name: 'Ouvrir la photo 1' })).toBeVisible({ timeout: 20_000 });
   expect(await listJournalObjects(userId, cardId)).toHaveLength(1);
 
   // #192 / #193 : la suppression de la carte passe par le menu « Actions de la carte » de la fiche.
