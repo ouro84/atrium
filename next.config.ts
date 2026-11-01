@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import withSerwistInit from "@serwist/next";
 import { offlinePublicFiles, offlineRevision, publicPrecacheEntries, resolveBuildId } from "./lib/offline-precache";
+import { staticCacheHeaders } from "./lib/static-cache";
 
 // Fichiers de public/ précachés pour le shell hors ligne : LISTE BLANCHE explicite
 // (issues #186 puis #197), définie dans lib/offline-precache.ts : le papier du billet et la
@@ -38,6 +39,11 @@ const nextConfig: NextConfig = {
   // Une config `turbopack` vide (suggestion officielle Next.js) suffit à lever
   // l'erreur sans changer quoi que ce soit au bundler réellement utilisé.
   turbopack: {},
+  // Cache d'un jour sur les dossiers d'assets de public/ (issue #154) : valeurs, dossiers et
+  // raison du refus d'`immutable` dans lib/static-cache.ts. Rien pour /sw.js, /_next ni /dev.
+  async headers() {
+    return staticCacheHeaders();
+  },
 };
 
 export default withSerwist(nextConfig);

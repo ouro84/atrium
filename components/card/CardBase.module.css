@@ -584,7 +584,7 @@
   content: '';
   position: absolute;
   inset: -40%;
-  background: url('/textures/stone.png') var(--tex-x, 0%) var(--tex-y, 0%) / var(--tex-scale, 220%);
+  background: url('/textures/stone.webp') var(--tex-x, 0%) var(--tex-y, 0%) / var(--tex-scale, 220%);
   rotate: var(--tex-rotate, 0deg);
   mix-blend-mode: multiply;
   opacity: 0.32;
@@ -628,7 +628,7 @@
   content: '';
   position: absolute;
   inset: -30%;
-  background: url('/textures/brushed.png') var(--tex-x, 0%) var(--tex-y, 0%) / 180% 100%;
+  background: url('/textures/brushed.webp') var(--tex-x, 0%) var(--tex-y, 0%) / 180% 100%;
   /* Stries horizontales : 0 ou 180°, tiré du placement de la carte (repli : 0). */
   rotate: 0deg;
   rotate: round(down, var(--tex-rotate, 0deg), 180deg);
@@ -1632,7 +1632,7 @@
 .rarSSR .shine {
   border-radius: inherit;
   background:
-    url('/textures/hatch.png') 0 0 / 2.4cqi,
+    url('/textures/hatch.webp') 0 0 / 2.4cqi,
     radial-gradient(
       farthest-corner circle at var(--px) var(--py),
       var(--color-card-full-ink) 0%,

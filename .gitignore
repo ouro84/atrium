@@ -73,3 +73,6 @@ __pycache__/
 
 # Seed d audit (issue #188) : ids insérés, jamais commités
 /scripts/dev-mock/seeded-ids.json
+
+# Garde-fou : les JSON de mesure (scripts/perf --json) s ecrivent hors depot, jamais ici
+perf-*.json

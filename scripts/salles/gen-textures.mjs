@@ -5,8 +5,8 @@
 // chaux (5), badigeon (5). Port verbatim de `d/boucle-11/tools/gen-tex.cjs` (paper, cloth, plaster)
 // et de `d/boucle-11/tools/badigeon.cjs` du concours des salles.
 // Graine fixe (mulberry32), tuilage parfait, WebP RGBA signé (clair au-dessus de la moyenne,
-// sombre en dessous, alpha = écart). Deux exécutions donnent des fichiers identiques octet pour
-// octet avec le `sharp` du package-lock. Le badigeon part de la seule entrée non reproductible,
+// sombre en dessous, alpha = écart), encodé par famille (`WEBP_*` de lib.mjs, #154). Deux exécutions
+// donnent des fichiers identiques octet pour octet avec le `sharp` du package-lock. Le badigeon part de la seule entrée non reproductible,
 // `scripts/salles/sources/badigeon-source.jpg` (photo Cloudflare, voir README.md).
 // `public/salles/tex/ink.webp` n'est PAS produit ici (entrée commitée telle quelle).
 // Ne jamais éditer les WebP à la main : relancer ce script.
@@ -18,7 +18,7 @@ import sharp from 'sharp';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeNoise, mulberry32, saveSigned } from './lib.mjs';
+import { makeNoise, mulberry32, saveSigned, WEBP_BADIGEON, WEBP_PLASTER } from './lib.mjs';
 
 const DEFAULT_OUT = fileURLToPath(new URL('../../public/salles/tex', import.meta.url));
 const BADIGEON_SRC = fileURLToPath(new URL('./sources/badigeon-source.jpg', import.meta.url));
@@ -71,7 +71,7 @@ async function plaster() {
       const u = x / S, v = y / S, P1 = 3 + (k % 2), P2 = 9 + k;
       field[y * S + x] = 0.42 * n1(u * P1, v * P1) + 0.22 * n4(u * 2, v * 2) + 0.2 * n2(u * P2, v * P2) + 0.12 * n3(u * 32, v * 32) + 0.16 * (r() * 2 - 1);
     }
-    await saveSigned(OUT, `plaster-${k + 1}.webp`, S, field, [255, 248, 236], [36, 26, 18], 0.75, 72);
+    await saveSigned(OUT, `plaster-${k + 1}.webp`, S, field, [255, 248, 236], [36, 26, 18], 0.75, WEBP_PLASTER);
   }
 }
 
@@ -100,7 +100,7 @@ async function badigeon() {
       const v = T[i] * 0.32, c = v > 0 ? [255, 247, 230] : [70, 44, 24];
       buf[i * 4] = c[0]; buf[i * 4 + 1] = c[1]; buf[i * 4 + 2] = c[2]; buf[i * 4 + 3] = Math.round(Math.min(1, Math.abs(v)) * 255);
     }
-    await sharp(buf, { raw: { width: C, height: C, channels: 4 } }).resize(S, S).webp({ quality: 80, alphaQuality: 85 }).toFile(join(OUT, `badigeon-${k + 1}.webp`));
+    await sharp(buf, { raw: { width: C, height: C, channels: 4 } }).resize(S, S).webp(WEBP_BADIGEON).toFile(join(OUT, `badigeon-${k + 1}.webp`));
   }
 }
 

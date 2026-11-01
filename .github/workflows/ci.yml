@@ -1,17 +1,16 @@
 name: CI
 
+# Un seul job : tests, lint, build puis (PR seulement) e2e sur le MÊME build. Quota de minutes GitHub Actions
+# limité en fin de mois : un job de moins, c'est un checkout, un `npm ci` et un `next build` de moins par PR.
+# Pas de run sur `push` sur main : le squash d'une PR à jour redonne l'arbre déjà validé par la PR, et le
+# déploiement Vercel de main reconstruit l'appli (un push de main coûtait ~6 min).
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - '.env.example'
   pull_request:
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
       - '.env.example'
+  workflow_dispatch:
 
 # Annule les runs obsolètes quand on repousse sur la même ref (économie minutes).
 concurrency:
@@ -19,9 +18,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  ci:
     runs-on: ubuntu-latest
+    # Borne un job bloqué (apt-get lent, e2e qui boucle) : il ne mange plus le quota jusqu'au délai de 6 h par défaut.
+    timeout-minutes: 25
+    # Image officielle Playwright : Chromium et ses dépendances système sont déjà dans l'image, donc plus
+    # d'installation `--with-deps` de Playwright (apt-get sur azure.archive.ubuntu.com : 11 min pour 23 Mo le 2026-10-22).
+    # Le tag DOIT suivre la version de @playwright/test du package-lock (lib/__tests__/ci-playwright-image.test.ts).
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble
+      options: --ipc=host
 
+    # Seules les variables PUBLIQUES au niveau du job : les secrets (clé service, Gemini, GLM, comptes e2e) ne vont
+    # qu'à l'étape e2e. Avec GEMINI_API_KEY visible de `npm run test:run`, les tests `*.live.test.ts` (auto-skip sans
+    # clé) feraient de vrais appels payants.
     env:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
@@ -40,48 +50,43 @@ jobs:
 
       - run: npm run lint
 
-      - run: npm run build
-
-  e2e:
-    runs-on: ubuntu-latest
-    needs: test
-    # Uniquement sur PR : le push sur main a déjà été validé par la PR.
-    if: github.event_name == 'pull_request'
-
-    env:
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
-      E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
-      E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
-      E2E_USER_B_EMAIL: ${{ secrets.E2E_USER_B_EMAIL }}
-      E2E_USER_B_PASSWORD: ${{ secrets.E2E_USER_B_PASSWORD }}
-      # Désactive la cascade d'images (issue #25) pendant les tests e2e : évite
-      # une dépendance réseau réelle à 3 fournisseurs externes non maîtrisés
-      # (Cloudflare/Pollinations) à chaque run CI. Best-effort côté texte
-      # inchangé (GEMINI_API_KEY reste réel ci-dessus).
-      IMAGE_GEN_DISABLE: 'true'
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      # Cache de build Next (webpack). Clé : lockfile + sources ; repli sur le dernier cache du même lockfile.
+      - uses: actions/cache@v4
         with:
-          node-version: 22
-          cache: npm
-
-      - run: npm ci
-
-      - run: npx playwright install --with-deps chromium
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'next.config.ts') }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - run: npm run build
 
-      - run: npm run test:e2e -- --grep-invert @smoke
+      # Filet : sans effet quand l'image contient déjà le navigateur ; sinon télécharge Chromium
+      # depuis cdn.playwright.dev (pas d'apt).
+      - if: github.event_name == 'pull_request'
+        run: npx playwright install chromium
 
+      # Uniquement sur PR. Réutilise le build ci-dessus (`npm run start`, voir playwright.config.ts) : les variables
+      # non publiques sont lues à l'exécution, pas à la construction.
+      - name: e2e
+        if: github.event_name == 'pull_request'
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
+          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+          E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
+          E2E_USER_B_EMAIL: ${{ secrets.E2E_USER_B_EMAIL }}
+          E2E_USER_B_PASSWORD: ${{ secrets.E2E_USER_B_PASSWORD }}
+          # Désactive la cascade d'images (issue #25) pendant les tests e2e : évite
+          # une dépendance réseau réelle à 3 fournisseurs externes non maîtrisés
+          # (Cloudflare/Pollinations) à chaque run CI. Best-effort côté texte
+          # inchangé (GEMINI_API_KEY reste réel ci-dessus).
+          IMAGE_GEN_DISABLE: 'true'
+        run: npm run test:e2e -- --grep-invert @smoke
+
+      # Le rapport ne sert qu'en cas d'échec : on n'envoie rien quand tout passe.
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ failure() && github.event_name == 'pull_request' }}
         with:
           name: playwright-report
           path: playwright-report/
