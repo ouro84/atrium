@@ -5,7 +5,7 @@
 // retour du focus, voile.
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { useRef, useState } from 'react';
@@ -169,7 +169,7 @@ describe('Dialog', () => {
     expect(onCloseBottom).not.toHaveBeenCalled();
   });
 
-  it('le dialogue du dessous est inerte tant que celui du dessus est ouvert', () => {
+  it('le dialogue du dessous est inerte tant que celui du dessus est ouvert (pose différée d’une image)', async () => {
     render(
       <>
         <Dialog open onClose={vi.fn()} label="Bas">
@@ -182,7 +182,7 @@ describe('Dialog', () => {
     );
     const roots = Array.from(document.body.querySelectorAll('[data-dialog-root]'));
     expect(roots).toHaveLength(2);
-    expect(roots[0]).toHaveAttribute('inert');
+    await waitFor(() => expect(roots[0]).toHaveAttribute('inert'));
     expect(roots[1]).not.toHaveAttribute('inert');
   });
 

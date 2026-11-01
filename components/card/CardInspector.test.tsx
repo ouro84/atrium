@@ -187,7 +187,8 @@ describe('CardInspector', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Actions de la carte' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Supprimer…' }));
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
-    expect(inspectorRoot).toHaveAttribute('inert');
+    // La pose d'inert est différée d'une image (#154) : on attend, jamais on ne l'affaiblit.
+    await waitFor(() => expect(inspectorRoot).toHaveAttribute('inert'));
 
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();

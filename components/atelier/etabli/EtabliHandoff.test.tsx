@@ -7,7 +7,7 @@
 // aussitôt. Avec un `animate` simulé, on vérifie quelles animations partent et quand.
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, act } from '@testing-library/react';
+import { render, cleanup, act, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { EtabliHandoff } from './EtabliHandoff';
 
@@ -175,7 +175,7 @@ describe('EtabliHandoff', () => {
     expect(onDone).toHaveBeenCalledOnce();
   });
 
-  it('pendant le trajet, rien d’autre n’est atteignable : le reste de body est inerte, le calque prend les clics', () => {
+  it('pendant le trajet, rien d’autre n’est atteignable : le reste de body est inerte, le calque prend les clics', async () => {
     stubAnimate();
     const nav = document.createElement('header');
     nav.innerHTML = '<a href="/exposition">Exposition</a>';
@@ -184,7 +184,8 @@ describe('EtabliHandoff', () => {
       const { onArrived } = renderHandoff();
       const layer = document.body.querySelector<HTMLElement>('[data-etabli-handoff]')!;
       // Clavier : la barre (et le conteneur du rendu) sont inertes, pas le calque.
-      expect(nav).toHaveAttribute('inert');
+      // La pose d'inert est différée d'une image (#154) : on attend, jamais on ne l'affaiblit.
+      await waitFor(() => expect(nav).toHaveAttribute('inert'));
       expect(layer).not.toHaveAttribute('inert');
       // Pointeur : pointer-events: auto vient du CSS (EtabliHandoff.module.css), aucun style ne l'éteint.
       expect(layer.style.pointerEvents).toBe('');
