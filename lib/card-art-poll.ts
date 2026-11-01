@@ -19,6 +19,8 @@ import type { Card } from '@/types';
 
 /** Délais entre deux requêtes d'une carte en attente ; le dernier se répète. */
 export const PENDING_SCHEDULE: readonly number[] = [1800, 2500, 3500, 5000, 7000];
+/** Borne d'une requête de lecture : au-delà, elle compte comme un échec. */
+export const REQUEST_TIMEOUT_MS = 10_000;
 /** Le reveal garde une cadence constante : l'utilisateur regarde l'écran d'attente. */
 export const REVEAL_SCHEDULE: readonly number[] = [1800];
 
@@ -37,6 +39,12 @@ export interface PollDeps {
   isHidden: () => boolean;
   /** Enregistre un écouteur de changement de visibilité ; renvoie le désenregistrement. */
   onVisibilityChange: (cb: () => void) => () => void;
+  /**
+   * Durée maximale d'une requête (défaut `REQUEST_TIMEOUT_MS`). Une requête qui ne
+   * revient jamais est abandonnée comme une erreur : sans cette borne, `inFlight`
+   * resterait > 0 et figerait tout le groupe (aucun minuteur, `onReady` jamais appelé).
+   */
+  requestTimeoutMs?: number;
 }
 
 export interface SubscribeOptions {
@@ -196,6 +204,24 @@ export function createCardArtPoller(deps: PollDeps): CardArtPoller {
     schedule();
   }
 
+  /** Rejette si la lecture dépasse `requestTimeoutMs` ; sa réponse tardive est alors ignorée. */
+  function withRequestTimeout(read: Promise<Card[]>): Promise<Card[]> {
+    const ms = deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+    return new Promise<Card[]>((resolve, reject) => {
+      const handle = deps.setTimer(() => reject(new Error(`lecture sans réponse après ${ms} ms`)), ms);
+      read.then(
+        (value) => {
+          deps.clearTimer(handle);
+          resolve(value);
+        },
+        (err: unknown) => {
+          deps.clearTimer(handle);
+          reject(err);
+        },
+      );
+    });
+  }
+
   async function request(): Promise<void> {
     if (hidden || subs.size === 0) return;
     const targets = [...subs];
@@ -208,7 +234,7 @@ export function createCardArtPoller(deps: PollDeps): CardArtPoller {
 
     let rows: Card[] | null = null;
     try {
-      rows = await deps.fetchCards(ids);
+      rows = await withRequestTimeout(deps.fetchCards(ids));
     } catch (err) {
       // Un rejet (réseau, RLS, SW) ne doit jamais figer le sondage : on le
       // consigne et on retente à l'échéance suivante.
@@ -283,7 +309,12 @@ export function getCardArtPoller(): CardArtPoller {
   const supabase = createClient();
   instance = createCardArtPoller({
     fetchCards: async (ids) => {
-      const { data, error } = await supabase.from('cards').select('*').in('id', ids);
+      // La requête réseau est aussi annulée à la borne du sondeur (`requestTimeoutMs`).
+      const { data, error } = await supabase
+        .from('cards')
+        .select('*')
+        .in('id', ids)
+        .abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT_MS));
       if (error) throw new Error(error.message);
       return (data ?? []) as Card[];
     },

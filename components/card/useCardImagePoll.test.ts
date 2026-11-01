@@ -62,6 +62,11 @@ describe('useCardImagePoll', () => {
     expect(last().opts.schedule).toEqual(REVEAL_SCHEDULE);
   });
 
+  it('un barème vide retombe sur PENDING_SCHEDULE (jamais une boucle sans délai)', () => {
+    renderHook(() => useCardImagePoll('card-1', { schedule: [] }));
+    expect(last().opts.schedule).toEqual(PENDING_SCHEDULE);
+  });
+
   it('un tableau de cadence recréé à chaque rendu ne réabonne pas', () => {
     const { rerender } = renderHook(() => useCardImagePoll('card-1', { schedule: [1800] }));
     rerender();

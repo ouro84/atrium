@@ -3,9 +3,11 @@
 // Attente de l'illustration de base du reveal (issue #194, PR a). Dévoiler une
 // carte dont la créature surgit quelques secondes plus tard tue le moment : on
 // attend donc que les images du stade de base soient chargées ET décodées, sous
-// un plafond de REVEAL_ART_TIMEOUT_MS compté depuis l'arrivée du cardId. Au
-// plafond, ou si une image échoue, la carte est dévoilée quand même : CardBase
-// gère le repli (RG-10, onError).
+// un plafond de REVEAL_ART_TIMEOUT_MS : 45 s de temps VISIBLE pour le sondage
+// (pause onglet caché, voir lib/card-art-poll.ts), tandis que le préchargement
+// garde 45 s en temps réel depuis l'arrivée du cardId. Au plafond, ou si une
+// image échoue, la carte est dévoilée quand même : CardBase gère le repli
+// (RG-10, onError).
 
 import { useEffect, useRef, useState } from 'react';
 import { useCardImagePoll } from '@/components/card/useCardImagePoll';

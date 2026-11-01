@@ -29,7 +29,8 @@ export interface CardImagePollOptions {
 export function useCardImagePoll(cardId: string | null, opts?: CardImagePollOptions): CardImagePoll {
   const timeoutMs = opts?.timeoutMs ?? IMAGE_POLL_TIMEOUT_MS;
   // Clé de valeur : un tableau recréé à chaque rendu ne doit pas réabonner.
-  const scheduleKey = (opts?.schedule ?? PENDING_SCHEDULE).join(',');
+  // Un barème vide donnerait `[0]` (requêtes sans délai) : on retombe sur le défaut.
+  const scheduleKey = (opts?.schedule?.length ? opts.schedule : PENDING_SCHEDULE).join(',');
   const [card, setCard] = useState<Card | null>(null);
   const [ready, setReady] = useState(false);
   const [trackedCardId, setTrackedCardId] = useState(cardId);

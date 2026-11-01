@@ -331,6 +331,30 @@ describe('card-art-poll', () => {
     expect(fetchCards.mock.calls.length).toBeGreaterThan(2);
     expect(c2.onCard.mock.calls.length).toBeGreaterThan(1);
     expect(c2.onReady).toHaveBeenCalledTimes(1);
+    consoleError.mockRestore();
+  });
+
+  it('requête qui ne revient jamais : abandonnée après 10 s comme une erreur, onReady quand même, le sondage continue', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { poller, fetchCards } = setup();
+    fetchCards.mockImplementationOnce(() => new Promise<Card[]>(() => {}));
+    const c1 = watch(poller, 'c1', 5000);
+    const c2 = watch(poller, 'c2', 60_000);
+
+    await advance(9999);
+    expect(fetchCards).toHaveBeenCalledTimes(1);
+    expect(c1.onReady).not.toHaveBeenCalled();
+
+    await advance(1);
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    expect(c1.onReady).toHaveBeenCalledTimes(1);
+    expect(c2.onReady).not.toHaveBeenCalled();
+
+    // Le groupe n'est pas figé : la cadence reprend pour l'abonné restant.
+    await advance(5000);
+    expect(fetchCards.mock.calls.length).toBeGreaterThan(1);
+    expect(fetchCards.mock.calls.at(-1)?.[0]).toEqual(['c2']);
+    consoleError.mockRestore();
   });
 
   it('getCardArtPoller : rien à l’import, instance unique créée à la demande', () => {
