@@ -91,5 +91,5 @@ test('@smoke prod : formulaire avancé → rareté + PV forcés (issue #20)', as
   await page.waitForURL(/\/(exposition|reserve)/, { timeout: 60_000 });
   const card = page.locator('[role="list"] li [data-rarity="ur"]').first();
   await expect(card).toBeVisible({ timeout: 60_000 });
-  await expect(card).toContainText('50 PV');
+  await expect(card).toHaveAttribute('aria-label', /, ur, 50 PV$/i);
 });
