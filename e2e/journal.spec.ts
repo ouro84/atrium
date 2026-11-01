@@ -8,6 +8,7 @@ import {
   seedCard, seedArchivedCard, cleanupUserCards, cleanupUserPhotos, getUserIdByEmail,
   getCardPhotos, getCardActivity, listJournalObjects,
 } from './helpers/admin';
+import { gotoRoom, waitForHydratedGrid } from './helpers/page';
 
 let userId: string;
 let jpeg: Buffer;
@@ -34,7 +35,8 @@ test('Exposition : ajouter, légender, parcourir et supprimer une photo', async 
   const old = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
   const cardId = await seedCard(userId, { status: 'HAND', name_base: 'Carte journal', last_activity_at: old });
 
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
+  await waitForHydratedGrid(page);
   await page.getByRole('heading', { name: 'Carte journal' }).click();
   await page.getByRole('tab', { name: 'Journal (0)' }).click();
   await expect(page.getByText("Aucune photo. Garde une trace de l'avancement.")).toBeVisible();
@@ -77,7 +79,8 @@ test('Exposition : ajouter, légender, parcourir et supprimer une photo', async 
 test('Panthéon : ajout autorisé, puis la suppression de la carte purge ses photos', async ({ page }) => {
   const cardId = await seedArchivedCard(userId, { name: 'Carte au Panthéon', questsTotal: 1, questsCompleted: 1 });
 
-  await page.goto('/pantheon');
+  await gotoRoom(page, '/pantheon');
+  await waitForHydratedGrid(page);
   await page.getByText('Carte au Panthéon').click();
   await page.getByRole('tab', { name: 'Journal (0)' }).click();
   await page.getByLabel('Ajouter des photos').setInputFiles({ name: 'fini.jpg', mimeType: 'image/jpeg', buffer: jpeg });

@@ -6,6 +6,7 @@
 // (deux états séparés).
 import { test, expect } from '@playwright/test';
 import { seedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { gotoRoom, waitForHydratedGrid } from './helpers/page';
 
 let userId: string;
 
@@ -23,7 +24,8 @@ test.afterAll(async () => {
 
 test('clic sur la carte du tiroir ouvre le plein écran, "Retour" le ferme', async ({ page }) => {
   await seedCard(userId, { name_base: 'Carte Fullscreen', status: 'HAND', rarity: 'LR' });
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
+  await waitForHydratedGrid(page);
   await page.getByText('Carte Fullscreen').click();
 
   await expect(page.getByRole('dialog', { name: /Vue plein écran/ })).toHaveCount(0);
@@ -44,7 +46,8 @@ test('clic sur la carte du tiroir ouvre le plein écran, "Retour" le ferme', asy
 
 test('le flip du tiroir et celui du plein écran sont indépendants', async ({ page }) => {
   await seedCard(userId, { name_base: 'Carte Flip Indep', status: 'HAND', rarity: 'SR' });
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
+  await waitForHydratedGrid(page);
   await page.getByText('Carte Flip Indep').click();
 
   // Flip le tiroir en premier.
@@ -70,7 +73,8 @@ test('mouvement réduit : l’éclat de la LR reste figé à −30°', async ({ 
     image_url_base: '/dev/card-lab/lamette.webp',
     cutout_url_base: '/dev/card-lab/lamette.webp',
   });
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
+  await waitForHydratedGrid(page);
   await page.getByText('Carte LR figée').click();
   await page.getByRole('button', { name: /^Agrandir/ }).click();
 

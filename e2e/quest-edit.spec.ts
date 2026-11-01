@@ -4,6 +4,7 @@
 // (la carte seedée n'a pas de name_nv1).
 import { test, expect, type Page } from '@playwright/test';
 import { seedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { gotoRoom, waitForHydratedGrid } from './helpers/page';
 
 let userId: string;
 
@@ -32,7 +33,8 @@ function serverAction(page: Page) {
 test('ajouter, renommer et supprimer une quête et une sous-étape (RG-19)', async ({ page }) => {
   await seedCard(userId, { status: 'HAND', name_base: 'Carte éditable' });
 
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
+  await waitForHydratedGrid(page);
   await page.getByText('Carte éditable').click();
   await page.getByRole('button', { name: 'Modifier les quêtes' }).click();
 
@@ -79,6 +81,7 @@ test('ajouter, renommer et supprimer une quête et une sous-étape (RG-19)', asy
 
   // Persistance : recharger et vérifier en vue normale.
   await page.reload();
+  await waitForHydratedGrid(page);
   await page.getByText('Carte éditable').click();
   await expect(page.getByRole('checkbox', { name: 'Étape renommée', exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Étape 3', exact: true })).toBeVisible();
@@ -90,7 +93,8 @@ test('ajouter, renommer et supprimer une quête et une sous-étape (RG-19)', asy
 test('la dernière quête ne peut pas être supprimée', async ({ page }) => {
   await seedCard(userId, { status: 'HAND', name_base: 'Carte minimale' });
 
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
+  await waitForHydratedGrid(page);
   await page.getByText('Carte minimale').click();
   await page.getByRole('button', { name: 'Modifier les quêtes' }).click();
 

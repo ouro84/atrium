@@ -3,6 +3,7 @@
 // (la seule soumission est vide et s'arrête à la validation, aucun fetch ni dialogue). Mobile
 // 390 × 844 (plaque en vignette dès qu'on touche au bon) et bureau 1440 × 900. Session = compte A.
 import { test, expect, type Page } from '@playwright/test';
+import { gotoRoom, waitForReact } from './helpers/page';
 
 const MIN_SIZE = 44;
 const VIEWPORTS = [
@@ -10,7 +11,8 @@ const VIEWPORTS = [
   { label: 'bureau (1440x900)', width: 1440, height: 900 },
 ];
 
-const plate = (page: Page) => page.locator('[data-etabli-plate]');
+// Scopée à `main` : la copie serveur cachée d'une page streamée n'y est jamais (#155).
+const plate = (page: Page) => page.locator('main [data-etabli-plate]');
 const categories = (page: Page) => page.getByRole('group', { name: 'Catégorie' });
 
 /**
@@ -46,7 +48,7 @@ test.describe('bureau (1440x900) : barre du haut', () => {
   // d'AppNav n'est plus positionné (salles 0b). Plein écran, le cabinet le recouvrait : liens
   // invisibles mais cliquables. Chaque lien doit être l'élément du dessus en son centre.
   test('la barre du haut reste visible au-dessus du cabinet, qui commence sous elle', async ({ page }) => {
-    await page.goto('/atelier');
+    await gotoRoom(page, '/atelier');
     await expect(page.getByRole('heading', { level: 1, name: 'Atelier' })).toBeVisible();
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
     await expect(nav).toBeVisible();
@@ -91,8 +93,10 @@ for (const viewport of VIEWPORTS) {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
     test.beforeEach(async ({ page }) => {
-      await page.goto('/atelier');
+      await gotoRoom(page, '/atelier');
       await expect(page.getByRole('heading', { level: 1, name: 'Atelier' })).toBeVisible();
+      // L'établi n'a pas de signal data-hydrated : un clic avant l'hydratation part dans le vide.
+      await waitForReact(page.getByRole('button', { name: 'Graver la carte' }));
     });
 
     test('titre de salle, plaque et bon présents', async ({ page }) => {

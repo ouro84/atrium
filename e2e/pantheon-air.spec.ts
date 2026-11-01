@@ -6,6 +6,7 @@
 // corrige les valeurs de components/salle/pantheon/air.ts. Session = compte A (storageState).
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { seedArchivedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { gotoRoom } from './helpers/page';
 
 let userId: string;
 
@@ -50,12 +51,12 @@ async function boxesOf(locator: Locator): Promise<Rect[]> {
   return boxes;
 }
 
-/** Zones d'air visibles (display non nul), coupées au conteneur. */
+/** Zones d'air visibles (display non nul), coupées au conteneur. Scopées à `main` : l'air de la salle. */
 async function visibleAir(page: Page): Promise<Rect[]> {
-  const frame = await page.getByTestId('salle-air').boundingBox();
+  const frame = await page.locator('main').getByTestId('salle-air').boundingBox();
   if (!frame) return [];
   const out: Rect[] = [];
-  for (const box of await boxesOf(page.locator('[data-air]'))) {
+  for (const box of await boxesOf(page.locator('main [data-air]'))) {
     const visible = clip(box, frame);
     if (visible) out.push(visible);
   }
@@ -72,7 +73,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       test(`${viewport.width} × ${viewport.height} : l'air reste dans les marges du mur`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await page.emulateMedia({ reducedMotion: 'reduce', colorScheme });
-        await page.goto('/pantheon');
+        await gotoRoom(page, '/pantheon');
         await expect(page.getByRole('listitem', { name: 'Air SR' })).toBeVisible();
 
         const layers = await visibleAir(page);
@@ -105,8 +106,8 @@ test('téléphone 390 × 844 : aucune couche d’air visible, jour comme nuit', 
   await page.setViewportSize({ width: 390, height: 844 });
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme });
-    await page.goto('/pantheon');
+    await gotoRoom(page, '/pantheon');
     await expect(page.getByRole('listitem', { name: 'Air SR' })).toBeVisible();
-    expect(await boxesOf(page.locator('[data-air]'))).toHaveLength(0);
+    expect(await boxesOf(page.locator('main [data-air]'))).toHaveLength(0);
   }
 });

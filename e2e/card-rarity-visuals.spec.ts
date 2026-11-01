@@ -5,6 +5,7 @@
 // en jsdom (CardBase.test.tsx).
 import { test, expect } from '@playwright/test';
 import { seedCard, seedArchivedCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { gotoRoom, waitForHydratedGrid } from './helpers/page';
 
 // Classes CSS Modules hachées (`CardBase_niche__x1y2` en build, `…__niche` en dev). Sensible à la
 // casse : `niche` ne capte pas `lrNiche`/`urNiche` ; on exclut `nicheLit` (éclat UR/LR).
@@ -133,7 +134,8 @@ test('LR détourée : une seule image de statue en grille, trois en main', async
     image_url_base: '/dev/card-lab/lamette.webp',
     cutout_url_base: '/dev/card-lab/lamette.webp',
   });
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
+  await waitForHydratedGrid(page);
 
   const lr = page.getByRole('button', { name: /^Carte LR détourée — / });
   await expect(lr.locator('img[class*="lrStatue"]:not([class*="lrStatueShade"]):not([class*="lrStatueLit"])')).toHaveCount(1);

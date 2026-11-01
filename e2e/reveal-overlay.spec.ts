@@ -1,6 +1,7 @@
 // e2e/reveal-overlay.spec.ts
 import { test, expect } from '@playwright/test';
 import { cleanupUserCards, getUserIdByEmail } from './helpers/admin';
+import { gotoRoom, waitForReact } from './helpers/page';
 
 // Nécessite GENERATE_MOCK_MODE=true (bypass dev-only de Gemini/image-gen,
 // voir app/api/generate/CLAUDE.md) pour passer par RevealOverlay sans consommer
@@ -25,7 +26,9 @@ test.afterAll(async () => {
 });
 
 async function invoke(page: import('@playwright/test').Page, title: string) {
-  await page.goto('/atelier');
+  await gotoRoom(page, '/atelier');
+  // Saisie avant l'hydratation perdue (#155) : attendre que React tienne le champ.
+  await waitForReact(page.getByLabel('Titre du projet'));
   await page.getByLabel('Titre du projet').fill(title);
   await page.getByRole('group', { name: 'Catégorie' }).getByRole('radio').first().check();
   await page.getByRole('button', { name: 'Graver la carte' }).click();

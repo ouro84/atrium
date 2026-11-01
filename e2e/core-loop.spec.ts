@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { seedCompletableCard, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 import { exposeFromReserve } from './helpers/reserve';
+import { gotoRoom, waitForHydratedGrid } from './helpers/page';
 
 let userId: string;
 
@@ -18,7 +19,7 @@ test('expose une carte, coche la quête, la carte rejoint le Panthéon', async (
   await seedCompletableCard(userId);
 
   // 1. Réserve → exposition
-  await page.goto('/reserve');
+  await gotoRoom(page, '/reserve');
   await expect(page.getByText('Carte à finir')).toBeVisible();
   // #192 : « Exposer » vit dans la fiche en lecture seule de la Réserve.
   await exposeFromReserve(page, 'Carte à finir');
@@ -29,7 +30,8 @@ test('expose une carte, coche la quête, la carte rejoint le Panthéon', async (
   await expect(page.getByText('Carte à finir')).toHaveCount(0);
 
   // 2. Exposition → ouvrir l'inspecteur
-  await page.goto('/exposition');
+  await gotoRoom(page, '/exposition');
+  await waitForHydratedGrid(page);
   await expect(page.getByText('Carte à finir')).toBeVisible();
   await page.getByText('Carte à finir').click();
 
@@ -56,7 +58,7 @@ test('expose une carte, coche la quête, la carte rejoint le Panthéon', async (
   // 4. La carte apparaît au Panthéon
   // Assertion discriminante : l'état vide (« Aucune carte au Panthéon… ») n'a ni planche ni compteur,
   // donc on vérifie la carte précise + le compteur singulier.
-  await page.goto('/pantheon');
+  await gotoRoom(page, '/pantheon');
   await expect(page.getByRole('listitem', { name: 'Carte à finir' })).toBeVisible();
   await expect(page.getByText('1 carte terminée')).toBeVisible();
 });

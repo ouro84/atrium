@@ -1,13 +1,15 @@
 // e2e/helpers/exposition.ts
 // Aides communes aux specs de l'Exposition (#190).
 import { expect, type Locator, type Page } from '@playwright/test';
+import { waitForHydratedGrid } from './page';
 
 /**
  * Attend l'hydratation de la salle : la grille pose `data-hydrated="true"` seulement une fois React
- * monté. Un clic avant ce signal part dans le vide (le HTML serveur n'a aucun gestionnaire).
+ * monté. Un clic avant ce signal part dans le vide (le HTML serveur n'a aucun gestionnaire). Attend
+ * d'abord la révélation du contenu streamé (`waitForStreamedPage`, #155).
  */
 export async function waitForHydratedExposition(page: Page): Promise<void> {
-  await expect(page.locator('main [role="list"][data-hydrated="true"]')).toBeVisible();
+  await waitForHydratedGrid(page);
 }
 
 /**

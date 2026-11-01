@@ -3,6 +3,7 @@
 // bouton d'action : « Consulter {nom} » (bouton étiré de la pochette) ouvre la fiche en lecture seule, où
 // vivent « Exposer » et le menu « Actions de la carte ». Les noms accessibles sont définis UNE fois ici.
 import { expect, type Locator, type Page } from '@playwright/test';
+import { waitForStreamedPage } from './page';
 
 /** Noms accessibles de la fiche (contrat de la PR 0c, `INSPECTOR_MESSAGES` de lib/inspector-rules.ts). */
 export const INSPECTOR_NAMES = {
@@ -24,9 +25,11 @@ function serverAction(page: Page, path: string) {
 
 /**
  * Attend l'hydratation de la salle : le conteneur des chemises pose `data-hydrated="true"` seulement une fois
- * React monté. Un clic avant ce signal part dans le vide (le HTML serveur n'a aucun gestionnaire).
+ * React monté. Un clic avant ce signal part dans le vide (le HTML serveur n'a aucun gestionnaire). Attend
+ * d'abord la révélation du contenu streamé (`waitForStreamedPage`, #155).
  */
 export async function waitForHydratedReserve(page: Page): Promise<void> {
+  await waitForStreamedPage(page);
   await expect(page.locator('main [data-reserve-body][data-hydrated="true"]')).toBeVisible();
 }
 

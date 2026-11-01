@@ -8,6 +8,7 @@ import { test, expect } from '@playwright/test';
 import { seedCard, seedArchivedCard, seedCardWithSteps, cleanupUserCards, getUserIdByEmail } from './helpers/admin';
 import { waitForHydratedExposition } from './helpers/exposition';
 import { INSPECTOR_NAMES, openReserveCard } from './helpers/reserve';
+import { gotoRoom, waitForHydratedGrid } from './helpers/page';
 
 const MIN_SIZE = 44;
 
@@ -30,7 +31,7 @@ test.describe('mobile (390x844)', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('chaque onglet de la barre du bas ≥44x44px', async ({ page }) => {
-    await page.goto('/reserve');
+    await gotoRoom(page, '/reserve');
     const links = page.getByRole('navigation', { name: 'Onglets' }).getByRole('link');
     await expect(links).toHaveCount(5);
     for (let i = 0; i < 5; i++) {
@@ -41,7 +42,7 @@ test.describe('mobile (390x844)', () => {
   });
 
   test('cartel de l’Exposition (⋯, Remiser, case, flèches, pastille) ≥44x44px (#190)', async ({ page }) => {
-    await page.goto('/exposition');
+    await gotoRoom(page, '/exposition');
     await waitForHydratedExposition(page);
     const size = async (locator: ReturnType<typeof page.getByRole>) => {
       const box = await locator.boundingBox();
@@ -60,7 +61,7 @@ test.describe('mobile (390x844)', () => {
   });
 
   test('actions de la fiche (Réserve) ≥44px', async ({ page }) => {
-    await page.goto('/reserve');
+    await gotoRoom(page, '/reserve');
     const inspector = await openReserveCard(page, 'Cible tactile DECK');
     const exposer = await inspector.getByRole('button', { name: INSPECTOR_NAMES.expose('Cible tactile DECK') }).boundingBox();
     expect(exposer?.height).toBeGreaterThanOrEqual(MIN_SIZE);
@@ -76,7 +77,8 @@ test.describe('mobile (390x844)', () => {
   });
 
   test("onglets de stade de l'inspecteur ≥44px de haut", async ({ page }) => {
-    await page.goto('/pantheon');
+    await gotoRoom(page, '/pantheon');
+    await waitForHydratedGrid(page);
     await page.getByText('Cible tactile ARCHIVED').first().click();
     const tabs = page.getByRole('dialog', { name: /Inspecteur/ }).getByRole('tablist', { name: 'Stade affiché' }).getByRole('tab');
     await expect(tabs.first()).toBeVisible();
@@ -90,9 +92,10 @@ test.describe('mobile (390x844)', () => {
   });
 
   test('filtres de la Réserve ≥44px de haut (#191)', async ({ page }) => {
-    await page.goto('/reserve');
+    await gotoRoom(page, '/reserve');
     for (const name of ['Trier par', 'Filtrer']) {
-      const box = await page.getByLabel(name).boundingBox();
+      // Scopé à `main` : la copie serveur cachée d'une page streamée n'y est jamais (#155).
+      const box = await page.getByRole('main').getByLabel(name).boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(MIN_SIZE);
     }
     // Chaque onglet de catégorie et chaque pochette (« Consulter … ») est une cible ≥ 44 px.
@@ -111,7 +114,8 @@ test.describe('mobile (390x844)', () => {
 
   test('libellé de sous-étape ≥44px de haut', async ({ page }) => {
     await seedCardWithSteps(userId);
-    await page.goto('/exposition');
+    await gotoRoom(page, '/exposition');
+    await waitForHydratedGrid(page);
     await page.getByText('Carte à sous-étapes').first().click();
     const label = page.getByRole('checkbox', { name: 'Sous-étape 1' }).locator('xpath=ancestor::label');
     await expect(label).toBeVisible();
@@ -120,7 +124,8 @@ test.describe('mobile (390x844)', () => {
   });
 
   test("fermeture de l'Inspecteur ≥44x44px", async ({ page }) => {
-    await page.goto('/exposition');
+    await gotoRoom(page, '/exposition');
+    await waitForHydratedGrid(page);
     await page.getByText('Cible tactile HAND').first().click();
     const box = await page.getByRole('button', { name: "Fermer l'inspecteur" }).boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(MIN_SIZE);
@@ -132,7 +137,7 @@ test.describe('desktop (1280x800)', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test('liens de la barre du haut, Atelier et avatar ≥44px de haut', async ({ page }) => {
-    await page.goto('/reserve');
+    await gotoRoom(page, '/reserve');
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
     for (const name of ['Exposition', 'Réserve', 'Panthéon', 'Atelier', 'Profil']) {
       const box = await nav.getByRole('link', { name, exact: true }).boundingBox();

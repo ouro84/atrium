@@ -4,6 +4,7 @@
 // storageState du projet Playwright ; chaque test a son propre contexte, donc le
 // cookie posé ici ne fuit pas vers les autres specs.
 import { test, expect, type Page } from '@playwright/test';
+import { gotoRoom, waitForReact } from './helpers/page';
 
 const COOKIE = 'atrium-theme';
 
@@ -26,7 +27,7 @@ test.describe('thème jour/nuit', () => {
     baseURL,
   }) => {
     await context.addCookies([{ name: COOKIE, value: 'dark', url: baseURL! }]);
-    await page.goto('/profil');
+    await gotoRoom(page, '/profil');
 
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     const night = await backgrounds(page);
@@ -41,6 +42,8 @@ test.describe('thème jour/nuit', () => {
       (window as unknown as { __noReload: boolean }).__noReload = true;
     });
 
+    // Un clic avant l'hydratation part dans le vide (#155).
+    await waitForReact(group.getByRole('button', { name: 'Jour' }));
     await group.getByRole('button', { name: 'Jour' }).click();
 
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -57,7 +60,7 @@ test.describe('thème jour/nuit', () => {
 
   test('cookie absent + prefers-color-scheme: dark : pas de data-theme, fond nuit', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
-    await page.goto('/profil');
+    await gotoRoom(page, '/profil');
 
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.*/);
     await expect(page.getByRole('region', { name: 'Apparence' }).getByRole('button', { name: 'Auto' })).toHaveAttribute(
