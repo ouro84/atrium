@@ -26,7 +26,7 @@ L'application est un petit musée romain : chaque écran est une **salle** (Entr
 3. **Exposition** — jusqu'à 5 cartes actives simultanément. Cocher les quêtes (depuis la fiche ou le cartel sous la carte) fait évoluer la carte en direct (Base → Niveau 1 → Niveau 2 selon le nombre de quêtes cochées). Une carte sans activité depuis 14 jours s'assoupit.
 4. **Panthéon** — à 100 % des quêtes cochées, la carte rejoint définitivement le catalogue des projets terminés, sur sa planche avec sa plaque (date d'achèvement, durée du projet).
 
-La rareté (SR → LR) donne à la carte sa **matière** (pierre, acier, argent, laque et or) et son reflet holographique, visibles dès la création, indépendamment de la progression. Chaque carte reçoit aussi trois illustrations générées (best-effort, jamais bloquant, cascade Cloudflare Workers AI → Pollinations.ai), détourées et posées sur un décor de son type.
+La rareté (SR → LR) donne à la carte sa **matière** (pierre, acier, argent, laque et or) et ses effets de lumière (reflet holographique en SSR, lumière de niche en UR et LR), visibles dès la création, indépendamment de la progression. Chaque carte reçoit aussi trois illustrations générées (best-effort, jamais bloquant, cascade Cloudflare Workers AI → Pollinations.ai), détourées et posées sur un décor de son type.
 
 Autour de la boucle : édition des quêtes après création, découpage IA d'une quête en sous-étapes, journal photo par carte, et une intégration **Dodojo** (connexion OAuth depuis le Profil, envoi d'une quête depuis la fiche, synchro retour des coches chaque soir par cron). L'app s'installe comme PWA (mode hors-ligne sur le shell applicatif).
 
@@ -92,7 +92,7 @@ L'app tourne sur [http://localhost:3000](http://localhost:3000).
 | `npm run start` | Sert le build de production |
 | `npm run lint` | ESLint |
 | `npm run test` / `npm run test:run` | Vitest (mode watch / un seul passage) |
-| `npm run test:e2e` | Suite Playwright (le smoke prod est exclu en CI par `--grep-invert @smoke`) |
+| `npm run test:e2e` | Suite Playwright, smoke prod inclus (il crée de vraies cartes via le LLM) ; pour l'exclure comme en CI : `npm run test:e2e -- --grep-invert @smoke` |
 | `npm run test:e2e:smoke` | Smoke test prod (création réelle via le LLM, puis nettoyage) |
 | `npm run check:gemini` | Vérifie qu'un modèle Gemini free tier répond réellement (lit `.env.local`) |
 | `npm run check:glm` | Vérifie que GLM (z.ai) répond réellement (lit `.env.local`) |

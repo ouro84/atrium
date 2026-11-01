@@ -26,7 +26,7 @@
   * **Tailwind CSS v4 en CSS-first** : aucun `tailwind.config`, les jetons vivent dans le bloc `@theme static` de `app/globals.css` (couleurs OKLCH, échelle z, tailles `--container-*`). Tout usage de couleur passe par un jeton (pas de hex, d'`oklch()` littéral ni de `bg-white` dans un composant).
   * **Thème jour/nuit sans script** : réglage Auto / Jour / Nuit stocké par appareil dans le cookie `atrium-theme` (Server Action `setTheme`, `lib/theme.ts`) ; `app/layout.tsx` pose `data-theme` sur `<html>` pour un choix explicite, et les jetons de thème sont surchargés dans deux blocs CSS identiques (`:root[data-theme="dark"]` et `prefers-color-scheme: dark` en Auto). Aucun composant ne lit le thème : il est dans les valeurs des jetons. Le recto des cartes (`card-*`, `type-*`) est fixe jour et nuit.
   * **Typographie** Cinzel (titres, noms de carte) + Alegreya Sans (texte courant), chargées par `next/font/google`.
-  * **Matières des cartes et des salles en CSS Modules** (`components/card/CardBase.module.css`, `components/salle/**`), sans couleur littérale ; textures procédurales générées par script (graine fixe, jamais éditées à la main).
+  * **Matières des cartes et des salles en CSS Modules** (`components/card/CardBase.module.css`, `components/salle/**`), sans couleur littérale ; textures générées par script à graine fixe (sauf quelques sources figées : badigeon, encre, image de l'atelier), jamais éditées à la main.
   * **Holo en CSS + `useHoloMotion`** (`components/card/useHoloMotion.ts`, cœur pur `lib/holo-motion.ts`) : un ressort maison écrit des variables CSS sur la carte, les calques de fusion ne font que les lire ; pointeur seulement, pas de gyroscope ; aucune boucle infinie dans une grille.
   * **Icônes faites maison** au trait (`components/ui/nav-icons.tsx`, glyphes de l'établi), `currentColor`.
   * **Aucune bibliothèque d'animation** : transitions et keyframes CSS, Web Animations API et WebGL écrit à la main pour le reveal de l'Atelier (`components/atelier/engraving/`).
@@ -94,7 +94,7 @@
 
 ## ADR-07 — Authentification & Isolation des Données (issue #19)
 * **Contexte :** La v1 ne gérait aucune authentification (`user_id` NULL, pas de RLS). Nécessité d'isoler les données par utilisateur avant d'ouvrir l'app et de fiabiliser les tests e2e.
-* **Décision :** **Supabase Auth email/mot de passe, sans signup public** (comptes créés manuellement). Protection des routes via `middleware.ts` (refresh de session + garde). **RLS PostgreSQL** sur `cards`/`quests`/`materials`, policies `user_id = auth.uid()`. Étendue depuis à toutes les tables utilisateur (`quest_steps`, `categories`, `card_photos`, `dodojo_connections`) et au bucket privé `card-journal` (RG-08).
+* **Décision :** **Supabase Auth email/mot de passe, sans signup public** (comptes créés manuellement). Protection des routes via `middleware.ts` (refresh de session + garde). **RLS PostgreSQL** sur `cards`/`quests`/`materials`, policies `user_id = auth.uid()`. Étendue depuis à toutes les tables utilisateur, directement ou via la carte (`quest_steps`, `categories`, `card_photos`, `dodojo_connections`) et au bucket privé `card-journal` (RG-08).
 * **Justification :** Le free tier Supabase Auth couvre l'usage solo. RLS déplace l'isolation dans la base : une requête sans filtre `user_id` ne peut plus fuiter de données — le serveur ne peut pas oublier la garde. Pas de signup public = surface d'attaque minimale pour une app perso.
 * **Alternatives écartées :**
   * *Filtrage applicatif `.eq('user_id', …)` sans RLS* : une seule requête oubliée fuite tout — écarté au profit de l'enforcement base.
@@ -163,7 +163,7 @@
   * **Une seule copie de `sharp`** : override npm `overrides.next.sharp = "$sharp"` ; avec deux libvips dans le même processus, `/_next/image` renvoie l'original sans le redimensionner (garde : `lib/__tests__/single-sharp.test.ts`).
   * **Assets statiques** (`/salles`, `/decors`, `/textures`, `/reveal`) en `public, max-age=86400, stale-while-revalidate=604800`, **jamais `immutable`** (`lib/static-cache.ts`, en prod seulement).
   * **Sondage groupé** des illustrations en attente : une requête `in('id', ids)` par échéance pour toute la page, cadence qui ralentit, pause onglet caché (`lib/card-art-poll.ts`).
-  * **`inert` posé une image après l'ouverture d'un dialogue**, retrait synchrone (`components/ui/dialog-stack.ts`) ; plus aucun `backdrop-filter`.
+  * **`inert` posé une image après l'ouverture d'un dialogue**, retrait synchrone (`components/ui/dialog-stack.ts`) ; plus aucun `backdrop-filter` dans les salles ni sur l'inspecteur (seul le voile de `ConfirmDialog` garde un `backdrop-blur-sm`).
   * **Garde mouvement réduit** : `e2e/reduced-motion.spec.ts` (ADR-06).
 * **Bilan (Exposition mobile, Fast 4G, même session que la référence d'avant refonte `6331d7a`) :** poids transféré 1,75 Mo contre 0,64 Mo, **écart assumé** (matières, lumières et décors de la refonte, déjà recompressés) ; LCP 1 836 contre 3 100 ms, INP de l'inspecteur 616 contre 968 ms, fil principal à l'idle 154 contre 580 ms/s ; LCP de la Réserve et du bureau équivalent (+2 à +6 %) ; 0 `backdrop-filter` contre 6. Les illustrations de la base pèsent −73 % à 640 px.
 * **Alternatives écartées :**
