@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   CARD_ART_SIZE,
@@ -19,7 +19,14 @@ import {
 // optimisée, la même `<img>` est rendue en `unoptimized` (URL brute) sans prévenir le parent ; au `error`
 // suivant (l'URL brute échoue aussi), `onError` du parent est appelé UNE fois (RG-10 : CardBase retombe sur
 // l'illustration brute). Un décor n'a pas de repli : son premier `error` prévient le parent. Le compteur est
-// remis à zéro quand `src` change (patron « ajuster l'état pendant le rendu », jamais useEffect + setState).
+// remis à zéro quand `src` change.
+//
+// Le gestionnaire passé à `<Image onError>` est STABLE (useCallback sans dépendance) : `next/image` refait
+// `img.src = img.src` à chaque changement d'identité de `onError` (image-component.js, `ownRef`, rappelé par
+// `useMergedRef` à chaque rendu), ce qui relancerait la requête d'une image en échec à chaque rendu, sans fin
+// quand l'URL brute échoue aussi. Il lit `src`, `onError` du parent et `optimizable` dans une ref mise à jour
+// dans un effet (jamais pendant le rendu), et seul le changement d'état « repli actif pour cet `src` » (une
+// fois) provoque un rendu.
 //
 // `width`/`height` sont les dimensions d'ORIGINE, sans `fill` : le rendu est fixé par le CSS de CardBase
 // (classes `artImage`, `artCutout`, `artDecor`, `lrStatue*`), qui ne change pas ; `className` atterrit sur
@@ -66,21 +73,28 @@ export function CardImage({
   'aria-hidden': ariaHidden,
   onError,
 }: CardImageProps) {
-  // Erreurs vues pour l'`src` courant ; remises à zéro pendant le rendu quand `src` change.
-  const [errors, setErrors] = useState({ src, count: 0 });
-  if (errors.src !== src) setErrors({ src, count: 0 });
-  const count = errors.src === src ? errors.count : 0;
-
   const optimizable = kind === 'art' && isOptimizableInDev(src);
-  const unoptimized = !optimizable || count >= 1;
+  // `src` pour lequel le repli (URL brute) est actif : se remet à zéro tout seul quand `src` change.
+  const [fallbackSrc, setFallbackSrc] = useState<string | null>(null);
+  const unoptimized = !optimizable || fallbackSrc === src;
   const { width, height } = DIMENSIONS[kind];
 
-  function handleError() {
-    setErrors({ src, count: count + 1 });
-    // Art : 1er error = repli sur l'URL brute, 2e = rapport. Décor : le 1er est déjà un échec de l'URL brute.
-    const reportAt = optimizable ? 2 : 1;
-    if (count + 1 === reportAt) onError?.();
-  }
+  const latest = useRef({ src, optimizable, onError });
+  useEffect(() => {
+    latest.current = { src, optimizable, onError };
+  });
+  // Erreurs vues pour un `src` (écrit dans le seul gestionnaire d'événement).
+  const seen = useRef({ src, count: 0 });
+
+  const handleError = useCallback(() => {
+    const current = latest.current;
+    if (seen.current.src !== current.src) seen.current = { src: current.src, count: 0 };
+    seen.current.count += 1;
+    // Art optimisé : 1er error = repli sur l'URL brute, 2e = rapport au parent. Sinon (décor, URL non
+    // optimisée) le 1er error est déjà un échec de l'URL brute. Au-delà : plus rien (et aucun rendu).
+    if (current.optimizable && seen.current.count === 1) setFallbackSrc(current.src);
+    if (seen.current.count === (current.optimizable ? 2 : 1)) current.onError?.();
+  }, []);
 
   return (
     <Image

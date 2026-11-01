@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { CardImage } from './CardImage';
 import { CARD_ART_SIZE, CARD_DECOR_SIZE } from '@/lib/card-image-sizes';
@@ -140,5 +140,61 @@ describe('CardImage — développement (hôte non déclaré)', () => {
     expect(img(container).getAttribute('srcset')).toBeNull();
     fireEvent.error(img(container));
     expect(onError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CardImage — gestionnaire onError stable (revue #154)', () => {
+  // `<Image onError>` refait `img.src = img.src` chaque fois que l'identité de `onError` change
+  // (image-component.js, `ownRef`) : un gestionnaire recréé à chaque rendu relance la requête d'une image en
+  // échec, et boucle à l'infini quand l'URL brute échoue aussi. On compte les écritures de la propriété `src`.
+  const proto = HTMLImageElement.prototype;
+  const original = Object.getOwnPropertyDescriptor(proto, 'src')!;
+  let writes = 0;
+  beforeEach(() => {
+    writes = 0;
+    Object.defineProperty(proto, 'src', {
+      configurable: true,
+      get() {
+        return original.get!.call(this);
+      },
+      set(value: string) {
+        writes++;
+        original.set!.call(this, value);
+      },
+    });
+  });
+  afterEach(() => {
+    Object.defineProperty(proto, 'src', original);
+  });
+
+  it('un nouveau rendu du parent (onError d’identité neuve) ne réassigne pas le src', () => {
+    const { container, rerender } = render(<CardImage src={ART} kind="art" sizes={SIZES} onError={() => {}} />);
+    const afterMount = writes;
+    rerender(<CardImage src={ART} kind="art" sizes={SIZES} onError={() => {}} />);
+    rerender(<CardImage src={ART} kind="art" sizes={SIZES} onError={() => {}} />);
+    expect(writes).toBe(afterMount);
+    expect(img(container)).toBeTruthy();
+  });
+
+  it('une image qui échoue pour de bon : plus aucune réassignation du src après le repli, parent prévenu une fois', () => {
+    const onError = vi.fn();
+    const { container } = render(<CardImage src={ART} kind="art" sizes={SIZES} onError={onError} />);
+    fireEvent.error(img(container)); // repli sur l'URL brute (un seul changement de src attendu)
+    const afterFallback = writes;
+    fireEvent.error(img(container)); // l'URL brute échoue aussi : rapport au parent
+    for (let i = 0; i < 5; i++) fireEvent.error(img(container));
+    expect(writes).toBe(afterFallback);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('le parent est appelé avec son onError le plus récent', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { container, rerender } = render(<CardImage src={ART} kind="art" sizes={SIZES} onError={first} />);
+    rerender(<CardImage src={ART} kind="art" sizes={SIZES} onError={second} />);
+    fireEvent.error(img(container));
+    fireEvent.error(img(container));
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
   });
 });
