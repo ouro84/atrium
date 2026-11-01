@@ -4,10 +4,12 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import type { Card, CardStage, CardType } from '@/types';
 import { getShineTier } from '@/lib/card-evolution';
 import { decorUrlFor } from '@/lib/card-decor';
+import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
 import { TYPE_LABELS } from '@/lib/card-types';
 import { texturePlacementStyle } from '@/lib/texture-placement';
 import type { HoloMode } from '@/lib/holo-motion';
 import { useHoloMotion } from './useHoloMotion';
+import { CardImage } from './CardImage';
 import {
   NICHE_ARCH,
   NICHE_EDGE_IN,
@@ -132,6 +134,13 @@ export interface CardBaseProps {
   holoPaused?: boolean;
   /** Illustration attendue (poll en cours, voir PendingCardArt) : zone d'art en attente, reste de la carte intact. */
   artPending?: boolean;
+  /**
+   * `sizes` des images (issue #154) : largeur CSS maximale de la carte dans son écran, un preset de
+   * `CARD_IMAGE_SIZES` (lib/card-image-sizes.ts). Défaut : `CARD_IMAGE_SIZES.default`.
+   */
+  imageSizes?: string;
+  /** Carte visible dès l'arrivée sur l'écran : ses images ne sont pas lazy (défaut `false`). */
+  imagePriority?: boolean;
 }
 
 // Repli progressif (nv2 → nv1 → base), cohérent avec getStageContent : une
@@ -163,6 +172,8 @@ function ArtLayer({
   cutoutInWindow = true,
   className,
   onFail,
+  sizes,
+  priority,
 }: {
   art: StageArt;
   decorUrl: string;
@@ -170,17 +181,29 @@ function ArtLayer({
   cutoutInWindow?: boolean;
   className?: string;
   onFail?: () => void;
+  sizes: string;
+  priority: boolean;
 }) {
   if (showCutout && art.cutoutUrl) {
     return (
       <div className={[styles.artLayer, className].filter(Boolean).join(' ')}>
-        <img src={decorUrl} alt="" aria-hidden="true" className={styles.artDecor} onError={onFail} />
-        {cutoutInWindow && <img src={art.cutoutUrl} alt="" className={styles.artCutout} onError={onFail} />}
+        <CardImage src={decorUrl} kind="decor" sizes={sizes} priority={priority} aria-hidden className={styles.artDecor} onError={onFail} />
+        {cutoutInWindow && (
+          <CardImage src={art.cutoutUrl} kind="art" sizes={sizes} priority={priority} className={styles.artCutout} onError={onFail} />
+        )}
       </div>
     );
   }
   if (!art.imageUrl) return null;
-  return <img src={art.imageUrl} alt="" className={[styles.artImage, className].filter(Boolean).join(' ')} />;
+  return (
+    <CardImage
+      src={art.imageUrl}
+      kind="art"
+      sizes={sizes}
+      priority={priority}
+      className={[styles.artImage, className].filter(Boolean).join(' ')}
+    />
+  );
 }
 
 // Dégradé de la moulure (lumière en haut à gauche, ombre en bas à droite). `stop-color` en attribut
@@ -229,6 +252,8 @@ export function CardBase({
   holo = 'static',
   holoPaused = false,
   artPending = false,
+  imageSizes = CARD_IMAGE_SIZES.default,
+  imagePriority = false,
 }: CardBaseProps) {
   const typeColor = TYPE_COLOR_VAR[card.type];
   const TypeIcon = TYPE_ICONS[card.type];
@@ -383,6 +408,8 @@ export function CardBase({
               showCutout={prevArt.showCutout}
               cutoutInWindow={!isLR}
               className={styles.artImagePrev}
+              sizes={imageSizes}
+              priority={imagePriority}
             />
           )}
           {imageUrl && (
@@ -393,6 +420,8 @@ export function CardBase({
               cutoutInWindow={!isLR}
               className={flashing ? styles.artImageEntering : undefined}
               onFail={() => setFailedCutoutUrl(cutoutUrl)}
+              sizes={imageSizes}
+              priority={imagePriority}
             />
           )}
         </div>
@@ -460,22 +489,27 @@ export function CardBase({
                     sans copies ni repli. */}
                 {prevStatueUrl && (
                   <span className={`${styles.lrStatueWrap} ${styles.artImagePrev}`}>
-                    <img className={styles.lrStatue} src={prevStatueUrl} alt="" />
+                    <CardImage className={styles.lrStatue} src={prevStatueUrl} kind="art" sizes={imageSizes} priority={imagePriority} />
                   </span>
                 )}
                 {statueUrl && (
                   <span className={[styles.lrStatueWrap, flashing ? styles.artImageEntering : ''].filter(Boolean).join(' ')}>
-                    <img
+                    <CardImage
                       className={styles.lrStatue}
                       src={statueUrl}
-                      alt=""
+                      kind="art"
+                      sizes={imageSizes}
+                      priority={imagePriority}
                       onError={() => setFailedCutoutUrl(cutoutUrl)}
                     />
-                    {live && <img className={styles.lrStatueShade} src={statueUrl} alt="" />}
+                    {/* Copies : même URL (donc même variante optimisée, un seul téléchargement), sans onError. */}
+                    {live && (
+                      <CardImage className={styles.lrStatueShade} src={statueUrl} kind="art" sizes={imageSizes} priority={imagePriority} />
+                    )}
                     {live && (
                       <span className={styles.lrLitMover}>
                         <span className={styles.lrLitPivot}>
-                          <img className={styles.lrStatueLit} src={statueUrl} alt="" />
+                          <CardImage className={styles.lrStatueLit} src={statueUrl} kind="art" sizes={imageSizes} priority={imagePriority} />
                         </span>
                       </span>
                     )}
