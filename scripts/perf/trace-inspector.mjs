@@ -8,7 +8,7 @@
 // Option --init "<js>" : script exécuté avant la page (expérience sur le comportement du navigateur ou du code).
 // Option --trace : trace Chromium de la dernière passe ; --invalidations ajoute le suivi des invalidations (très coûteux : fausse l'INP).
 // Option --runs N : répète et affiche l'INP (pointerdown) de chaque passe.
-// Mode A/B entrelacé : --ab "<css>" et/ou --ab-init "<js>", --pairs N (défaut 6) : alterne baseline et variante, écart B−A par paire.
+// Mode A/B entrelacé : --base-b <url> compare deux serveurs (A = --base, B = --base-b : par exemple main sur :3000 et une branche sur :3001), --ab "<css>" et/ou --ab-init "<js>", --pairs N (défaut 6) : alterne baseline et variante, écart B−A par paire.
 //
 // Usage : node scripts/perf/trace-inspector.mjs [--base http://localhost:3000] [--css "…"] [--runs 3] [--top 25] [--vp mob|desk]
 // Prérequis : build de production servi, compte e2e seedé, session e2e/.auth/user.json (voir README).
@@ -38,9 +38,8 @@ const VIEW = vp === 'mob'
 
 const browser = await chromium.launch();
 const inps = [];
-if (opt('ab', '') !== '' || opt('ab-init', '') !== '') {
+if (opt('ab', '') !== '' || opt('ab-init', '') !== '' || opt('base-b', '') !== '') {
   await runAb();
-  await browser.close();
   process.exit(0);
 }
 try {
@@ -76,7 +75,7 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`INP par passe (ms) : ${inps.join(', ')}  médiane ${[...inps].filter(x => x != null).sort((a, b) => a - b)[Math.floor(inps.length / 2)]}${css ? `  [css: ${css.slice(0, 80)}]` : ''}`);
+console.log(`INP par passe (ms) : ${inps.join(', ')}  médiane ${med(inps.filter(x => x != null))}${css ? `  [css: ${css.slice(0, 80)}]` : ''}`);
 
 function summarize(trace) {
   const events = Array.isArray(trace) ? trace : trace.traceEvents;
@@ -146,7 +145,7 @@ function longTasks(events, t0, t1, threadName) {
 }
 
 // Mode A/B entrelacé : alterne baseline et variante (--ab "<css>" et/ou --ab-init "<js>") sur N paires, pour annuler la dérive de la machine.
-async function once(rule, initScript) {
+async function once(rule, initScript, target = base) {
   const ctx = await browser.newContext({ ...VIEW, storageState: auth });
   const page = await ctx.newPage();
   await page.addInitScript(() => {
@@ -158,10 +157,11 @@ async function once(rule, initScript) {
   if (initScript) await page.addInitScript(initScript);
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  await page.goto(new URL('/exposition', base).href, { waitUntil: 'load', timeout: 90000 });
+  await page.goto(new URL('/exposition', target).href, { waitUntil: 'load', timeout: 90000 });
   await page.waitForTimeout(3000);
   if (rule) await page.addStyleTag({ content: rule });
   const box = await page.locator('main [role="list"] > li').first().boundingBox();
+  if (!box) throw new Error('aucune carte dans l’Exposition (compte e2e seedé ?)');
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 3);
   await page.waitForTimeout(2200);
   const ev = await page.evaluate(() => window.__ev);
@@ -175,14 +175,31 @@ async function runAb() {
   const rule = opt('ab', '');
   const initScript = opt('ab-init', '');
   const pairs = Number(opt('pairs', '6'));
-  await once('', ''); // chauffe (cache de l'optimiseur, polices)
-  const A = [], B = [];
-  for (let i = 0; i < pairs; i++) {
-    A.push(await once('', ''));
-    B.push(await once(rule, initScript));
+  const baseB = opt('base-b', base);
+  try {
+    await once('', ''); // chauffe (cache de l'optimiseur, polices)
+    if (baseB !== base) await once('', '', baseB);
+    const raw = [];
+    for (let i = 0; i < pairs; i++) {
+      const a = await once('', '');
+      const b = await once(rule, initScript, baseB);
+      raw.push([a, b]);
+    }
+    // Une paire dont A ou B n'a capté aucun événement est écartée : null − a vaudrait 0 et fausserait la médiane.
+    const complete = raw.filter(([a, b]) => a != null && b != null);
+    const dropped = raw.length - complete.length;
+    if (dropped > 0) console.log(`paires écartées : ${dropped}`);
+    if (complete.length === 0) {
+      console.log('aucune paire complète : pas de résultat');
+      return;
+    }
+    const A = complete.map(([a]) => a);
+    const B = complete.map(([, b]) => b);
+    const deltas = complete.map(([a, b]) => b - a);
+    console.log(`A (baseline) ${A.join(' ')}  médiane ${med(A)}`);
+    console.log(`B (variante) ${B.join(' ')}  médiane ${med(B)}`);
+    console.log(`écart B−A par paire : ${deltas.join(' ')}  médiane ${med(deltas)}  [${baseB !== base ? `${base} → ${baseB} ` : ''}${(rule || initScript).slice(0, 90)}]`);
+  } finally {
+    await browser.close();
   }
-  const deltas = A.map((a, i) => B[i] - a);
-  console.log(`A (baseline) ${A.join(' ')}  médiane ${med(A)}`);
-  console.log(`B (variante) ${B.join(' ')}  médiane ${med(B)}`);
-  console.log(`écart B−A par paire : ${deltas.join(' ')}  médiane ${med(deltas)}  [${(rule || initScript).slice(0, 90)}]`);
 }

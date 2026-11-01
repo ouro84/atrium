@@ -5,7 +5,7 @@
 // retour du focus, voile.
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { useRef, useState } from 'react';
@@ -207,6 +207,45 @@ describe('Dialog', () => {
     fireEvent.keyDown(screen.getByRole('button', { name: 'Un' }), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  it('ouvert puis fermé avant la première image : focus rendu au déclencheur, aucun inert résiduel', () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
+    try {
+      function Harness() {
+        const [open, setOpen] = useState(false);
+        return (
+          <>
+            <button type="button" onClick={() => setOpen(true)}>
+              Ouvrir
+            </button>
+            <Dialog open={open} onClose={() => setOpen(false)} label="Test">
+              <button type="button">Un</button>
+            </Dialog>
+          </>
+        );
+      }
+      render(<Harness />);
+      const trigger = screen.getByRole('button', { name: 'Ouvrir' });
+      trigger.focus();
+      fireEvent.click(trigger);
+      expect(screen.getByRole('dialog', { name: 'Test' })).toBeInTheDocument();
+      // Échap immédiat, avant que la pose d'inert (différée d'une image, #154) ait eu lieu.
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Un' }), { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      for (const child of Array.from(document.body.children)) {
+        expect(child).not.toHaveAttribute('inert');
+      }
+      expect(document.documentElement).not.toHaveAttribute('data-modal-open');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('si le déclencheur a été retiré du DOM, aucune erreur et le focus n’est pas forcé', () => {

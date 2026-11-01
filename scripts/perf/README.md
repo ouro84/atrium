@@ -139,7 +139,18 @@ node scripts/perf/trace-inspector.mjs --ab "main [data-air]{display:none}" --pai
 | `--css "<règles>"` | (aucune) | Injecte une feuille de style juste avant le clic : expérience « et si cet effet n'existait pas ? » |
 | `--init "<js>"` | (aucun) | Script exécuté avant la page (expérience sur le navigateur ou le code) |
 | `--ab "<css>"` et/ou `--ab-init "<js>"` | (aucun) | **Mode A/B entrelacé** : une passe de chauffe, puis `--pairs N` (6 par défaut) paires baseline (A) puis variante (B) alternées. Imprime les INP de A et de B, et l'écart B−A de chaque paire avec sa médiane |
+| `--base-b <url>` | (= `--base`) | Mode A/B entre **deux serveurs** : A = `--base`, B = `--base-b` (chacun avec son propre build de production), mêmes paires entrelacées ; `--ab` / `--ab-init` peuvent s'y ajouter |
 | `--auth` | `e2e/.auth/user.json` | Session Playwright |
+
+Comparer `main` à une branche : servir `main` sur `:3000` (`npm run start`) et la branche sur `:3001`
+(`npm run build && npm run start -- -p 3001` depuis son worktree), puis
+
+```bash
+node scripts/perf/trace-inspector.mjs --base http://localhost:3000 --base-b http://localhost:3001 --pairs 10
+```
+
+Une paire dont A ou B n'a capté aucun événement est écartée (`paires écartées : n`) ; médianes et écarts ne portent que
+sur les paires complètes. **Ne déclarer un gain que sur des paires entrelacées** (écart B−A par paire, médiane).
 
 **Pourquoi seules les paires entrelacées sont fiables** : l'INP dérive d'un lot de passes à l'autre sur cette machine
 (thermique, charge, caches), de plusieurs dizaines de millisecondes ; comparer deux séries lancées l'une après l'autre

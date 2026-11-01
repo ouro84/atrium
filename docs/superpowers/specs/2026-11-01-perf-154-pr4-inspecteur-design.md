@@ -39,7 +39,10 @@ couches d'air, `box-shadow` : aucun effet isolable.
    pile, la page redevient interactive tout de suite ; différer le retrait ferait ignorer un tap juste après la fermeture).
 2. Annuler la pose en attente si la pile se vide avant son exécution (jamais d'`inert` résiduel) ; un dialogue qui s'empile
    par-dessus un autre profite du même mécanisme.
-3. L'outillage d'expérience (`trace-inspector.mjs` : trace, longues tâches, A/B entrelacé) est versionné avec son mode d'emploi.
+3. **Ce que le changement fait et ne fait pas** : le recalcul de style n'est pas supprimé, il passe juste après la première
+   peinture (longue tâche à l'image 2) ; le gain porte sur l'INP de l'ouverture (la première image du dialogue). La mesure
+   A/B entrelacée `main` contre la branche (`trace-inspector.mjs --base … --base-b …`) est publiée par le lead dans la PR.
+4. L'outillage d'expérience (`trace-inspector.mjs` : trace, longues tâches, A/B entrelacé) est versionné avec son mode d'emploi.
 
 ## Critères
 
