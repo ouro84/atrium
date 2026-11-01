@@ -260,6 +260,79 @@ describe('card-art-poll', () => {
     expect(c1.onReady).toHaveBeenCalledTimes(1);
   });
 
+  it("lecture finale : l'illustration écrite entre la dernière échéance et le délai est transmise par onCard avant onReady", async () => {
+    const { poller, fetchCards } = setup();
+    // L'illustration n'existe qu'à partir de 4,6 s : après l'échéance de 4,3 s, avant le délai de 5 s.
+    const writtenAt = Date.now() + 4600;
+    fetchCards.mockImplementation(async (ids) =>
+      ids.map((id) => makeCard(id, Date.now() >= writtenAt ? 'https://img/base.webp' : null)),
+    );
+    const c1 = watch(poller, 'c1', 5000);
+
+    await advance(4999);
+    expect(c1.onReady).not.toHaveBeenCalled();
+    await advance(1);
+
+    expect(c1.onReady).toHaveBeenCalledTimes(1);
+    const last = c1.onCard.mock.calls.at(-1)?.[0];
+    expect(last?.image_url_base).toBe('https://img/base.webp');
+    expect(c1.onCard.mock.invocationCallOrder.at(-1)).toBeLessThan(c1.onReady.mock.invocationCallOrder[0]);
+  });
+
+  it('lecture finale groupée : 25 s avec deux cartes jamais prêtes = 6 échéances + 1 lecture finale, 7 requêtes', async () => {
+    const { poller, fetchCards } = setup();
+    const c1 = watch(poller, 'c1', 25_000);
+    const c2 = watch(poller, 'c2', 25_000);
+
+    await advance(25_000);
+
+    expect(fetchCards).toHaveBeenCalledTimes(7);
+    for (const [ids] of fetchCards.mock.calls) expect(ids).toEqual(['c1', 'c2']);
+    expect(c1.onReady).toHaveBeenCalledTimes(1);
+    expect(c2.onReady).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('lecture finale en échec : onReady est appelé quand même, l’erreur est journalisée', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { poller, fetchCards } = setup();
+    const c1 = watch(poller, 'c1', 5000);
+    await advance(4999);
+    fetchCards.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    await advance(1);
+
+    expect(c1.onReady).toHaveBeenCalledTimes(1);
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    consoleError.mockRestore();
+  });
+
+  it('callback qui lève : console.error, le sondage continue pour l’autre abonné', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { poller, fetchCards } = setup();
+    fetchCards.mockImplementation(async (ids) => ids.map((id) => makeCard(id, id === 'c1' ? 'https://img/base.webp' : null)));
+    const c1 = watch(poller, 'c1');
+    c1.onCard.mockImplementation(() => {
+      throw new Error('setState boom');
+    });
+    c1.onReady.mockImplementation(() => {
+      throw new Error('ready boom');
+    });
+    const c2 = watch(poller, 'c2', 5000);
+
+    await advance(0);
+
+    expect(c1.onCard).toHaveBeenCalledTimes(1);
+    expect(c1.onReady).toHaveBeenCalledTimes(1);
+    expect(consoleError).toHaveBeenCalledTimes(2);
+
+    await advance(5000);
+    // Le groupe n'est pas mort : c2 a continué d'être lu puis a reçu son onReady.
+    expect(fetchCards.mock.calls.length).toBeGreaterThan(2);
+    expect(c2.onCard.mock.calls.length).toBeGreaterThan(1);
+    expect(c2.onReady).toHaveBeenCalledTimes(1);
+  });
+
   it('getCardArtPoller : rien à l’import, instance unique créée à la demande', () => {
     expect(createClientMock).not.toHaveBeenCalled();
     const first = getCardArtPoller();

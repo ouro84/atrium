@@ -103,21 +103,45 @@ export function createCardArtPoller(deps: PollDeps): CardArtPoller {
     }
   }
 
+  // Les callbacks font des `setState` côté React : une exception de l'un ne doit
+  // ni interrompre `settle` ni tuer le sondage des autres abonnés du groupe.
+  function notifyCard(sub: Subscription, row: Card | null): void {
+    try {
+      sub.opts.onCard(row);
+    } catch (err) {
+      console.error('[card-art-poll] onCard threw', err);
+    }
+  }
+
   function finish(sub: Subscription): void {
     if (!sub.active) return;
     sub.active = false;
     subs.delete(sub);
-    sub.opts.onReady();
+    try {
+      sub.opts.onReady();
+    } catch (err) {
+      console.error('[card-art-poll] onReady threw', err);
+    }
     teardownIfEmpty();
   }
 
-  /** Un seul minuteur : prochaine requête de cadence ou prochain délai d'abonné, le plus proche. */
+  /**
+   * Un seul minuteur : prochaine requête de cadence ou prochain délai d'abonné,
+   * le plus proche. Un abonné dont le délai est écoulé attend sa lecture finale :
+   * tout de suite si aucune requête n'est en cours, sinon c'est la réponse en
+   * cours qui le conclura (`settle`), donc aucun minuteur pour lui.
+   */
   function schedule(): void {
     clearHandle();
     if (hidden || subs.size === 0) return;
     const t = deps.now();
     let wait = nextFetchAt - t;
-    for (const sub of subs) wait = Math.min(wait, sub.opts.timeoutMs - elapsed(sub, t));
+    for (const sub of subs) {
+      const remaining = sub.opts.timeoutMs - elapsed(sub, t);
+      if (remaining > 0) wait = Math.min(wait, remaining);
+      else if (inFlight === 0) wait = 0;
+    }
+    if (wait === Infinity) return;
     timer = deps.setTimer(onTimer, Math.max(0, wait));
     hasTimer = true;
   }
@@ -126,11 +150,16 @@ export function createCardArtPoller(deps: PollDeps): CardArtPoller {
     timer = null;
     hasTimer = false;
     const t = deps.now();
-    for (const sub of [...subs]) {
-      if (isExpired(sub, t)) finish(sub);
+    // Délai écoulé : UNE dernière lecture (groupée avec les autres ids actifs)
+    // avant `onReady`, pour ne pas rater une illustration écrite entre la
+    // dernière échéance et le plafond. `settle` conclut les abonnés expirés.
+    let finalRead = false;
+    if (inFlight === 0) {
+      for (const sub of subs) {
+        if (isExpired(sub, t)) finalRead = true;
+      }
     }
-    if (subs.size === 0) return;
-    if (!hidden && t >= nextFetchAt) {
+    if (!hidden && (finalRead || t >= nextFetchAt)) {
       void request();
     } else {
       schedule();
@@ -155,7 +184,7 @@ export function createCardArtPoller(deps: PollDeps): CardArtPoller {
       sub.attempts += 1;
       if (rows) {
         const row = byId.get(sub.cardId) ?? null;
-        sub.opts.onCard(row);
+        notifyCard(sub, row);
         if (row?.image_url_base) {
           finish(sub);
           continue;
