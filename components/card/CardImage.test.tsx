@@ -91,6 +91,98 @@ describe('CardImage — illustration (kind="art")', () => {
   });
 });
 
+describe('CardImage — unoptimized (reveal : l’URL brute préchargée)', () => {
+  it('rend l’URL brute d’emblée : pas d’URL d’optimisation, pas de srcset, pas de sizes', () => {
+    const { container } = render(<CardImage src={ART} kind="art" sizes={SIZES} unoptimized />);
+    const el = img(container);
+    expect(imgSrc(el)).toBe(ART);
+    expect(el.getAttribute('srcset')).toBeNull();
+    expect(el.getAttribute('sizes')).toBeNull();
+  });
+
+  it('le premier error prévient le parent (rien à replier), une seule fois', () => {
+    const onError = vi.fn();
+    const { container } = render(<CardImage src={ART} kind="art" sizes={SIZES} unoptimized onError={onError} />);
+    fireEvent.error(img(container));
+    expect(onError).toHaveBeenCalledTimes(1);
+    fireEvent.error(img(container));
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('passer de optimisé à unoptimized en cours de route : le premier error suivant prévient le parent', () => {
+    const onError = vi.fn();
+    const { container, rerender } = render(<CardImage src={ART} kind="art" sizes={SIZES} onError={onError} />);
+    rerender(<CardImage src={ART} kind="art" sizes={SIZES} unoptimized onError={onError} />);
+    fireEvent.error(img(container));
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CardImage — retour sur un src déjà replié (A, B, A)', () => {
+  const A = 'https://cdn.test/a.webp?v=1';
+  const B = 'https://cdn.test/b.webp?v=1';
+
+  it('erreur sur A optimisé (repli), passage à B, retour à A (déjà brut) : l’erreur suivante prévient le parent une fois', () => {
+    const onError = vi.fn();
+    const { container, rerender } = render(<CardImage src={A} kind="art" sizes={SIZES} onError={onError} />);
+    fireEvent.error(img(container));
+    expect(imgSrc(img(container))).toBe(A);
+    expect(onError).not.toHaveBeenCalled();
+
+    rerender(<CardImage src={B} kind="art" sizes={SIZES} onError={onError} />);
+    expect(imgSrc(img(container))).toBe(optimizedSrc(B, SIZES));
+    rerender(<CardImage src={A} kind="art" sizes={SIZES} onError={onError} />);
+    expect(imgSrc(img(container))).toBe(A); // directement brut : le repli de A est mémorisé
+
+    fireEvent.error(img(container));
+    expect(onError).toHaveBeenCalledTimes(1);
+    fireEvent.error(img(container));
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('même chemin avec une erreur sur B entre-temps : A revient optimisé (repli de B), son parcours complet prévient une fois', () => {
+    const onError = vi.fn();
+    const { container, rerender } = render(<CardImage src={A} kind="art" sizes={SIZES} onError={onError} />);
+    fireEvent.error(img(container));
+    rerender(<CardImage src={B} kind="art" sizes={SIZES} onError={onError} />);
+    fireEvent.error(img(container));
+    rerender(<CardImage src={A} kind="art" sizes={SIZES} onError={onError} />);
+    fireEvent.error(img(container)); // optimisé : repli
+    expect(onError).not.toHaveBeenCalled();
+    fireEvent.error(img(container)); // brut : rapport
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CardImage — retour sur un src replié après une erreur ailleurs (A, B, A)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  // En développement, B (hôte hors Supabase) n'est pas optimisable : son erreur remet le compteur à zéro. Au
+  // retour sur A, déjà brut, le premier error DOIT prévenir le parent (avant la revue : il ne faisait que
+  // `setFallbackSrc(A)`, sans effet, et le parent n'était jamais prévenu).
+  it('A optimisé en repli, B en erreur (non optimisable), retour sur A brut : l’erreur prévient le parent une fois', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abc.supabase.co');
+    const A = '/card-art/a.webp'; // relative : toujours optimisable, même en développement
+    const B = 'https://picsum.photos/seed/b/400/560';
+    const onErrorA = vi.fn();
+    const { container, rerender } = render(<CardImage src={A} kind="art" sizes={SIZES} onError={onErrorA} />);
+    fireEvent.error(img(container)); // repli sur A brut
+    expect(onErrorA).not.toHaveBeenCalled();
+
+    rerender(<CardImage src={B} kind="art" sizes={SIZES} onError={onErrorA} />);
+    fireEvent.error(img(container)); // B n'est jamais optimisé : rapport immédiat
+    expect(onErrorA).toHaveBeenCalledTimes(1);
+
+    rerender(<CardImage src={A} kind="art" sizes={SIZES} onError={onErrorA} />);
+    expect(imgSrc(img(container))).toBe(A);
+    fireEvent.error(img(container));
+    expect(onErrorA).toHaveBeenCalledTimes(2); // une fois pour B, une fois pour A
+    fireEvent.error(img(container));
+    expect(onErrorA).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('CardImage — décor (kind="decor")', () => {
   const DECOR = '/decors/fire-2.webp';
 

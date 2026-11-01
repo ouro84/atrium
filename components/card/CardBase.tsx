@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import type { Card, CardStage, CardType } from '@/types';
 import { getShineTier } from '@/lib/card-evolution';
 import { decorUrlFor } from '@/lib/card-decor';
-import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
+import { CARD_IMAGE_SIZES, LR_RAW_ART_FACTOR, UR_RAW_ART_FACTOR, scaleSizes } from '@/lib/card-image-sizes';
 import { TYPE_LABELS } from '@/lib/card-types';
 import { texturePlacementStyle } from '@/lib/texture-placement';
 import type { HoloMode } from '@/lib/holo-motion';
@@ -141,6 +141,11 @@ export interface CardBaseProps {
   imageSizes?: string;
   /** Carte visible dès l'arrivée sur l'écran : ses images ne sont pas lazy (défaut `false`). */
   imagePriority?: boolean;
+  /**
+   * Illustrations et détourages en URL brute, sans optimiseur (défaut `false`). Le reveal de l'Atelier
+   * précharge et décode l'URL brute : il doit afficher cette même ressource.
+   */
+  imageUnoptimized?: boolean;
 }
 
 // Repli progressif (nv2 → nv1 → base), cohérent avec getStageContent : une
@@ -173,7 +178,9 @@ function ArtLayer({
   className,
   onFail,
   sizes,
+  rawSizes,
   priority,
+  unoptimized,
 }: {
   art: StageArt;
   decorUrl: string;
@@ -182,14 +189,17 @@ function ArtLayer({
   className?: string;
   onFail?: () => void;
   sizes: string;
+  /** `sizes` de l'illustration BRUTE : plus large que la carte en full art (voir `rawArtSizes`). */
+  rawSizes: string;
   priority: boolean;
+  unoptimized: boolean;
 }) {
   if (showCutout && art.cutoutUrl) {
     return (
       <div className={[styles.artLayer, className].filter(Boolean).join(' ')}>
         <CardImage src={decorUrl} kind="decor" sizes={sizes} priority={priority} aria-hidden className={styles.artDecor} onError={onFail} />
         {cutoutInWindow && (
-          <CardImage src={art.cutoutUrl} kind="art" sizes={sizes} priority={priority} className={styles.artCutout} onError={onFail} />
+          <CardImage src={art.cutoutUrl} kind="art" sizes={sizes} unoptimized={unoptimized} priority={priority} className={styles.artCutout} onError={onFail} />
         )}
       </div>
     );
@@ -199,7 +209,8 @@ function ArtLayer({
     <CardImage
       src={art.imageUrl}
       kind="art"
-      sizes={sizes}
+      sizes={rawSizes}
+      unoptimized={unoptimized}
       priority={priority}
       className={[styles.artImage, className].filter(Boolean).join(' ')}
     />
@@ -254,6 +265,7 @@ export function CardBase({
   artPending = false,
   imageSizes = CARD_IMAGE_SIZES.default,
   imagePriority = false,
+  imageUnoptimized = false,
 }: CardBaseProps) {
   const typeColor = TYPE_COLOR_VAR[card.type];
   const TypeIcon = TYPE_ICONS[card.type];
@@ -269,6 +281,13 @@ export function CardBase({
   const isUR       = card.rarity === 'UR';
   const isLR       = card.rarity === 'LR';
   const isFull     = isUR || isLR;
+  // `sizes` de l'illustration brute : en UR/LR elle est calée sur la hauteur de la fenêtre (cover) et dépasse
+  // la carte (x 1,65 / x 1,88) ; partout ailleurs elle fait la largeur de la carte.
+  const rawArtSizes = isLR
+    ? scaleSizes(imageSizes, LR_RAW_ART_FACTOR)
+    : isUR
+      ? scaleSizes(imageSizes, UR_RAW_ART_FACTOR)
+      : imageSizes;
   const isClickable = isHand || isArchived;
   // Carte prise en main (inspecteur, reveal, plein écran) : les calques d'effet LR ne sont montés qu'ici.
   const live       = holo !== 'static';
@@ -409,6 +428,8 @@ export function CardBase({
               cutoutInWindow={!isLR}
               className={styles.artImagePrev}
               sizes={imageSizes}
+              rawSizes={rawArtSizes}
+              unoptimized={imageUnoptimized}
               priority={imagePriority}
             />
           )}
@@ -421,6 +442,8 @@ export function CardBase({
               className={flashing ? styles.artImageEntering : undefined}
               onFail={() => setFailedCutoutUrl(cutoutUrl)}
               sizes={imageSizes}
+              rawSizes={rawArtSizes}
+              unoptimized={imageUnoptimized}
               priority={imagePriority}
             />
           )}
@@ -489,7 +512,7 @@ export function CardBase({
                     sans copies ni repli. */}
                 {prevStatueUrl && (
                   <span className={`${styles.lrStatueWrap} ${styles.artImagePrev}`}>
-                    <CardImage className={styles.lrStatue} src={prevStatueUrl} kind="art" sizes={imageSizes} priority={imagePriority} />
+                    <CardImage className={styles.lrStatue} src={prevStatueUrl} kind="art" sizes={imageSizes} unoptimized={imageUnoptimized} priority={imagePriority} />
                   </span>
                 )}
                 {statueUrl && (
@@ -499,17 +522,18 @@ export function CardBase({
                       src={statueUrl}
                       kind="art"
                       sizes={imageSizes}
+                      unoptimized={imageUnoptimized}
                       priority={imagePriority}
                       onError={() => setFailedCutoutUrl(cutoutUrl)}
                     />
                     {/* Copies : même URL (donc même variante optimisée, un seul téléchargement), sans onError. */}
                     {live && (
-                      <CardImage className={styles.lrStatueShade} src={statueUrl} kind="art" sizes={imageSizes} priority={imagePriority} />
+                      <CardImage className={styles.lrStatueShade} src={statueUrl} kind="art" sizes={imageSizes} unoptimized={imageUnoptimized} priority={imagePriority} />
                     )}
                     {live && (
                       <span className={styles.lrLitMover}>
                         <span className={styles.lrLitPivot}>
-                          <CardImage className={styles.lrStatueLit} src={statueUrl} kind="art" sizes={imageSizes} priority={imagePriority} />
+                          <CardImage className={styles.lrStatueLit} src={statueUrl} kind="art" sizes={imageSizes} unoptimized={imageUnoptimized} priority={imagePriority} />
                         </span>
                       </span>
                     )}

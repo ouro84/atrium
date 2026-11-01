@@ -4,6 +4,9 @@ import {
   CARD_DECOR_SIZE,
   CARD_IMAGE_QUALITY,
   CARD_IMAGE_SIZES,
+  LR_RAW_ART_FACTOR,
+  UR_RAW_ART_FACTOR,
+  scaleSizes,
 } from './card-image-sizes';
 
 // Mini-résolveur de `sizes` : (media) longueur, …, longueur finale. Unités permises : px, vw, vh.
@@ -70,6 +73,55 @@ describe('CARD_IMAGE_SIZES : forme', () => {
   });
 });
 
+describe('scaleSizes', () => {
+  it('multiplie une longueur px et arrondit à l’entier supérieur', () => {
+    expect(scaleSizes('300px', 1.5)).toBe('450px');
+    expect(scaleSizes('276px', 1.65)).toBe('456px'); // 455,4
+  });
+
+  it('multiplie vw et vh', () => {
+    expect(scaleSizes('100vw', 1.25)).toBe('125vw');
+    expect(scaleSizes('72vh', 1.65)).toBe('119vh'); // 118,8
+  });
+
+  it('ne touche qu’à la longueur de chaque entrée, jamais à la condition de média', () => {
+    expect(scaleSizes('(min-width: 768px) 290px, 268px', 2)).toBe('(min-width: 768px) 580px, 536px');
+    expect(scaleSizes('(min-aspect-ratio: 5/7) 72vh, 100vw', 2)).toBe('(min-aspect-ratio: 5/7) 144vh, 200vw');
+  });
+
+  it('facteur 1 = identité, pour chaque preset', () => {
+    for (const sizes of Object.values(CARD_IMAGE_SIZES)) expect(scaleSizes(sizes, 1)).toBe(sizes);
+  });
+
+  it('pas de bruit de virgule flottante (200 x 1,1 = 220)', () => {
+    expect(scaleSizes('200px', 1.1)).toBe('220px');
+  });
+
+  it('lève sur une entrée sans longueur reconnue', () => {
+    expect(() => scaleSizes('calc(100vw - 2rem)', 2)).toThrow();
+  });
+
+  it('chaque preset agrandi reste résolu par le résolveur de test, et plus grand', () => {
+    for (const sizes of Object.values(CARD_IMAGE_SIZES)) {
+      const scaled = scaleSizes(sizes, UR_RAW_ART_FACTOR);
+      const vp = { w: 1280, h: 800 };
+      expect(resolveSizes(scaled, vp)).toBeGreaterThan(resolveSizes(sizes, vp));
+    }
+  });
+});
+
+describe('facteurs de l’illustration brute en full art (UR, LR)', () => {
+  it('UR : fenêtre de 1,16 w en portrait, image 1024 x 720 calée sur la hauteur (object-fit: cover)', () => {
+    expect(UR_RAW_ART_FACTOR).toBeCloseTo((1.16 * 1024) / 720, 10);
+    expect(UR_RAW_ART_FACTOR).toBeCloseTo(1.65, 2);
+  });
+
+  it('LR : même chose avec le scale 1,14 de .rarLR .artImage', () => {
+    expect(LR_RAW_ART_FACTOR).toBeCloseTo(UR_RAW_ART_FACTOR * 1.14, 10);
+    expect(LR_RAW_ART_FACTOR).toBeCloseTo(1.88, 2);
+  });
+});
+
 describe('constantes de dimensions', () => {
   it('reprend les dimensions d’origine des fichiers', () => {
     expect(CARD_ART_SIZE).toEqual({ width: 1024, height: 720 });
@@ -79,9 +131,10 @@ describe('constantes de dimensions', () => {
 });
 
 /** Largeur CSS de la carte de l'Exposition pour une fenêtre de largeur `vw` (Hang.module.css, Mount.module.css). */
-function expositionCardWidth(vw: number): number {
+function expositionCardWidth(vw: number, scrollbar = 0): number {
   const gutter = vw >= 1024 ? 80 : vw >= 640 ? 48 : 32; // RoomShell : px-4, sm:px-6, lg:px-10
-  const w = Math.min(vw, 1800) - gutter; // max-w-page = 1800 px ; largeur du conteneur (cqw)
+  // `min-width` d'une media query inclut la barre de défilement, le conteneur (cqw) non.
+  const w = Math.min(vw - scrollbar, 1800) - gutter; // max-w-page = 1800 px ; largeur du conteneur (cqw)
   const chrome = 44; // passe-partout du Mount
   if (vw < 768) {
     const slot = Math.min(304, Math.max(280, 0.78 * w)); // clamp(17.5rem, 78cqw, 19rem)
@@ -94,9 +147,11 @@ function expositionCardWidth(vw: number): number {
 }
 
 describe('couverture de la largeur CSS maximale', () => {
-  it('exposition : couvre la carte pour chaque largeur de fenêtre, sans excès de plus de 2x', () => {
+  // Barre de défilement de 0 (superposée) ou 15 px (classique) : entre 1528 et 1542 px elle garde 3 colonnes
+  // (conteneur < 1448 px), d'où le seuil à 1544 px et non 1528.
+  it.each([0, 15])('exposition : couvre la carte pour chaque largeur de fenêtre (barre de %i px), sans excès de plus de 2x', scrollbar => {
     for (let vw = 320; vw <= 2560; vw += 1) {
-      const need = expositionCardWidth(vw);
+      const need = expositionCardWidth(vw, scrollbar);
       const got = resolveSizes(CARD_IMAGE_SIZES.exposition, { w: vw, h: 900 });
       expect(got, `exposition à ${vw} px`).toBeGreaterThanOrEqual(need);
       expect(got, `exposition à ${vw} px (excès)`).toBeLessThanOrEqual(need * 2);

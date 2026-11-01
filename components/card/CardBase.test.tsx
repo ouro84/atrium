@@ -27,7 +27,7 @@ import {
   KEY_MASK_URL,
 } from './niche-geometry';
 import type { Card } from '@/types';
-import { CARD_IMAGE_SIZES } from '@/lib/card-image-sizes';
+import { CARD_IMAGE_SIZES, LR_RAW_ART_FACTOR, UR_RAW_ART_FACTOR, scaleSizes } from '@/lib/card-image-sizes';
 import { imgSrc, optimizedSrc } from './test-utils/optimized-src';
 
 // Les illustrations et détourages passent par l'optimiseur de next/image (issue #154, PR 2) : `opt(url)` est le
@@ -1077,9 +1077,83 @@ describe('CardBase — images en next/image (issue #154, PR 2)', () => {
     expect(container.querySelector('img')!.getAttribute('sizes')).toBe(CARD_IMAGE_SIZES.default);
   });
 
+  describe('illustration brute en full art : sizes agrandi (revue finale #154)', () => {
+    // En UR et LR l'image brute est calée sur la hauteur de la fenêtre (object-fit: cover) : elle est plus large
+    // que la carte, `sizes` doit le dire (le navigateur ignore object-fit).
+    const RAW = { image_url_base: 'https://cdn.test/raw.webp?v=1' };
+    const rawImg = (rarity: Card['rarity']) => {
+      const { container } = render(
+        <CardBase card={makeCard({ rarity, ...RAW })} questsCompleted={0} questsTotal={3} stage="base" imageSizes={SIZES} />,
+      );
+      const imgs = container.querySelectorAll('img');
+      expect(imgs).toHaveLength(1);
+      return imgs[0];
+    };
+
+    it('SR et SSR : sizes inchangé', () => {
+      expect(rawImg('SR').getAttribute('sizes')).toBe(SIZES);
+      cleanup();
+      expect(rawImg('SSR').getAttribute('sizes')).toBe(SIZES);
+    });
+
+    it('UR : sizes x 1,65, et l’URL demandée suit', () => {
+      const el = rawImg('UR');
+      const expected = scaleSizes(SIZES, UR_RAW_ART_FACTOR);
+      expect(expected).not.toBe(SIZES);
+      expect(el.getAttribute('sizes')).toBe(expected);
+      expect(imgSrc(el)).toBe(opt(RAW.image_url_base, expected));
+    });
+
+    it('LR : sizes x 1,88, plus grand que celui de l’UR', () => {
+      const el = rawImg('LR');
+      expect(el.getAttribute('sizes')).toBe(scaleSizes(SIZES, LR_RAW_ART_FACTOR));
+      expect(scaleSizes(SIZES, LR_RAW_ART_FACTOR)).not.toBe(scaleSizes(SIZES, UR_RAW_ART_FACTOR));
+    });
+
+    it('UR avec détourage : le détourage garde le sizes de la carte (il est dans la fenêtre à 96 %)', () => {
+      const { container } = render(
+        <CardBase card={makeCard({ rarity: 'UR', ...ART })} questsCompleted={0} questsTotal={3} stage="base" imageSizes={SIZES} />,
+      );
+      const cutout = container.querySelector('img[class*="_artCutout_"]')!;
+      expect(cutout.getAttribute('sizes')).toBe(SIZES);
+    });
+
+    it('pendant le fondu d’évolution, la couche précédente (illustration brute) a le même sizes agrandi', () => {
+      vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+      vi.useFakeTimers();
+      try {
+        const card = makeCard({ rarity: 'UR', image_url_base: '/a.png', image_url_nv1: '/b.png' });
+        const { container, rerender } = render(
+          <CardBase card={card} questsCompleted={0} questsTotal={5} stage="base" imageSizes={SIZES} />,
+        );
+        rerender(<CardBase card={card} questsCompleted={4} questsTotal={5} stage="nv1" imageSizes={SIZES} />);
+        const imgs = container.querySelectorAll('img');
+        expect(imgs).toHaveLength(2);
+        const expected = scaleSizes(SIZES, UR_RAW_ART_FACTOR);
+        for (const img of imgs) expect(img.getAttribute('sizes')).toBe(expected);
+      } finally {
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it('imageUnoptimized : l’illustration est rendue en URL brute, sans srcset ; le décor reste brut', () => {
+    const { container } = render(
+      <CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" imageUnoptimized />,
+    );
+    const [decor, cutout] = [...container.querySelectorAll('img')];
+    expect(imgSrc(decor)).toMatch(/^\/decors\//);
+    expect(imgSrc(cutout)).toBe(ART.cutout_url_base);
+    expect(cutout.getAttribute('srcset')).toBeNull();
+  });
+
   it('par défaut, toutes les images sont lazy', () => {
     const { container } = render(<CardBase card={makeCard(ART)} questsCompleted={0} questsTotal={3} stage="base" />);
-    for (const img of container.querySelectorAll('img')) expect(img.getAttribute('loading')).toBe('lazy');
+    for (const img of container.querySelectorAll('img')) {
+      expect(img.getAttribute('loading')).toBe('lazy');
+      expect(img.hasAttribute('fetchpriority')).toBe(false);
+    }
   });
 
   it('imagePriority retire le lazy du détourage et du décor', () => {
@@ -1088,14 +1162,20 @@ describe('CardBase — images en next/image (issue #154, PR 2)', () => {
     );
     const imgs = container.querySelectorAll('img');
     expect(imgs).toHaveLength(2);
-    for (const img of imgs) expect(img.getAttribute('loading')).not.toBe('lazy');
+    // Le détourage est optimisé, le décor non : les deux reçoivent eager + fetchpriority high.
+    for (const img of imgs) {
+      expect(img.getAttribute('loading')).toBe('eager');
+      expect(img.getAttribute('fetchpriority')).toBe('high');
+    }
   });
 
   it('imagePriority retire aussi le lazy de l’illustration brute', () => {
     const { container } = render(
       <CardBase card={makeCard({ image_url_base: ART.image_url_base })} questsCompleted={0} questsTotal={3} stage="base" imagePriority />,
     );
-    expect(container.querySelector('img')!.getAttribute('loading')).not.toBe('lazy');
+    const el = container.querySelector('img')!;
+    expect(el.getAttribute('loading')).toBe('eager');
+    expect(el.getAttribute('fetchpriority')).toBe('high');
   });
 
   it('deux versions de la même illustration (`?v=`) donnent deux src différents', () => {

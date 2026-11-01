@@ -237,12 +237,25 @@ describe('RevealScene — état final', () => {
 });
 
 describe('RevealScene — image de la carte (issue #154, PR 2)', () => {
-  it('l’illustration du recto porte le preset reveal', () => {
+  // Le reveal précharge et décode l'URL BRUTE (useRevealArt, revealArtUrls) : il doit afficher exactement
+  // cette ressource, pas une variante de l'optimiseur (autre URL, chargée à froid au dévoilement).
+  it('l’illustration du recto est l’URL brute préchargée : ni /_next/image ni srcset', () => {
     const url = 'https://cdn.test/braisille.webp?v=1';
     const { container } = renderScene('revealed', { card: { ...CARD, image_url_base: url } });
-    const art = container.querySelectorAll('article img[sizes]');
-    expect(art).toHaveLength(1);
-    expect(art[0].getAttribute('sizes')).toBe(CARD_IMAGE_SIZES.reveal);
-    expect(imgSrc(art[0])).toBe(optimizedSrc(url, CARD_IMAGE_SIZES.reveal));
+    const imgs = container.querySelectorAll('article img');
+    expect(imgs).toHaveLength(1);
+    expect(imgSrc(imgs[0])).toBe(url);
+    expect(imgSrc(imgs[0])).not.toBe(optimizedSrc(url, CARD_IMAGE_SIZES.reveal));
+    expect(imgs[0].getAttribute('srcset')).toBeNull();
+  });
+
+  it('avec détourage : détourage et illustration de repli sont des URL brutes', () => {
+    const cutout = 'https://cdn.test/braisille-cutout.webp?v=1';
+    const { container } = renderScene('revealed', {
+      card: { ...CARD, rarity: 'SR', image_url_base: 'https://cdn.test/braisille.webp?v=1', cutout_url_base: cutout },
+    });
+    const art = container.querySelector('article img[class*="_artCutout_"]')!;
+    expect(imgSrc(art)).toBe(cutout);
+    expect(art.getAttribute('srcset')).toBeNull();
   });
 });

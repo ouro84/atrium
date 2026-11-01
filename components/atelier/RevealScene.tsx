@@ -209,6 +209,8 @@ export function RevealScene({ card, phase, reducedMotion, onUnveilEnd, onSkipToE
                   holo="demo"
                   holoPaused={phase !== 'revealed'}
                   imageSizes={CARD_IMAGE_SIZES.reveal}
+                  // Le reveal précharge et décode l'URL brute (useRevealArt) : il affiche exactement celle-là.
+                  imageUnoptimized
                 />
               )}
               <div ref={shadeRef} className={styles.shade} />

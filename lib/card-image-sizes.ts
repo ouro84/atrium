@@ -25,9 +25,12 @@ export const CARD_IMAGE_SIZES = {
   //    plus étroites. Valeur : 376 px.
   //  - 1024 à 1527 px : conteneur = fenêtre - 80 px (lg:px-10) ; 3 colonnes jusqu'à 1447 px de
   //    conteneur (seuil des 5 colonnes à 1448), emplacement 445 px, carte 401 px au plus. Valeur : 404 px.
-  //  - >= 1528 px : 5 colonnes ; le conteneur plafonne à 1800 - 80 = 1720 px (max-w-page), emplacement
-  //    (1720 - 32 - 4 x 24) / 5 = 318,4 px, carte 274,4 px au plus. Valeur : 276 px.
-  exposition: '(min-width: 1528px) 276px, (min-width: 1024px) 404px, (min-width: 768px) 376px, 264px',
+  //  - >= 1544 px : 5 colonnes ; le conteneur plafonne à 1800 - 80 = 1720 px (max-w-page), emplacement
+  //    (1720 - 32 - 4 x 24) / 5 = 318,4 px, carte 274,4 px au plus. Valeur : 276 px. Le seuil théorique est
+  //    1528 px (conteneur de 1448 px), mais `min-width` compte la barre de défilement (15 px) que le
+  //    conteneur ne compte pas : entre 1528 et 1542 px elle garde 3 colonnes (carte de 396 px), que la
+  //    ligne précédente (404 px) couvre. D'où 1544 px.
+  exposition: '(min-width: 1544px) 276px, (min-width: 1024px) 404px, (min-width: 768px) 376px, 264px',
 
   // Réserve : pochette de 14,375rem = 230 px (flex-basis de .sleeve, Sleeve.module.css), carte de 220 px
   // dedans (5 px de papier cristal de chaque côté). Taille fixe à toutes les largeurs : 230 px couvre
@@ -58,5 +61,35 @@ export const CARD_IMAGE_SIZES = {
   // Repli : appelant sans contexte connu (cartes de test, /dev/card-lab).
   default: '300px',
 } as const;
+
+/**
+ * Multiplie la longueur (`px`, `vw`, `vh`) de chaque entrée d'une liste `sizes`, arrondie à l'entier
+ * supérieur ; les conditions de média restent intactes. Sert aux images plus larges que la carte
+ * (illustration brute en full art, voir ci-dessous). Facteur 1 : liste rendue telle quelle.
+ */
+export function scaleSizes(sizes: string, factor: number): string {
+  if (factor === 1) return sizes;
+  return sizes
+    .split(',')
+    .map(entry => {
+      const trimmed = entry.trim();
+      const m = /^(.*?)(\d+(?:\.\d+)?)(px|vw|vh)$/.exec(trimmed);
+      if (!m) throw new Error(`scaleSizes : longueur non reconnue dans « ${trimmed} »`);
+      const [, head, value, unit] = m;
+      // toFixed écarte le bruit de virgule flottante (200 x 1,1 = 220,00000000000003).
+      return `${head}${Math.ceil(Number((parseFloat(value) * factor).toFixed(6)))}${unit}`;
+    })
+    .join(', ');
+}
+
+// Illustration BRUTE en full art (UR, LR) : l'image n'a pas la largeur de la carte. Le navigateur choisit
+// son candidat `srcset` d'après `sizes` et ignore `object-fit`, donc `sizes` doit dire la largeur que l'image
+// occupe réellement. Dans `.layoutFull .win` (`inset: 24cqi 6cqi 0 6cqi`, CardBase.module.css), la fenêtre
+// fait 0,88 w de large et (1,4 - 0,24) = 1,16 w de haut (carte 5:7), en portrait. `.artImage` est en
+// `object-fit: cover` : l'image 1024 x 720 est calée sur la hauteur, soit 1,16 w x 1024/720 de large.
+/** UR : 1,16 x 1024 / 720 = 1,65. */
+export const UR_RAW_ART_FACTOR = (1.16 * CARD_ART_SIZE.width) / CARD_ART_SIZE.height;
+/** LR : celui de l'UR x 1,14 (`scale: 1.14` de `.rarLR .artImage`) = 1,88. */
+export const LR_RAW_ART_FACTOR = UR_RAW_ART_FACTOR * 1.14;
 
 export type CardImageSizesKey = keyof typeof CARD_IMAGE_SIZES;

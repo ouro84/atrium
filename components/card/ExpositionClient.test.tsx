@@ -334,11 +334,17 @@ describe('ExpositionClient — images des cartes (issue #154, PR 2)', () => {
     const articles = [...container.querySelectorAll('article')];
     expect(articles).toHaveLength(4);
     for (const [index, article] of articles.entries()) {
-      const loadings = [...article.querySelectorAll('img')].map(img => img.getAttribute('loading'));
-      expect(loadings.length).toBeGreaterThan(0);
-      for (const loading of loadings) {
-        if (index < 2) expect(loading).not.toBe('lazy');
-        else expect(loading).toBe('lazy');
+      const imgs = [...article.querySelectorAll('img')];
+      expect(imgs.length).toBeGreaterThan(0);
+      for (const img of imgs) {
+        if (index < 2) {
+          // Illustration optimisée et décor brut reçoivent tous deux eager + fetchpriority high.
+          expect(img.getAttribute('loading')).toBe('eager');
+          expect(img.getAttribute('fetchpriority')).toBe('high');
+        } else {
+          expect(img.getAttribute('loading')).toBe('lazy');
+          expect(img.hasAttribute('fetchpriority')).toBe(false);
+        }
       }
     }
   });
