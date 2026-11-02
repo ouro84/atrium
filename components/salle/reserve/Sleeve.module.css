@@ -3,9 +3,14 @@
    fait 230 px, la carte 220 px (hors mode compact, seuil 219,98 px : les attaques se lisent sans ouvrir la
    fiche). --sleeve-type (couleur du type) est posé en style inline par Sleeve.tsx. */
 
+/* Largeur en `width`, pas seulement en flex-basis (#242) : la carte est `container-type: inline-size`, donc de
+   largeur intrinsèque nulle, et la largeur intrinsèque de la pochette serait celle de son texte. Chrome 131 (pas
+   149) dimensionne la chemise (`flex: 0 0 auto`, Folder.module.css) sur cette largeur en ignorant le flex-basis :
+   chemise plus étroite que sa carte, ou pochettes passées à la ligne sans raison. */
 .sleeve {
   display: flex;
-  flex: 0 0 14.375rem;
+  flex: 0 0 auto;
+  width: 14.375rem;
   flex-direction: column;
   gap: 10px;
   scroll-snap-align: start;

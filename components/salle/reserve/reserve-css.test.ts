@@ -103,6 +103,20 @@ describe('Sleeve.module.css : le bouton d’ouverture est au-dessus de la pochet
   });
 });
 
+// #242 : la carte est `container-type: inline-size`, donc de largeur intrinsèque nulle. Sans `width`, la largeur
+// intrinsèque d'une pochette est celle de son texte, et certains moteurs (Chrome 131, pas 149) dimensionnent la chemise
+// (`flex: 0 0 auto`) sur cette largeur au lieu du `flex-basis` : chemise plus étroite que sa carte.
+describe('Sleeve.module.css : la pochette a une largeur propre (#242)', () => {
+  const sleeve = css('Sleeve.module.css');
+
+  it('.sleeve fixe width à 14.375rem, pas seulement flex-basis', () => {
+    const rule = sleeve.match(/\.sleeve\s*\{([^}]*)\}/);
+    expect(rule, 'règle .sleeve').not.toBeNull();
+    expect(rule![1]).toMatch(/(?<![-\w])width:\s*14\.375rem/);
+    expect(rule![1]).toMatch(/flex:\s*0 0 auto/);
+  });
+});
+
 describe('ReserveFilters.module.css : le fondu ne masque pas le dernier onglet en fin de défilement', () => {
   it('sous 48rem, .cats réserve 44 px de fin (la largeur du fondu)', () => {
     const filters = css('ReserveFilters.module.css');

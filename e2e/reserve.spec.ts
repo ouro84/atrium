@@ -143,3 +143,44 @@ test.describe('très petit écran (320px)', () => {
     expect(hasHorizontalScroll).toBe(false);
   });
 });
+
+// #242 : sur bureau, une chemise prenait la largeur intrinsèque de ses pochettes, calculée sur leur TEXTE (la
+// carte est `container-type: inline-size`, donc de largeur intrinsèque nulle) : avec des projets courts, la
+// chemise « Autre » (une carte) était plus étroite que sa pochette et la carte débordait du papier, et la
+// chemise à trois cartes, comprimée, passait ses pochettes à la ligne alors que la rangée avait la place.
+// Le Chromium de Playwright (149) n'a pas ce défaut (Chrome 131 l'a) : ce test garde la géométrie attendue, la
+// garde du correctif lui-même est `reserve-css.test.ts` (`width` de `.sleeve`).
+for (const width of [1100, 1440]) {
+  test.describe(`bureau (${width}px)`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    test('chaque chemise contient ses pochettes, aucune carte ne déborde du papier', async ({ page }) => {
+      await seedCard(userId, { name_base: 'Fondation', status: 'DECK', category: 'Bricolage', origin_title: 'Extension maison' });
+      await seedCard(userId, { name_base: 'Mortier', status: 'DECK', category: 'Bricolage', origin_title: 'Recoller plinthes' });
+      await seedCard(userId, { name_base: 'Truelle', status: 'DECK', category: 'Bricolage', origin_title: 'Mur' });
+      await seedCard(userId, { name_base: 'Gnome', status: 'DECK', category: 'Autre', origin_title: 'AppTV' });
+      await page.goto('/reserve');
+      await waitForHydratedReserve(page);
+
+      const folders = page.locator('main section');
+      await expect(folders).toHaveCount(2);
+      for (const folder of await folders.all()) {
+        const body = await folder.locator(':scope > div:nth-child(2)').boundingBox();
+        expect(body).not.toBeNull();
+        for (const sleeve of await folder.locator('[role="list"] > li').all()) {
+          const box = await sleeve.boundingBox();
+          expect(box).not.toBeNull();
+          expect(box!.x).toBeGreaterThanOrEqual(body!.x);
+          expect(box!.x + box!.width).toBeLessThanOrEqual(body!.x + body!.width + 0.5);
+        }
+      }
+
+      // Trois pochettes de 230 px tiennent sur une ligne à ces largeurs : la chemise ne les passe pas à la ligne.
+      const tops = await page
+        .locator('main section', { has: page.getByRole('heading', { name: 'Bricolage', exact: true }) })
+        .locator('[role="list"] > li')
+        .evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().top)));
+      expect(new Set(tops).size).toBe(1);
+    });
+  });
+}
