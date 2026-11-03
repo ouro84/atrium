@@ -211,7 +211,7 @@ Deux migrations, **déjà appliquées en prod** (2026-10-13/14, revérifié le 2
 ## Prérequis de déploiement — issue #188 (détourage et décors)
 
 1. **Migration `20261016120000_card_cutouts.sql`** (**déjà appliquée en prod**, vérifié le 2026-11-01 ; colonnes `cards.cutout_url_base`, `cutout_url_nv1`, `cutout_url_nv2`, nullables), à appliquer en prod **avant de pousser la branche**, pas seulement avant le merge : la base est partagée entre previews et prod, et dès que la preview tourne, `renderAndStoreStageImage` écrit `cutout_url_*` dans le même `update` que `image_url_*`. Sans la colonne, cet update échoue et l'illustration elle-même n'est plus enregistrée. Additive, sans effet sur le code de `main` : `npx supabase db push --linked`.
-2. **Décors `-2` à `-5`** (fait : les 30 décors, 6 types × 5, sont dans `public/decors/`) : `node --env-file=.env.local scripts/gen-decors.mjs` (24 appels Cloudflare), contrôle visuel puis commit avant le merge. Un décor absent n'est pas bloquant (`CardBase` retombe sur l'illustration brute), mais la carte perd son habillage.
+2. **Décors `-2` à `-5`** (fait ; depuis #243, la liste servie par type est `DECOR_FILES` dans `lib/card-decor.ts` : 50 décors, 10 Foudre et 8 par autre type) : `node --env-file=.env.local scripts/gen-decors.mjs` (24 appels Cloudflare), contrôle visuel puis commit avant le merge. Un décor absent n'est pas bloquant (`CardBase` retombe sur l'illustration brute), mais la carte perd son habillage.
 3. **Stock existant** : après le déploiement, `python scripts/cutout/cutout.py --dry-run`, puis `--preview`, contrôle visuel en taille réelle sur fond magenta, puis le lot réel (`scripts/cutout/README.md`). Local uniquement.
 
 ## Prérequis de déploiement — issue #151 (Dodojo)
